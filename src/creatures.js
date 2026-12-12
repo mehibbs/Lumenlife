@@ -1,0 +1,288 @@
+// Light microscopy. Body, inner membranes and wake are animated independently.
+// All inputs are read-only. Rendering a portrait or scrubbing the timeline
+// never touches a simulation random stream.
+const cellOptics = (() => {
+  const atlas = new Map();
+  // A sparse, diffusing layer of grains in suspension. Each lineage has
+  // its own texture, refracted by the contour and the internal currents.
+  const grains = new Map(),grainSize=192;
+  let opacityField;
+  function grainField(){
+    const opacity=new Uint8ClampedArray(grainSize*grainSize),rng=new Stream(91);
+    let i=0;
+    for(let y=0;y<grainSize;y++)for(let x=0;x<grainSize;x++){
+      const a=.13*x+.09*y+1.7*Math.sin(.15*y)+3.7*Math.cos(.053*x);
+      const b=.17*y-.068*x+2.3*Math.sin(.13*x+.06*y)+1.7*Math.cos(.05*y);
+      const q=.38+.2*Math.sin(a)+.19*Math.cos(b)+.14*Math.sin(1.7*a-b);
+      const n=rng.next();
+      const n3=n*n*n,n6=n3*n3,n12=n6*n6,n24=n12*n12;
+      opacity[i++]=9+q*(32+65*n3)+n24*n24*116;
+    }
+    return opacity;
+  }
+  function mist(clan){
+    if(grains.has(clan))return grains.get(clan);
+    if(!opacityField)opacityField=grainField();
+    const cv=makeCanvas(grainSize,grainSize),c=cv.getContext('2d');
+    const im=c.createImageData(grainSize,grainSize),rgb=COLORS[clan].slice(1).match(/../g).map(v=>parseInt(v,16));
+    let i=0;
+    for(let j=0;j<opacityField.length;j++){
+      im.data[i++]=rgb[0];im.data[i++]=rgb[1];im.data[i++]=rgb[2];im.data[i++]=opacityField[j];
+    }
+    c.putImageData(im,0,0);grains.set(clan,cv);return cv;
+  }
+  function inks(a){
+    const h = Math.round((TINT[a.clan]+clamp(a.f[24],-24,24)*.7)*.5)*2;
+    if(atlas.has(h))return atlas.get(h);
+    const cold = h + (a.clan===1 || a.clan===3 ? -25 : 22);
+    const ink = (h,l,t=1)=>'hsla('+h+',100%,'+l+'%,'+t+')';
+    function halo(stops){
+      const cv=makeCanvas(128,128),c=cv.getContext('2d'),g=c.createRadialGradient(64,64,0,64,64,64);
+      for(const stop of stops)g.addColorStop(...stop);
+      c.fillStyle=g;c.fillRect(0,0,128,128);return cv;
+    }
+    const p={bright:ink(h,87),hue:ink(h,66),edge:ink(cold,66),dim:ink(cold,41),fade:ink(cold,45,0),
+      shade:ink(cold,11,.72),gel:ink(h,46,.26),muted:ink(h,58,.13),
+      light:halo([[0,ink(h,75)],[.16,ink(h,60,.63)],[.34,ink(h,54,.28)],[.68,ink(cold,49,.05)],[1,ink(cold,40,0)]]),
+      spark:halo([[0,ink(h,100,.94)],[.16,ink(h,84,.72)],[.48,ink(h,60,.39)],[1,ink(cold,58,0)]]),
+      pearl:halo([[0,ink(h,85,.85)],[.10,ink(h,76,.83)],[.21,ink(h,62,.77)],[.33,ink(h,56,.64)],[.47,ink(cold,54,.32)],[.72,ink(cold,49,.09)],[1,ink(cold,60,0)]]),
+      vacuole:halo([[0,ink(h,62,0)],[.35,ink(cold,64,.16)],[.53,ink(h,72,.34)],[.57,ink(h,79,.71)],[.63,ink(h,60,.28)],[1,ink(h,45,0)]])};
+    atlas.set(h,p);return p;
+  }
+  // Cached ring of membrane nodes for each level of detail.
+  function ring(n){return Array.from({length:n},(_,i)=>{
+    const w=TAU*i/n;return {u:Math.cos(w),v:Math.sin(w),w,x:0,y:0};
+  })}
+  const small=ring(36),large=ring(84);
+  function skin(c,nodes){
+    const a=nodes[0],b=nodes[nodes.length-1];
+    c.beginPath();c.moveTo((a.x+b.x)*.5,(a.y+b.y)*.5);
+    for(let i=0;i<nodes.length;i++){
+      const p=nodes[i],q=nodes[(i+1)%nodes.length];
+      c.quadraticCurveTo(p.x,p.y,(p.x+q.x)*.5,(p.y+q.y)*.5);
+    }
+    c.closePath();
+  }
+  function pearl(c,img,x,y,r){
+    c.drawImage(img,x-r,y-r,r*2,r*2);
+  }
+  function render(c,a,x,y,r,tm,opacity=1,detail=false){
+    const g=a.g,speed=g[0],senses=g[1],mass=g[2],plasticity=g[3],sym=g[4],land=g[5];
+    const p=inks(a),t=tm*(1.22+.9*plasticity)+a.id*13.863;
+    const lit=a.f[23],power=clamp(a.f[20]/100,0,1),signal=a.calls[3];
+    const breath=Math.sin(t*1.35),pump=Math.cos(t),rad=r*1.25*(1+.04*breath+.064*lit);
+    const fine=detail || r>=25, nodes=fine?large:small, cnt=nodes.length;
+    const lobes=3+Math.floor(6*senses),arms=Math.max(0,1.7*sym-.42);
+    const aspect=.74+.63*speed, flares=.026+.24*arms, sweep=land*.36;
+    const phase=(tm*HZ)%1;
+    c.save();c.translate(x,y);c.scale(rad,rad);c.rotate(a.f[21]+.085*a.motor[0]*phase);
+    c.globalCompositeOperation='lighter';
+    c.globalAlpha=opacity*(.43+.26*power+.23*lit+.04*breath);
+    pearl(c,p.light,0,0,4.45+.28*pump);
+    // A common contour spans smooth drops, threadlike gliders and fluted cells.
+    for(let i=0;i<cnt;i++){
+      const n=nodes[i],{w,u,v}=n;
+      const l=.5+.5*Math.sin(w*lobes+.55*Math.sin(t*.78)+land*15);
+      const d=.97-flares*.65+flares*l*l*(1.75+.63*Math.sin(2*w+t*.82))+.072*Math.cos(3*w-t)+.047*Math.cos(2*w+t*.73);
+      n.x=d*aspect*u-sweep*v*v-.05*breath;
+      n.y=d*(1.12-.38*speed)*v*(.92+.31*u*speed+.11*breath)+.067*pump*u;
+    }
+    // The lit and shaded halves of the membrane have different refractive colours.
+    c.globalCompositeOperation='source-over';
+    c.globalAlpha=opacity;
+    skin(c,nodes);
+    const tissue=c.createRadialGradient(.26,-.21,.05,-.1,.12,1.33);
+    tissue.addColorStop(0,p.gel);tissue.addColorStop(.54,p.shade);
+    tissue.addColorStop(.79,p.muted);tissue.addColorStop(1,p.gel);
+    c.fillStyle=tissue;c.fill();
+    c.globalCompositeOperation='lighter';c.lineJoin='round';c.lineCap='round';
+    const rim=c.createLinearGradient(-1,-1,.8,.85);
+    rim.addColorStop(0,p.hue);rim.addColorStop(.32,p.edge);rim.addColorStop(.68,p.bright);rim.addColorStop(1,p.hue);
+    const thin=Math.max(.015,.74/rad);
+    c.save();c.clip();
+    c.globalAlpha=opacity*(fine ? .22 : .28);pearl(c,p.light,-.21-.16*pump,.32,1.6);
+    c.globalAlpha=opacity*(fine ? .27 : .39);pearl(c,p.light,.43,-.24*breath,1.35);
+    if(fine){
+      c.globalAlpha=opacity*.53;c.rotate(.16*Math.sin(t*.63)+a.clan*1.435);c.translate(.07*breath,.06*pump);
+      c.drawImage(mist(a.clan),-1.67,-1.67,3.34,3.34);
+    }
+    c.restore();
+    c.strokeStyle=p.hue;
+    if(fine){
+      // Pools of refracted light gather unevenly at bends in the membrane.
+      for(let i=0;i<cnt;i+=2){
+        const b=nodes[i],caustic=.5+.5*Math.sin(b.w*lobes+.49*t);
+        c.globalAlpha=opacity*(.12+.18*caustic);
+        pearl(c,p.light,b.x,b.y,.28+.15*caustic);
+      }
+      c.globalAlpha=opacity*.09;c.lineWidth=.095;c.stroke();
+    }else{
+      c.globalAlpha=opacity*.16;c.lineWidth=thin*3.4;c.stroke();
+    }
+    c.globalAlpha=opacity*.16;c.lineWidth=thin*2.2;c.stroke();
+    c.globalAlpha=opacity*(fine ? .54 : .75);c.strokeStyle=rim;c.lineWidth=thin;c.stroke();
+    c.save();c.scale(.88+.03*breath,.87-.04*breath);skin(c,nodes);
+    c.fillStyle=rim;c.globalAlpha=opacity*.053;c.fill();
+    c.strokeStyle=p.hue;c.lineWidth=thin*.82;c.globalAlpha=opacity*.46;c.stroke();
+    c.restore();
+    // Cilia are rooted in the actual deformed membrane. Their stroke travels
+    // from the front to the back and changes as the organism turns.
+    const cilia=5+Math.floor(13*senses), length=.14+.65*senses*senses;
+    c.beginPath();
+    for(let i=0;i<cilia;i++){
+      const b=nodes[Math.floor((i+.3)*cnt/cilia)],u=b.u,v=b.v;
+      const beat=t*1.35+2.8*u+sym*4+.6*Math.sin(i*2.99);
+      const len=length*(.88-.36*u+.26*Math.sin(3*i+mass));
+      const bend=-.36-.59*speed+.42*Math.cos(beat);
+      const dx=len*(.74*u+bend),dy=len*(v*.76+.28*Math.sin(beat));
+      c.moveTo(b.x,b.y);
+      c.quadraticCurveTo(b.x+len*.67*u,b.y+len*.67*v,b.x+dx,b.y+dy);
+    }
+    c.lineWidth=thin*.71;c.strokeStyle=p.hue;c.globalAlpha=opacity*.62;c.stroke();
+    if(fine){c.lineWidth=thin*2.8;c.globalAlpha=opacity*.135;c.stroke()}
+    // Contractile ribs run from an off-centre nucleus into each outer lobe.
+    const cx=.09*aspect+.14*Math.sin(t*.66+land),cy=.11*Math.cos(.8*t);
+    const ribs=fine?lobes*3:lobes;
+    c.beginPath();
+    for(let i=0;i<ribs;i++){
+      const b=nodes[Math.floor((i+.31)*cnt/ribs)];
+      const twist=.34*Math.sin(t*.79+i*.71);
+      c.moveTo(cx+.13*b.u,cy+.13*b.v);
+      c.bezierCurveTo(.38*b.x+twist*b.v,.33*b.y-twist*b.u,
+        .79*b.x-.33*twist*b.v,.71*b.y+.33*twist*b.u,b.x,b.y);
+    }
+    c.lineWidth=thin*.65;c.strokeStyle=p.bright;c.globalAlpha=opacity*(fine ? .22 : .34);c.stroke();
+    if(fine){c.lineWidth=thin*2.7;c.globalAlpha=opacity*.09;c.stroke()}
+    // Multiple luminous organelles with a slow current and a fast pulse.
+    const seeds=1+Math.floor(3.95*plasticity);
+    for(let j=0;j<seeds;j++){
+      const w=TAU*j/seeds+.37*t+sym*7+.47*Math.sin(t*.63+j);
+      const d=j===0 ? .11 : .29+.107*Math.cos(t+j);
+      const u=cx+aspect*d*Math.cos(w),v=cy+d*Math.sin(w);
+      const sz=(j===0?1:.32+.19*Math.cos(land*9+j))*(1.16-.08*seeds)*(.91+.08*Math.sin(t*1.9+j));
+      c.globalAlpha=opacity*(fine ? .47+.19*power : .73+.18*power);pearl(c,p.pearl,u,v,sz);
+      c.globalAlpha=opacity*(j===0 ? .84 : .46);pearl(c,p.spark,u+.06*sz,v-.05*sz,sz*(fine ? .34 : .48));
+      if(fine){
+        c.globalAlpha=opacity*.53;pearl(c,p.vacuole,u,v,sz*.52);
+        c.strokeStyle=p.bright;c.lineWidth=.013;c.globalAlpha=opacity*.45;
+        c.beginPath();c.ellipse(u,v,sz*.31,sz*.29,w,1.9,4.4);c.stroke();
+        if(j===0){
+          for(let k=0;k<12;k++){
+            const ang=k*2.44+t*.41,dist=sz*(.125+.151*Math.sin(k*7.41+t*.35));
+            const qx=u+Math.cos(ang)*dist,qy=v+Math.sin(ang)*dist;
+            c.globalAlpha=opacity*.55;
+            pearl(c,p.vacuole,qx,qy,sz*.073);
+          }
+        }
+      }
+    }
+    c.fillStyle=p.bright;c.globalAlpha=opacity*.9;
+    const beads=3+Math.floor(senses*7);
+    c.beginPath();
+    for(let i=0;i<beads;i++){
+      const b=nodes[Math.floor((i+.89)*cnt/beads)],r0=.028+.018*Math.cos(i*4+t);
+      if(fine){c.globalAlpha=.56*opacity;pearl(c,p.spark,.94*b.x,.94*b.y,r0*4.7)}
+      c.moveTo(.94*b.x+r0,.94*b.y);c.arc(.94*b.x,.94*b.y,r0,0,TAU);
+    }
+    c.globalAlpha=opacity*.82;c.fill();
+    if(fine){
+      // Floating chambers reveal the motion of the fluid inside the cell.
+      for(let i=0;i<8+17*mass;i++){
+        const w=i*2.34+t*(.074+.012*(i%3)),d=.46+.25*Math.abs(Math.sin(i*1.56+plasticity*6));
+        const k=w/TAU*cnt,j=Math.floor(k);
+        const b=nodes[j%cnt],m=nodes[(j+1)%cnt];
+        const sx=d*lerp(b.x,m.x,k-j),sy=d*lerp(b.y,m.y,k-j);
+        const q=.045+.122*Math.pow(.5+.5*Math.sin(i*2.7+speed),2);
+        c.globalAlpha=opacity*(.4+.26*Math.cos(t+i));
+        pearl(c,p.vacuole,sx,sy,q);
+        pearl(c,p.spark,sx-.22*q,sy-.3*q,.38*q);
+      }
+      c.globalAlpha=.64*opacity;c.fillStyle=rim;c.beginPath();
+      for(let i=0;i<90;i++){
+        const w=i*2.4+t*(.09+.032*(i%6)),d=.37+.41*Math.abs(Math.sin(i*23.15+sym*32));
+        const k=w/TAU*cnt,j=Math.floor(k);
+        const b=nodes[j%cnt],m=nodes[(j+1)%cnt],q=.005+.014*(i%8)/8;
+        const sx=d*lerp(b.x,m.x,k-j),sy=d*lerp(b.y,m.y,k-j);
+        c.moveTo(sx+q,sy);c.arc(sx,sy,q,0,TAU);
+      }
+      c.fill();
+      // Paired arcs track inner fluid displacement. Varying offset exposes
+      // a narrow, folded membrane on the side facing into the turn.
+      c.strokeStyle=rim;c.lineWidth=.013;c.globalAlpha=opacity*.24;
+      for(let j=0;j<3;j++){
+        c.beginPath();
+        for(let i=0;i<cnt;i++){
+          const b=nodes[i],d=.61+.06*j+.13*Math.sin(t*.81+3*b.w+.25*j);
+          c.lineTo(b.x*d+.07,b.y*d);
+        }
+        c.closePath();c.stroke();
+      }
+    }
+    if(Math.abs(signal)>.3){
+      c.globalAlpha=opacity*(Math.abs(signal)-.3)*.6;
+      pearl(c,p.light,.45,0,1.7);
+    }
+    c.restore();
+  }
+  return {render,inks};
+})();
+function organism(c,a,x,y,r,tm,opacity=1,detail=false){
+  cellOptics.render(c,a,x,y,r,tm,opacity,detail);
+}
+
+// Derive a moving frame along the measured path. Fading ribbons are tapered
+// in local time, so the wake still fades after a reversal or a tight loop.
+const cellSpine=Array.from({length:33},()=>({x:0,y:0,nx:0,ny:0,along:0,across:0,u:0}));
+function trail(c,a,x,y,r,tm,opacity=1){
+  const count=a.n[15],n=Math.min(count-1,31),f=a.f;
+  if(n<2)return;
+  const path=cellSpine,p=cellOptics.inks(a);
+  const wave=tm*(2+a.g[3]*1.4)+a.id*1.71;
+  path[0].x=x;path[0].y=y;
+  const frac=(tm*(HZ/2))%1;
+  for(let i=1;i<=n;i++){
+    const j=72+2*((count-1-i)&31),k=72+2*((count-i)&31);
+    path[i].x=lerp(f[j],f[k],frac);path[i].y=lerp(f[j+1],f[k+1],frac);
+  }
+  for(let i=0;i<=n;i++){
+    const b=path[i],prev=path[Math.max(0,i-2)],next=path[Math.min(n,i+2)];
+    const dx=prev.x-next.x,dy=prev.y-next.y,scale=r/(Math.sqrt(dx*dx+dy*dy)+.01);
+    b.nx=-dy*scale;b.ny=dx*scale;
+    b.u=i/n;
+    const w=i*.41-wave;
+    b.along=Math.sin(w)*.15+.14*Math.cos(w*.6+a.id);
+    b.across=(.39+.28*a.g[4]+.19*Math.cos(w*.74))*(1-.73*b.u);
+  }
+  c.save();c.globalCompositeOperation='lighter';
+  c.lineJoin='round';c.lineCap='round';
+  // Ribbon widths fade along time, independent of their orientation.
+  for(let l=0;l<5;l++){
+    const side=l<2?0:l===2?-1:l===3?1:.19;
+    const end=l<2?n:Math.max(2,Math.round(n*(.51+.115*l)));
+    const width=[.69,.33,.046,.039,.033][l];
+    c.fillStyle=l<2?p.dim:l===4?p.bright:p.hue;
+    c.globalAlpha=opacity*[.11,.13,.6,.58,.52][l];
+    c.beginPath();
+    let oldX=0,oldY=0;
+    for(let j=0;j<2;j++){
+      for(let i=0;i<=end;i++){
+        const k=j?end-i:i,b=path[k];
+        const dr=(j?1:-1)*width*(1-k/end)**1.35;
+        const lateral=side*b.across+b.along+dr;
+        const px=b.x+b.nx*lateral,py=b.y+b.ny*lateral;
+        if(!j&&!i)c.moveTo(px,py);
+        else c.quadraticCurveTo(oldX,oldY,(oldX+px)*.5,(oldY+py)*.5);
+        oldX=px;oldY=py;
+      }
+    }
+    c.closePath();c.fill();
+  }
+  for(let i=2;i<n;i+=2){
+    const b=path[i],offset=b.along+b.across*Math.sin(a.id+i*13);
+    const px=b.x+b.nx*offset,py=b.y+b.ny*offset;
+    const size=r*(.1+.18*(1-b.u))*(.83+.28*Math.sin(i*15+wave));
+    c.globalAlpha=opacity*(1-b.u)*.78;
+    c.drawImage(p.spark,px-size,py-size,size*2,size*2);
+  }
+  c.restore();
+}

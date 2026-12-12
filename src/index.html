@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#070e1c">
+<title>Lumenlife · The First Tide</title>
+<style>/* STYLES */</style>
+</head>
+<body>
+<main id="universe">
+  <canvas id="ocean" aria-label="Living ecosystem. Choose a Lume to inspect. Scroll to zoom and drag to pan."></canvas>
+  <div id="veil"></div>
+  <button id="skip" hidden>Skip intro <kbd>Space</kbd></button>
+  <button id="introMusic" hidden aria-label="Toggle music"></button>
+  <header id="bar">
+    <div class="brandGroup">
+      <div class="wordmark"><svg viewBox="0 0 48 48" id="logo" aria-hidden="true">
+        <defs><linearGradient id="mark" x1="0" x2=".85" y1=".05" y2=".9"><stop stop-color="#b9fff5"/><stop offset=".52" stop-color="#60e9ed"/><stop offset="1" stop-color="#9390ff"/></linearGradient></defs>
+        <g fill="none" stroke="url(#mark)" stroke-width="2.15" transform="rotate(-38 24 24)"><ellipse cx="24" cy="24" rx="13" ry="21"/><ellipse cx="24" cy="24" rx="21" ry="13"/></g>
+        <circle cx="24" cy="24" r="4.8" fill="#acfff1"/><circle cx="38.7" cy="10" r="3" fill="#94eaff"/>
+      </svg><span>LUMEN<b>LIFE</b></span></div>
+      <i class="vline"></i>
+      <button class="worldBtn" id="worldButton" aria-haspopup="true" title="Worlds and saves"><span id="worldName">Aurelia</span><i data-icon="down"></i></button>
+    </div>
+    <div id="meters">
+      <div title="Time elapsed in this world"><i data-icon="clock"></i><span id="age">00:00:00</span></div>
+      <div title="Highest generation reached"><i data-icon="dna"></i><span id="gen">Gen 1</span></div>
+      <div title="Current habitat" id="phaseWrap"><i data-icon="wave"></i><span id="phase">Open water</span></div>
+    </div>
+    <div class="utilities">
+      <button data-icon="guide" id="guide" title="Field guide  ·  ?" aria-label="Field guide"></button>
+      <button id="sound" title="Music and volume  ·  M" aria-label="Music and volume" aria-haspopup="true"><span class="audioBars"><b></b><b></b><b></b><b></b><b></b></span></button>
+      <button id="save" title="Save this moment to a file  ·  Ctrl S"><i data-icon="save"></i><span>Save</span></button>
+      <i class="vline"></i>
+      <button id="full" data-icon="full" title="Full screen  ·  F" aria-label="Full screen"></button>
+    </div>
+  </header>
+  <aside id="panel" aria-label="Observatory"></aside>
+  <button class="glass" id="showPanel" title="Show observatory  ·  B" aria-label="Show observatory" data-icon="side"></button>
+  <div id="viewTools">
+    <div class="glass tools">
+      <button id="notes" data-icon="book" title="Field notes  ·  N" aria-label="Field notes"></button>
+      <button id="layers" data-icon="layers" title="Observation layers  ·  L" aria-label="Observation layers"></button>
+      <button id="photo" data-icon="camera" title="Save a snapshot of the habitat" aria-label="Save a snapshot"></button>
+      <button id="cinema" data-icon="eye" title="Hide interface  ·  H" aria-label="Hide interface"></button>
+    </div>
+    <div class="glass tools">
+      <button id="zoomIn" data-icon="plus" title="Zoom in  ·  +" aria-label="Zoom in"></button>
+      <button id="fit" title="Fit the whole world  ·  0">1×</button>
+      <button id="zoomOut" data-icon="minus" title="Zoom out  ·  −" aria-label="Zoom out"></button>
+    </div>
+  </div>
+  <footer id="deck" class="glass">
+    <div id="playback">
+      <button id="back" data-icon="back" title="Rewind 10 seconds  ·  ←" aria-label="Rewind 10 seconds"></button>
+      <button id="toggle" data-icon="pause" title="Pause  ·  Space" aria-label="Pause"></button>
+      <button id="forward" data-icon="forward" title="Skip 10 seconds  ·  →" aria-label="Skip 10 seconds"></button>
+      <i class="vline"></i>
+      <div class="speeds" aria-label="Simulation speed">
+        <button data-rate="0.25">¼×</button><button class="active" data-rate="1">1×</button><button data-rate="3">3×</button><button data-rate="10">10×</button><button data-rate="30">30×</button>
+      </div>
+      <i class="vline"></i>
+      <button id="live" title="Return to the live world  ·  End"><i></i><span>Live</span></button>
+    </div>
+    <div id="ruler">
+      <span id="from">00:00</span>
+      <div id="track"><div id="barFill"></div><div id="ticks"></div><input id="seek" type="range" min="0" max="1" value="1" aria-label="Replay up to the last five minutes"><span id="seekTip" hidden></span></div>
+      <span id="until">00:00</span>
+    </div>
+  </footer>
+  <div id="hint">Select a Lume to inspect <b>·</b> Scroll to zoom <b>·</b> Drag to pan</div>
+  <button id="exitCinema" class="glass">Show interface <kbd>H</kbd></button>
+  <div id="tip" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <div id="popup" class="glass" hidden></div>
+  <input id="file" type="file" accept=".json,.lumen" hidden>
+  <dialog id="modal" class="glass"></dialog>
+  <div id="loading"><span>L U M E N L I F E</span><small>Opening the world…</small></div>
+</main>
+<script>/* LOGIC */</script>
+</body></html>

@@ -1,0 +1,43 @@
+const {chromium}=require('playwright'),{pathToFileURL}=require('url'),fs=require('fs'),assert=require('assert/strict');
+const url=pathToFileURL(__dirname+'/dist/index.html').href;
+(async()=>{
+ const b=await chromium.launch({headless:true,executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--mute-audio','--autoplay-policy=no-user-gesture-required']});
+ try{
+ const p=await b.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ const snap=async name=>{await p.waitForTimeout(135);await p.screenshot({path:__dirname+'/'+name+'.png'})};
+ const go=async()=>{await p.goto(url);await p.waitForFunction(()=>typeof booted!=='undefined'&&booted);await p.keyboard.press('Space');await p.waitForFunction(()=>!opening)};
+ await go();
+ await p.click('#toggle');assert.ok(await p.evaluate(()=>!playing));await p.click('#worldButton');await p.click('[data-task="new"]');
+ await p.fill('#newName','Sapphire');await p.fill('#seed','304');await p.click('.primary');
+ await p.waitForFunction(()=>!migration&&time.seed===304);await p.click('#toggle');
+ let info=await p.evaluate(()=>{time.advance(16*530-time.live.tick);renderNow=true;update(true);return [time.name,time.live.count,time.first,time.live.h[10],time.live.api.level(),time.frames.length,check(time.live.data)]});
+ console.log('World',info);assert.equal(info[0],'Sapphire');
+ await p.evaluate(()=>$('toast').hidden=true);await snap('late');
+ await p.getByRole('button',{name:'Evolution',exact:true}).click();await snap('evolution-ui');
+ await p.click('#notes');await snap('notes-ui');
+ console.log('Highlights',await p.locator('.fn-title strong').allTextContents());
+ await p.locator('[data-fn-clip]').first().click();await p.waitForTimeout(100);
+ assert.ok(await p.evaluate(()=>time.isPast&&playing&&!modal.open));await p.click('#live');await p.click('#toggle');
+ const saved=await p.evaluate(()=>[time.view.tick,check(time.view.data)]);
+ const download=p.waitForEvent('download');await p.click('#save');const file=await download;const name=__dirname+'/sample.lumen';await file.saveAs(name);
+ console.log('Saved',saved,file.suggestedFilename(),fs.statSync(name).size);
+ await p.evaluate(()=>{play(false);seek(time.first+50)});const history=await p.evaluate(()=>[time.view.tick,check(time.view.data),time.live.tick,check(time.live.data)]);
+ await p.click('#worldButton');await p.click('[data-task="fork"]');await p.fill('#newName','Divergent');await p.click('.primary');await p.waitForFunction(()=>!migration&&time.name==='Divergent');
+ assert.ok(await p.evaluate(()=>time.live.tick>0 && time.first>0));
+ console.log('Fork',history,await p.evaluate(()=>[time.first,time.live.tick,time.name,archive.length]));
+ await p.setInputFiles('#file',name);await p.waitForFunction(()=>!migration&&time.name==='Sapphire'&&!playing);
+ const again=await p.evaluate(()=>[time.view.tick,check(time.view.data)]);assert.deepEqual(again,saved);console.log('Exact load');
+ const mark=await p.evaluate(()=>[time.live.tick,time.name,check(time.live.data),time.live.count]);
+ await p.evaluate(()=>window.lumenBeforeClose());await p.reload();await p.waitForFunction(()=>typeof booted!=='undefined'&&booted);await p.evaluate(()=>{endIntro();play(false)});
+ console.log('Autosave restored',await p.evaluate(()=>[time.live.tick,time.name,archive.length]));
+ assert.equal(mark[2],await p.evaluate(t=>{time.seek(t);return check(time.view.data)},mark[0]));
+ await p.evaluate(()=>{select(0);panelVisible(false);scene.reset();renderNow=true});await p.waitForTimeout(160);
+ const pt=await p.evaluate(()=>{const a=scene.points.find(o=>o.px>860&&o.px<1350&&o.py>100&&o.py<600)||scene.points[0];return [a.px,a.py,a.a.id]});
+ await p.mouse.dblclick(pt[0],pt[1],{delay:60});console.log('Double-click',pt[2],await p.evaluate(()=>[scene.follow,scene.select,scene.z]));
+ await p.keyboard.press('h');assert.ok(await p.evaluate(()=>root.classList.contains('cinema')));await p.keyboard.press('h');
+ await p.keyboard.press('b');await p.keyboard.press('b');await p.keyboard.press('l');await p.click('[data-layer="afterglow"]');await p.keyboard.press('Escape');
+ assert.ok(await p.evaluate(()=>scene.afterglow));await p.click('#guide');await p.keyboard.press('Escape');
+ console.log('Errors',errors);assert.equal(errors.length,0);
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

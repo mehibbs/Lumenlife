@@ -1,0 +1,38 @@
+/* This view shares the app's native dialog and its keyboard/close behaviour. */
+#modal:has(.fn-root){width:min(94vw,590px);padding-bottom:13px;scrollbar-color:#43546a transparent}
+#modal:has(.fn-root) h2{margin-bottom:7px}
+#modal .fn-root{font-size:13px}
+#modal .fn-root p{color:#aebfd5;margin:7px 0 0;font-size:13px;line-height:1.48}
+.fn-window,.fn-window span,.fn-tabs,.fn-title,.fn-row,.fn-chain,.fn-chain span,.fn-clips{display:flex;align-items:center}
+.fn-window,.fn-row{justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fn-window{color:#95aecb;font-size:12px;gap:4px}
+.fn-window span:first-child{color:#dce9fa;font-weight:500;overflow-wrap:anywhere;display:block}
+.fn-window span{gap:7px}
+.fn-tabs{gap:5px;margin:17px 0 6px;flex-wrap:wrap}
+.fn-tabs button{padding:6px 12px;font-size:12px;color:#9db1c9;font-weight:500;border-radius:8px}
+.fn-tabs button[aria-pressed=true]{background:#78f1e11c;color:#8ff6e8}
+.fn-root article{border-top:1px solid #9fc5eb21;margin-top:12px;padding:17px 0 5px}
+.fn-title{gap:10px;font-size:15px;letter-spacing:-.1px}
+.fn-title strong{font-weight:600}
+.fn-title i{color:var(--aqua)}
+[data-fn-group="Life"] .fn-title i{color:#ffd08e}
+[data-fn-group="Learning"] .fn-title i{color:#bcafff}
+.fn-row{margin-top:13px}
+.fn-chain{gap:8px;flex-wrap:wrap;color:#d4e2f3;font-size:12px}
+.fn-chain span{gap:7px;white-space:nowrap}
+.fn-chain i{width:7px;height:7px;border-radius:50%;background:var(--fn-dot);box-shadow:0 0 8px color-mix(in srgb,var(--fn-dot) 55%,transparent)}
+.fn-chain svg{width:29px;color:#5c7690;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.fn-clips{color:#6a859e;gap:6px}
+.fn-clips button{height:28px;padding:0 9px;border-radius:7px;background:#789dcd12;border:1px solid #9dc2ee2b;gap:6px;font-size:12px;color:#c8d8ed}
+.fn-clips button svg{color:var(--aqua)}
+#modal .fn-clips button:hover{color:#eafffc;border-color:#78f1e180;background-color:#78f1e11c}
+@media(max-width:540px){
+  #modal:has(.fn-root){padding:20px 17px 10px}
+  #modal:has(.fn-root) .close{top:17px}
+  .fn-tabs{justify-content:space-between;gap:2px}
+  .fn-tabs button{padding:7px 6px}
+  .fn-row{align-items:flex-start;flex-direction:column}
+  .fn-chain svg{width:20px}
+  .fn-chain{gap:5px}
+  .fn-clips button{height:33px;padding:0 12px}
+}
