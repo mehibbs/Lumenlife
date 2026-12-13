@@ -75,7 +75,10 @@ void ALumeStage::UpdateOpeningView(float Fov)
 
 void ALumeStage::BeginTide(bool bUseWild,uint32 Seed)
 {
-    Visit(Seed,0,false,bUseWild,bUseWild&&!bAudioProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeSocial")));
+    const bool Social=bUseWild&&!bAudioProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
+    const bool Working=bUseWild&&!bAudioProof&&!Social&&!FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&
+        FParse::Param(FCommandLine::Get(),TEXT("LumeWorkingShore"));
+    Visit(Seed,0,false,bUseWild,Social,Working);
     Shot=0;bHiddenUI=false;Hints=0.;Genesis=0.;PrimeLeft=0;
     // Visit has already chosen the wild founder. Only the classic Opal
     // Deep story needs Sorrel, the parent in the first observed birth.

@@ -36,8 +36,9 @@ if(A->bLibrary){
     Button(TEXT("D   Civilisation"),X+406*K,Y+122*K,181,EKeys::D);
     Fit(Sim.IsWorkingShore()?TEXT("Now   /   Working Shore"):Sim.HasSocialMemory()?TEXT("Now   /   Second Nature"):
         F.bWild?TEXT("Now   /   Wild"):TEXT("Now   /   Classic"),X+776*K,Y+131*K,16,183,Gray,1);
-    Fit(TEXT("W starts a sea where reeds can move food. V replays a recorded encounter and keeps this sea."),
+    Fit(TEXT("Working Shore is experimental. A held reed can push food closer or farther away."),
         X+32*K,Y+173*K,17,744,Mint);
+    Fit(TEXT("V follows a recorded encounter and returns you to this moment."),X+32*K,Y+194*K,15,560,Gray);
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
     Label(TEXT("SAVED WORLDS"),X+32*K,Y+221*K,15,Gold);
     if(!Count){

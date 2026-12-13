@@ -13,6 +13,7 @@
 #include "HuntResults.h"
 #include "PlaceView.h"
 #include "SettingsMenu.h"
+#include "WithinReachPanel.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -178,6 +179,7 @@ void ALandfallHUD::DrawHUD()
     };
 #include "SoundPanel.inl"
 #include "LessonSheet.inl"
+#include "WithinReachPanel.inl"
 #include "SeaLibrary.inl"
 #include "Wildlife.inl"
     if(A->Film<0&&A->Genesis<0&&A->AgeFilm<0.)

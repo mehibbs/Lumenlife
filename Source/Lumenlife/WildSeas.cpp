@@ -67,7 +67,13 @@ bool ALumeStage::LibraryInput(FKey Button)
     }else{
         if(Key(EKeys::N))Next=EKeys::N;
         if(Key(EKeys::B))Next=EKeys::B;
-        if(Key(EKeys::W))Next=EKeys::W;
+        if(Key(EKeys::W)){
+            if(Simulation.Frame.Rules==LL_RULE_REFERENCE){
+                SaveError=TEXT("Working Shore is unavailable in reference mode.");
+                return true;
+            }
+            Next=EKeys::W;
+        }
         if(Key(EKeys::T))Next=EKeys::T;
         if(Key(EKeys::R))Next=EKeys::R;
         if(Key(EKeys::D))Next=EKeys::D;

@@ -417,6 +417,11 @@ struct FLumeWorks::FBuffers
     float LastTime=-1.f,LastDay=-1.f;
 };
 
+FVector FLumeWorks::SpinePoint(const FLumeFrame& Frame,const FLumeFrond& Reed,float Along)
+{
+    return LumeWeave::FReed(Frame,Reed,0).Spine(FMath::Clamp(Along,0.f,1.f));
+}
+
 void FLumeWorks::Init(AActor* Owner)
 {
     if(Buffers.IsValid()||!IsValid(Owner)||!Owner->GetRootComponent())return;

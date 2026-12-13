@@ -125,6 +125,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bLearnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeLearnProof"));
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
+    bReedProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeReachProof"));
     bDisplayProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDisplayProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
@@ -169,9 +170,13 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bExplorerProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeExplorer"));
     bOpenFamily=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
     const bool Social=FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
+    const bool Working=!Social&&!bAudioProof&&!FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&
+        FParse::Param(FCommandLine::Get(),TEXT("LumeWorkingShore"));
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bPlaceProof){
+    if(bReedProof){
+        BeginWild(709u);bFreeze=true;
+    }else if(bPlaceProof){
         Visit(71028,9720,false,true,true);Shot=0;Rate=10.;
     }else if(bSocialProof||bOpenMemory){
         // Only the viewpoint is selected. The two animals meet on their own.
@@ -205,7 +210,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
         Visit(306,8941,false);StartWeave(false);
     }else if(bLiveTrial){
         const bool Classic=FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"));
-        Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic,Social);
+        Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic,Social,Working&&!Classic);
         Shot=0;Rate=10.;bPanel=true;bAutoCamera=true;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace3")))Rate=3.;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace1")))Rate=1.;
@@ -215,7 +220,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     }else if(bDawnProof||WildTour||(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing")))){
         // The mixer opens in live water. A normal launch, including an
         // explicit wild seed, descends into that very same simulation.
-        if(OpenMix||bAudioProof||FParse::Param(FCommandLine::Get(),TEXT("LumeSkipIntro")))BeginWild(Seed,Social&&!bAudioProof);
+        if(OpenMix||bAudioProof||FParse::Param(FCommandLine::Get(),TEXT("LumeSkipIntro")))BeginWild(Seed,Social&&!bAudioProof,Working);
         else BeginTide(true,Seed);
     }else{
         Visit(306,3500,true);
@@ -263,7 +268,7 @@ void ALumeStage::Choose(int32 Id)
     }
     bCut=true;
 }
-void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool Social)
+void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool Social,bool Working)
 {
     if(Explorer)CloseExplorer();
     LastKeep=-1;
@@ -275,7 +280,7 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
     DisplayGain=1.f;bOpeningControls=false;bClosingMusic=false;
     Genesis=-1.;OceanWarm=0;SeenEvents=0;DiscoveryLeft=0.f;Prelude->Stop();
     ResetAudio(Seed,AtTick);
-    Simulation.Reset(Seed,bUseWild,Social);Simulation.Seek(AtTick);Simulation.Render();
+    Simulation.Reset(Seed,bUseWild,Social,Working);Simulation.Seek(AtTick);Simulation.Render();
     WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
     Landing=Simulation.Frame.FirstLanding;Hero=Simulation.Frame.Pioneer;
     FlashTime=0;Rate=1;bFreeze=false;bAutoCamera=false;bHelp=false;bPanel=false;
@@ -465,6 +470,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Reach){ReedInput(Button);return;}
     if(SettingsMenu){SettingsInput(Button);return;}
     if(Mapping()){PlaceInput(Button);return;}
     if(Learning()||Key(EKeys::F12)){LearnInput(Button);return;}
@@ -483,6 +489,11 @@ void ALumeStage::Inputs(float DeltaSeconds)
         return;
     }
     if(Simulation.Review){LessonInput(Button);return;}
+    if(!Wild.Open&&Key(EKeys::V)&&!ReplaceAction.IsValid()&&
+       (bLibrary||(bWorks&&Simulation.IsWorkingShore()&&!bHiddenUI&&!bHelp&&Genesis<0.&&Film<0.&&AgeFilm<0.))){
+        OpenReed(bLibrary);
+        return;
+    }
     if(!Wild.Open&&LibraryInput(Button))return;
     if(bExplorerClip&&(Key(EKeys::Escape)||Key(EKeys::A)||Key(EKeys::End))){
         RestoreExplorer();
@@ -790,8 +801,8 @@ void ALumeStage::Camera(float DeltaSeconds)
     if(Wild.Playback)WildCamera(Aim,Distance,Heading,Altitude,Fov,Shift);
     PreviousAim=Aim;
     const FVector Forward=FRotator(0.,Heading,0.).Vector();
-    const double Reach=Distance*FMath::Cos(FMath::DegreesToRadians(Altitude));
-    FVector Eye=Aim-Forward*Reach;
+    const double Horizontal=Distance*FMath::Cos(FMath::DegreesToRadians(Altitude));
+    FVector Eye=Aim-Forward*Horizontal;
     Eye.Z+=Distance*FMath::Sin(FMath::DegreesToRadians(Altitude));
     // Keep the line of sight above the intervening ground, including when
     // the player orbits a steep ridge. No height correction affects a Lume.
@@ -840,7 +851,8 @@ void ALumeStage::Tick(float DeltaSeconds)
     bPhoto=false;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid();
+    const bool ReedFrame=Reach.IsValid();
+    const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ReedFrame;
     if(SettingsMenu)UpdateSettings();
     if(!Reading){
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
@@ -855,6 +867,11 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    if(ReedFrame||Reach){
+        if(Reach)UpdateReed(Dt);
+        UpdateSeaSound(Dt);
+        return;
+    }
     // The replay clock runs independently of bFreeze. Hold it, the camera
     // and live time through the dismissal frame, including in fast forward.
     if(Reading||Learning()||Mapping()||SettingsMenu){
@@ -981,6 +998,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if(bPlaceProof){PlaceTest();return;}
     if(bLearnProof){LearnTest();return;}
     if(bDawnProof){DawnTest();return;}
+    if(bReedProof){ReedTest();return;}
     if(bSocialProof){SocialTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}
@@ -1022,6 +1040,11 @@ void ALumeStage::TestFrame(float DeltaSeconds)
             Result+=FString::Printf(TEXT(" | quality %d%% tier %d"),RenderScale,QualityTier);
             Result+=FString::Printf(TEXT(" | tide %u profile %s"),Simulation.TideHash(),bShowcase?TEXT("showcase"):TEXT("auto"));
             if(Simulation.HasSocialMemory())Result+=FString::Printf(TEXT(" | memory %u"),Simulation.SocialHash());
+            if(Simulation.IsWorkingShore()){
+                LLShoreHashes Shore{};
+                if(Simulation.ShoreHashes(Shore))Result+=FString::Printf(
+                    TEXT(" | shore %u rules %u body %u lights %u"),Simulation.Frame.Rules,Shore.rules,Shore.body,Shore.lights);
+            }
             UE_LOG(LogTemp,Display,TEXT("%s"),*Result);
             FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.csv")));
             FFileHelper::SaveStringToFile(Result,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.txt")));

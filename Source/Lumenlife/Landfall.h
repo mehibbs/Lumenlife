@@ -28,6 +28,8 @@ class ALumeStage;
 class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
 struct FLifeSession;
+struct FReedSession;
+namespace LumeReach { struct FPanel; }
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
 
@@ -75,6 +77,14 @@ public:
     void WildAdvance(float Dt);
     void WildCamera(FVector& Aim,double& Distance,double& Heading,double& Altitude,double& Fov,double& Shift);
     bool bLibrary=false,bSavedPause=false;
+    TSharedPtr<LumeReach::FPanel> Reach;
+    TSharedPtr<FReedSession> ReedSession;
+    void OpenReed(bool Archived,int32 Example=0);
+    void ReedInput(FKey Button);
+    void UpdateReed(float Dt);
+    void CloseReed();
+    bool bReedProof=false;
+    void ReedTest();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;
@@ -215,8 +225,8 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     void Note(const FString& Value);
-    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false,bool Social=false);
-    void BeginWild(uint32 Seed,bool Social=false);
+    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false,bool Social=false,bool Working=false);
+    void BeginWild(uint32 Seed,bool Social=false,bool Working=false);
     void HuntStory();
     void Restored();
     bool LibraryInput(FKey Button);
