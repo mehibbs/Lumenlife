@@ -1,6 +1,10 @@
-Lumenlife 8.2   /   The Sounding Sea
+Lumenlife 8.3   /   First Light
 
-Start with Listen to the sea.cmd. Sea 709 begins underwater with the mix
+Open Lumenlife.exe to start in orbit. Satie accompanies the descent.
+Space pauses the film and shows the current decision when the neural
+network appears. Enter skips to the same swimmer in the live sea.
+
+For sound controls, use Listen to the sea.cmd. Sea 709 opens with the mix
 open. Close it with F9 and wait for the first notes. Press 4 to reach land
 more quickly. The sea moves ten times faster. The music keeps its pace.
 
