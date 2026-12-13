@@ -44,6 +44,11 @@ class Surface:
                 "Rim": ("Fresnel", dict(exponent=2.15, base_reflect_fraction=0.0)),
                 "SurfaceUV": ("TextureCoordinate", {}),
                 "Site": ("WorldPosition", {}),
+                "ViewRay": ("CameraVectorWS", {}),
+                "Viewport": ("ScreenPosition", {}),
+                "Squall": ("ScalarParameter", dict(parameter_name=ue.Name("Squall"), default_value=0.0)),
+                "Corona": ("ScalarParameter", dict(parameter_name=ue.Name("Corona"), default_value=0.0)),
+                "SkyPower": ("ScalarParameter", dict(parameter_name=ue.Name("SkyPower"), default_value=1.0)),
                 "BedCentre": ("ObjectPositionWS", {}),
                 "SimSeconds": ("ScalarParameter", dict(
                     parameter_name=ue.Name("LumeTime"), default_value=0.0,

@@ -1,0 +1,6 @@
+LUMEN_TIMING 58.97 fps avg, p50 16.60 p95 25.85 p99 32.64 ms, >33ms 4 of 720 | live 1x | population 42..45 | tick 9816 | state 44588031 | quality 100% tier 0
+LUMEN_TIMING 70.06 fps avg, p50 13.78 p95 22.08 p99 25.36 ms, >33ms 0 of 720 | live 3x | population 40..45 | tick 10248 | state 4213123317 | quality 87% tier 1
+LUMEN_TIMING 74.82 fps avg, p50 12.02 p95 21.38 p99 24.60 ms, >33ms 2 of 720 | live 10x | population 38..50 | tick 11760 | state 3367247873 | quality 75% tier 2
+LUMEN_TIMING 63.48 fps avg, p50 14.25 p95 25.27 p99 30.91 ms, >33ms 4 of 720 | live 10x | population 38..50 | tick 11760 | state 3367247873 | quality 100% tier 0
+LUMEN_TIMING 87.21 fps avg, p50 9.98 p95 20.75 p99 24.66 ms, >33ms 1 of 720 | first tide | population 30..32 | tick 277 | state 732466320 | quality 100% tier 0
+LUMEN_TIMING 71.07 fps avg, p50 13.83 p95 16.67 p99 21.83 ms, >33ms 1 of 720 | crossing | population 14..15 | tick 3500 | state 883618809 | quality 100% tier 0

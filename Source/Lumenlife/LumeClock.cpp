@@ -32,6 +32,8 @@ void FLumeClock::Reset(uint32 Seed)
     bShore=!FParse::Param(FCommandLine::Get(),TEXT("LumeReference"));
     if(bShore)ll_init_shore(Active.GetData(),Seed);
     else ll_init(Active.GetData(),Seed);
+    LiveNotes=MakeUnique<LLHistory>();PastNotes=MakeUnique<LLHistory>();
+    ll_history_init(Active.GetData(),LiveNotes.Get());
     Frame=FLumeFrame();
     Frame.Seed=Seed;
     Frame.Height.SetNumUninitialized(181*118);
@@ -50,6 +52,8 @@ void FLumeClock::Store()
     else Rewind.AddDefaulted();
     Rewind.Last().Tick=Present();
     Rewind.Last().Data=Active;
+    if(!Rewind.Last().Notes)Rewind.Last().Notes=MakeUnique<LLHistory>();
+    *Rewind.Last().Notes=*LiveNotes;
 }
 void FLumeClock::Seek(double Tick)
 {
@@ -60,8 +64,11 @@ void FLumeClock::Seek(double Tick)
         int32 I=Rewind.Num()-1;
         while(I>0 && Rewind[I].Tick>Wanted)--I;
         if(!bPreview || ll_tick(Preview.GetData())>Wanted || ll_tick(Preview.GetData())<Rewind[I].Tick)
+        {
             Preview=Rewind[I].Data;
-        ll_step(Preview.GetData(), Wanted-ll_tick(Preview.GetData()));
+            *PastNotes=*Rewind[I].Notes;
+        }
+        ll_history_step(Preview.GetData(),PastNotes.Get(),Wanted-ll_tick(Preview.GetData()));
         bPreview=true;
     }
     else
@@ -70,7 +77,7 @@ void FLumeClock::Seek(double Tick)
         while(Present()<Wanted)
         {
             const int32 End=FMath::Min(Wanted,Present()+160-Present()%160);
-            ll_step(Active.GetData(),End-Present());
+            ll_history_step(Active.GetData(),LiveNotes.Get(),End-Present());
             if(End%160==0)Store();
         }
     }
@@ -114,6 +121,7 @@ void FLumeClock::Render()
         FLumeBody& Body=Frame.Bodies.AddDefaulted_GetRef();
         Body.Id=A.id;Body.Generation=A.gen;Body.Family=A.clan;Body.Parent=A.parent;
         Body.Pairs=A.pairs;Body.Decisions=A.decisions;
+        Body.Birth=A.birthTick;Body.Children=A.children;Body.Meals=A.meals;Body.Gifts=A.gifts;Body.Lessons=A.lessons;
         Body.Radius=10*FMath::Lerp(A.radius,B.radius,T);
         const float X=10*FMath::Lerp(A.x,B.x,T), Y=10*FMath::Lerp(A.y,B.y,T);
         Body.Position=FVector(X,Y,Frame.Surface(X,Y));
@@ -136,14 +144,7 @@ void FLumeClock::Render()
 }
 int32 FLumeClock::Score() const
 {
-    const int32 N=Now->count;
-    if(N==0)return 0;
-    double Variety=1.,Mean=0.;
-    for(int32 Count:Now->lineage)Variety-=FMath::Square(double(Count)/N);
-    for(int32 I=0;I<N;I++)Mean+=double(Now->actors[I].gen)/N;
-    return FMath::RoundToInt(35*FMath::Min(1.,N/24.))
-          +FMath::RoundToInt(30*FMath::Min(1.,N/10.)*FMath::Clamp(Variety/.8,0.,1.))
-          +FMath::RoundToInt(35*FMath::Min(1.,N/8.)*FMath::Clamp((Mean-1.)/5.,0.,1.));
+    return Record().score;
 }
 FString FLumeClock::SnapshotJson() const
 {
@@ -210,7 +211,7 @@ bool FLumeClock::ResumeLatest()
     const int32 Skip=FMath::Max(0,(Tick-4800)/160*160);
     if(Skip>0)
     {
-        ll_step(Candidate.Active.GetData(),Skip);
+        ll_history_step(Candidate.Active.GetData(),Candidate.LiveNotes.Get(),Skip);
         Candidate.Rewind.Reset();
         Candidate.Store();
     }

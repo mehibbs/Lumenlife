@@ -7,15 +7,18 @@
 #include "Engine/Font.h"
 #include "TideType.h"
 #include "LumeNames.h"
+#include "JournalWords.h"
 
 void ALandfallHUD::DrawHUD()
 {
     Super::DrawHUD();
     const ALandfallController* PC=Cast<ALandfallController>(GetOwningPlayerController());
     ALumeStage* A=PC?PC->Stage.Get():nullptr;
-    if(!A||!Canvas||A->bHiddenUI||!GEngine)return;
+    if(!A||!Canvas||!GEngine)return;
+    A->Hits.Reset();
+    if(A->bHiddenUI)return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
-    const float K=FMath::Max(.46f,FMath::Min(W/1440.f,H/810.f));
+    const float K=FMath::Max(.20f,FMath::Min(W/1440.f,H/810.f));
     const FLinearColor White(.93f,.968f,1.f),Gray(.56f,.685f,.78f),Mint(.34f,.95f,.84f),Gold(1.f,.76f,.43f),Navy(.003f,.008f,.021f,.86f);
     auto Alpha=[](FLinearColor C,float V){C.A*=V;return C;};
     const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
@@ -112,94 +115,320 @@ void ALandfallHUD::DrawHUD()
         if(A->bFreeze)Label(TEXT("PAUSED"),W*.5f,24*K,16,White,.5f);
         if(!A->bHelp)return;
     }
+    float MouseX=-1.f,MouseY=-1.f;
+    PC->GetMousePosition(MouseX,MouseY);
+    const float FadeUI=A->bHelp?1.f:A->DisplayGain;
+    const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
+        DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
+    };
+    const auto Target=[&](float X,float Y,float L,float Tall,FKey Key){
+        const FBox2D Area(FVector2D(X,Y),FVector2D(X+K*L,Y+K*Tall));
+        A->Hits.Add(FObserverHit{Area,Key});
+        return Area.IsInside(FVector2D(MouseX,MouseY));
+    };
+    const auto TextWidth=[&](const FString& Text,float Px){
+        const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),FName(TEXT("Regular")));
+        return float(Metrics->Measure(FText::FromString(Text),Font).X)/K;
+    };
+    const auto Fit=[&](const FString& Text,float X,float Y,float Px,float Max,FLinearColor Colour,float Align=0.f){
+        const float Actual=TextWidth(Text,Px);
+        Label(Text,X,Y,Px*FMath::Min(1.f,Max/FMath::Max(Actual,1.f)),Colour,Align);
+    };
+    const FLinearColor Panel(.003f,.012f,.026f,.937f),Petrol(.016f,.096f,.112f,.93f);
+    const auto Button=[&](const FString& Caption,float X,float Y,float Span,FKey Key,bool Active=false){
+        const bool Hot=Target(X,Y,Span,38,Key);
+        Box(X,Y,Span,38,Active?Petrol:Hot?FLinearColor(.029f,.14f,.17f,.95f):Alpha(Navy,.84f));
+        if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
+        Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
+    };
+    const auto Clock=[](int32 Seconds){
+        if(Seconds>=3600)return FString::Printf(TEXT("%d:%02d:%02d"),Seconds/3600,Seconds/60%60,Seconds%60);
+        return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
+    };
     if(A->Film<0&&A->Genesis<0)
     {
-        for(int32 J=0;J<32;++J){
-            const float V=float(J)/32;
-            const float Top=FMath::RoundToFloat(V*K*108.f);
-            DrawRect(Alpha(Navy,A->DisplayGain*.94f*FMath::Square(1.f-V)),0,Top,W,FMath::RoundToFloat((V+1.f/32.f)*K*108.f)-Top);
+        const float X0=28*K,Top=18*K,Dock=H-70*K;
+        const bool Past=Sim.InPast();
+        const FLumeBody* Kin=A->Relative();
+        for(int32 J=0;J<38;++J){
+            const float V=J/38.f;
+            const float At=FMath::RoundToFloat(V*K*124.f),End=FMath::RoundToFloat((J+1.f)/38.f*K*124.f);
+            DrawRect(Alpha(Navy,FadeUI*FMath::Square(1.f-V)),0,At,W,End-At);
+            DrawRect(Alpha(Navy,FadeUI*FMath::Square(1.f-V)),0,H-End,W,End-At);
         }
-        Label(TEXT("L U M E N L I F E"),32*K,23*K,21,White);
-        Label(A->WorldLabel,254*K,24*K,19,Mint);
-        const int32 Sec=F.Tick/16;
-        Label(FString::Printf(TEXT("%02d:%02d:%02d     /     %s%s"),Sec/3600,(Sec/60)%60,Sec%60,Sim.InPast()?TEXT("REPLAY    "):TEXT(""),*A->RateText()),
-              W*.5f,24*K,18,White,.5f);
-        Label(FString::Printf(TEXT("%d alive     /     World score  %d     /     F1  Controls"),F.Bodies.Num(),Sim.Score()),W-32*K,24*K,18,White,1);
+        // Controls share geometry with their mouse targets. The centre
+        // of the picture is left to the observed animal.
+        Label(A->WorldLabel,X0,Top,27,White);
+        Label(FString::Printf(TEXT("%d alive     /     Highest gen %d"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+34*K,17,Mint);
+        const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!A->bPanel&&!A->bHelp&&!A->bJournal;
+        const float Mid=W*.5f-225*K;
+        if(!Quiet){
+        Button(A->bFreeze?TEXT("Play"):TEXT("Pause"),Mid,Top+5*K,76,EKeys::SpaceBar,A->bFreeze);
+        Box(Mid+77*K,Top+5*K,124,38,Navy);
+        Fit((Past?FString(TEXT("Past  ")):FString())+Clock(F.Tick/16),Mid+139*K,Top+13*K,19,115,Past?Gold:White,.5f);
+        const FKey Rates[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
+        const double Speeds[]={.25,1.,3.,10.};
+        const TCHAR* Pace[]={TEXT("0.25x"),TEXT("1x"),TEXT("3x"),TEXT("10x")};
+        for(int32 I=0;I<4;I++)Button(Pace[I],Mid+(202+62*I)*K,Top+5*K,61,Rates[I],!A->bFreeze&&A->Rate==Speeds[I]);
+        if(Past)Button(TEXT("End    Return to live"),W*.5f-92*K,Top+51*K,184,EKeys::End,true);
+        }else{
+            Label(Clock(F.Tick/16)+TEXT("     /     ")+A->RateText(),W*.5f,Top+11*K,18,Gray,.5f);
+        }
+        const float ScoreX=W-360*K;
+        if(!Quiet){
+        Button(FString::Printf(TEXT("G   Journal    /    %d pts"),Sim.Score()),ScoreX,Top+5*K,225,EKeys::G,A->bJournal);
+        Button(TEXT("F1    Help"),W-130*K,Top+5*K,102,EKeys::F1,A->bHelp);
+        }else{
+            Label(FString::Printf(TEXT("World score   %d      /      Best   %d"),Sim.Score(),Sim.Record().bestScore),W-X0,Top+5*K,19,White,1);
+            Label(TEXT("G    Journal    /    F    Family"),W-X0,Top+34*K,16,Mint,1);
+        }
         if(A->Shot==2){
-            // Tiny swimmers can be only a few pixels across in the aerial view.
-            // Give each a hollow, lineage-coloured sighting mark. H clears it.
             for(const FLumeBody& B:F.Bodies){
                 FVector2D P;
                 if(!PC->ProjectWorldLocationToScreen(B.Position+FVector::UpVector*.63*B.Radius,P))continue;
-                if(P.Y<58*K||P.Y>H-60*K||(A->bPanel&&P.X>W-355*K&&P.Y<500*K))continue;
+                if(P.Y<89*K||P.Y>Dock-25*K||((A->bPanel||A->bJournal)&&P.X>W-410*K))continue;
                 const bool Selected=B.Id==F.Focus;
-                const float Size=K*(Selected?14.f:7.3f);
-                const FLinearColor C=Selected?White:Alpha((B.Colour*.73f+White*.27f),.76f);
+                const float Size=K*(Selected?14.f:6.6f);
+                const FLinearColor C=Selected?White:Alpha(B.Colour*.76f+White*.24f,.67f);
                 for(int32 J=0;J<16;J++){
                     const float U=J*.39269908f,V=U+.40f;
                     DrawLine(P.X+Size*FMath::Cos(U),P.Y+Size*FMath::Sin(U),
-                        P.X+Size*FMath::Cos(V),P.Y+Size*FMath::Sin(V),C,K*(Selected?1.75f:1.02f));
+                        P.X+Size*FMath::Cos(V),P.Y+Size*FMath::Sin(V),Alpha(C,FadeUI),K*(Selected?1.75f:1.f));
                 }
-                if(Selected)Label(A->Subject(),P.X,P.Y-39*K,16,White,.5f);
+                if(Selected)Label(A->Subject(),FMath::Clamp(float(P.X),93*K,W-93*K),P.Y-41*K,18,White,.5f);
             }
         }
-        if(A->DiscoveryLeft>0.f&&!A->bPanel&&!A->bHelp&&!Sim.InPast()&&A->Shot!=2){
+        if(Kin&&Hero&&!A->bHelp&&!A->bJournal&&!A->bPanel&&A->Shot==0&&F.Time<36.f){
+            FVector2D At,Watch;
+            if(PC->ProjectWorldLocationToScreen(Kin->Position+FVector::UpVector*(Kin->Radius*.4f),At)
+                &&PC->ProjectWorldLocationToScreen(Hero->Position,Watch)
+                &&At.X>40*K&&At.X<W-40*K&&At.Y>121*K&&At.Y<Dock-16*K
+                &&(At.X>550*K||At.Y>245*K)&&FVector2D::Distance(At,Watch)>103*K){
+                const float KX=FMath::Clamp(float(At.X),62*K,W-62*K);
+                const float V=(1.f-FMath::SmoothStep(30.f,36.f,F.Time));
+                Label(LumeName(Kin->Id,F.Seed),KX,At.Y-72*K,17,Alpha(Mint,V),.5f);
+                Box(KX-13*K,At.Y-50*K,26,1,Alpha(Mint,V));
+            }
+        }
+        if(A->DiscoveryLeft>0.f&&!A->bPanel&&!A->bJournal&&!A->bHelp&&!Past&&A->Shot<2){
             const float V=FMath::SmoothStep(0.f,.65f,A->DiscoveryLeft)*(1.f-FMath::SmoothStep(7.22f,7.80f,A->DiscoveryLeft));
-            const float Left=32*K,Top=(76.f+7.f*(1.f-V))*K;
-            DrawRect(Alpha(Navy,V*.86f),Left,Top,503*K,78*K);
-            DrawRect(Alpha(Mint,V),Left,Top,2*K,78*K);
-            Label(A->Discovery,Left+18*K,Top+11*K,21,Alpha(White,V));
-            Label(A->Observation,Left+18*K,Top+43*K,16,Alpha(Gray,V));
+            const float Left=X0, Y=(99.f+6.f*(1.f-V))*K;
+            const float Card=FMath::Clamp(FMath::Max(TextWidth(A->Discovery,22),TextWidth(A->Observation,17))+45.f,299.f,502.f);
+            Box(Left,Y,Card,82,Alpha(Panel,V*.87f));Box(Left,Y,2,82,Alpha(Mint,V));
+            Fit(A->Discovery,Left+18*K,Y+11*K,22,Card-32,Alpha(White,V));
+            Fit(A->Observation,Left+18*K,Y+45*K,17,Card-32,Alpha(Gray,V));
         }
-        if(A->bPanel&&Hero)
-        {
-            const float X=W-346*K,Y=78*K;
-            DrawRect(Navy,X,Y,316*K,411*K);
-            DrawRect(Hero->Colour,X,Y,316*K,2*K);
-            auto Row=[&](float R,const FString& Name,const FString& Val){
-                Label(Name,X+23*K,Y+R*K,16,Gray);
-                Label(Val,X+293*K,Y+R*K,16,White,1);
-            };
-            Label(A->Subject(),X+23*K,Y+18*K,30,White);
-            Label(FString::Printf(TEXT("GEN %d     /     %d LEGS     /     %s"),Hero->Generation,Hero->Pairs*2,Hero->bOnLand?TEXT("ON SHORE"):TEXT("IN WATER")),
-                X+23*K,Y+61*K,14,Mint);
-            Row(98,TEXT("Energy"),FString::Printf(TEXT("%.0f / 122"),Hero->Energy));
-            DrawRect(Alpha(Gray,.22f),X+23*K,Y+123*K,270*K,4*K);
-            DrawRect(Hero->Colour,X+23*K,Y+123*K,270*K*FMath::Clamp(Hero->Energy/122.f,0.f,1.f),4*K);
-            Row(144,TEXT("Neural decisions"),FString::FromInt(Hero->Decisions));
-            Label(TEXT("Memory activity"),X+23*K,Y+173*K,16,Gray);
+        const float PX=W-402*K,PY=83*K;
+        auto Field=[&](float Row,const FString& Name,const FString& Value,FLinearColor Colour){
+            Label(Name,PX+21*K,PY+Row*K,18,Gray);
+            Fit(Value,PX+352*K,PY+Row*K,18,186,Colour,1);
+        };
+        auto Rule=[&](float Row){Box(PX+21*K,PY+Row*K,331,1,Alpha(Gray,.20f));};
+        auto Sheet=[&](float Size,FKey Dismiss,const FString& Heading){
+            Target(PX,PY,374,Size,EKeys::AnyKey);
+            Box(PX,PY,374,Size,Panel);
+            Box(PX,PY,374,2,Mint);
+            Fit(Heading,PX+21*K,PY+18*K,28,271,White);
+            Button(TEXT("Close"),PX+293*K,PY+14*K,66,Dismiss);
+        };
+        if(A->bPanel&&Hero){
+            Sheet(593,EKeys::I,A->Subject());
+            Label(FString::Printf(TEXT("Gen %d    /    %s    /    Age %s"),Hero->Generation,
+                Hero->bOnLand?TEXT("On land"):TEXT("In water"),*Clock(FMath::Max(0,F.Tick-Hero->Birth)/16)),
+                PX+22*K,PY+57*K,17,Mint);
+            Field(94,TEXT("Energy"),FString::Printf(TEXT("%.0f / 122"),Hero->Energy),Hero->Energy<28?Gold:White);
+            Box(PX+21*K,PY+122*K,331,4,Alpha(Gray,.22f));
+            Box(PX+21*K,PY+122*K,331*FMath::Clamp(Hero->Energy/122.f,0.f,1.f),4,Hero->Energy<28?Gold:Mint);
+            Field(143,TEXT("Parent"),Hero->Parent?LumeName(Hero->Parent,F.Seed):FString(TEXT("Founder")),White);
+            Field(172,TEXT("Offspring"),FString::FromInt(Hero->Children),White);
+            Field(201,TEXT("Meals  /  Gifts"),FString::Printf(TEXT("%d   /   %d"),Hero->Meals,Hero->Gifts),White);
+            Field(230,TEXT("Lessons received"),FString::FromInt(Hero->Lessons),White);
+            Rule(268);
+            Field(284,TEXT("Neural decisions"),FString::FromInt(Hero->Decisions),Mint);
+            Label(TEXT("Memory"),PX+21*K,PY+325*K,17,Gray);
             for(int32 J=0;J<10;J++){
-                const float V=Hero->Memory[J],Centre=Y+217*K;
-                DrawRect(Alpha(Gray,.3f),X+(25+27*J)*K,Centre,19*K,1*K);
-                DrawRect(V>0?Mint:FLinearColor(.67f,.46f,1.f),X+(25+27*J)*K,Centre-22*K*FMath::Max(V,0.f),19*K,K*(1+22*FMath::Abs(V)));
+                const float V=Hero->Memory[J],X=PX+(135+22*J)*K,Y=PY+336*K;
+                Box(X,Y,15,1,Alpha(Gray,.36f));
+                Box(X,Y-18*K*FMath::Max(V,0.f),15,1+18*FMath::Abs(V),V>0?Mint:FLinearColor(.69f,.51f,1.f));
             }
-            Label(TEXT("Response"),X+23*K,Y+246*K,16,Gray);
-            Label(TEXT("Birth"),X+202*K,Y+246*K,16,Gray,1);
-            Label(TEXT("Now"),X+293*K,Y+246*K,16,Mint,1);
             const TCHAR* Labels[]={TEXT("Turn"),TEXT("Thrust"),TEXT("Exchange"),TEXT("Signal")};
+            Label(TEXT("Response"),PX+21*K,PY+371*K,17,Gray);
+            Label(TEXT("Inherited"),PX+254*K,PY+371*K,17,Gray,1);
+            Label(TEXT("Now"),PX+352*K,PY+371*K,17,Mint,1);
+            int32 Changed=0;float Delta=0.f;
             for(int32 J=0;J<4;J++){
-                const float YY=Y+(275+J*27)*K;
-                Label(Labels[J],X+23*K,YY,16,White);
-                Label(FString::Printf(TEXT("%+.2f"),Hero->Inherited[J]),X+202*K,YY,16,Gray,1);
-                Label(FString::Printf(TEXT("%+.2f"),Hero->Preference[J]),X+293*K,YY,16,Mint,1);
+                const float At=PY+(402+28*J)*K;
+                Label(Labels[J],PX+21*K,At,18,White);
+                Label(FString::Printf(TEXT("%+.2f"),Hero->Inherited[J]),PX+254*K,At,18,Gray,1);
+                Label(FString::Printf(TEXT("%+.2f"),Hero->Preference[J]),PX+352*K,At,18,Mint,1);
+                const float Diff=FMath::Abs(Hero->Preference[J]-Hero->Inherited[J]);
+                if(Diff>Delta){Delta=Diff;Changed=J;}
             }
-            Label(TEXT("Same inputs, before random exploration"),X+23*K,Y+383*K,13,Gray);
+            Rule(522);
+            Fit(Delta<.01f?FString(TEXT("Responses are close to inherited values.")):
+                FString::Printf(TEXT("%s has shifted most since birth."),Labels[Changed]),PX+21*K,PY+536*K,17,332,White);
+            Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
         }
-        if(Hero)Label(A->Subject(),34*K,H-58*K,24,White);
-        if(A->Hints>0.)Label(TEXT("Click a Lume to follow    /    I  Inspect    /    V  Camera    /    H  Hide    /    S  Save    /    L  Load"),W*.5f,H-51*K,17,White,.5f);
-        if(A->FlashTime>0.)Label(A->Flash,W*.5f,H-104*K,18,Gold,.5f);
+        const LLHistory& Hist=Sim.Record();
+        const auto& Coast=Hist.marks[LL_LANDFALL];
+        const FString Cove=LumeBook::Reach(Hist,F.Seed);
+        int32 Local=0,Households=0;
+        TArray<int32,TInlineAllocator<24>> Roots;
+        if(Coast.tick&&(A->Shot>=2||A->bJournal)){
+            for(int32 I=0;I<F.Bodies.Num();I++){
+                const FVector P=F.Bodies[I].Position;
+                if(FMath::Square(.1*P.X-Coast.x)+FMath::Square(.1*P.Y-Coast.y)>LL_RADIUS*LL_RADIUS)continue;
+                Local++;Roots.AddUnique(Hist.people[I].root);
+            }
+            Households=Roots.Num();
+            if(A->Shot>=2&&!A->bJournal&&!A->bPanel){
+                const FVector Site(Coast.x*10.,Coast.y*10.,F.Surface(Coast.x*10.,Coast.y*10.)+22.);
+                FVector2D Mark;
+                if(PC->ProjectWorldLocationToScreen(Site,Mark)&&Mark.Y>138*K&&Mark.Y<Dock-16*K){
+                    const float MK=FMath::Clamp(float(Mark.X),110*K,W-110*K);
+                    Box(MK-1*K,Mark.Y-29*K,2,29,Gold);
+                    Box(MK-97*K,Mark.Y-65*K,194,36,Navy);
+                    Fit(Cove,MK,Mark.Y-59*K,19,174,Gold,.5f);
+                    Target(MK-97*K,Mark.Y-65*K,194,36,EKeys::Y);
+                }
+            }
+        }
+        if(A->Shot==3&&Coast.tick&&!A->bJournal&&!A->bPanel){
+            Box(X0,94*K,375,116,Panel);
+            Fit(Cove,X0+20*K,104*K,24,329,Gold);
+            Label(FString::Printf(TEXT("%d nearby    /    %d founding %s"),Local,Households,Households==1?TEXT("line"):TEXT("lines")),X0+20*K,139*K,18,White);
+            Fit(FString::Printf(TEXT("%d land births     %d gifts     %d lessons"),Hist.localBorn,Hist.localGifts,Hist.localLessons),X0+20*K,172*K,17,337,Gray);
+            Button(TEXT("Y   Return to Lume"),X0,214*K,200,EKeys::Y);
+        }
+        if(A->bJournal){
+            const bool Family=A->bFamily;
+            Sheet(617,EKeys::G,Family?TEXT("Family history"):TEXT("World journal"));
+            Button(Family?TEXT("F   World journal"):TEXT("F   Family history"),PX+20*K,PY+65*K,165,EKeys::F,Family);
+            if(Coast.tick)Button(A->Shot==3?TEXT("Y   Return"):TEXT("Y   Visit shore"),PX+190*K,PY+65*K,163,EKeys::Y);
+            else Label(TEXT("No landing yet"),PX+352*K,PY+72*K,16,Gray,1);
+            if(Family){
+                const LLPerson* P=Sim.Person(F.Focus);
+                const auto PersonName=[&](int32 Who){return LumeName(Who,F.Seed);};
+                if(P&&Hero){
+                    int32 Related=0;
+                    for(int32 I=0;I<Hist.count;I++)if(Hist.people[I].root==P->root)Related++;
+                    Fit(A->Subject(),PX+21*K,PY+119*K,24,329,White);
+                    Fit(FString::Printf(TEXT("Gen %d     /     %d living in %s's line"),P->gen,Related,*PersonName(P->root)),PX+21*K,PY+152*K,17,332,Mint);
+                    FString Lineage;
+                    for(int32 I=2;I>=0;I--)if(P->forebears[I])Lineage+=PersonName(P->forebears[I])+TEXT("   /   ");
+                    Fit(Lineage+PersonName(F.Focus),PX+21*K,PY+185*K,18,330,White);
+                    Rule(220);
+                    Label(TEXT("Recent connections"),PX+21*K,PY+237*K,20,White);
+                    TArray<FString,TInlineAllocator<5>> Shown;
+                    int32 Rows=0;
+                    const int32 From=FMath::Max(0,Hist.total-LL_HISTORY_CAP);
+                    for(int32 I=Hist.total-1;I>=From&&Rows<5;I--){
+                        const LLMemory& M=Hist.events[I%LL_HISTORY_CAP];
+                        if((M.root!=P->root&&M.otherRoot!=P->root)||M.type==LL_LANDBORN)continue;
+                        const int32 Who=M.a,Other=M.b;
+                        FString Line;
+                        switch(M.type){
+                            case LL_BORN:Line=PersonName(Other)+TEXT(" had ")+PersonName(Who);break;
+                            case LL_MEAL:Line=PersonName(Who)+TEXT(" first ate");break;
+                            case LL_TAUGHT:Line=PersonName(Who)+TEXT(" learned from ")+PersonName(Other);break;
+                            case LL_DIED:Line=PersonName(Who)+TEXT(" died");break;
+                            case LL_GIFT:Line=PersonName(Who)+TEXT(" gave to ")+PersonName(Other);break;
+                            case LL_ASHORE:Line=PersonName(Who)+TEXT(" made landfall");break;
+                            case LL_PAIR:Line=PersonName(Who)+TEXT(" ate with ")+PersonName(Other);break;
+                            default:continue;
+                        }
+                        if(Shown.Contains(Line))continue;
+                        Shown.Add(Line);
+                        const float Pos=PY+(274+Rows*33)*K;
+                        Label(Clock(M.tick/16),PX+21*K,Pos,16,Gray);
+                        Fit(Line,PX+97*K,Pos,17,254,Who==F.Focus||Other==F.Focus?Mint:White);
+                        Rows++;
+                    }
+                    if(!Rows)Label(TEXT("No recent family records"),PX+21*K,PY+275*K,17,Gray);
+                }
+                else Label(TEXT("Waiting for the next family"),PX+21*K,PY+126*K,19,Gray);
+                Rule(449);
+                Fit(Cove,PX+21*K,PY+463*K,22,330,Gold);
+                if(Coast.tick){
+                    Field(503,TEXT("Nearby Lumes"),FString::FromInt(Local),White);
+                    Field(534,TEXT("Land births here"),FString::FromInt(Hist.localBorn),White);
+                    Field(565,TEXT("Gifts  /  Lessons"),FString::Printf(TEXT("%d    /    %d"),Hist.localGifts,Hist.localLessons),White);
+                }else Fit(TEXT("The first to land will give this place a name."),PX+21*K,PY+504*K,17,332,Gray);
+            }else{
+                Field(119,FString::Printf(TEXT("Score   %d / 100"),Hist.score),FString::Printf(TEXT("Best   %d   at %s"),Hist.bestScore,*Clock(Hist.bestTick/16)),Gold);
+                const TCHAR* Names[]={TEXT("Population"),TEXT("Diversity"),TEXT("Generations")};
+                for(int32 I=0;I<3;I++){
+                    const float X=PX+(21+114*I)*K,Span=102.f;
+                    const int32 Max=I==1?30:35;
+                    Box(X,PY+158*K,Span,4,Alpha(Gray,.22f));
+                    Box(X,PY+158*K,Span*Hist.scorePart[I]/Max,4,I==1?Gold:Mint);
+                    Label(Names[I],X,PY+171*K,16,Gray);
+                    Label(FString::Printf(TEXT("%d / %d"),Hist.scorePart[I],Max),X,PY+194*K,16,White);
+                }
+                Rule(227);
+                Field(240,TEXT("Moments"),FString::Printf(TEXT("%d  /  %d"),LumeBook::Count(Hist),int32(LL_PAGES)),Mint);
+                for(int32 I=0;I<LL_PAGES;I++){
+                    const LLMemory& M=Hist.marks[I];
+                    const bool Got=M.tick>0, CanPlay=Got && M.tick>=Sim.Oldest();
+                    const float YY=PY+(274+30*I)*K;
+                    const bool Hot=CanPlay && Target(PX+15*K,YY-3*K,345,30,LumeBook::Key(I));
+                    if(Hot)Box(PX+15*K,YY-3*K,345,30,Petrol);
+                    Box(PX+22*K,YY+7*K,7,7,Got?Gold:Alpha(Gray,.22f));
+                    Fit(LumeBook::Title(I,Hist,F.Seed),PX+39*K,YY,17,207,Got?White:Gray);
+                    const FString When=Got?(CanPlay?FString(TEXT("Play  ")):FString())+Clock(M.tick/16):FString(TEXT("Ahead"));
+                    Fit(When,PX+351*K,YY,16,102,CanPlay?Mint:Gray,1);
+                }
+                Rule(550);
+                Fit(LumeBook::Next(Hist),PX+21*K,PY+562*K,17,331,Gold);
+                Label(TEXT("Replay is available for five minutes."),PX+21*K,PY+587*K,15,Gray);
+            }
+        }
+        if(Quiet&&A->Shot!=3){
+            const float End=W-28*K;
+            Fit(LumeBook::Next(Hist),End,Dock,18,420,White,1);
+            for(int32 I=0;I<LL_PAGES;I++)Box(End-(LL_PAGES-I)*21*K,Dock+32*K,17,3,Hist.marks[I].tick?Gold:Alpha(Gray,.35f));
+        }
+        if(Hero){
+            Box(X0,Dock-8*K,3,53,Hero->Energy<28.f?Gold:Mint);
+            Fit(A->Subject(),X0+14*K,Dock-12*K,26,240,White);
+            Label(FString::Printf(TEXT("Gen %d    /    %.0f%% energy"),Hero->Generation,Hero->Energy*100.f/122.f),
+                X0+14*K,Dock+21*K,17,Hero->Energy<28?Gold:Gray);
+        }else Label(TEXT("Waiting for life"),X0,Dock,22,Gray);
+        if(!Quiet){
+        const float Left=292*K;
+        if(Hero)Button(TEXT("I   Inspect"),Left,Dock,116,EKeys::I,A->bPanel);
+        if(Kin)Button(FString(TEXT("J   Follow "))+LumeName(Kin->Id,F.Seed),Left+119*K,Dock,181,EKeys::J);
+        const float End=W-28*K;
+        Button(TEXT("V   View"),End-117*K,Dock,117,EKeys::V,A->Shot!=0);
+        Button(TEXT("H   Hide"),End-232*K,Dock,112,EKeys::H);
+        Button(TEXT("S   Save"),End-347*K,Dock,112,EKeys::S);
+        Button(TEXT("-10 s"),W*.5f-76*K,Dock,74,EKeys::Left);
+        Button(Past?TEXT("+10 s"):TEXT("Live"),W*.5f+2*K,Dock,74,Past?EKeys::Right:EKeys::End,!Past);
+        }
+        if(A->FlashTime>0.){
+            const float BW=FMath::Min(TextWidth(A->Flash,18)+40.f,590.f);
+            Box(W*.5f-BW*.5f*K,Dock-59*K,BW,42,Navy);
+            Fit(A->Flash,W*.5f,Dock-49*K,18,BW-28,Gold,.5f);
+        }
     }
     if(A->bHelp){
-        const float X=W*.5f-335*K,Y=H*.5f-282*K;
-        DrawRect(Navy,X,Y,670*K,564*K);
-        Label(TEXT("Observe a world"),X+32*K,Y+26*K,33,White);
-        Label(TEXT("Imagined by Matt Hibbs"),X+638*K,Y+35*K,16,Gray,1.f);
-        const TCHAR* Keys[]={TEXT("Click   /   Tab   /   J"),TEXT("Right drag   /   Q E"),TEXT("Wheel   /   +  -"),TEXT("V   /   C"),TEXT("Space   /   1 2 3 4"),TEXT("Left   /   Right   /   End"),TEXT("R   /   Enter"),TEXT("T   /   O   /   K   /   N"),TEXT("S   /   L"),TEXT("I   /   H   /   M"),TEXT("F1   /   Esc")};
-        const TCHAR* Actions[]={TEXT("Follow, cycle, or visit a living relative"),TEXT("Orbit the subject"),TEXT("Zoom in and out"),TEXT("Cycle views or orbit automatically"),TEXT("Pause or choose 0.25x, 1x, 3x, 10x"),TEXT("Replay 10 seconds, forward or return to live"),TEXT("Replay the crossing or skip the film"),TEXT("First Tide, Landfall, Sapphire or a fresh sea"),TEXT("Save this moment or load your latest save"),TEXT("Inspect, hide the display or mute"),TEXT("Close help. Esc again closes the game.")};
+        const float X=W*.5f-350*K,Y=H*.5f-319*K;
+        Target(0,0,W/K,H/K,EKeys::F1);
+        DrawRect(Alpha(Navy,.64f),0,0,W,H);
+        Target(X,Y,700,638,EKeys::AnyKey);
+        Box(X,Y,700,638,Panel);Box(X,Y,700,2,Mint);
+        Label(TEXT("Observe a world"),X+32*K,Y+21*K,32,White);
+        Button(TEXT("Close"),X+590*K,Y+20*K,82,EKeys::F1);
+        const TCHAR* Keys[]={TEXT("Click   /   Tab   /   J"),TEXT("I   /   G   /   F   /   H"),TEXT("Right drag   /   Q E"),TEXT("Wheel   /   +  -"),TEXT("V   /   C   /   Y"),TEXT("Space   /   1 2 3 4"),TEXT("Left   /   Right   /   End"),TEXT("R   /   Enter"),TEXT("S   /   L"),TEXT("T   /   O   /   K   /   N"),TEXT("Esc")};
+        const TCHAR* Actions[]={TEXT("Follow a Lume, cycle or visit a living relative"),TEXT("Inspect, journal, family history or hide the display"),TEXT("Orbit the subject"),TEXT("Zoom in or out"),TEXT("Cycle views, orbit or revisit the first shore"),TEXT("Pause or play at ¼x, 1x, 3x or 10x"),TEXT("Back or forward 10 seconds, or return to live"),TEXT("Replay the first landing or skip a film"),TEXT("Save this moment or load the latest save"),TEXT("First Tide, Landfall, Sapphire or a fresh sea"),TEXT("Close a panel or film. Press twice in play to quit.")};
         for(int32 J=0;J<UE_ARRAY_COUNT(Keys);J++){
-            Label(Keys[J],X+32*K,Y+(90+37*J)*K,18,Mint);
-            Label(Actions[J],X+261*K,Y+(90+37*J)*K,18,White);
+            Label(Keys[J],X+32*K,Y+(85+39*J)*K,18,Mint);
+            Fit(Actions[J],X+263*K,Y+(85+39*J)*K,18,411,White);
         }
-        Label(TEXT("Switching worlds replaces this session. Save first to keep it."),X+32*K,Y+512*K,16,Gold);
+        Button(A->bCalm?TEXT("W    Clear skies"):TEXT("W    Landfall storm"),X+31*K,Y+527*K,207,EKeys::W,!A->bCalm);
+        Button(A->bSilent?TEXT("M    Sound off"):TEXT("M    Sound on"),X+246*K,Y+527*K,166,EKeys::M,!A->bSilent);
+        Button(A->bFreeze?TEXT("Space    Play"):TEXT("Space    Pause"),X+420*K,Y+527*K,178,EKeys::SpaceBar,A->bFreeze);
+        Button(A->bNative?TEXT("P    Full detail"):TEXT("P    Auto detail"),X+31*K,Y+577*K,164,EKeys::P,A->bNative);
+        Fit(FString::Printf(TEXT("%d%% rendering     /     S saves this world before quitting"),A->RenderScale),X+214*K,Y+585*K,17,454,Gold);
     }
 }

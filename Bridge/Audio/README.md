@@ -4,7 +4,7 @@ The source for the crossing is **Claude Debussy, Clair de lune**, from *Suite be
 
 The cue reuses the existing in-game performance in isolation. Its 3.0 piano arrangement, instrumentation, and triggering stay intact. The prior scene's music does not carry in. The wet press was cued at 6.90 seconds, to match the observed support event in Hal’s 3.0 film. This baked effect is specific to Opal Deep, seed 306. The wide-shot crest follows at 13.6 seconds. When the film ends at 21.6 seconds, the final 1.9 seconds fade out as the observer returns to the live world. Skipping the film should fade out the cue promptly.
 
-Both exported masters are stereo 48 kHz 16-bit PCM.
+The exported masters are stereo 48 kHz 16-bit PCM. The 4.1 weather layer, S_Rain.wav, contains only unpitched wind, rain and thunder. Run `node render-rain.cjs` to reproduce it. It starts with the crossing, leaves space around 6.9 s, introduces thunder at 11.45 s and is silent after 17 s. The game plays the effect at unity gain unless muted or in clear weather.
 
 | Master | Duration | Peak | Description |
 | --- | ---: | ---: | --- |

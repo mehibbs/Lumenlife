@@ -45,6 +45,7 @@ def build():
     if not LIB.does_directory_exist(DEST):
         LIB.make_directory(DEST)
     import_wave("S_Crossing", False, 1128000)
+    import_wave("S_Rain", False, 1128000)
     import_wave("S_Water", True, 1152000)
     import_wave("S_Sea", True, 1152000)
     import_wave("S_FirstTide", False, 8640000)

@@ -55,11 +55,11 @@ Push-Location $root
 try{
   if($Phase -in 'Prepare','Compile'){
     & "$PSScriptRoot\BuildCore.ps1"
-    & $builder LumenlifeEditor Win64 Development "-Project=$project" "-Log=$logs\UBT.log" -WaitMutex -NoHotReloadFromIDE "-UBARootDir=$root\Intermediate\UBA" "-UBAHost=127.0.0.1" -UBADisableRemote -MaxParallelActions=4
+    & $builder LumenlifeEditor Win64 Development "-Project=$project" "-Log=$logs\UBT.log" -WaitMutex -NoHotReloadFromIDE -NoUBTMakefiles "-UBARootDir=$root\Intermediate\UBA" "-UBAHost=127.0.0.1" -UBADisableRemote -MaxParallelActions=4
     if($LASTEXITCODE -ne 0){throw 'Editor target failed to compile'}
   }
   if($Phase -in 'Prepare','Assets'){
-    foreach($part in @('Materials','Deep','Orbit','Sound')){
+    foreach($part in @('Materials','Deep','Orbit','Sound','Optics')){
         Invoke-LumenEditor $part @('-run=pythonscript',('-script="'+$root+'\Content\Python\BuildLume'+$part+'.py"'),'-AllowCommandletRendering')
         if(!(Select-String -Path "$logs\$part.log" -Pattern "LUMEN_$($part.ToUpperInvariant())_OK" -Quiet)){throw "$part script did not finish"}
     }
@@ -71,7 +71,11 @@ try{
     $arg=if($Phase -eq 'Tour'){'-LumeTour'}else{"-Lume$Phase"}
     $captureBegan=[DateTime]::UtcNow
     Invoke-LumenEditor $Phase @('-game','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoVSync','-NoLoadingScreen',$arg)
-    if($Phase -eq 'Proof' -and $Extra -contains '-LumeBegin'){
+    if($Phase -eq 'Proof' -and $Extra -contains '-LumeWatch'){
+      $watch=@(Get-ChildItem -LiteralPath "$root\Saved\Watch" -Filter '*.png' -File |Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
+      if($watch.Count -lt 26 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WATCH_DONE' -Quiet)){throw 'Failed unattended observation'}
+      $watch|Copy-Item -Destination $logs -Force
+    }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeBegin'){
       $cohort=@(Get-ChildItem -LiteralPath "$root\Saved\Genesis" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
       if($cohort.Count -lt 26 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_FIRST_COMPLETE' -Quiet)){throw 'Missing First Tide observations'}
       $cohort|Copy-Item -Destination $logs -Force
@@ -89,7 +93,7 @@ try{
     $env:uebp_LogFolder="$logs\UAT"
     $env:uebp_FinalLogFolder="$logs\UAT"
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
-    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
+    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
   }
 }finally{Pop-Location}

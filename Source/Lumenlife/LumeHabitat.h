@@ -11,7 +11,7 @@ class FLumeHabitat
 {
 public:
     void Init(AActor* Owner);
-    void Draw(const FLumeFrame& Frame, const FVector& Camera);
+    void Draw(const FLumeFrame& Frame, const FVector& Camera,const FVector& Look,double Film,bool bCalm);
 private:
     TSharedPtr<FLumeCoastStage> Stage;
 };

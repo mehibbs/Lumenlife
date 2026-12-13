@@ -1,5 +1,6 @@
 #include "Landfall.h"
 #include "LumeNames.h"
+#include "JournalWords.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
@@ -8,6 +9,7 @@
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/FileManager.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
@@ -85,9 +87,10 @@ ALumeStage::ALumeStage()
     P.bOverride_DepthOfFieldSensorWidth=true;P.DepthOfFieldSensorWidth=36.f;
     Surf=CreateDefaultSubobject<UAudioComponent>(TEXT("TidalSound"));
     Crossing=CreateDefaultSubobject<UAudioComponent>(TEXT("FirstStep"));
+    Shower=CreateDefaultSubobject<UAudioComponent>(TEXT("FirstSquall"));
     Prelude=CreateDefaultSubobject<UAudioComponent>(TEXT("TheFirstTide"));
     Undercurrent=CreateDefaultSubobject<UAudioComponent>(TEXT("Undercurrent"));
-    for(UAudioComponent* Comp:{Surf.Get(),Crossing.Get(),Prelude.Get(),Undercurrent.Get()})
+    for(UAudioComponent* Comp:{Surf.Get(),Crossing.Get(),Shower.Get(),Prelude.Get(),Undercurrent.Get()})
     {
         Comp->SetupAttachment(RootComponent);Comp->SetAutoActivate(false);
         Comp->bIsUISound=true;Comp->bAllowSpatialization=false;
@@ -97,16 +100,20 @@ void ALumeStage::Enter(ALandfallController* Controller)
 {
     Observer=Controller;
     AddTickPrerequisiteActor(Controller);
-    bProof=FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
+    bWatch=FParse::Param(FCommandLine::Get(),TEXT("LumeWatch"));
+    bProof=bWatch||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
     bLiveTrial=bBench && FParse::Param(FCommandLine::Get(),TEXT("LumeLive"));
     bWalkthrough=FParse::Param(FCommandLine::Get(),TEXT("LumeTour"));
-    bFirstQA=FParse::Param(FCommandLine::Get(),TEXT("LumeBegin"));
+    bFirstQA=bWatch||FParse::Param(FCommandLine::Get(),TEXT("LumeBegin"));
+    bNative=FParse::Param(FCommandLine::Get(),TEXT("LumeNative"));
+    bCalm=FParse::Param(FCommandLine::Get(),TEXT("LumeCalm"));
     Habitat.Init(this);Shoal.Init(this);BuildOpening();
     if(!FParse::Param(FCommandLine::Get(),TEXT("nosound"))){
         if(USoundWave* Bed=LoadObject<USoundWave>(nullptr,TEXT("/Game/Lumen/S_Water.S_Water"))){
             Bed->bLooping=true;Bed->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;Surf->SetSound(Bed);Surf->SetVolumeMultiplier(0.f);Surf->Play();
         }
+        if(USoundWave* Rain=LoadObject<USoundWave>(nullptr,TEXT("/Game/Lumen/S_Rain.S_Rain"))){Rain->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;Shower->SetSound(Rain);}
         if(USoundWave* Cue=LoadObject<USoundWave>(nullptr,TEXT("/Game/Lumen/S_Crossing.S_Crossing"))){Cue->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;Crossing->SetSound(Cue);}
     }
     if(bProof||bWalkthrough)
@@ -115,15 +122,17 @@ void ALumeStage::Enter(ALandfallController* Controller)
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Genesis"):TEXT("Overture")),true);
     if(bLiveTrial){
         Visit(306,9600,false);Shot=0;Rate=10.;bPanel=true;bAutoCamera=true;
+        if(FParse::Param(FCommandLine::Get(),TEXT("LumePace3")))Rate=3.;
+        if(FParse::Param(FCommandLine::Get(),TEXT("LumePace1")))Rate=1.;
     }else if(bFirstQA||(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing")))){
         BeginTide();
     }else{
         Visit(306,3500,true);
         if(!bBench&&!bWalkthrough)PrimeLeft=56;
     }
-    Camera(.016f);
-    Habitat.Draw(Simulation.Frame,Lens->GetComponentLocation());
-    Shoal.Draw(Simulation.Frame,Lens->GetComponentLocation());
+    ApplyQuality();Camera(.016f);
+    Habitat.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),Film,bCalm);
+    Shoal.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),QualityTier);
     UE_LOG(LogTemp,Display,TEXT("LUMEN_STAGE_READY seed=%u landing=%d hero=%d"),Simulation.Frame.Seed,Landing,Hero);
 }
 void ALumeStage::Note(const FString& Value){Flash=Value;FlashTime=4.;}
@@ -140,7 +149,9 @@ FString ALumeStage::RateText() const
 }
 void ALumeStage::Choose(int32 Id)
 {
+    bCoastCamera=false;
     bOpeningControls=false;
+    DiscoveryLeft=0.f;ExitWindow=0.f;
     Simulation.Frame.Focus=Id;
     if(const FLumeBody* Body=Simulation.Frame.Get(Id)){
         OrbitPoint=Body->Position;PreviousAim=OrbitPoint;
@@ -152,6 +163,7 @@ void ALumeStage::Choose(int32 Id)
 void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro)
 {
     if(Film>=0)LeaveFilm(false);
+    bJournal=bFamily=false;ExitWindow=0.f;Hits.Reset();LiveFocus=0;Idle=0.f;StoryDelay=0.f;StoryTick=-1;
     DisplayGain=1.f;bOpeningControls=false;bClosingMusic=false;
     Genesis=-1.;OceanWarm=0;SeenEvents=0;DiscoveryLeft=0.f;Prelude->Stop();
     Simulation.Reset(Seed);Simulation.Seek(AtTick);Simulation.Render();
@@ -171,15 +183,18 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro)
     if(!Pick)OrbitPoint=FVector(9000.,5850.,0.);
     Shot=1;Hints=10.;
 }
-void ALumeStage::Replay()
+void ALumeStage::Replay(bool bFromViewer)
 {
     if(!Landing||Landing-96<Simulation.Oldest()){Note(TEXT("Crossing unavailable   /   O  Watch Opal Deep"));return;}
+    if(bFromViewer&&!Simulation.InPast()&&Film<0.)LiveFocus=Simulation.Frame.Focus;
+    if(!bFromViewer)LiveFocus=0;
     if(Prelude->IsPlaying()){Prelude->FadeOut(.8f,0.f);bClosingMusic=true;}
     First=Landing-96;Simulation.Seek(First);Simulation.Render();
+    bJournal=false;
     Film=0;Shot=0;Rate=1.;Hints=0.;bAutoCamera=false;bFreeze=false;bPanel=false;bHelp=false;
     Choose(Hero);
     WarmFrames=5;
-    Crossing->Stop();Sound();
+    Crossing->Stop();Shower->Stop();Sound();
 }
 void ALumeStage::LeaveFilm(bool bFinish)
 {
@@ -187,11 +202,19 @@ void ALumeStage::LeaveFilm(bool bFinish)
     const bool Natural=Film>=Landfall::Duration;
     Film=-1.;WarmFrames=0;PrimeLeft=0;
     Shot=0;Yaw=23.;Pitch=17.;Zoom=11.5;Hints=9.;
-    if(!Natural)Crossing->FadeOut(.45f,0.f);
+    bCoastCamera=bFinish&&!LiveFocus;
+    StoryTick=Simulation.Frame.Tick;
+    if(bFinish&&Simulation.Record().marks[LL_LANDFALL].tick&&!LiveFocus){
+        const FString Place=LumeBook::Reach(Simulation.Record(),Simulation.Frame.Seed);
+        ShowDiscovery(Place,TEXT("The first landing names this place. Press Y to visit."));
+        StoryDelay=12.f;
+    }
+    if(!Natural){Crossing->FadeOut(.45f,0.f);Shower->FadeOut(.32f,0.f);}
     Sound();
 }
 void ALumeStage::Sound()
 {
+    if(Shower){Shower->SetVolumeMultiplier(bCalm||bSilent?0.f:1.f);Shower->SetPaused(bFreeze);}
     if(Prelude){Prelude->SetVolumeMultiplier(bSilent?0.f:1.f);Prelude->SetPaused(bFreeze);}
     if(Surf)Surf->SetVolumeMultiplier(bSilent?0.f:SurfGain);
     if(Crossing){
@@ -202,6 +225,10 @@ void ALumeStage::Sound()
 void ALumeStage::Advance(float DeltaSeconds)
 {
     if(bFreeze)return;
+    const bool WasReplaying=Simulation.InPast();
+    const int32 Prior=Simulation.Frame.Focus;
+    const LLPerson* Watched=Simulation.Person(Prior);
+    const int32 Parent=Watched?Watched->parent:0, Root=Watched?Watched->root:0;
     if(Genesis>=0.){
         if(OceanWarm>0){
             if(--OceanWarm==0 && Prelude->GetSound())Prelude->Play();
@@ -214,7 +241,10 @@ void ALumeStage::Advance(float DeltaSeconds)
     if(Film>=0.)
     {
         if(WarmFrames>0){
-            if(--WarmFrames==0&&Crossing->GetSound()&&!bBench&&!bProof&&Simulation.Frame.Seed==306)Crossing->Play();
+            if(--WarmFrames==0&&!bBench&&!bProof){
+                if(Crossing->GetSound()&&Simulation.Frame.Seed==306)Crossing->Play();
+                if(Shower->GetSound())Shower->Play();
+            }
             return;
         }
         Film+=DeltaSeconds;
@@ -226,42 +256,123 @@ void ALumeStage::Advance(float DeltaSeconds)
         Simulation.Seek(Simulation.Cursor()+DeltaSeconds*Rate*16.);
     }
     Simulation.Render();
+    if(WasReplaying&&!Simulation.InPast()&&Film<0.){
+        if(LiveFocus&&Simulation.Frame.Get(LiveFocus))Choose(LiveFocus);
+        LiveFocus=0;
+    }
     if(!Landing&&Simulation.Frame.FirstLanding){
         Landing=Simulation.Frame.FirstLanding;Hero=Simulation.Frame.Pioneer;
         Replay();
     }
     if(Film<0&&!Simulation.Frame.Get(Simulation.Frame.Focus)&&Simulation.Frame.Bodies.Num()>0){
-        const FLumeBody& Next=Simulation.Frame.Bodies[0];
-        Choose(Next.Id);Note(TEXT("Now following  ")+Subject());
+        int Bond=0;
+        const int32 NewId=ll_successor(&Simulation.Record(),Prior,Parent,Root,&Bond);
+        const FString Previous=LumeName(Prior,Simulation.Frame.Seed);
+        const FString Who=LumeName(NewId,Simulation.Frame.Seed);
+        const int32 View=Shot;
+        const bool Auto=bAutoCamera,Intro=bOpeningControls,Coast=bCoastCamera;
+        Choose(NewId);Shot=View;bAutoCamera=Auto;bOpeningControls=Intro;bCoastCamera=Coast;
+        FString Detail;
+        switch(Bond){
+          case LL_BOND_CHILD:Detail=TEXT("Following ")+Who+TEXT(", the youngest surviving child.");break;
+          case LL_BOND_PARENT:Detail=TEXT("Returning to ")+Who+TEXT(", the surviving parent.");break;
+          case LL_BOND_PUPIL:Detail=Who+TEXT(" once learned from ")+Previous+TEXT(". Follow that connection.");break;
+          case LL_BOND_KIN:Detail=Who+TEXT(" belongs to the same founding family.");break;
+          default:Detail=TEXT("Following ")+Who+TEXT(" from a different family.");break;
+        }
+        if(Bond==LL_BOND_CHILD){
+            if(const FLumeBody* Child=Simulation.Frame.Get(NewId)){
+                if(Simulation.Frame.Tick-Child->Birth<=20)Detail=Who+TEXT(" was born moments before. Following the newborn.");
+            }
+        }
+        if(!Simulation.InPast()&&Root>0&&Prior>0){
+            ShowDiscovery(Previous+TEXT(" has died"),Detail);
+            if(Shot==2||bPanel||bJournal){Note(Previous+TEXT(" has died.  ")+Detail);FlashTime=5.;}
+        }else Note(TEXT("Now following  ")+Subject());
     }
 }
 
+void ALumeStage::SeekForViewer(double Target,bool Live)
+{
+    const int32 Old=Simulation.Frame.Focus;
+    const LLPerson* Person=Simulation.Person(Old);
+    const int32 Parent=Person?Person->parent:0,Root=Person?Person->root:0;
+    if(!Simulation.InPast())LiveFocus=Old;
+    Simulation.Seek(FMath::Min(Target,double(Simulation.Present())));
+    Simulation.Render();bCut=true;DiscoveryLeft=0.f;FlashTime=0.;Idle=0.f;
+    if(Shot==3&&!Simulation.Record().marks[LL_LANDFALL].tick)Shot=0;
+    int32 Wanted=Simulation.InPast()?Old:LiveFocus;
+    if(!Simulation.Frame.Get(Wanted)){
+        Wanted=Simulation.Frame.Get(Parent)?Parent:ll_successor(&Simulation.Record(),Old,Parent,Root,nullptr);
+    }
+    if(Wanted!=Simulation.Frame.Focus&&Simulation.Frame.Get(Wanted))Choose(Wanted);
+    if(!Simulation.InPast())LiveFocus=0;
+    StoryTick=Simulation.Frame.Tick;
+    if(Live){bFreeze=false;Sound();}
+}
+FKey ALumeStage::PickAction(float X,float Y) const
+{
+    if(!bHiddenUI)
+        for(int32 I=Hits.Num()-1;I>=0;--I)
+            if(Hits[I].Area.IsInside(FVector2D(X,Y)))return Hits[I].Key;
+    return EKeys::Invalid;
+}
+void ALumeStage::Act(FKey Button)
+{
+    VirtualButton=Button;
+    Inputs(0.f);
+    VirtualButton=EKeys::Invalid;
+}
 void ALumeStage::Inputs(float DeltaSeconds)
 {
     ALandfallController* PC=Observer;
-    auto Key=[PC](FKey K){return PC->WasInputKeyJustPressed(K);};
+    FKey Button=VirtualButton;
+    float SeenX=0,SeenY=0;
+    if(PC->GetMousePosition(SeenX,SeenY)&&
+        (FMath::Abs(SeenX-LastX)>2.f||FMath::Abs(SeenY-LastY)>2.f)){
+        LastX=SeenX;LastY=SeenY;Idle=0.f;
+    }
+    if(Button.IsValid()||PC->WasInputKeyJustPressed(EKeys::AnyKey)||PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))Idle=0.f;
+    if(!Button.IsValid()&&PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)){
+        float X,Y;
+        if(PC->GetMousePosition(X,Y))Button=PickAction(X,Y);
+        if(Button==EKeys::AnyKey)return;
+    }
+    auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
     if(Key(EKeys::Escape)){
         if(bHelp)bHelp=false;
         else if(Genesis>=0.)EndTide(true);
         else if(Film>=0.)LeaveFilm(true);
-        else if(bPanel)bPanel=false;
         else if(bHiddenUI)bHiddenUI=false;
-        else if(!GetWorld()->IsPlayInEditor())FPlatformMisc::RequestExit(false);
+        else if(bPanel||bJournal){bPanel=false;bJournal=bFamily=false;}
+        else if(Shot==3){Shot=0;bCut=true;}
+        else if(ExitWindow<=0.f){ExitWindow=3.8f;Note(TEXT("Esc again to quit    /    S to save first"));FlashTime=ExitWindow;}
+        else if(!GetWorld()->IsPlayInEditor()&&!bProof)FPlatformMisc::RequestExit(false);
         return;
     }
     if(PrimeLeft>0){if(Key(EKeys::Enter))LeaveFilm(true);return;}
+    if(Key(EKeys::P)){
+        bNative=!bNative;ApplyQuality();
+        Note(bNative?TEXT("Full detail at every speed"):TEXT("Automatic detail at 3x and 10x"));
+    }
+    if(Key(EKeys::W)){bCalm=!bCalm;Sound();Note(bCalm?TEXT("Clear weather"):TEXT("Landfall storm on"));}
     if(Key(EKeys::M)){bSilent=!bSilent;Sound();Note(bSilent?TEXT("Sound off"):TEXT("Sound on"));}
     if(Key(EKeys::H)){bHiddenUI=!bHiddenUI;bHelp=false;}
     if(Key(EKeys::F1)||Key(EKeys::Slash)){bHelp=!bHelp;bHiddenUI=false;}
     if(Key(EKeys::SpaceBar)){bFreeze=!bFreeze;Sound();}
+    if(bHelp)return;
     if(Key(EKeys::Enter)&&Genesis>=0.){EndTide(true);return;}
     if(Key(EKeys::T)){BeginTide();return;}
     if(Genesis>=0.&&!Key(EKeys::L)&&!Key(EKeys::O)&&!Key(EKeys::N)&&!Key(EKeys::K))return;
-    if(Key(EKeys::R)){Replay();return;}
+    if(Key(EKeys::R)){Replay(true);return;}
+    if(Key(EKeys::End)&&Film>=0.&&LiveFocus){
+        LeaveFilm(false);SeekForViewer(Simulation.Present(),true);return;
+    }
     if(Key(EKeys::Enter)&&Film>=0.){LeaveFilm(true);return;}
     if(Key(EKeys::S)){
+        ExitWindow=0.f;
         const FString File=Simulation.Export();
-        if(!File.IsEmpty()){Note(Simulation.CanResume()?TEXT("World saved   /   ")+FPaths::GetCleanFilename(File):
+        if(!File.IsEmpty()){Note(Simulation.CanResume()?FString(TEXT("World saved    /    L to return here")):
             FString(TEXT("Over seven simulated days    /    Exported for 3.0 only")));UE_LOG(LogTemp,Display,TEXT("LUMEN_EXPORT %s"),*File);}
         else Note(TEXT("Could not write the save file"));
     }
@@ -270,9 +381,9 @@ void ALumeStage::Inputs(float DeltaSeconds)
             if(Film>=0)LeaveFilm(false);
             Genesis=-1.;OceanWarm=0;DiscoveryLeft=0;Prelude->FadeOut(.5f,0.f);SeenEvents=127;
             const FLumeFrame& Saved=Simulation.Frame;
-            Landing=Saved.FirstLanding;Hero=Saved.Pioneer;
+            Landing=Saved.FirstLanding;Hero=Saved.Pioneer;LiveFocus=0;Idle=0.f;StoryTick=Saved.Tick;StoryDelay=0.f;bFamily=false;
             WorldLabel=Saved.Seed==306?TEXT("Opal Deep"):Saved.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Saved.Seed);
-            Shot=0;bAutoCamera=false;bHelp=false;bHiddenUI=false;bFreeze=true;Rate=1;
+            Shot=0;bAutoCamera=false;bHelp=false;bJournal=false;bPanel=false;bHiddenUI=false;bFreeze=true;Rate=1;
             Choose(Saved.Focus);Sound();
             Note(TEXT("World restored    /    Space to continue"));
         }else{
@@ -285,26 +396,37 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if(Key(EKeys::O)){Visit(306,3500,true);return;}
     if(Key(EKeys::K)){Visit(101,8480,false);return;}
-    if(Key(EKeys::N)){Visit(FGuid::NewGuid().A,0,false);Shot=2;Rate=3.;Note(TEXT("New world   /   ")+WorldLabel);return;}
+    if(Key(EKeys::N)){
+        Visit(FGuid::NewGuid().A,0,false);
+        Shot=0;bOpeningControls=true;Rate=3.;
+        Note(TEXT("New world   /   ")+WorldLabel);return;
+    }
     if(Film>=0.)return;
-    if(Key(EKeys::I)||Key(EKeys::B)){bPanel=!bPanel;bHiddenUI=false;}
+    if(Key(EKeys::I)||Key(EKeys::B)){bPanel=!bPanel;bJournal=bFamily=false;bHiddenUI=false;}
+    if(Key(EKeys::G)){bJournal=!bJournal;bFamily=false;bPanel=false;bHiddenUI=false;}
+    if(Key(EKeys::F)){bJournal=true;bFamily=!bFamily;bPanel=false;bHiddenUI=false;}
+    if(Key(EKeys::Y)){VisitReach();return;}
+    if(bJournal&&!bFamily){
+        for(int32 J=0;J<LL_PAGES;J++)if(Key(LumeBook::Key(J))){OpenMemory(J);return;}
+    }
     if(Key(EKeys::One))Rate=.25;
     if(Key(EKeys::Two))Rate=1.;
     if(Key(EKeys::Three))Rate=3.;
     if(Key(EKeys::Four))Rate=10.;
+    if(bFreeze&&(Key(EKeys::One)||Key(EKeys::Two)||Key(EKeys::Three)||Key(EKeys::Four))){
+        bFreeze=false;Sound();
+    }
     if(Key(EKeys::J)){
         if(const FLumeBody* Kin=Relative()){
             Choose(Kin->Id);Shot=0;bAutoCamera=false;DiscoveryLeft=0.f;
             Note(TEXT("Following  ")+Subject());
         }else Note(TEXT("No parent or offspring alive in this view"));
     }
-    if(Key(EKeys::C)){bOpeningControls=false;bAutoCamera=!bAutoCamera;Shot=0;}
-    if(Key(EKeys::V)){bOpeningControls=false;Shot=(Shot+1)%3;bAutoCamera=false;bCut=true;}
+    if(Key(EKeys::C)){bCoastCamera=false;bOpeningControls=false;bAutoCamera=!bAutoCamera;Shot=0;}
+    if(Key(EKeys::V)){bCoastCamera=false;bOpeningControls=false;Shot=Shot==3?0:(Shot+1)%3;bAutoCamera=false;bCut=true;}
     if(Key(EKeys::Left)||Key(EKeys::Right)||Key(EKeys::End)){
         const double Seek=Key(EKeys::End)?double(Simulation.Present()):Simulation.Cursor()+(Key(EKeys::Left)?-160.:160.);
-        Simulation.Seek(FMath::Min(Seek,double(Simulation.Present())));
-        Simulation.Render();bCut=true;
-        if(Key(EKeys::End)){bFreeze=false;Sound();}
+        SeekForViewer(Seek,Key(EKeys::End));
     }
     const FLumeFrame& F=Simulation.Frame;
     if(Key(EKeys::Tab)&&F.Bodies.Num()>0){
@@ -323,7 +445,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
                     if(Dist<FMath::Max(18.,FVector2D::Distance(Screen,Edge)*1.45)&&Dist<Nearest){Nearest=Dist;Id=Body.Id;}
                 }
             }
-            if(Id){Choose(Id);Shot=0;bPanel=true;bHiddenUI=false;}
+            if(Id){Choose(Id);Shot=0;bPanel=true;bJournal=bFamily=false;bHiddenUI=false;}
         }
     }
     const auto Axis=[PC](FKey Positive,FKey Negative){return int32(PC->IsInputKeyDown(Positive))-int32(PC->IsInputKeyDown(Negative));};
@@ -334,8 +456,9 @@ void ALumeStage::Inputs(float DeltaSeconds)
     const int32 Wheel=int32(Key(EKeys::MouseScrollDown))-int32(Key(EKeys::MouseScrollUp));
     const double Scale=Axis(EKeys::Hyphen,EKeys::Equals)*1.4*DeltaSeconds+Wheel*.17;
     if(Spin||Tilt||Scale){
-        bOpeningControls=false;bAutoCamera=false;
-        if(Shot==2){Pitch=65.;Zoom=36.;}
+        Idle=0.f;
+        bCoastCamera=false;bOpeningControls=false;bAutoCamera=false;
+        if(Shot>=2){Pitch=65.;Zoom=36.;}
         if(Shot==1){Pitch=10.;Zoom=19.;}
         Shot=0;Yaw+=Spin;Pitch=FMath::Clamp(Pitch+Tilt,3.,83.);
         Zoom=FMath::Clamp(Zoom*FMath::Exp(Scale),3.45,100.);
@@ -364,7 +487,9 @@ void ALumeStage::Camera(float DeltaSeconds)
         Altitude=58.-42.*Dive-.6*Near-6.*Pull+7.6*Return+8.75*Crest;
         Distance=R*(10.-3.35*Near+13.15*Pull-8.3*Return)+6600.*FMath::Pow(1.-Dive,2.);
         Fov=64.-6.*Near+19.*Pull-20.*Return;
-        Shift=4.95*Wide;
+        const double Reveal=(Ease(Film,8.51,10.56)-Ease(Film,10.56,13.75));
+        Shift=4.95*Wide+3.75*Reveal;
+        Altitude-=6.42*Reveal;
         Aim.Z-=R*(.07*Near-.07*Return);
     }
     else if(Genesis>=0.){
@@ -382,6 +507,12 @@ void ALumeStage::Camera(float DeltaSeconds)
     else if(Shot==1){
         Heading=0.;Fov=77.;Altitude=10.;Distance=R*20.;Shift=5.;
     }
+    else if(Shot==3&&Simulation.Record().marks[LL_LANDFALL].tick){
+        const auto& Beach=Simulation.Record().marks[LL_LANDFALL];
+        const double X=Beach.x*10.,Y=Beach.y*10.;
+        Aim=FVector(X,Y,F.Surface(X,Y));
+        Heading=16.;Altitude=49.;Distance=4850.;Fov=66.;Shift=3.;
+    }
     else if(Shot==2){
         Heading=90.;Fov=70.;Altitude=81.;Distance=16400.;
         Aim=FVector(9000.,5850.,0.);
@@ -391,12 +522,23 @@ void ALumeStage::Camera(float DeltaSeconds)
         // Reveal the immediate neighbourhood, then settle into a long,
         // gentle orbit. Any manual camera gesture releases this camera.
         const double T=F.Time;
-        const double Widen=Ease(T,17.325,22.75)-Ease(T,55.,82.);
-        const double Lift=Ease(T,70.,115.)-Ease(T,128.,154.);
+        const double Widen=Ease(T,17.325,23.)-Ease(T,25.,35.);
+        const double Lift=Ease(T,52.,68.)-Ease(T,73.,94.);
+        const double Survey=Ease(T,104.,121.)-Ease(T,128.,149.);
         const double SurfaceTurn=Ease(T,153.,188.);
-        Zoom=24.+28.*Widen+20.*Lift-8.*SurfaceTurn;
-        Yaw=18.-6.*Ease(T,17.325,71.)-28.*Ease(T,94.,150.)+41.*SurfaceTurn;
-        Pitch=68.+7.*Widen-14.*Ease(T,76.,131.)-33.*SurfaceTurn;
+        Zoom=24.+11.*Widen-10.5*Ease(T,25.,35.)+15.*Lift+18.*Survey-3.*Ease(T,133.,146.)+5.*SurfaceTurn;
+        Yaw=18.-35.*Ease(T,17.325,71.)+40.*Ease(T,75.,125.)-16.*Ease(T,130.,155.)+19.*SurfaceTurn;
+        Pitch=68.+6.*Widen-19.*Ease(T,24.,43.)+15.*Lift+9.*Survey-27.*SurfaceTurn;
+        Distance=Zoom*R;Heading=Yaw;Altitude=Pitch;
+    }
+    if(bCoastCamera&&Film<0.&&Genesis<0.&&Shot==0&&!bAutoCamera&&A){
+        // Alternate portraits and neighbourhoods without arbitrary cuts.
+        // The angle uses world time, so pausing even at high speed is stable.
+        const double Since=FMath::Max(0.,double(F.Time)-double(Landing)/16.);
+        const double Phase=Since*.047;
+        const double Vista=FMath::Square(.5-.5*FMath::Cos(Phase));
+        Yaw=23.+42.*FMath::Sin(Phase*.63);
+        Pitch=17.+27.*Vista;Zoom=11.5+10.*Vista-1.8*FMath::Sin(Phase*1.44);
         Distance=Zoom*R;Heading=Yaw;Altitude=Pitch;
     }
     // At the first birth keep the two real bodies in frame. Roll gently
@@ -412,7 +554,13 @@ void ALumeStage::Camera(float DeltaSeconds)
         if(Shot==1){Altitude=FMath::Lerp(Altitude,53.,Ocean);Distance*=1.+1.28*Ocean;Shift*=1.-Ocean;}
         Altitude=FMath::Max(Altitude,Ocean*38.);
     }
-    if(!bCut&&Film<0&&Genesis<0)Aim=FMath::Lerp(PreviousAim,Aim,1.-FMath::Exp(-14.*DeltaSeconds));
+    if(!bCut&&Film<0&&Genesis<0){
+        // Retain a little movement in the composition while bounding lag
+        // in screen space on fast turns, at 10x and on slow display frames.
+        const FVector Drift=(PreviousAim-Aim)*FMath::Exp(-14.*DeltaSeconds);
+        const double Limit=Distance*(Shot==3?.052:.093);
+        Aim+=Drift.GetClampedToMaxSize(Limit);
+    }
     PreviousAim=Aim;
     const FVector Forward=FRotator(0.,Heading,0.).Vector();
     const double Reach=Distance*FMath::Cos(FMath::DegreesToRadians(Altitude));
@@ -437,13 +585,27 @@ void ALumeStage::Camera(float DeltaSeconds)
     if(bCut&&Observer->PlayerCameraManager)Observer->PlayerCameraManager->SetGameCameraCutThisFrame();
     bCut=false;
 }
+void ALumeStage::ApplyQuality()
+{
+    // Time changes the rendering cost, never the physics, training frequency
+    // or number of visible agents. Slow play and both films are native.
+    const int32 Wanted=(bNative||bFreeze||Genesis>=0.||Film>=0.||Rate<=1.)?0:Rate<=3.?1:2;
+    if(QualityTier==Wanted)return;
+    QualityTier=Wanted;
+    const int32 Scale=Wanted==0?100:Wanted==1?87:75;
+    if(IConsoleVariable* Screen=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))){
+        if(Screen->GetInt()!=Scale)Screen->Set(Scale,ECVF_SetByCode);
+        RenderScale=Screen->GetInt();
+    }
+    UE_LOG(LogTemp,Display,TEXT("LUMEN_QUALITY tier=%d percentage=%d"),QualityTier,RenderScale);
+}
 void ALumeStage::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if(!Observer)return;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    FlashTime-=Dt;Hints-=Dt;
+    FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;
     if(!bProof&&!bBench&&!bWalkthrough)Inputs(Dt);
     else if(!PrimeLeft)TestFrame(Dt);
     if(PrimeLeft>0){
@@ -452,15 +614,16 @@ void ALumeStage::Tick(float DeltaSeconds)
         Prime(56-PrimeLeft);
         --PrimeLeft;
     }else if(!bProof&&!bWalkthrough&&!bBench)Advance(Dt);
-    Camera(Dt);
+    ApplyQuality();Camera(Dt);
     const FVector Eye=Lens->GetComponentLocation();
     UpdateSeaSound(Dt);
     if(!bProof&&!bWalkthrough&&!bBench){
+        if(Genesis<0.&&Film<0.)Idle+=Dt;
         DisplayGain=FMath::Min(1.f,DisplayGain+Dt*.81f);
         ObserveOcean(Dt);
     }
-    Habitat.Draw(Simulation.Frame,Eye);
-    Shoal.Draw(Simulation.Frame,Eye);
+    Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm);
+    Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
 }
 
 // Draw representative views behind the opening title. This lets the driver
@@ -481,6 +644,7 @@ void ALumeStage::Prime(int32 Index)
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bWatch){WatchTest();return;}
     if(bFirstQA&&!bBench){OpeningTest();return;}
     if(bBench){
         const double Now=FPlatformTime::Seconds();
@@ -510,7 +674,8 @@ void ALumeStage::TestFrame(float DeltaSeconds)
             Timings.Sort();
             FString Result=FString::Printf(TEXT("LUMEN_TIMING %.2f fps avg, p50 %.2f p95 %.2f p99 %.2f ms, >33ms %d of %d"),Timings.Num()*1000./Sum,Timings[360],Timings[684],Timings[712],Late,Timings.Num());
             Result+=FString::Printf(TEXT(" | %s | population %d..%d | tick %d | state %u"),
-                bFirstQA?TEXT("first tide"):bLiveTrial?TEXT("live 10x"):TEXT("crossing"),Fewest,Most,Simulation.Frame.Tick,Simulation.StateHash());
+                bFirstQA?TEXT("first tide"):bLiveTrial?(Rate==10.?TEXT("live 10x"):Rate==3.?TEXT("live 3x"):TEXT("live 1x")):TEXT("crossing"),Fewest,Most,Simulation.Frame.Tick,Simulation.StateHash());
+            Result+=FString::Printf(TEXT(" | quality %d%% tier %d"),RenderScale,QualityTier);
             UE_LOG(LogTemp,Display,TEXT("%s"),*Result);
             FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.csv")));
             FFileHelper::SaveStringToFile(Result,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.txt")));
@@ -548,6 +713,16 @@ void ALumeStage::TestFrame(float DeltaSeconds)
             UE_LOG(LogTemp,Display,TEXT("LUMEN_LIVE tick=%d hero=%d walking=%d state=%u"),Simulation.Frame.Tick,Hero,int32(Animal&&Animal->bOnLand),Simulation.StateHash());
             const FString Name=Capture==8?TEXT("Study/walk-06.png"):TEXT("Study/walk-31.png");
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),Name)),false,false);
+            ++Capture;Draws=0;
+        }
+        return;
+    }
+    if(Capture>=10 && Capture<=13){
+        static constexpr double Moments[]={9.73,10.56,11.52,12.72};
+        if(Draws==1){Film=Moments[Capture-10];Simulation.Seek(Landfall::TimeAt(Landing,Film));Simulation.Render();Simulation.Frame.Focus=Hero;bCut=true;}
+        if(Draws>=26&&!FScreenshotRequest::IsScreenshotRequested()){
+            const FString Path=FString::Printf(TEXT("Study/squall-%02d.png"),Capture);
+            FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),Path)),false,false);
             ++Capture;Draws=0;
         }
         return;

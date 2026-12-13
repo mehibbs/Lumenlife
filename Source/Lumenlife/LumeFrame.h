@@ -7,6 +7,7 @@
 struct FLumeBody
 {
     int32 Id=0, Parent=0, Family=0, Generation=0, Pairs=2, Decisions=0;
+    int32 Birth=0,Children=0,Meals=0,Gifts=0,Lessons=0;
     FVector Position=FVector::ZeroVector; // foot anchor at surface height, excludes body lift
     FVector Velocity=FVector::ZeroVector;
     FLinearColor Colour=FLinearColor::White;

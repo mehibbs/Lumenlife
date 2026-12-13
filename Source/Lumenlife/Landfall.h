@@ -7,7 +7,15 @@
 #include "LumeClock.h"
 #include "LumeHabitat.h"
 #include "LumeShoal.h"
+#include "InputCoreTypes.h"
 #include "Landfall.generated.h"
+
+// Built from the same rectangles that actually drew this viewport.
+struct FObserverHit
+{
+    FBox2D Area;
+    FKey Key;
+};
 
 class UCameraComponent;
 class UAudioComponent;
@@ -50,10 +58,29 @@ public:
     void Enter(ALandfallController* Controller);
     virtual void Tick(float DeltaSeconds) override;
     FLumeClock Simulation;
+    TArray<FObserverHit> Hits;
+    bool bJournal=false,bFamily=false;
+    void OpenMemory(int32 Page);
+    void VisitReach();
+    bool ObserveStories(float Dt);
+    int32 StoryTick=-1;
+    float StoryDelay=0.f;
+    float ExitWindow=0.f,Idle=0.f;
+    float LastX=-1.f,LastY=-1.f;
+    int32 LiveFocus=0;
+    bool bWatch=false;
+    void WatchTest();
+    void SeekForViewer(double Target,bool Live);
+    void Act(FKey Key);
+    FKey VirtualButton;
+    FKey PickAction(float X,float Y) const;
     double Genesis=-1.;
     double Film=-1., Rate=1., FlashTime=0., Hints=0.;
     float Fps=0.f;
-    bool bFreeze=false,bPanel=false,bHiddenUI=false,bSilent=false,bAutoCamera=false,bHelp=false;
+    int32 QualityTier=-1,RenderScale=100;
+    bool bNative=false;
+    void ApplyQuality();
+    bool bCalm=false,bFreeze=false,bPanel=false,bHiddenUI=false,bSilent=false,bAutoCamera=false,bHelp=false;
     int32 Shot=0;
     FString Flash,WorldLabel;
     FString Discovery,Observation;
@@ -67,12 +94,13 @@ private:
     UPROPERTY(Transient) TObjectPtr<UCameraComponent> Lens;
     UPROPERTY(Transient) TObjectPtr<ALandfallController> Observer;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Crossing;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Shower;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Surf;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Prelude;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Undercurrent;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Orbit;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> OrbitalLight;
-    bool bFirstQA=false,bOpeningControls=false;
+    bool bFirstQA=false,bOpeningControls=false,bCoastCamera=false;
     float SurfGain=0.f;
     int32 OceanWarm=0,SeenEvents=0;
     bool bClosingMusic=false;
@@ -94,7 +122,7 @@ private:
     bool bCut=true;
     void Note(const FString& Value);
     void Visit(uint32 Seed,int32 AtTick,bool bIntro);
-    void Replay();
+    void Replay(bool bFromViewer=false);
     void LeaveFilm(bool bFinish);
     void Inputs(float DeltaSeconds);
     void Camera(float DeltaSeconds);

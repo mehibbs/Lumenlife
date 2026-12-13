@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "LumeFrame.h"
 #include "LumenCore.h"
+#include "LumeHistory.h"
 
 // All mutation is single-threaded on the game clock. Bodies are interpolated
 // between neighbouring real ticks, including over wraps and slot compaction.
@@ -11,8 +12,10 @@ class FLumeClock
     {
         int32 Tick=0;
         TArray<uint8> Data;
+        TUniquePtr<LLHistory> Notes;
     };
     TArray<FStamp> Rewind;
+    TUniquePtr<LLHistory> LiveNotes, PastNotes;
     TArray<uint8> Active, Preview, LookAhead;
     TUniquePtr<LLPicture> Now, Next;
     int32 Neighbours[256]{};
@@ -35,6 +38,12 @@ public:
     int32 Oldest() const{return FMath::Max(Rewind[0].Tick,Present()-4800);}
     const LLPicture& Sample() const{return *Now;}
     uint32 StateHash() const{return ll_hash(Source().GetData());}
+    const LLHistory& Record() const {return bPreview?*PastNotes:*LiveNotes;}
+    const LLPerson* Person(int32 Id) const {
+        const LLHistory& H=Record();
+        for(int32 J=0;J<H.count;++J)if(H.people[J].id==Id)return H.people+J;
+        return nullptr;
+    }
     int32 Score() const;
     static constexpr int32 MaxReplayTicks=7*24*60*60*16;
     bool CanResume() const{return Frame.Tick<=MaxReplayTicks;}

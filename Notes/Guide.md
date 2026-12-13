@@ -1,12 +1,39 @@
-# Lumenlife 4.0 · The First Tide and Landfall
+# Lumenlife 4.1 · The First Shore
 
 Launch **Lumenlife.exe** in this folder. Keep the Engine and Lumenlife subfolders beside it. Sound starts on. Give the first 24 seconds room to play. The camera dives from orbit into Opal Deep and finds Sorrel Tide. When the title fades, the animal you see is already making its own decisions.
+
+There is a single branching lightning strike during the first crossing. **W** switches the storm and thunder off. For clear skies from launch, use `-LumeCalm`. Weather is presentation only.
+
+## Watching without doing anything
+
+Leave the game running. The controls recede after ten seconds of stillness. Move the pointer to bring them back or press **H** for a completely unobstructed view. The camera follows the current creature. If it dies, the observer looks for its youngest surviving child, a parent, a pupil and then another member of the same founding family, in that order. If none is alive it follows a different family. The first crossing always goes to the actual pioneer.
+
+**G opens the world journal.** Nine moments accumulate through the actions of the creatures. The unobtrusive question in the corner changes with the world. All nine can happen in any order the simulation permits. After the ninth the next goal follows groups of five generations. A fragile world may never reach every milestone. Waiting, replaying, speeding up and clicking earn no points of their own.
+
+**F opens family history.** The names above the recent connections run from older ancestors to the current Lume. Counts refer to actual descendants of the same founder. The five founding colours used in the diversity score are broader than those family trees. Lessons record an imitation update, which alone cannot establish that a particular skill passed down. The most recent 512 tracked events are available for family summaries. The nine firsts, high scores and shoreline totals last for the world.
+
+**Y visits the first shore.** Once a Lume has made landfall, the first stretch of coast takes its name. The observer counts land births, gifts and lessons within 235 world units of the crossing. The count includes interactions in the water nearby. The number of Lumes and founding lines is a live count. Press Y again to return. This is a remembered location. No village has been built.
+
+**Rewatch a moment.** In G, click a time marked Play to look back. End brings you back to the living world. The journal shows what was known at the time you are watching. Its records move back and forth with the timeline. The five-minute window is measured in simulated time. Long after a recording expires, the achievement still has its original timestamp.
 
 ## The First Tide
 
 Look for the second light near Sorrel. Press **J** after the opening to follow Vali, then J again while Sorrel is alive to return. J follows a living parent first, otherwise a living offspring. Press **I** to compare the same creature’s inherited and current responses. **H** clears the view. The camera gives you a wider look at the shoal until you change focus or move the lens yourself.
 
 The opening follows real events in a repeatable world. The camera changes the pace of those events. A fresh world from **N** has a new seed and starts in the ocean without the Opal Deep film. The creatures may share, compete, learn or disappear. A new population can emerge after an extinction.
+
+## Speed and picture quality
+
+Automatic detail starts on. **P** locks full quality at every speed, and P again restores automatic detail. Open F1 to check the setting and render percentage. It applies for the current session. The interface stays at display resolution.
+
+| Mode | Scene resolution per axis | Creature geometry |
+| --- | ---: | --- |
+| ¼×, 1×, paused, either film | 100% | Full detail profile |
+| 3× | 87% | A smaller set of distant Lumes has fine anatomy |
+| 10× | 75% | The smallest budget for background anatomy |
+| Full detail lock | 100% | Full detail profile at all speeds |
+
+Unreal reconstructs the final image with temporal super resolution. The selected creature always uses its most detailed mesh. At 10×, pausing or choosing 1× restores the highest profile immediately. Every creature still takes the same number of decisions per simulated minute.
 
 ## At the waterline
 
@@ -19,32 +46,35 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | Right drag, Q and E, vertical arrows | Orbit and change elevation |
 | Wheel, + or − | Change distance |
 | V, C | Cycle close, horizon and aerial views, toggle automatic orbit |
-| H, I | Hide the display, inspect a brain |
+| H, I | Hide the display, inspect a life and its neural responses |
+| G, F, Y | World journal, family history, first shore |
+| W | Switch between storm and clear weather |
+| P | Toggle automatic detail or full quality at all speeds |
 | 1, 2, 3, 4 | Set ¼×, 1×, 3× or 10× |
 | Left and right arrows, End | Move by ten seconds in the replay, return to live |
 | R | Rewatch a recent crossing |
 | J | Visit a living parent or offspring |
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
 | K, N | Visit Sapphire at 08:50, or seed a new sea at 3× |
-| S, L | Save this moment, load the latest compatible 4.0 save on pause |
+| S, L | Save this moment, load the latest compatible 4.x save on pause |
 | M, F1 | Toggle audio, show the controls |
-| Esc | Close a panel, skip the film, or quit |
+| Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-**Press S before changing worlds or quitting.** The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds`. Leave each filename intact. L reconstructs the latest save for the current rules and checks the entire brain and world state. Press Space to resume. For long histories the game can pause while reconstructing. If the latest file is damaged, move it aside and press L to try the previous one.
+**Press S before changing worlds or quitting. There is no autosave.** This is an internal build. Treat saves as specific to this version. The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds`. Leave each filename intact. L reconstructs the latest save for the current rules and checks the entire brain and world state. Press Space to resume. For long histories the game can pause while reconstructing. If the latest file is damaged, move it aside and press L to try the previous one.
 
-Native resume supports up to seven simulated days. Beyond that point S writes a separate 3.0 export and preserves your latest resumable file. The older game can open 4.0 exports and will then apply its own shore rules. Earlier 3.0 saves stay separate.
+Native resume supports up to seven simulated days. Beyond that point S writes a separate 3.0 export and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 
 **What changed at the shore?** A Lume now occupies its physical radius. Once the first crossing is confirmed, it senses how much of its footprint rests on dry ground. Partial contact slows it down. The threshold for taking weight is higher than the threshold for lifting off. That gives it time to wade, walk or turn back. Over the next 80 simulated seconds the sea uncovers more ground. Each creature chooses its own direction.
 
-**Scope of this version.** This native Unreal release covers the ocean, the first crossing and life on the changing coast. For the full journal, interactive decision probes, branching and world interventions, keep playing Lumenlife 3.0. It has its own saves.
+**Scope of this version.** This native Unreal release covers the ocean, the first crossing and life on the changing coast. For interactive decision probes, branching and world interventions, keep playing Lumenlife 3.0. It has its own saves.
 
 ## What the display measures
 
-A Lume makes a new decision every six simulation ticks. There are 16 ticks per simulated second. An individual has 32 input channels including a bias, ten recurrent cells, four continuous motor outputs and a value estimate. Across these connections 630 weights can change. The memory bars show the current activations. The table gives both the inherited and the trained model the same observations and incoming memory. It shows preferences before the random variation in a movement. The world score combines abundance, living lineage diversity and generational continuity. It is never fed to a brain as reward.
+A Lume makes a new decision every six simulation ticks. There are 16 ticks per simulated second. An individual has 32 input channels including a bias, ten recurrent cells, four continuous motor outputs and a value estimate. Across these connections 630 weights can change. The memory bars show the current activations. The table gives both the inherited and the trained model the same observations and incoming memory. It shows preferences before the random variation in a movement. The world score combines population (35 points, full at 24 Lumes), diversity (30 points for a balanced mix of five colours) and generations (35 points, full at a mean living generation of six). The last two components scale down when the population is very small. The best score belongs to this world. It is never fed to a brain as reward.
 
 ## Audio
 
 The First Tide carries over the 3.0 performances of Satie’s *Gymnopédie No. 1* (1888), Bach’s *Prelude in C major* (Kroll, 1866) and Beethoven’s *Piano Sonata No. 14* (Cappi, 1802). This three-minute sequence follows real time. It fades if the crossing arrives early. The underwater ambience gives way to surf as the water recedes.
 
-Opal Deep’s Landfall uses the earlier adaptation of Debussy’s *Clair de lune* (Fromont, 1905). Its wet footstep is timed for Hal. Other worlds retain their own ambience. The source archive includes audio credits in Bridge/Audio/FirstTide.md and Bridge/Audio/README.md.
+Opal Deep’s Landfall uses the earlier adaptation of Debussy’s *Clair de lune* (Fromont, 1905). Its wet footstep is timed for Hal. Other worlds have their own ambience and receive the weather effects when enabled. The rain track is generated from unpitched noise. A distant roll follows the lightning. The source archive includes audio credits in Bridge/Audio/FirstTide.md and Bridge/Audio/README.md.

@@ -49,6 +49,7 @@ void ll_view(void *ctx,LLPicture *out){
         LLActor *b=out->actors+i;
         b->id=a->id;b->parent=a->parent;b->clan=a->clan;b->gen=a->gen;b->pairs=legs(a);
         b->decisions=(int)a->neural[0];b->walking=a->walking;b->birthTick=a->birth;
+        b->children=a->kids;b->meals=a->meals;b->gifts=a->gifts;b->lessons=a->lessons;
         b->x=a->x;b->y=a->y;b->vx=a->vx;b->vy=a->vy;b->angle=a->angle;
         float age=(s.tick-a->birth)/16.f;
         b->radius=(11.25f+13.5f*a->gene[2])*(.65f+.35f*limit(age/(23+13*a->gene[2]),0,1));
@@ -69,3 +70,5 @@ void ll_view(void *ctx,LLPicture *out){
         LLMote *p=&out->food[out->numFood++];p->x=s.lights[i].x;p->y=s.lights[i].y;p->kind=s.lights[i].type;
     }
 }
+
+#include "History.inc"

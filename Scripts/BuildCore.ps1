@@ -36,6 +36,10 @@ try{
   if($LASTEXITCODE){throw "First Tide test build failed"}
   & .\Intermediate\Native\Origins.exe
   if($LASTEXITCODE){throw "First Tide regression"}
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\History.obj /FeIntermediate\Native\History.exe Tests\History.c
+  if($LASTEXITCODE){throw "Observer test build failed"}
+  & .\Intermediate\Native\History.exe
+  if($LASTEXITCODE){throw "Observer regression"}
  }
  if($Survey){
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Gatherings.obj /FeIntermediate\Native\Gatherings.exe Tests\Gatherings.c

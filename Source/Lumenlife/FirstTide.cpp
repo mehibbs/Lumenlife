@@ -111,7 +111,7 @@ void ALumeStage::EndTide(bool bSkip)
         if(Prelude->GetSound())Prelude->Play(24.f);
         Sound();
     }
-    bOpeningControls=true;DisplayGain=bSkip?1.f:0.f;
+    Idle=0.f;bOpeningControls=true;DisplayGain=bSkip?1.f:0.f;
     UE_LOG(LogTemp,Display,TEXT("LUMEN_TIDE_HANDOFF tick=%d focus=%d state=%u"),Simulation.Frame.Tick,Simulation.Frame.Focus,Simulation.StateHash());
 }
 
@@ -151,8 +151,9 @@ void ALumeStage::ShowDiscovery(const FString& Title,const FString& Detail)
 void ALumeStage::ObserveOcean(float Dt)
 {
     if(Genesis>=0.||Film>=0.||bFreeze||bHelp)return;
-    if(DiscoveryLeft>0.f){DiscoveryLeft-=Dt;return;}
-    if(Simulation.InPast()||bHiddenUI||bPanel||Simulation.Frame.Time>205.f)return;
+    if(DiscoveryLeft>0.f)DiscoveryLeft-=Dt;
+    if(ObserveStories(Dt)||DiscoveryLeft>0.f)return;
+    if(Simulation.InPast()||bHiddenUI||bPanel||bJournal||Shot>=2||Simulation.Frame.Time>205.f)return;
     const FLumeFrame& World=Simulation.Frame;
     const LLPicture& Sample=Simulation.Sample();
     if(!(SeenEvents&64)&&World.Time>18.f&&World.Time<25.f&&Relative()){
@@ -161,17 +162,19 @@ void ALumeStage::ObserveOcean(float Dt)
         const FString Name=LumeName(Kin->Id,World.Seed);
         const bool IsChild=Kin->Parent==World.Focus;
         ShowDiscovery(IsChild?Name+TEXT(" is born"):TEXT("A family connection"),
-            IsChild?TEXT("Press J to follow ")+Name+TEXT(", then J again to return."):TEXT("Press J to follow ")+Name+TEXT(", the living parent."));
+            IsChild?Name+TEXT(" inherited part of ")+LumeName(World.Focus,World.Seed)+TEXT("\u2019s neural network."):TEXT("J follows ")+Name+TEXT(", the living parent."));
     }else if(!(SeenEvents&1)&&World.Time>20.f){
         SeenEvents|=1;
-        ShowDiscovery(TEXT("A mind of its own"),TEXT("Every Lume learns as it swims. Press I to see its neural activity."));
-    }else if(!(SeenEvents&2)&&Sample.births>0&&World.Time>34.f){
+        ShowDiscovery(TEXT("A mind of its own"),TEXT("Each Lume learns as it swims. Inspect its decisions with I."));
+    }else if(!(SeenEvents&2)&&Relative()&&World.Time>34.f&&World.Time<65.f){
         SeenEvents|=2;
-        ShowDiscovery(TEXT("A new generation"),TEXT("Young Lumes inherit part of what their parent learned."));
+        const FLumeBody* Kin=Relative();
+        const FString Link=Kin->Parent==World.Focus?TEXT("child"):TEXT("parent");
+        ShowDiscovery(TEXT("One family"),FString::Printf(TEXT("J follows %s, the %s of %s."),*LumeName(Kin->Id,World.Seed),*Link,*LumeName(World.Focus,World.Seed)));
     }else if(!(SeenEvents&4)&&Sample.lessons>0&&World.Time>52.f){
         SeenEvents|=4;
         ShowDiscovery(TEXT("Learning by watching"),FString::Printf(TEXT("Young Lumes have copied a neighbour %d times so far."),Sample.lessons));
-    }else if(!(SeenEvents&8)&&World.Time>76.f){
+    }else if(!(SeenEvents&8)&&World.Time>88.f){
         SeenEvents|=8;
         ShowDiscovery(TEXT("The whole shoal"),TEXT("Press V for a wider view. Click any Lume to follow it."));
     }else if(!(SeenEvents&16)&&World.Time>128.f){

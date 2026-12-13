@@ -6,6 +6,7 @@ extern "C" {
 #endif
 typedef struct {
     int id, parent, clan, gen, pairs, decisions, walking, birthTick, trailCount;
+    int children, meals, gifts, lessons;
     float x,y,vx,vy,angle,radius,energy,signal,ground,stride,flash,hue;
     float gene[6],motor[4],memory[10],prob[4],prior[4],trail[12][2];
 } LLActor;

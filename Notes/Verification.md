@@ -1,41 +1,42 @@
-# Verification · Lumenlife 4.0
+# Verification · Lumenlife 4.1
 
-Tested on Windows with an RTX 4070 Laptop GPU and Ryzen 7 7735HS. The opening and 10× tests ran from the delivered Windows folder. The two crossing tests used the preceding coastal build. Each offscreen pass started via Lumenlife.exe, used a fresh save directory, disabled sound and vertical sync, discarded 90 warmup frames and recorded 720 consecutive frame intervals. Unreal is configured for 75% resolution with temporal super resolution. FPS is frames divided by total elapsed time. The timings exclude loading screens and the initial shader warmup. A laptop’s power setting and temperature can change the results.
+## What the player can rely on
 
-| Scene and output | Lumes | Mean FPS | Median ms | P95 ms | P99 ms | Over 33.33 ms |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| The First Tide at 1920 × 1080 | 30–32 | 108.78 | 8.65 | 13.43 | 18.52 | 1 |
-| Crossing at 1920 × 1080 | 14–15 | 82.62 | 12.39 | 13.49 | 18.41 | 1 |
-| Live 10× at 1920 × 1080 | 38–50 | 64.59 | 13.94 | 24.57 | 28.29 | 2 |
-| Crossing at 2560 × 1440 | 14–15 | 79.86 | 12.67 | 14.15 | 18.22 | 2 |
+A hands-off run starts at the opening in Opal Deep, seed 306. It advances through the real world clock and the slow Landfall camera. It runs for 12 simulated minutes before the first observer interaction. A fixed presentation step accelerates this diagnostic. The simulation still performs all 11,520 ticks.
 
-The First Tide test covers the entire 24-second opening. The longest frame took **41.05 ms**. At the handoff it reached tick 277, hash 732466320. A second set of camera checks tracks the parent and offspring through the handoff. Both tests on the delivered build used `-NoSound -RenderOffscreen -NoVSync -LumeBench` with `-LumeBegin` for the opening or `-LumeLive` for the population test.
+The camera moves from Sorrel to Delta, a former pupil. Landfall brings Hal, Delta’s sibling, into view. The camera then follows Goldie, Hugo and Nora at successive deaths. These transitions arise from the observed relationships. The executable does not carry a list of creatures to follow.
 
-The crossing rewinds the six seconds leading to the first confirmed landing. The live test starts at ten simulated minutes, advances at ten times simulation speed with a fixed 60 Hz display step and follows one creature with the inspector visible. The 720 measured frames advance two simulated minutes, ending at tick 11760, hash 3367247873. Its longest frame took **66.58 ms**. The samples are game-thread wall time. They include rendering waits and do not isolate GPU costs.
+At the end of that run Nora is alive. The journal records 49 living Lumes, the tenth generation, a score of 87 and a peak of 92 at tick 8594. Hal’s Reach has seen 13 births on land, 25 gifts and 49 lessons. The complete world checksum is 2962316894. Other seeds produce different outcomes.
 
-In the coastal build the longest intervals were **44.87 ms** at 1080p and **47.77 ms** at 1440p. The camera now visits a sample of views under the opening title before the soundtrack starts. In the previous build the longest intervals during the crossing were 111.83 and 212.85 ms. The second test had warmer driver caches as well as code changes. An occasional hitch remains. No test reached the engine limit of 256 Lumes.
+## Test results
 
-The proof suite samples selected points in the opening and live play. The final check samples 225.45 seconds and verifies the recorded pioneer and event tick. Under ordinary 1× play the same event occurs after approximately 225.4 seconds on screen, at 03:38.75 world time. The opening advances a running world to tick 277.2 before switching to normal speed.
+- The native observer and the untouched simulation produced identical core state bytes in matched runs. The observer test checks parent, child, pupil, founding family, extinction and reseeding. It also checks the marker for each of the nine firsts and verifies the three score components against the living population.
+- After the hands-off run, the Windows diagnostic exercises the actual HUD hit targets and control handlers. It opens the inspector, world journal, family view and help, switches weather, hides the HUD, rewinds, restores live focus and checks the save after rebuilding the same world. It then checks a milestone replay, a rewind before a birth, a rewind before the crossing and all three quality profiles. Testing used offscreen capture and synthetic inputs. It did not exercise a human clicking a physical mouse.
+- All weather comes from the presentation. A single flash at 10.55 seconds in the crossing precedes a thunder roll at 11.45 seconds. The 21.6-second preview uses 648 consecutive Unreal renders at 1920 × 1080. It was made at 75% internal resolution during the graphics pass. The final game requests 100% in the film. The preview combines the same score, sea and weather assets at encoding time. The encoded soundtrack measured −25.7 LUFS and −10.3 dB true peak. Speaker playback in Unreal has not been measured.
 
-## Landfall checks
+## Frame timings
 
-- Seed 306 reached tick 3500 at state hash **883618809** in both versions. The native landing body has six legs, 119 decisions and a radius of 11.80 world units. All 14 walking flags were unchanged on the next tick.
-- Under the new rules Hal next returned to swimming at tick 4499, 62.44 seconds later. The older rule returned Hal to swimming after 2.06 seconds. Replaying from tick 3501 to 9600 reproduced the same complete state, hash **1064241453**.
-- Native legacy mode matched all 120 reference WebAssembly snapshots byte for byte across eight worlds. The shore rules intentionally change the future following the first landing.
-- The offscreen Unreal editor game restored the selected individual and exact state at landing. The 3.0 importer accepted the Windows build’s export at tick 3500 and continued under 3.0 rules through 3980. The footage is a defined camera pass, with the two game audio masters mixed during video encoding.
+Measured on the RTX 4070 Laptop GPU and Ryzen 7 7735HS. Each packaged Windows run uses 1920 × 1080 output, offscreen rendering, sound and vertical sync disabled. Each pass discards 90 warmup frames and records 720 consecutive game thread intervals, including waits for rendering. Driver compilation at startup is outside this test. Laptop power and thermal conditions affect the measurements. The results are single runs.
 
-## Shoreline test population
+| Scene | Resolution per axis | Mean fps | Median ms | P95 ms | P99 ms | Worst ms | Over 33.3 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Crowd at 1× | 100% | 58.97 | 16.60 | 25.85 | 32.64 | 38.51 | 4 |
+| Crowd at 3× | 87% | 70.06 | 13.78 | 22.08 | 25.36 | 28.25 | 0 |
+| Crowd at 10× · Auto | 75% | 74.82 | 12.02 | 21.38 | 24.60 | 83.00 | 2 |
+| Crowd at 10× · Full | 100% | 63.48 | 14.25 | 25.27 | 30.91 | 62.18 | 4 |
+| The First Tide | 100% | 87.21 | 9.98 | 20.75 | 24.66 | 41.08 | 1 |
+| Landfall with storm | 100% | 71.07 | 13.83 | 16.67 | 21.83 | 40.76 | 1 |
 
-The gameplay study used a separate tuning group and then compared matched ten-minute runs of seeds 2001–2048. Figures pool completed visits on land. Natural differences between worlds remain large.
+The speed comparison starts in the same ten-minute-old world. The 1× and 3× passes cover shorter stretches of simulated time than the 10× passes. To isolate quality changes, use the two 10× rows together. They sample the same 38–50 creatures at the same instants and end at the same tick 11760, hash 3367247873. The selected Lume always has the full mesh. Control text renders at output resolution in every mode.
 
-| Held-out measure | Prior rules | Current rules |
-| --- | ---: | ---: |
-| Completed visits | 11,811 | 6,056 |
-| Median completed visit | 3.38 s | 6.81 s |
-| Shorter than 0.75 s | 17.3% | 1.1% |
-| Pioneer returned to water by 5 s | 27 of 48 | 15 of 48 |
-| Dry grid at 08:50 | 44.8% | 58.2% |
-| Mean births on land | 12.33 | 24.88 |
-| Worlds with an extinction | 4 of 48 | 4 of 48 |
+In these matched 10× runs, the automatic setting increased average throughput by 17.9%. Median frame time fell from 14.25 to 12.02 ms. The automatic run still had one 83 ms frame. This is a trade-off between detail and smoothness. Press P to lock full detail. Pausing restores native resolution and the maximum detail profile automatically.
 
-The experiment combines several changes, including available habitat and locomotion. It does not establish that brains are smarter or that survival improves. Long-running population density remains a useful test for the next version.
+## Earlier comparisons that guided the settings
+
+Before the speed presets, with 75% internal resolution, the busy scene ran at 52.69 fps drawing every body and 68.09 fps with conservative offscreen culling. All twelve 60-frame groups improved. Two frames in each run were over 33.33 ms, with one 69.69 ms outlier in the faster run. The observer does not alter neural decisions.
+
+In a separate 75% test, the crossing averaged 77.12 fps with rain and 79.69 fps with clear skies. Both ended at tick 3500 with checksum 883618809. This does not predict the cost on other hardware. The archived notes include raw CSV timing samples.
+
+## Limits
+
+The upper population limit of 256 has not been profiled. Occasional hitches and visible repetition in bright water reflections remain. Shore records count nearby events, without establishing that anyone chose a home or a particular lesson survived. Stage III and IV are design proposals. Saves are tested within this internal build only.
