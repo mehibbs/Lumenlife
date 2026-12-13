@@ -14,7 +14,7 @@ $core = Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.Core.dll'
 $forms = Join-Path $sdk 'lib\net462\Microsoft.Web.WebView2.WinForms.dll'
 $loader = Join-Path $sdk 'runtimes\win-x64\native\WebView2Loader.dll'
 $outFolder = [System.IO.Directory]::CreateDirectory($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)).FullName
-$exe = Join-Path $outFolder 'Lumenlife.exe'
+$exe = Join-Path $outFolder 'Lumenlife-Landfall.exe'
 $options = @(
   '/nologo', '/platform:x64', '/target:winexe', '/optimize+', '/warn:4', '/utf8output',
   '/reference:System.dll', '/reference:System.Core.dll', '/reference:System.Drawing.dll',

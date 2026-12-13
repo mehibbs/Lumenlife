@@ -44,15 +44,17 @@ static float sn(float x){
   return y*(0.775f+0.225f*__builtin_fabsf(y));
 }
 static float cs(float x){return sn(x+1.5707963f);}
-enum {START=1,BORN,DIED,PAIR,DRAIN,TAUGHT,GIFT,TRUCE,LAND,ASHORE,EXTINCT,FEUD,BRANCH};
+enum {START=1,BORN,DIED,PAIR,DRAIN,TAUGHT,GIFT,TRUCE,LAND,ASHORE,EXTINCT,FEUD,BRANCH,BLOOM,SANCTUARY,BLIGHT,LANDBORN};
+#define MAX_ZONES 4
+typedef struct {int type,start,end;float x,y;} Zone;
 typedef struct {int id; float value;} Trust;
 typedef struct {float x,y; int type,birth;} Light;
 typedef struct {int tick,type,a,ca,b,cb,detail;float x,y;} Event;
 typedef struct {
   int id,parent,clan,gen,birth,kids,lastKid,act,mentor,lessons,meals,joins,raids,gifts,shore,trailN;
-  float x,y,vx,vy,energy,angle,glow,flash,hue,reward,baseline,alarm,credit,travel,ageLimit,uptake;
+  float x,y,vx,vy,energy,angle,stance,flash,hue,reward,baseline,alarm,credit,travel,ageLimit,uptake;
   float gene[G],parentGene[G];
-  int times[ACT];
+  int run,ancestorClan;float ancestorHue,walkCycle;int walking,groundBorn;
   float prior[ACT],probs[ACT];
   Trust ties[EDGE];
   float trail[PATH][2];
@@ -74,6 +76,8 @@ typedef struct {
   Event events[LOG];
   float fertility[96];
   float traces[2][60*39];
+  int charges,recharge;
+  Zone zones[MAX_ZONES];
 } World;
 static World s;
 static byte topo[GW*GH];
@@ -106,11 +110,7 @@ static void geography(uint seed){
     topo[x+GW*y]=(byte)limit(124+h*305,0,255);
   }
 }
-static int coast(void){return (int)limit(256-(s.tick/(float)HZ-180)*0.34f,151,256);}
-static int land(float x,float y){
-  int p=(int)limit(x*.1f,0,GW-1)+GW*(int)limit(y*.1f,0,GH-1);
-  return topo[p]>=coast();
-}
+#include "tides.h"
 static int maturity(Mote *a){return (int)((23+13*a->gene[2])*HZ);}
 static float rBody(Mote *a){return (7.4f+9*a->gene[2])*(.65f+.35f*mn(1,(float)(s.tick-a->birth)/maturity(a)));}
 static int slot(Mote *a){return (int)(a-s.life);}
@@ -126,6 +126,7 @@ static void senseGrid(void){
   }
 }
 #include "habitat.h"
+#include "night.h"
 #include "signals.h"
 #include "traces.h"
 static void spawnLight(int type,float x,float y){
@@ -139,6 +140,7 @@ static void spawnLight(int type,float x,float y){
     s.lights[i]=(Light){x,y,type,s.tick};return;
   }
 }
+#include "influence.h"
 static float affinity(Mote *a,int id){
   for(int i=0;i<EDGE;i++)if(a->ties[i].id==id)return a->ties[i].value;
   return 0;
@@ -201,6 +203,9 @@ static void spawn(Mote *a,Mote *p,int clan){
     relate(a,p,.39f);relate(p,a,.39f);
     s.births++;record(BORN,a,p,a->gen);
   }
+  a->ancestorClan=p?p->clan:clan;a->ancestorHue=p?p->hue:a->hue;
+  a->groundBorn=a->walking=land(a->x,a->y);a->stance=a->walking;
+  if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
   signals_birth(a,p);inherit(a,p);
   if(a->gen>s.record)s.record=a->gen;
   a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
@@ -218,13 +223,7 @@ static void move(Mote *a){
   if(a->think<=s.tick)decide(a);
   float x=a->x,y=a->y,pace=.93f+.67f*a->motor[1];
   int on=land(x,y);
-  if(on){
-    if(!a->shore){
-      a->shore=s.tick;
-      if(!s.firstLand){s.firstLand=s.tick;record(ASHORE,a,0,0);}
-    }
-    a->landTicks++;
-  }
+
   a->angle=diff(a->angle+.085f*a->motor[0]);
   // Soft elastic collision with the edge of the medium.
   if((x<=23 && cs(a->angle)<0)||(x>=W-23 && cs(a->angle)>0)){
@@ -234,12 +233,15 @@ static void move(Mote *a){
     a->angle=-a->angle;a->vy*=-.85f;
   }
   float foot=a->gene[5],swift=a->gene[0],bulk=a->gene[2];
-  float speed=(28+38*swift)*(1.08f-.19f*bulk)*pace*(on?.52f+.55f*foot:1-.14f*foot);
+  float freeSpeed=(28+38*swift)*(1.08f-.19f*bulk)*pace;
+  float speed=locomotion(a,freeSpeed,on);
   a->vx+=.31f*(cs(a->angle)*speed-a->vx);a->vy+=.31f*(sn(a->angle)*speed-a->vy);
   a->x=limit(x+a->vx/HZ,22,W-22);a->y=limit(y+a->vy/HZ,22,H-22);
-  a->travel+=speed/HZ;
+  travel(a,x,y);
   float cost=(.243f+.225f*swift*swift*pace*pace+.13f*bulk+.12f*a->gene[1]+.05f*a->gene[3]+
       (on?.33f*(1-foot):.064f*foot)+(.094f*sq(a->motor[2])))/HZ;
+  cost*=1-.68f*influenceAt(a->x,a->y,2);
+  cost+=2.75f*influenceAt(a->x,a->y,3)/HZ;
   a->energy-=cost;a->reward-=cost;
   a->alarm*=.972f;a->boost*=.965f;a->injury*=.89f;a->flash*=.88f;
   if(!(s.tick%HZ))for(int i=0;i<EDGE;i++)a->ties[i].value*=.994f;
@@ -249,6 +251,7 @@ static void meet(Mote *a,Mote *b){
   float tap=a->motor[2];
   float q;
   if(tap>.28f){
+    if(influenceAt(b->x,b->y,2)>.1f)return;
     q=mn(b->energy,(2+9*tap)*(.93f+.48f*(a->gene[2]-b->gene[2])));
     if(q<.01f)return;
     b->energy-=q;b->reward-=q;b->alarm=1;b->injury=1;
@@ -319,7 +322,7 @@ static void populate(int count){
   record(START,0,0,s.epoch);
 }
 static void step(void){
-  s.tick++;
+  s.tick++;night=darkness();zone_step();
   if(!s.n && s.tick>=s.wipe)populate(30);
   if(s.tick==180*HZ)record(LAND,0,0,0);
   // Independent energy input. No survivor selection or species quota.
@@ -330,7 +333,7 @@ static void step(void){
     Light *p=&s.lights[i];
     if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;
   }
-  if(!(s.tick%HZ))habitat_step();
+  if(!(s.tick%HZ)){habitat_step();night_grow();}
   senseGrid();
   for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
   traces_step();
@@ -358,11 +361,21 @@ static void step(void){
   }
 }
 API(init) void init(uint seed,int n){
-  memset(&s,0,sizeof s);s.rng=seed;geography(seed);habitat_init();
+  memset(&s,0,sizeof s);s.rng=seed;s.charges=3;geography(seed);habitat_init();
   populate((int)limit(n,1,MAX));
 }
 API(advance) void advance(int ticks){for(int i=0;i<ticks;i++)step();}
 API(reseed) void reseed(uint key){s.rng=hash(s.rng^key);}
+// One-way migration of version 1. The creature prefix was reserved
+// in that ABI. No random numbers are consumed during the conversion.
+API(upgrade) void upgrade(void){
+  s.charges=3;s.recharge=0;
+  for(int i=0;i<s.n && i<MAX;i++){
+    Mote *a=s.life+i;a->ancestorClan=a->clan;a->ancestorHue=a->hue;
+    a->stance=a->walking=land(a->x,a->y);
+  }
+}
+API(landAge) uint landAge(void){return OFF(Mote,landTicks);}
 API(features) uint features(void){return F;}
 API(motors) uint motors(void){return OFF(Mote,motor);}
 API(ptr) uint ptr(void){return (uint)(usize)&s;}
@@ -375,11 +388,13 @@ API(terrain) uint terrain(void){return (uint)(usize)topo;}
 API(level) int level(void){return coast();}
 API(calls) uint calls(void){return OFF(Mote,calls);}
 API(valid) int valid(void){
-  if(!habitat_valid()||!traces_valid())return 0;
+  if(!habitat_valid()||!traces_valid()||s.charges<0||s.charges>3||s.recharge<0||s.recharge>=28*HZ)return 0;
+  for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];
     for(int j=0;j<4;j++)if(!(a->calls[j]>=-1 && a->calls[j]<=1))return 0;
+    if(a->ancestorClan<0||a->ancestorClan>=K||!(a->walkCycle>=0&&a->walkCycle<1e6f&&a->stance>=0&&a->stance<=1))return 0;
     if(a->clan<0||a->clan>=K||a->light< -1||a->light>=FOOD||a->act<0||a->act>=ACT||
        a->did<0||a->did>=ACT||a->trailN<0||a->id<1||!(a->x>=0&&a->x<=W&&a->y>=0&&a->y<=H))return 0;
     for(int j=0;j<G;j++)if(!(a->gene[j]>=0 && a->gene[j]<=1))return 0;

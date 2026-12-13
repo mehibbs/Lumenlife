@@ -57,7 +57,7 @@ function fieldObservations(timeline){
       pairs.get(key)[type].push(e);
     }
     if(type===10)keep('landfall','Life',110,'First landfall',
-      who(a)+' was the first Lume recorded on dry ground as the tide receded.',[a],[e]);
+      who(a)+(e.extra>=2?' was the first Lume to spend three straight seconds on land.':' reached dry ground as the tide receded.'),[a],[e]);
     if(type===13)keep('branch','Life',99,'A new lineage',
       'A large mutation separated '+who(a)+' from the '+CLANS[e.cb]+' branch of its parent, '+who(b)+'.',
       [b,a],[e],'forward');
@@ -153,18 +153,114 @@ function openNotes(timeline,hooks){
     '<div class="fn-clips">'+n.links.filter((e,i)=>!i||e.t-n.links[0].t>=HZ).map(stamp).join('<span>›</span>')+'</div></div></article>';
   const tabs=groups.length>1?'<div class="fn-tabs">'+groups.map((g,i)=>
     '<button data-fn-filter="'+g+'" aria-pressed="'+(i===0)+'">'+g+'</button>').join('')+'</div>':'';
-  showModal('Field notes','<div class="fn-root"><div class="fn-window">'+
+  showModal('Field notes','<div class="fn-root"><div class="fn-books">'+
+    '<button data-fn-book="recent" aria-pressed="true">'+icon('clock',14)+'Recent</button>'+
+    '<button data-fn-book="history" aria-pressed="false">'+icon('dna',15)+'World history</button></div>'+
+    '<section class="fn-recent"><div class="fn-window">'+
     '<span>'+escaped(timeline.name)+'</span><span>'+icon('clock',14)+format(start)+' – '+format(end)+'</span></div>'+
     (entries.length?'<p>Select a timestamp to replay the moment.</p>'+tabs+entries.map(card).join(''):
-      '<p>No encounters recorded in this stretch of time. Let the world run a little longer.</p>')+'</div>');
+      '<p>No encounters recorded in this stretch of time. Let the world run a little longer.</p>')+
+    '</section><section class="fn-history" hidden></section></div>');
   const wrap=modal.querySelector('.fn-root');
+  const past=wrap.querySelector('.fn-history'),recent=wrap.querySelector('.fn-recent');
   modal.scrollTop=0;
   wrap.onclick=event=>{
     const button=event.target.closest('button');if(!button)return;
+    if(button.dataset.fnBook){
+      recent.hidden=button.dataset.fnBook==='history';past.hidden=!recent.hidden;
+      for(const tab of wrap.querySelectorAll('[data-fn-book]'))tab.setAttribute('aria-pressed',String(tab===button));
+      if(recent.hidden&&!past.childNodes.length)openWorldHistory(timeline,past,stamp,format);
+      modal.scrollTop=0;return;
+    }
+    if(button.dataset.fnInspect){
+      const id=Number(button.dataset.fnInspect);
+      if(timeline.view.get(id)){modal.close();select(id)}
+      return;
+    }
     if(button.dataset.fnClip!==undefined){hooks.replay(clips[+button.dataset.fnClip]);return}
     const filter=button.dataset.fnFilter;
     if(!filter)return;
     for(const tab of wrap.querySelectorAll('[data-fn-filter]'))tab.setAttribute('aria-pressed',String(tab===button));
-    for(const item of wrap.querySelectorAll('article'))item.hidden=filter!=='All'&&item.dataset.fnGroup!==filter;
+    for(const item of recent.querySelectorAll('article'))item.hidden=filter!=='All'&&item.dataset.fnGroup!==filter;
   };
+}
+
+// Reconstruct an illustration from each recorded animal's own birth traits.
+// Identical events share a card when one newborn breaks several records.
+function openWorldHistory(timeline,host,stamp,format){
+  const w=timeline.view,h=timeline.history,items=new Map();
+  const rank=[10,17,20,13,24,21,22,23,6,2,1];
+  const name=id=>nameOf(id,timeline.seed);
+  const types={
+    1:'One of the founders',2:'First offspring',6:'First lesson',10:'First landfall',
+    13:'A lineage branches',17:'First birth on land',20:'Largest trait change',
+    21:'Four legs',22:'Six legs',23:'Eight legs',24:'Life returns'
+  };
+  const caption=r=>{
+    const who=name(r.id),other=name(r.b);
+    switch(r.key){
+      case 1:return who+' was among the 30 original Lumes in this world.';
+      case 2:return other+' gave rise to '+who+', the first of a new generation.';
+      case 6:return who+' copied '+other+' after the adult gained energy.';
+      case 10:return who+' spent three straight seconds on land, walking on '+2*r.extra+' legs.';
+      case 13:return 'A mutation split '+who+' from the '+CLANS[r.cb]+' lineage of its parent, '+other+'.';
+      case 17:return other+' gave rise to '+who+' on dry ground.';
+      case 20:{
+        const {trait,delta}=WorldHistory.change(r),amount=Math.abs(delta);
+        return TRAITS[trait]+' changed by '+amount+(amount===1?' point':' points')+', from '+
+          Math.round(r.parent[trait]*100)+' in '+other+' to '+Math.round(r.genes[trait]*100)+' in '+who+'.';
+      }
+      case 24:return who+' was among the new founders when epoch '+r.extra+' began after extinction.';
+      default:return who+' inherited '+2*landPairs(r.genes)+' legs. Its parent '+other+' had '+2*landPairs(r.parent)+'.';
+    }
+  };
+  for(const row of h.at(w.tick).sort((a,b)=>rank.indexOf(a.key)-rank.indexOf(b.key))){
+    const key=row.t+':'+row.id;
+    if(!items.has(key))items.set(key,[]);
+    items.get(key).push(row);
+  }
+  const collection=[...items.values()];
+  host.innerHTML='<div class="fn-window"><span>'+escaped(timeline.name)+' · Epoch '+w.h[3]+'</span><span>'+
+    icon('clock',14)+format(h.from)+' – '+format(w.tick)+'</span></div>'+
+    '<p>Portraits preserve inherited traits beyond the five-minute replay.'+
+    (h.from?' Firsts and records cover the time since import.':'')+'</p>'+
+    (collection.length?collection.map(group=>{
+      const r=group[0];
+      const event={t:r.t,type:r.key===24?1:r.key>=20?2:r.key,a:r.id,ca:r.clan,b:r.b,cb:r.cb,extra:r.extra,x:r.x,y:r.y};
+      const replayable=r.t>=timeline.first;
+      const clip=replayable?stamp(event):'<time>'+icon('clock',12)+format(r.t)+' · Archived</time>';
+      const inspect=w.get(r.id)?'<button data-fn-inspect="'+r.id+'">Inspect '+escaped(name(r.id))+'</button>':'';
+      const notes=group.map(caption).join(' ');
+      return '<div class="fn-plate" style="--line:'+COLORS[r.clan]+'">'+
+        '<canvas width="272" height="272" aria-hidden="true"></canvas><div class="fn-detail">'+
+        '<b>'+types[r.key]+'</b><h3>'+escaped(name(r.id))+' '+CLANS[r.clan]+'</h3>'+
+        '<small>Gen '+r.gen+' · #'+r.id+'</small><p>'+escaped(notes)+'</p>'+
+        '<div class="fn-clips">'+clip+inspect+'</div></div></div>';
+    }).join(''):'<p>New discoveries will appear as the population grows.</p>');
+  const plates=[...host.querySelectorAll('canvas')].map((cv,i)=>{
+    const r=collection[i][0],ctx=cv.getContext('2d'),f=new Float32Array(136);f[24]=r.hue;
+    const a={id:r.id,g:r.genes,f,clan:r.clan,motor:[0,0,0,0],calls:[0,0,0,0],colour:COLORS[r.clan],
+      pairs:landPairs(r.genes),groundBlend:r.dry,onLand:!!r.dry,walkCycle:.13};
+    return {cv,ctx,a,recorded:r.t/HZ};
+  });
+  const paint=(plate,seconds)=>{
+    const {ctx,a,recorded}=plate;
+    ctx.clearRect(0,0,272,272);drawPortrait(ctx,a,48+12*a.g[2],recorded+seconds);
+  };
+  for(const plate of plates)paint(plate,0);
+  // Animate only the specimen under examination. The world stays paused.
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(const plate of plates){
+    let active=false;
+    plate.cv.parentElement.addEventListener('pointerenter',()=>{
+      if(active)return;
+      active=true;
+      const began=performance.now();let last=0;
+      function breathe(now){
+        if(!modal.open||!host.isConnected||host.hidden||!plate.cv.parentElement.matches(':hover')){active=false;return}
+        if(now-last>52){paint(plate,(now-began)/1000);last=now}
+        requestAnimationFrame(breathe);
+      }
+      requestAnimationFrame(breathe);
+    });
+  }
 }

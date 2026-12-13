@@ -51,8 +51,12 @@ function eventTitle(e){
     case 11:return 'The last Lume died';
     case 12:return a+' and '+b+' became rivals';
     case 13:return a+' founded a new '+CLANS[e.ca]+' branch';
+    case 14:return 'A bloom filled the area with food';
+    case 15:return 'A sanctuary sheltered nearby Lumes';
+    case 16:return 'Blight spread through a patch';
+    case 17:return a+' was born on land with '+e.extra*2+' legs';
     default:return 'World event';
   }
 }
-function eventIcon(e){return icon(['','star','fork','end','orbit','clash','lesson','share','bond','wave','star','end','clash','dna'][e.type],16)}
+function eventIcon(e){return icon(['','star','fork','end','orbit','clash','lesson','share','bond','wave','star','end','clash','dna','star','orbit','pulse','fork'][e.type],16)}
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));

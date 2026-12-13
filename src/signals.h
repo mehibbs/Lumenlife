@@ -37,7 +37,9 @@ static void signals_step(Mote *a){
 }
 
 static void signals_receive(Mote *a,float *f){
-  float pos=0,neg=0,range=120+66*a->gene[1],inv=1/sq(range);
+  // Dusk reveals more distant light in both bands. Even at midnight the
+  // longest reach is less than 240 units, within the existing 2-cell search.
+  float pos=0,neg=0,range=(120+66*a->gene[1])*(1+.24f*night),inv=1/sq(range);
   int z=grid(a->x,a->y);
   for(int y=mx(0,z/15-2);y<=mn(9,z/15+2);y++)
   for(int x=mx(0,z%15-2);x<=mn(14,z%15+2);x++)

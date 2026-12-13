@@ -1,7 +1,10 @@
 const root=$('universe'),ocean=$('ocean'),scene=new Scene(ocean);
+scene.film=true;
+scene.fullDetail=typeof window.lumenSaveAs==='function';
+try{const saved=localStorage.getItem('lumen-high-detail');if(saved!==null)scene.fullDetail=saved==='1'}catch{}
 const mobile=()=>innerWidth<=1020;
 const randomSeed=()=>crypto.getRandomValues(new Uint32Array(1))[0];
-let opening=null;
+let opening=null,queuedLanding=null,roamProjection=false,peakStop=null;
 let time=null,db=null,activeSlot='',rate=1,playing=true,fraction=0,renderNow=true;
 let lastClock=performance.now(),lastPaint=0,lastUI=-10000,lastSaveTick=-1,booted=false;
 let toastTimer,cinemaTimer,pop='',sound=null;
@@ -15,6 +18,10 @@ const panel=new Observatory($('panel'),{
   collapse:()=>panelVisible(false),select,follow,replay,guide,message,
   highlight:clan=>{scene.highlight=clan;renderNow=true;update(true)}
 });
+const tour=new LivingTour();
+const director=new HabitatDirector();
+const voices=new LumeCalls();
+const discoveries=typeof DiscoveryFeed==='function'?new DiscoveryFeed():null;
 function message(text){
   clearTimeout(toastTimer);
   $('toast').textContent=text;$('toast').hidden=false;
@@ -28,8 +35,17 @@ function panelVisible(show){
   root.classList.toggle('closed',!show);hidePopup();resize();
   if(show&&time)panel.update(time,scene,true);
 }
+function roam(){
+  if(director.active){cinema(false);return}
+  roamProjection=!!scene.in3d;
+  if(!scene.in3d&&!activateLens(true,true))return;
+  cinema(true);director.start();
+  $('exitCinema').innerHTML='End roaming camera <kbd>C</kbd>';
+}
 function cinema(on){
-  root.classList.toggle('cinema',on);
+  if(!on){const restore=director.active&&!roamProjection;director.stop();if(restore)activateLens(false,true);$('exitCinema').innerHTML='Show interface <kbd>H</kbd>'}
+  if(on){tour.stop();cancelInfluence()}
+  root.classList.toggle('cinema',on);scene.quiet=on;
   $('tip').hidden=true;scene.hover=0;hidePopup();resize();peek();
 }
 function peek(){
@@ -53,12 +69,14 @@ function follow(id){
 }
 function hintDone(){$('hint').style.opacity='0'}
 function setRate(x){
+  if(x>1&&voices?.world)voices.reset();
   rate=x;document.querySelectorAll('[data-rate]').forEach(b=>{
     b.classList.toggle('active',Number(b.dataset.rate)===rate);
     b.setAttribute('aria-pressed',Number(b.dataset.rate)===rate?'true':'false');
   });
 }
 function play(on){
+  if(!on){peakStop=null;if(voices.world)voices.reset()}
   playing=on;lastClock=performance.now();
   $('toggle').innerHTML=icon(on?'pause':'play');
   $('toggle').title=(on?'Pause':'Play')+'  ·  Space';
@@ -66,11 +84,22 @@ function play(on){
   update(true);
 }
 function seek(tick){
-  fraction=0;time.seek(tick);renderNow=true;
+  cancelInfluence();
+  peakStop=null;voices.reset();fraction=0;time.seek(tick);renderNow=true;
   update(true);
 }
 function replay(e){
   if(e.t<time.first){message('That moment is outside the five-minute replay window.');return}
+  if(e.peak){
+    if(e.t>time.view.tick)return;
+    const start=Math.max(time.first,e.t-6*HZ);
+    scene.reset();scene.highlight=-1;scene.select=0;panel.inspect(0);
+    seek(start);setRate(1);play(start<e.t);
+    if(start<e.t)peakStop=e.t;
+    else message('World score  ·  '+time.flourishing(e.t).score+' / 100');
+    return;
+  }
+  if(e.type===10&&e.extra>=2&&e.t-6*HZ>=time.first){startCrossing(e);return}
   const pre=e.type?Math.max(time.first,e.t-3*HZ):e.t;
   seek(pre);scene.reset();scene.highlight=-1;
   if(e.type){
@@ -85,12 +114,18 @@ function replay(e){
 }
 function jump(dt){
   const t=time.view.tick+dt*HZ;
-  if(t>time.live.tick && !time.isPast){time.advance(Math.round(dt*HZ));fraction=0;update(true);renderNow=true}
+  if(t>time.live.tick && !time.isPast){
+    const prev=time.live.h[12];
+    time.advance(Math.round(dt*HZ));fraction=0;update(true);renderNow=true;
+    if(playing&&!prev&&time.live.h[12]&&!matchMedia('(prefers-reduced-motion: reduce)').matches)startCrossing(time.log.find(e=>e.type===10&&e.t===time.live.h[12]));
+  }
   else seek(t);
 }
 function goLive(){seek(time.live.tick);play(true)}
 function zoom(factor,x,y){
-  if(factor===0)scene.reset();else scene.zoom(scene.z*factor,x,y);
+  if(factor===0)scene.reset();
+  else if(scene.in3d)scene.z=clamp(scene.z*factor,1,12);
+  else scene.zoom(scene.z*factor,x,y);
   if(scene.z<=1.001)scene.reset();
   update(true);renderNow=true;hintDone();
 }
@@ -102,9 +137,17 @@ function update(force=false){
   if(scene.follow && !w.get(scene.select)){
     scene.follow=false;scene.bound();
   }
+  if(scene.in3d&&!opening){
+    const lensNote=$('lensTools').querySelector('span');
+    const target=scene.follow&&w.get(scene.select);
+    const label=target?'Following '+target.name:'Drag to pan';
+    if(lensNote.textContent!==label)lensNote.textContent=label;
+  }
   $('age').textContent=fmtTime(w.tick);
   $('gen').textContent='Gen '+w.h[10];
-  $('phase').textContent=w.api.level()===151&&w.h[12]?'Archipelago':w.h[12]?'First shores':w.tick>180*HZ?'Falling tide':'Open water';
+  const daylight=w.api.daylight?.()??1,where=w.api.level()===136?'Islands':'First shores';
+  $('phase').textContent=w.h[12]?where+' · '+(daylight<.36?'Night':daylight<.65?'Twilight':'Day'):w.tick>=180*HZ?'Falling tide':'Open water';
+  $('phaseWrap').title=w.h[12]?'Each day lasts six minutes. At night, signals reach farther and food favours the shallows.':'The water begins to recede at 03:00.';
   const replaying=time.isPast;
   $('live').classList.toggle('replay',replaying);
   $('live').querySelector('span').textContent=replaying?'Replay':playing?'Live':'Paused';
@@ -121,21 +164,39 @@ function update(force=false){
   if(lastTickKey!==tickKey||force){
     lastTickKey=tickKey;
     let dots='';
-    for(const e of time.log)if(e.t>=first&&[9,10,11,13].includes(e.type))
+    for(const e of time.log)if(e.t>=first&&[9,10,11,13,14,15,16].includes(e.type))
       dots+='<i style="left:'+((e.t-first)/(last-first||1)*100)+'%"></i>';
     $('ticks').innerHTML=dots;
   }
+  $('influence').dataset.left=w.energyStock[0];
   if(!root.classList.contains('closed')&&!root.classList.contains('cinema'))panel.update(time,scene,force);
+  if(!opening){sound?.observe(w,time);tour.update();discoveries?.update(time,scene)}
+  if(pop==='sound'&&$('nowScore')){$('nowScore').textContent=sound.title;$('nowCredit').textContent=sound.credit}
 }
 function pump(now){
   if(!booted||migration)return;
   const dt=clamp((now-lastClock)/1000,0,5);lastClock=now;
+  if(staging)return;
+  if(opening?.isCrossing){
+    if(document.hidden&&now-opening.start>=opening.span*1000)endIntro();
+    return;
+  }
   if(playing){
     fraction+=dt*rate*HZ;
     const n=Math.floor(fraction);
     if(n>0){
-      const wasReplay=time.isPast;
+      if(peakStop!==null&&time.view.tick+n>=peakStop){
+        const target=peakStop;peakStop=null;
+        time.seek(target);fraction=0;play(false);renderNow=true;
+        message('World score  ·  '+time.flourishing(target).score+' / 100  ·  '+fmtTime(target));
+        return;
+      }
+      const wasReplay=time.isPast,previous=time.live.h[12];
       time.advance(n);fraction-=n;
+      if(!previous&&time.live.h[12]&&!wasReplay&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const landing=time.log.find(e=>e.type===10&&e.t===time.live.h[12]);
+        if(landing){if(opening)queuedLanding=landing;else startCrossing(landing)}
+      }
       if(wasReplay&&!time.isPast)message('Back to live');
     }
   }
@@ -143,19 +204,41 @@ function pump(now){
 function startIntro(){
   if(opening||!time.view.count)return;
   if(root.classList.contains('cinema'))cinema(false);
-  opening=new Genesis(scene,time.view);renderNow=true;
+  peakStop=null;tour.stop();cancelInfluence();activateLens(false);opening=new Genesis(scene,time.view);
+  lastClock=performance.now();renderNow=true;
 }
 function endIntro(){
   if(!opening)return;
+  const landing=opening.isCrossing,hero=opening.id;
   opening.finish();opening=null;
+  if(landing&&resumeRoaming){resumeRoaming=false;roam()}
+  if(!landing&&queuedLanding){
+    const e=queuedLanding;queuedLanding=null;
+    if(time.first<=e.t&&!document.hidden){startCrossing(e);return}
+  }
+  if(!landing&&firstLesson)showWelcome(hero);
   setTimeout(hintDone,12500);
 }
+
 function frame(){
   const now=performance.now();pump(now);
-  if(booted&&!document.hidden){
-    if(renderNow||(playing||opening)&&now-lastPaint>13){
+  if(booted&&!document.hidden&&!migration&&!staging){
+    if(renderNow||(playing||opening||director.active)&&now-lastPaint>13){
       if(opening&&!opening.shot((now-opening.start)/1000,time.view,playing?fraction:0))endIntro();
-      scene.draw(time.view,playing?fraction:0);renderNow=false;lastPaint=now;
+      if(director.active)director.update(now);
+      const s=opening?.isCrossing?opening:null,frac=(playing||s)?fraction:0;
+      if(scene.in3d&&scene.shore?.error){activateLens(false);message('Graphics device reset. Continuing in overhead view.')}
+      if(scene.in3d&&scene.shore&&!scene.shore.error){
+        try{scene.shore.draw(scene,time.view,frac,s||(director.active?director:null))}
+        catch(err){console.error(err);activateLens(false);scene.draw(time.view,frac)}
+      }else scene.draw(time.view,frac);
+      if(s)s.overlay(scene.c,scene);
+      if(!opening&&!director.active&&!scene.quiet)patchOverlay(scene,time.view);
+      if(voices.volume){
+        if(!opening&&!director.active&&playing&&rate<=1)voices.observe(scene,time.view,now*.001,sound);
+        else if(voices.world)voices.reset();
+      }
+      renderNow=false;lastPaint=now;
     }
     if(now-lastUI>=270){update();lastUI=now}
   }
@@ -166,7 +249,7 @@ function frame(){
 setInterval(()=>{if(booted&&performance.now()-lastClock>180)pump(performance.now())},245);
 function dbOpen(){
   return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('LumenlifeWorlds',1);
+    const req=indexedDB.open('LumenlifeLandfall',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('store');
     req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);
   });
@@ -178,13 +261,35 @@ function readSlot(key){
     request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
   });
 }
+function isOpal(id){return typeof id==='string'&&(id==='preview-opal'||id.startsWith('preview-opal-'))}
+function isPreview(id){return isOpal(id)||id==='preview-sapphire'}
+async function previewWorld(fresh,id){
+  if(activeSlot===id)return time;
+  if(db&&archive.some(a=>a.id===id)){
+    const copy=await readSlot(id);
+    if(copy)return Timeline.unpack(copy);
+  }
+  return fresh;
+}
 async function saveNow(always=false){
   if(!db||!time||(!always&&time.live.tick===lastSaveTick))return;
   const keep=time.live.tick;
   const pack=time.pack(time.live,true);
-  const info={id:activeSlot,name:time.name,t:keep};
-  const list=[info,...archive.filter(a=>a.id!==activeSlot)];
-  const expired=list.splice(10);
+  const info={id:activeSlot,name:time.name,t:keep,seed:time.seed};
+  // Profile the camera independently of the portable simulation. A temporary
+  // film pose must never become the next live view.
+  const prior=archive.find(a=>a.id===activeSlot);
+  if(!opening&&scene.in3d&&!director.active){
+    info.lens={id:scene.follow?scene.select:0,z:scene.z,x:scene.cx,y:scene.cy,
+      tilt:scene.shore.tilt,azimuth:scene.shore.azimuth};
+  }else if((opening||director.active)&&prior?.lens)info.lens=prior.lens;
+  let count=0,visits=0;const expired=[];
+  const list=[info,...archive.filter(a=>a.id!==activeSlot)].filter(entry=>{
+    // Keep the two most recent Opal timelines and Sapphire outside the ten
+    // observer worlds. Replaying an available crossing reuses the same slot.
+    if(isOpal(entry.id)?++visits<=2:entry.id==='preview-sapphire'||++count<=10)return true;
+    expired.push(entry);return false;
+  });
   await new Promise((resolve,reject)=>{
     const tx=db.transaction('store','readwrite'),store=tx.objectStore('store');
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
@@ -192,6 +297,10 @@ async function saveNow(always=false){
     store.put(list,'recent');
     for(const a of expired)store.delete(a.id);
   });
+  // Remove only portraits belonging to slots which actually expired.
+  for(const a of expired)if(a.seed!==undefined){
+    try{localStorage.removeItem('lumen-favourite:'+a.id+':'+a.seed)}catch{}
+  }
   if(activeSlot===info.id){lastSaveTick=keep;archive=list;localWarning(false)}
 }
 window.lumenBeforeClose=async()=>{
@@ -203,23 +312,41 @@ function autosave(){
   if(booted&&!migration)saveNow().catch(()=>localWarning());
 }
 setInterval(autosave,15000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)autosave();else renderNow=true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){voices.reset();autosave()}else renderNow=true});
 window.addEventListener('pagehide',autosave);
 async function install(next,id='',resume=true){
   if(migration)return;
+  if(director.active)cinema(false);
+  peakStop=null;tour.stop();cancelInfluence();discoveries?.reset();voices.reset();
   migration=true;
   try{
     if(time&&db)await saveNow(true);
+    activateLens(false);
     const oldName=time?.name;
+    const lens=id&&archive.find(item=>item.id===id)?.lens;
     activeSlot=id||'world-'+randomSeed().toString(16)+'-'+Date.now();
     lastSaveTick=-1;time=next;namingSeed=time.seed;fraction=0;
+    const background=scene.seed===time.seed?null:time.seed===91&&sampleTexture?sampleTexture:prepareTexture(time.seed);
+    if(time.seed===91)sampleTexture=null;
+    // Set up the WebGL context under the launch veil, while a separate
+    // worker builds the underwater texture. Both are reused on lens changes.
+    if(!booted&&ensureShore(scene)){
+      // If parallel shader compilation stalls, let the 2D world open anyway.
+      await Promise.race([scene.shore.warm(time.view),new Promise(r=>setTimeout(r,2400))]);
+    }
     if(scene.bg && scene.seed!==time.seed){
       $('loading').hidden=false;await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     }
-    scene.changeSeed(time.seed);scene.reset();scene.select=0;scene.highlight=-1;
+    scene.changeSeed(time.seed,await background);scene.reset();scene.select=0;scene.highlight=-1;
     $('worldName').textContent=time.name;
-    document.title='Lumenlife · '+time.name;
-    hidePopup();panel.reset();setRate(1);play(resume);renderNow=true;
+    if(lens&&[lens.x,lens.y,lens.tilt,lens.azimuth,lens.z].every(Number.isFinite)&&activateLens(true,true)){
+      scene.shore.tilt=lens.tilt;scene.shore.azimuth=lens.azimuth;
+      scene.z=clamp(lens.z,1,12);scene.cx=lens.x;scene.cy=lens.y;scene.bound();
+      if(lens.id&&time.view.get(lens.id)){scene.select=lens.id;scene.follow=true}
+    }
+    document.title='Lumenlife · Landfall · '+time.name;
+    hidePopup();panel.reset();if(scene.select)panel.inspect(scene.select);
+    setRate(1);play(resume);renderNow=true;
     if(oldName)message('Opened '+time.name);
     if(db)await saveNow(true).catch(()=>localWarning());
     else localWarning();
@@ -250,8 +377,9 @@ $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;e.target.value='';
   try{
     if(f.size>2400000)throw Error('Not a supported save');
-    await install(Timeline.unpack(JSON.parse(await f.text())),'',false);
-    message('World loaded and paused');
+    const loaded=Timeline.unpack(JSON.parse(await f.text()));
+    await install(loaded,'',false);
+    message(loaded.upgraded?'First edition world imported · Replay begins at this moment':'World loaded and paused');
   }catch{message('This file is damaged or from a different version of Lumenlife.')}
 };
 
@@ -270,23 +398,33 @@ const escaped=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 function menuButton(key,ico,label){return '<button data-task="'+key+'">'+icon(ico)+escaped(label)+'</button>'}
 function worlds(){
   if(pop==='world'){hidePopup();return}
-  const others=archive.filter(s=>s.id!==activeSlot);
-  let list=menuButton('new','plus','New world')+menuButton('fork','fork','Branch from here')+
+  const backTo=isPreview(activeSlot)?archive.find(a=>!isPreview(a.id)):null;
+  const others=archive.filter(s=>s.id!==activeSlot&&s.id!==backTo?.id);
+  let list=menuButton('landfall','star','Witness landfall').replace('<button','<button class="golden"')+menuButton('roam','eye','Roaming camera')+menuButton('tour','guide','Take a guided tour')+'<hr>'+menuButton('new','plus','New world')+menuButton('fork','fork','Branch from here')+
     menuButton('load','file','Open a saved file')+menuButton('export','save','Save this moment')+'<hr>'+menuButton('notes','book','Field notes')+menuButton('sapphire','orbit','Explore Sapphire')+menuButton('opening','play','Watch opening')+'<hr>';
+  if(backTo)list=menuButton('home','clock','Return to '+backTo.name)+'<hr>'+list;
+  if(isOpal(activeSlot))list+='<small>Opal Deep keeps its last two timelines separately. Use Save to keep a permanent copy.</small>';
   if(others.length)list+='<b>Recent worlds</b>'+others.map((a,i)=>menuButton('recent'+i,'clock',a.name+' · '+shortClock(a.t))).join('');
-  list+='<small>'+(db?'Autosaves locally every 15 seconds. The ten most recent worlds stay here.':'Local storage is unavailable. Use Save before closing.')+'<br>Terrain seed '+time.seed+' · Epoch '+time.live.h[3]+'</small>';
+  list+='<small>'+(db?'Autosaves every 15 seconds. Your ten recent worlds and the example worlds stay here.':'Local storage is unavailable. Use Save before closing.')+'<br>Terrain seed '+time.seed+' · Epoch '+time.live.h[3]+'</small>';
   showPopup('world',$('worldButton'),list);
   popup.onclick=async e=>{
     const task=e.target.closest('button')?.dataset.task;if(!task)return;
     hidePopup();
-    if(task==='opening')startIntro();
+    if(task==='home'&&backTo){
+      try{await install(Timeline.unpack(await readSlot(backTo.id)),backTo.id,false)}
+      catch{message('Could not reopen that world.')}
+    }
+    else if(task==='opening')startIntro();
+    else if(task==='tour')tour.start();
+    else if(task==='roam')roam();
+    else if(task==='landfall')witnessLandfall();
     else if(task==='notes')notes();
     else if(task==='sapphire'){
-      showModal('Explore Sapphire','<p>Visit a recorded world at 8 minutes 50 seconds. Its ocean has receded and the first Lumes have reached land. Open Field notes to follow a youngster who became a mentor.</p><p>Each visit opens a fresh copy. Your current world stays in Recent worlds when local saves are available.</p><div class="actions"><button class="primary" id="visit">Open Sapphire</button></div>');
+      showModal('Explore Sapphire','<p>Visit a recorded world at 8 minutes 50 seconds. Its ocean has receded and the first Lumes have reached land. Open Field notes to replay encounters between the survivors.</p><p>Return visits continue your saved copy. Your current world stays in Recent worlds when local saves are available.</p><div class="actions"><button class="primary" id="visit">Open Sapphire</button></div>');
       $('visit').onclick=async()=>{
         beforeModal=false;modal.close();
         const t=new Timeline(304,'Sapphire');t.advance(530*HZ);
-        try{await install(t,'',false);notes()}catch{message('Could not open Sapphire. Save your current world first.')}
+        try{await install(await previewWorld(t,'preview-sapphire'),'preview-sapphire',false);notes()}catch{message('Could not open Sapphire. Save your current world first.')}
       };
     }
     else if(task==='load')$('file').click();
@@ -300,31 +438,56 @@ function worlds(){
   };
 }
 const fields=[
-  ['trails','trail','Motion trails'],['bonds','bond','Social bonds'],['signals','pulse','Light signals'],
-  ['afterglow','star','Signal afterglow'],['nutrients','orbit','Motes and pearls'],['rich','layers','Food growth map'],['names','text','Lume names']
+  ['discoveries','star','Discovery notices'],['film','camera','Cinematic lens in 3D'],['fullDetail','layers','Fine reflections · up to 4K'],['trails','trail','Motion trails'],['bonds','bond','Social bonds'],['signals','pulse','Light signals'],
+  ['afterglow','star','Signal afterglow · 2D'],['nutrients','orbit','Motes and pearls'],['rich','layers','Food growth map · 2D'],['names','text','Lume names']
 ];
 function layers(refresh=false){
   if(pop==='layers'&&!refresh){hidePopup();return}
   showPopup('layers',$('layers'),'<b>Observation layers</b>'+fields.map(([key,ico,name])=>
-    '<button data-layer="'+key+'" aria-pressed="'+scene[key]+'">'+icon(ico)+name+'<i>'+(scene[key]?icon('check',15):'')+'</i></button>').join('')+
+    '<button data-layer="'+key+'" aria-pressed="'+(key==='discoveries'?discoveries?.enabled:scene[key])+'">'+icon(ico)+name+'<i>'+((key==='discoveries'?discoveries?.enabled:scene[key])?icon('check',15):'')+'</i></button>').join('')+
     '<hr><small>These overlays don’t change the world.</small>','left');
   popup.onclick=e=>{
     let k=e.target.closest('button')?.dataset.layer;
-    if(k){scene[k]=!scene[k];layers(true);renderNow=true}
+    if(k==='discoveries'&&discoveries){discoveries.enabled=!discoveries.enabled;layers(true);return}
+    if(k==='fullDetail'){
+      if(scene.noGL||scene.shore?.software){message('High detail requires a graphics processor.');return}
+      try{localStorage.setItem('lumen-high-detail',scene.fullDetail?'0':'1')}catch{}
+    }
+    if(k==='film'&&(scene.noGL||scene.shore&&scenicSupportMissing())){message('The cinematic lens requires hardware acceleration.');return}
+    if(k){scene[k]=!scene[k];if((k==='rich'||k==='afterglow')&&scene[k]&&scene.in3d)activateLens(false);
+      layers(true);renderNow=true}
   };
 }
+function keepAudio(){
+  if(!sound?.ctx)return;
+  try{localStorage.setItem('lumen-listening',JSON.stringify({on:sound.on,volume:sound.volume,mode:sound.mode,voices:voices.volume}))}catch{}
+}
+function toggleAudio(){sound.set(!sound.on,sound.volume||.38);keepAudio()}
 function audioMenu(refresh=false){
   if(pop==='sound'&&!refresh){hidePopup();return}
-  showPopup('sound',$('sound'),menuButton('mute',sound.on?'speaker':'mute',sound.on?'Mute soundtrack':'Turn on soundtrack')+
-    '<input type="range" id="volume" min="0" max="100" value="'+Math.round(sound.volume*100)+'" aria-label="Music volume"><hr>'+
-    '<b>Gymnopédie No. 1</b><small>Erik Satie, 1888<br>Slow electronic rendering of the opening 16 bars.</small>','right');
-  popup.onclick=e=>{if(e.target.closest('button')){sound.set(!sound.on,sound.volume||.38);audioMenu(true)}};
-  $('volume').oninput=e=>{const v=Number(e.target.value);sound.set(v>0,v/100);
-    popup.querySelector('button').innerHTML=icon(v?'speaker':'mute')+(v?'Mute soundtrack':'Turn on soundtrack')};
+  showPopup('sound',$('sound'),menuButton('mute',sound.on?'speaker':'mute',sound.on?'Mute all sound':'Turn on sound')+
+    '<input type="range" id="volume" min="0" max="100" value="'+Math.round(sound.volume*100)+'" aria-label="Master volume"><hr>'+
+    '<button id="voiceToggle" aria-pressed="'+!!voices.volume+'">'+icon('pulse')+' Lume voices<i>'+(voices.volume?icon('check',16):'Off')+'</i></button>'+
+    '<input type="range" id="voiceLevel" min="0" max="100" value="'+Math.round(voices.volume*100)+'" aria-label="Lume voice volume">'+
+    '<small class="callNote">Hear light signals at ¼× or 1×. A ripple marks the caller.</small><hr>'+
+    '<div class="nowPlaying"><b id="nowScore">'+escaped(sound.title)+'</b><small id="nowCredit">'+escaped(sound.credit)+'</small></div><hr>'+
+    sound.choices.map(c=>'<button class="trackChoice" data-score="'+c.id+'" aria-pressed="'+(sound.mode===c.id)+'">'+icon(c.id==='auto'?'wave':'music',15)+escaped(c.label)+'</button>').join(''),'right');
+  popup.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='voiceToggle'){voices.set(voices.volume?0:voices.level);keepAudio()}
+    else if(b.dataset.score){sound.choose(b.dataset.score);keepAudio()}else toggleAudio();
+    audioMenu(true)};
+  $('voiceLevel').oninput=e=>{
+    voices.set(+e.target.value/100);keepAudio();
+    const btn=$('voiceToggle');
+    btn.setAttribute('aria-pressed',String(!!voices.volume));
+    btn.querySelector('i').innerHTML=voices.volume?icon('check',16):'Off';
+  };
+  $('volume').oninput=e=>{const v=Number(e.target.value);sound.set(v>0,v/100);keepAudio();
+    popup.querySelector('button').innerHTML=icon(v?'speaker':'mute')+(v?'Mute all sound':'Turn on sound')};
 }
 let beforeModal=true;
 function showModal(title,content){
-  hidePopup();beforeModal=playing;play(false);
+  tour.stop();cancelInfluence();hidePopup();beforeModal=playing;play(false);
   modal.innerHTML='<button class="close" aria-label="Close">'+icon('close')+'</button><h2>'+title+'</h2>'+content;
   modal.querySelector('.close').onclick=()=>modal.close();
   modal.showModal();
@@ -351,6 +514,7 @@ function createDialog(fork){
 }
 function guide(){
   showModal('Field guide',`<div class="guideText">
+  <div id="guideButtons"><button id="takeTour">Take the tour</button><button id="watchShore">Witness landfall</button></div>
   <p>Each living light is a <b>Lume</b>. Select one to see its family and how it learns. Choose <b>Follow</b> to travel with it, or double-click it for a closer look.</p>
   <div class="guideLines">${CLANS.map((name,i)=>'<span style="--tint:'+COLORS[i]+'"><i></i>'+name+'</span>').join('')}</div>
   <p>Each Lume has a first name and a lineage name. Colour shows which line it belongs to, and the shape of its body reflects its inherited traits.</p>
@@ -362,7 +526,12 @@ function guide(){
   <p>The Learning tab compares its inherited and current connections on exactly the same input. Used includes random exploration. Young Lumes can also copy the movements and light of nearby adults after an energy gain.</p>
   <h3>Evolution and land</h3>
   <p>Adults with 99 energy can divide. Offspring inherit a mutated body and brain, including roughly two thirds of the parent’s learned weight changes. Large mutations can start a new colour branch if a colour is vacant. Each colour identifies a branch. Its members can learn different behaviours.</p>
-  <p>The tide starts falling after three simulated minutes. Land slows some bodies more than others, and its food is richer. If all life dies out, a new population appears three seconds later.</p>
+  <p>The tide starts falling after three simulated minutes. When a Lume spends three consecutive seconds on shore, the first sustained crossing plays in 3D. Swimming appendages unfold into four, six or eight legs. Slope, body size and land affinity all affect movement. Land food is richer. If all life dies out, a new population appears three seconds later.</p>
+  <p>After landfall a day lasts six simulated minutes. Night favours the growth of food in the shallows. A flash of light can reach farther in the dark.</p>
+  <p>Press <kbd>C</kbd> for a roaming camera that travels from one Lume to the next. Press it again to return to the controls. Open <b>Field notes → World history</b> for illustrated records that outlast the replay.</p>
+  <p>Press <kbd>D</kbd> to switch between overhead and 3D views. In 3D, select a Lume and press Follow. Drag to pan, use <kbd>Q</kbd> and <kbd>E</kbd> to orbit. Use the overhead view to examine food growth and afterglow.</p>
+  <h3>Your influence</h3>
+  <p>Press <kbd>G</kbd> and choose a patch to feed, shelter or blight. You have three charges. One returns every 28 simulated seconds. You can only change a live world, or branch from a past moment.</p>
   <h3>Replay a discovery</h3>
   <p>Open <b>Field notes</b> to find related encounters. Select an event or drag the timeline to revisit the last five simulated minutes. Live time waits during replay. Press Live to rejoin it. Save keeps the moment on screen. <b>Branch from here</b> keeps what the Lumes have learned and gives them a new future. The same seed reproduces a fresh run in this version.</p>
   <h3>Shortcuts</h3>
@@ -370,7 +539,10 @@ function guide(){
   <li><kbd>1</kbd> to <kbd>5</kbd> Change speed · <kbd>0</kbd> Fit world</li>
   <li><kbd>N</kbd> Field notes · <kbd>B</kbd> Sidebar · <kbd>L</kbd> Layers · <kbd>H</kbd> Hide interface</li>
   <li><kbd>F</kbd> Full screen · <kbd>M</kbd> Sound · <kbd>Ctrl S</kbd> Save</li></ul>
-  <p>Soundtrack adapted from Erik Satie’s Gymnopédie No. 1, 1888, bars 1–16. Rendered locally with synthesis and stereo reverb.</p></div>`);
+  <p>The music follows the world. Satie accompanies stillness, Bach follows growth, Beethoven marks danger and Debussy accompanies landfall. The waveform menu lets you choose a piece. All four scores are electronic adaptations of historical editions.</p>
+  <p>Turn on Lume voices to hear some of the visible creatures’ light signals at ¼× or 1×. Nearby calls can follow one another. Their meaning is unknown.</p></div>`);
+  $('takeTour').onclick=()=>{modal.close();setTimeout(()=>tour.start(),60)};
+  $('watchShore').onclick=()=>witnessLandfall();
 }
 
 function full(){
@@ -386,6 +558,7 @@ const touches=new Map();
 function hideTip(){if(!scene.hover&&$('tip').hidden)return;scene.hover=0;$('tip').hidden=true;ocean.classList.remove('over');renderNow=true}
 ocean.addEventListener('pointerdown',e=>{
   if(e.button!==0)return;
+  if(director.active){cinema(false);return}
   clearTimeout(revealTimer);hideTip();hidePopup();ocean.setPointerCapture(e.pointerId);
   touches.set(e.pointerId,[e.clientX,e.clientY]);
   if(touches.size>1){
@@ -393,7 +566,8 @@ ocean.addEventListener('pointerdown',e=>{
     drag=null;pressed=null;return;
   }
   const p=scene.pick(e.clientX,e.clientY);pressed=p?p.a.id:0;
-  drag={x:e.clientX,y:e.clientY,cx:scene.cx,cy:scene.cy,moved:false};
+  drag={x:e.clientX,y:e.clientY,cx:scene.cx,cy:scene.cy,moved:false,
+    az:scene.shore?.azimuth||0,tilt:scene.shore?.tilt||.68,rotate:e.shiftKey&&scene.in3d};
 });
 ocean.addEventListener('pointermove',e=>{
   const {clientX:x,clientY:y}=e;
@@ -406,12 +580,24 @@ ocean.addEventListener('pointermove',e=>{
   if(drag){
     if(Math.hypot(x-drag.x,y-drag.y)>4){
       drag.moved=true;scene.follow=false;hintDone();ocean.classList.add('drag');
-      scene.cx=drag.cx-(x-drag.x)/(scene.sx*scene.z);
-      scene.cy=drag.cy-(y-drag.y)/(scene.sy*scene.z);scene.bound();renderNow=true;
+      if(scene.in3d){
+        if(drag.rotate){
+          scene.shore.azimuth=drag.az+(x-drag.x)*.006;
+          scene.shore.tilt=clamp(drag.tilt+(y-drag.y)*.006,.35,1.42);
+          scene.z=Math.max(1.1,scene.z);renderNow=true;return;
+        }
+        const step=1.55/(scene.sc*scene.z**1.32),dx=(x-drag.x)*step,dy=(y-drag.y)*step*1.8;
+        const nx=Math.cos(drag.az),nz=Math.sin(drag.az);
+        scene.cx=drag.cx-dx*nx-dy*nz;scene.cy=drag.cy+dx*nz-dy*nx;
+      }else{
+        scene.cx=drag.cx-(x-drag.x)/(scene.sx*scene.z);
+        scene.cy=drag.cy-(y-drag.y)/(scene.sy*scene.z);
+      }scene.bound();renderNow=true;
     }
     return;
   }
   if(root.classList.contains('cinema'))return;
+  if(brush){brushPoint=patchPosition(x,y);renderNow=true;hideTip();return}
   const p=scene.pick(x,y);
   if(!p||e.pointerType==='touch'){hideTip();return}
   scene.hover=p.a.id;ocean.classList.add('over');
@@ -425,7 +611,8 @@ ocean.addEventListener('pointerup',e=>{
   if(!pinch&&drag&&!drag.moved){
     const now=performance.now(),x=e.clientX,y=e.clientY;
     const twice=lastTap&&now-lastTap.now<415&&Math.hypot(x-lastTap.x,y-lastTap.y)<12;
-    if(root.classList.contains('cinema')){cinema(false);lastTap=null}
+    if(brush){stampPatch(x,y);lastTap=null}
+    else if(root.classList.contains('cinema')){cinema(false);lastTap=null}
     else if(twice){
       const id=lastTap.id||pressed;
       if(id&&time.view.get(id)){select(id);if(!scene.follow)follow(id)}
@@ -448,6 +635,7 @@ ocean.addEventListener('pointercancel',()=>{touches.clear();drag=null;pinch=null
 ocean.addEventListener('pointerleave',hideTip);
 ocean.addEventListener('wheel',e=>{
   e.preventDefault();hideTip();
+  if(director.active)cinema(false);
   zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?16:1),-250,250)*.0018),e.clientX,e.clientY);
 },{passive:false});
 function notes(){
@@ -456,8 +644,26 @@ function notes(){
 $('skip').onclick=endIntro;
 let enablingSound=false;
 $('introMusic').onpointerdown=()=>{enablingSound=sound.on&&sound.ctx?.state==='suspended'};
-$('introMusic').onclick=()=>{if(!enablingSound&&!$('introMusic').textContent)sound.set(!sound.on,sound.volume||.38);else sound.set(true);opening?.soundIcon();enablingSound=false};
+$('introMusic').onclick=()=>{if(!enablingSound&&!$('introMusic').textContent)toggleAudio();else{sound.set(true,sound.volume||.38);keepAudio()}opening?.soundIcon();enablingSound=false};
 $('notes').onclick=notes;
+$('placement').onclick=cancelInfluence;$('influence').onclick=openInfluence;
+function lensFlip(){
+  tour.stop();cancelInfluence();hidePopup();
+  if(activateLens(!scene.in3d)&&scene.in3d){$('tilt').textContent='Lower camera';hintDone();message('3D view · Select a Lume to follow. Shift-drag to orbit.')}
+  update(true);
+}
+function spinLens(dir){
+  if(!scene.in3d)return;
+  scene.shore.azimuth+=dir*.32;renderNow=true;
+}
+$('roam').onclick=roam;
+$('lens').onclick=lensFlip;$('turnLeft').onclick=()=>spinLens(-1);$('turnRight').onclick=()=>spinLens(1);
+$('tilt').onclick=()=>{
+  const l=scene.shore;if(!l)return;
+  if(l.tilt>.51){l.tilt=.40;scene.z=Math.max(scene.z,2);$('tilt').textContent='Raise camera'}
+  else{l.tilt=1.22;$('tilt').textContent='Lower camera'}
+  renderNow=true;update();
+};
 $('showPanel').onclick=()=>panelVisible(true);
 $('cinema').onclick=()=>cinema(true);
 $('exitCinema').onclick=()=>cinema(false);
@@ -478,21 +684,22 @@ $('seek').onpointermove=e=>{
 };
 $('seek').onpointerleave=()=>$('seekTip').hidden=true;
 document.addEventListener('pointerdown',e=>{
-  if(!e.target.closest('#popup,#layers,#sound,#worldButton'))hidePopup();
+  if(!e.target.closest('#popup,#layers,#sound,#worldButton,#influence'))hidePopup();
 });
 document.addEventListener('pointermove',e=>{if(!e.target.closest('#exitCinema'))peek()});
 window.addEventListener('resize',()=>{resize();hidePopup()});
 window.addEventListener('keydown',e=>{
-  if(!booted||modal.open)return;
+  if(!booted||modal.open||staging||migration)return;
   let key=e.key.toLowerCase();
   if(opening){
     if(['escape',' ','enter'].includes(key)){e.preventDefault();endIntro()}
-    if(key==='m'){sound.set(!sound.on,sound.volume||.38);opening.soundIcon()}
+    if(key==='m'){toggleAudio();opening.soundIcon()}
     if(key==='f')full();
     return;
   }
+  if(director.active&&!['c','m','h','f','1','2','3','4','5',' '].includes(key)){cinema(false);if(key==='escape')return}
   if(key==='escape'){
-    if(pop)hidePopup();else if(root.classList.contains('cinema'))cinema(false);
+    if(brush)cancelInfluence();else if(tour.active)tour.stop();else if(pop)hidePopup();else if(root.classList.contains('cinema'))cinema(false);
     else if(scene.select)select(0);else if(scene.z!==1)zoom(0);else if(mobile())panelVisible(false);
     return;
   }
@@ -505,28 +712,84 @@ window.addEventListener('keydown',e=>{
   if(e.target.type==='range'&&['arrowup','arrowdown','arrowright','arrowleft','home','end','pageup','pagedown'].includes(key))return;
   if(e.altKey)return;
   const keys={' ':()=>play(!playing),'arrowleft':()=>jump(-10),'arrowright':()=>jump(10),end:goLive,
-    h:()=>cinema(!root.classList.contains('cinema')),l:()=>layers(),m:()=>sound.set(!sound.on,sound.volume||.38),
-    n:notes,f:full,'?':guide,'+':()=>zoom(1.4),'=':()=>zoom(1.4),'-':()=>zoom(1/1.4),'0':()=>zoom(0),
+    c:roam,h:()=>cinema(!root.classList.contains('cinema')),l:()=>layers(),m:toggleAudio,
+    n:notes,f:full,g:openInfluence,d:lensFlip,q:()=>spinLens(-1),e:()=>spinLens(1),'?':guide,'+':()=>zoom(1.4),'=':()=>zoom(1.4),'-':()=>zoom(1/1.4),'0':()=>zoom(0),
     b:()=>panelVisible(root.classList.contains('closed'))};
   if(keys[key]){e.preventDefault();keys[key]()}
   if(/^[1-5]$/.test(key)){setRate([.25,1,3,10,30][Number(key)-1]);play(true)}
 });
+let firstLesson=true,sampleTexture=null;
+function showWelcome(hero=0){
+  firstLesson=false;hintDone();
+  try{localStorage.setItem('lumen-first-steps','seen')}catch{}
+  const chosen=time.view.get(hero);
+  const examples=CLANS.map((name,i)=>chosen&&i===chosen.clan?chosen:time.view.life.find(a=>a.clan===i));
+  showModal('Meet the Lumes',`<div class="guideText">
+    <div class="firstSpecimens">${CLANS.map((name,i)=>'<span style="--tint:'+COLORS[i]+'"><canvas aria-hidden="true" width="195" height="152"></canvas>'+name+'</span>').join('')}</div>
+    <p>${chosen?'<b style="color:'+chosen.colour+'">'+chosen.fullName+'</b> is the Lume you just saw. ':''}Each Lume has its own <b>neural network</b>. It tries a movement and learns from the energy it gains or loses. That’s <b>reinforcement learning</b>.</p>
+    <p>Lumes can turn, move, trade energy and flash signals. They learn how to use those abilities for themselves.</p>
+    <p>Watch for a youngster copying an adult. Its own offspring can inherit some of what it learns.</p>
+    <p>The tide starts falling at <b>03:00</b>. Stay for your world’s first steps on land, or watch another world make the crossing now.</p>
+    <div class="actions welcomeActions"><button id="wander">Just watch</button><button id="firstShore">Witness landfall</button><button class="primary" id="firstTour">Show me how</button></div></div>`);
+  if(chosen){
+    const right=chosen.x/W*scene.fieldW>scene.w-616;
+    modal.querySelector('.guideText').classList.add('introGuide',right?'onLeft':'onRight');
+    scene.select=hero;renderNow=true;$('firstTour').focus({preventScroll:true});
+  }
+  const canvases=Array.from(modal.querySelectorAll('.firstSpecimens canvas')),animate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let drawn=-1000;
+  function specimens(ms){
+    if(!modal.open||!canvases[0]?.isConnected)return;
+    if(ms-drawn>50){
+      drawn=ms;
+      canvases.forEach((cv,i)=>{
+        const c=cv.getContext('2d'),a=examples[i];
+        c.clearRect(0,0,cv.width,cv.height);
+        if(a)drawPortrait(c,a,34+7*a.g[2],(time.view.tick/HZ+ms/1000));
+        else glow(c,halos[i],cv.width*.5,cv.height*.5,71,.8);
+      });
+    }
+    if(animate)requestAnimationFrame(specimens);
+  }
+  specimens(0);
+  // Prepare the optional preview while its invitation is on screen.
+  if(scene.seed!==91&&!sampleTexture){
+    const candidate=sampleTexture=prepareTexture(91);
+    setTimeout(()=>{if(candidate===sampleTexture){
+      sampleTexture=null;candidate.then(image=>image?.close?.());
+    }},75000);
+  }
+  $('wander').onclick=()=>{scene.select=0;renderNow=true;modal.close()};
+  $('firstTour').onclick=()=>{modal.close();setTimeout(()=>tour.start(hero),75)};
+  modal.addEventListener('close',()=>{if(scene.select===hero){scene.select=0;renderNow=true}},{once:true});
+  $('firstShore').onclick=()=>witnessLandfall();
+}
 async function boot(){
   panelVisible(!mobile());resize();
-  sound=new Soundscape();
   let restored=null,slot='';
   try{db=await dbOpen();archive=await readSlot('recent')||[]}catch{db=null;message('Local autosave unavailable. Use Save before closing.')}
   if(archive.length){
     try{slot=archive[0].id;restored=Timeline.unpack(await readSlot(slot))}
     catch{slot='';message('Could not open the previous autosave. Starting fresh.')}
   }
+  try{firstLesson=!localStorage.getItem('lumen-first-steps')}catch{firstLesson=!restored}
   const world=restored||new Timeline(randomSeed(),'Aurelia');
   if(!restored)world.advance(6*HZ);
   await install(world,slot);
+  sound=new Soundscape();
+  try{
+    const opt=JSON.parse(localStorage.getItem('lumen-listening'));
+    if(sound.ctx&&opt&&typeof opt.on==='boolean'&&Number.isFinite(opt.volume)){
+      sound.set(opt.on,opt.volume);
+      if(Number.isFinite(opt.voices))voices.set(opt.voices);
+      if(opt.mode!=='auto')sound.choose(opt.mode);
+    }
+  }catch{}
   booted=true;lastClock=performance.now();
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)startIntro();
+  if(!restored&&!matchMedia('(prefers-reduced-motion: reduce)').matches)startIntro();
   frame();
   $('loading').hidden=true;
-  if(restored)hintDone();else if(!opening)setTimeout(hintDone,16000);
+  if(!opening&&firstLesson)showWelcome();
+  else if(restored)hintDone();else if(!opening)setTimeout(hintDone,16000);
 }
 boot().catch(err=>{console.error(err);$('loading').querySelector('small').textContent='Could not launch Lumenlife. '+err.message});

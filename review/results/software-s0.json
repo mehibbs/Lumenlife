@@ -1,0 +1,90 @@
+{
+  "mode": "software",
+  "pass": "s0",
+  "utc": "2026-12-13T00:20:17.104Z",
+  "bundle": "ab88fcce481cc6bc10ea7acda32afea5479e053c9afc9149a6e2f80b41e1075e",
+  "frames": {
+    "01-ocean": {
+      "hash": 1850752811,
+      "mean": 23.43,
+      "contrast": 20.478,
+      "clip": 0.007,
+      "medianDraw": 3.5,
+      "p95Draw": 4.8,
+      "p95Interval": 62.6,
+      "rafHz": 16.8
+    },
+    "02-cell": {
+      "hash": 1850752811,
+      "mean": 32.8,
+      "contrast": 25.948,
+      "clip": 0.034,
+      "medianDraw": 3.5,
+      "p95Draw": 4.5,
+      "p95Interval": 75.2,
+      "rafHz": 14.2
+    },
+    "03-shore-5.9": {
+      "hash": 3513907125,
+      "mean": 76.55,
+      "contrast": 41.199,
+      "clip": 0.055,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiError": 0,
+      "calls": 21,
+      "triangles": 81888,
+      "medianDraw": 82.8,
+      "p95Draw": 87.1,
+      "p95Interval": 91.2,
+      "rafHz": 11.4
+    },
+    "04-shore-8.5": {
+      "hash": 3513907125,
+      "mean": 87.46,
+      "contrast": 49.094,
+      "clip": 0.144,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiError": 0,
+      "calls": 20,
+      "triangles": 88454,
+      "medianDraw": 86.2,
+      "p95Draw": 95,
+      "p95Interval": 99.2,
+      "rafHz": 10.9
+    },
+    "05-shore-13.75": {
+      "hash": 3513907125,
+      "mean": 87.36,
+      "contrast": 60.996,
+      "clip": 0.46,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiError": 0,
+      "calls": 22,
+      "triangles": 133504,
+      "medianDraw": 91.8,
+      "p95Draw": 96.8,
+      "p95Interval": 101.5,
+      "rafHz": 10.4
+    },
+    "08-midnight": {
+      "hash": 1523946482,
+      "mean": 57.14,
+      "contrast": 26.589,
+      "clip": 0.058,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiError": 0,
+      "calls": 21,
+      "triangles": 190940,
+      "medianDraw": 102.8,
+      "p95Draw": 121.3,
+      "p95Interval": 127.2,
+      "rafHz": 9.1
+    }
+  },
+  "errors": [],
+  "setup": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+  },
+  "warmupMs": 902.9000000003725,
+  "passChecks": true
+}

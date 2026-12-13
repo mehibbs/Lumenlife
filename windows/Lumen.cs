@@ -11,10 +11,10 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: AssemblyTitle("Lumenlife")]
-[assembly: AssemblyProduct("Lumenlife")]
+[assembly: AssemblyTitle("Lumenlife Landfall")]
+[assembly: AssemblyProduct("Lumenlife Landfall")]
 [assembly: AssemblyDescription("An evolving world of light")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.1.0.0")]
 
 namespace Lumenlife {
   internal static class Launcher {
@@ -72,7 +72,7 @@ namespace Lumenlife {
       if (Smoke && args.Length != 2) return 2;
       try {
         Root = Smoke ? Path.GetFullPath(args[1]) :
-          Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Lumenlife");
+          Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LumenlifeLandfall");
         Directory.CreateDirectory(Root);
         AppDomain.CurrentDomain.AssemblyResolve += Resolve;
         Application.EnableVisualStyles();
@@ -80,7 +80,7 @@ namespace Lumenlife {
         Application.ThreadException += (sender, e) => { Fail(e.Exception); Application.ExitThread(); };
 
         // Only one process writes the autosave in a given desktop session.
-        string key = @"Local\Lumenlife." + WindowsIdentity.GetCurrent().User.Value;
+        string key = @"Local\LumenlifeLandfall." + WindowsIdentity.GetCurrent().User.Value;
         if (Smoke) key += "." + Guid.NewGuid().ToString("N");
         bool first;
         using (var active = new EventWaitHandle(false, EventResetMode.AutoReset, key, out first)) {
@@ -124,7 +124,7 @@ namespace Lumenlife {
 
     internal Desktop() {
       AutoScaleMode = AutoScaleMode.None;
-      Text = "Lumenlife";
+      Text = "Lumenlife · Landfall";
       BackColor = Color.FromArgb(5, 9, 21);
       Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
       var bounds = Screen.FromPoint(Cursor.Position).WorkingArea;
@@ -288,7 +288,56 @@ namespace Lumenlife {
       if (!testing) { web.Focus(); return; }
       try {
         // Two checks of a hidden renderer. Time-based work must continue even without animation frames.
-        await Task.Delay(1800);
+        await Task.Delay(1400);
+        if (await core.ExecuteScriptAsync("!!document.getElementById('universe')") == "true") {
+          // A fully loaded document can still be awaiting local storage,
+          // background rendering or GPU compilation. Wait for the game clock.
+          for (int i=0; i<130 && await core.ExecuteScriptAsync("typeof booted !== 'undefined' && booted") != "true"; i++)
+            await Task.Delay(100);
+          var stage = await core.ExecuteScriptAsync(@"(() => {
+            if(!booted || !time || !$('loading').hidden) return {ok:false};
+            try {
+              const demo = new Timeline(91,'Opal Deep');
+              demo.advance(225*HZ);
+              const e=demo.log.find(v=>v.type===10);
+              demo.seek(e.t);
+              const subject=demo.view.get(e.a), stamp=check(demo.view.data);
+              const restored=Timeline.unpack(demo.pack(demo.view));
+              let mode='overhead',error=0,step=null,checked=true,detail=false;
+              if(scene.shore && !scene.shore.error) {
+                firstLesson=false;endIntro();
+                const original=time,originalRate=rate,wasPlaying=playing;
+                const before=check(demo.live.data);
+                try {
+                  time=demo;startCrossing(e);
+                  for(const sec of [5.9,6.7,7.12,8.5,13.65,21.58]){
+                    opening.shot(sec);
+                    scene.shore.draw(scene,time.view,fraction,opening);
+                    opening.overlay(scene.c,scene);
+                  }
+                  const gl=scene.shore.renderer.getContext();
+                  error=gl.getError();mode=scene.shore.software?'software':'3D';
+                  step=opening.contact;detail=scene.shore.detail;
+                  endIntro();
+                  checked=!!step&&step.time===7.12&&scene.follow&&scene.select===e.a&&
+                      check(demo.live.data)===before&&demo.view.tick===e.t;
+                } finally {
+                  if(opening)endIntro();
+                  time=original;activateLens(false);scene.reset();scene.select=0;
+                  panel.reset();setRate(originalRate);play(wasPlaying);
+                }
+              }
+              if(modal.open) modal.close();
+              return {ok:checked && !!subject.onLand && subject.pairs===4 &&
+                check(restored.live.data)===stamp && error===0, mode, error,step,detail,
+                tick:e.t, clock:time.live.tick, seed:time.seed, audio:sound.ctx?.state,
+                background:scene.bg.constructor.name};
+            } catch(e) {return {ok:false,detail:String(e)}}
+          })()");
+          File.WriteAllText(Path.Combine(Launcher.Root, "shore.json"), stage);
+          if (stage == "null" || !stage.Contains("\"ok\":true"))
+            throw new InvalidOperationException("Landfall integration failed. " + stage);
+        }
         var result = await core.ExecuteScriptAsync(@"(() => ({
             origin:location.origin,title:document.title,canvas:document.querySelectorAll('canvas').length,
             dom:document.body.innerText.slice(0,450),readyState:document.readyState,

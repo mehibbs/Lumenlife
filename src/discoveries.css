@@ -1,0 +1,40 @@
+/* A discovery is an invitation. The world continues beneath the card. */
+#discoveries{position:fixed;inset:0;pointer-events:none;z-index:3;--accent:#83efdf;transition:opacity .29s ease}
+#discoveries.dc-end{opacity:0}
+#universe:is(.opening,.touring,.cinema,.placing) #discoveries,
+#universe:has(#popup:not([hidden]),#modal[open]) #discoveries{display:none}
+#discoveries .dc-lead{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.dc-lead path{fill:none;stroke:var(--accent);stroke-opacity:.6;stroke-width:1.25}
+.dc-lead circle{fill:var(--accent);stroke:var(--accent);stroke-opacity:.18;stroke-width:5}
+#discoveries .dc-card{
+  width:min(286px,calc(100vw - 88px));position:absolute;pointer-events:auto;
+  padding:13px 15px 11px;color:#eef5ff;border-radius:17px;overflow:hidden;
+  background:radial-gradient(ellipse at 3% -15%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 64%),
+    linear-gradient(126deg,#0a182af7,#091325f7);
+  border:1px solid color-mix(in srgb,var(--accent) 29%,#162638);
+  box-shadow:0 14px 38px #0005,inset 0 1px #ffffff08;
+  animation:dc-in .28s ease-out both
+}
+@keyframes dc-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){
+  #discoveries .dc-card{animation:none}
+  #discoveries{transition:none}
+}
+.dc-label,.dc-links{display:flex;align-items:center;gap:7px}
+.dc-label{color:var(--accent);height:20px;font-size:12px}
+.dc-label strong{font-weight:600;letter-spacing:.14px}
+.dc-label time{font-size:11px;color:#a3b3ca;margin-left:auto}
+.dc-label button{width:24px;height:24px;margin-right:-5px;color:#b1c7d8}
+.dc-card h3{font-size:16px;line-height:1.2;font-weight:600;letter-spacing:-.17px;margin:9px 0 4px}
+.dc-card p{font-size:13px;color:#becee0;line-height:1.42;margin:0 0 10px}
+.dc-links button{font-size:12px;font-weight:600;gap:5px;padding:6px 9px}
+.dc-links [data-dc=watch]{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
+.dc-links [data-dc=see]{color:#d2e5ff}
+.dc-meter{position:absolute;left:0;bottom:0;right:0;transform-origin:left;transform:scaleX(var(--left,1));background:var(--accent);height:2px;opacity:.51;transition:transform .29s linear}
+@media(max-width:500px){
+  #discoveries .dc-card{padding:10px 13px;width:calc(100vw - 90px);max-width:276px}
+  .dc-card h3{font-size:15px}
+  .dc-card p{font-size:12px}
+  .dc-links{gap:3px;flex-wrap:wrap}
+  .dc-links button{font-size:11px;padding:5px 7px}
+}

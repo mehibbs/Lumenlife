@@ -11,11 +11,14 @@ class Relief {
     const line=(x,w)=>Math.exp(-x*x/(w*w));
     for(let i=0;i<2048;i++){
       const d=i/8-32;
-      const foam=line(d,.86),shelf=line(d,4.4),beach=line(d-3,5.5);
-      const ridges=18*(line(d-9,.46)+line(d-19,.46)+line(d-31,.46)+line(d-45,.46)+line(d-64,.46));
-      const inner=ease(d,0,55);
-      this.ramp.set([20+inner*32+47*beach+107*foam+ridges,62+29*inner+38*beach+46*shelf+93*foam+ridges,
-         75+30*inner+20*beach+62*shelf+68*foam+ridges,6+106*ease(d,-3,2)+91*foam+36*shelf+ridges],i*4);
+      const foam=line(d,.83),shelf=line(d+1.8,6.4),beach=line(d-2.25,2.9);
+      const ridges=14*(line(d+3.7,.35)+line(d+8.4,.62)+line(d-23,.71)+line(d-38,.66)+line(d-64,.78));
+      const inner=ease(d,8,53),belt=line(d-12,9);
+      const opacity=86*ease(d,-24,-3)+73*ease(d,-4,2);
+      this.ramp.set([9+inner*50+66*beach+99*foam+8*belt+ridges,
+        57+44*belt+20*inner+13*beach+64*shelf+97*foam+ridges,
+        85+21*belt+36*inner+3*beach+59*shelf+67*foam+ridges,
+        opacity+75*foam+36*shelf+ridges],i*4);
     }
   }
   sample(topo,seed){
@@ -24,16 +27,24 @@ class Relief {
     const rand=new Stream(seed);
     let j=0;
     for(let y=0;y<this.h;y++){
-      let v=y/this.px-this.pad-.5,iy=Math.floor(v);v-=iy;
+      let v=(y+.5)/this.px-this.pad,iy=Math.floor(v);v-=iy;
       for(let x=0;x<this.w;x++,j++){
-        let u=x/this.px-this.pad-.5,ix=Math.floor(u);u-=ix;
+        let u=(x+.5)/this.px-this.pad,ix=Math.floor(u);u-=ix;
         let a=h(ix,iy),b=h(ix+1,iy),d=h(ix,iy+1),e=h(ix+1,iy+1);
-        const dx=lerp(b-a,e-d,v),dy=lerp(d-a,e-b,u),noise=rand.next()-.5;
+        const noise=rand.next()-.5;
         const fall=Math.max(0,Math.abs(x/this.px-this.pad-90)-91,Math.abs(y/this.px-this.pad-58.5)-59.5);
         const height=lerp(lerp(a,b,u),lerp(d,e,u),v)-fall*fall*.45;
         this.elev[j]=Math.round(8*(height+.46*noise));
-        this.shade[j]=Math.round(clamp((dx+dy)*1.35,-19,23)+noise*22);
+        const rough=2.8*Math.sin(x*.31+y*.59+height*.88)+3.1*Math.cos(y*.17-height*.36);
+        this.shade[j]=Math.round(noise*17+rough);
       }
+    }
+    // Sample the normal across more than one height interval. Central
+    // differences within a single bilinear patch expose its square edges.
+    const row=this.w,r=this.px,start=row*r+r,stop=this.elev.length-start;
+    for(let i=start;i<stop;i++){
+      const dx=this.elev[i+r]-this.elev[i-r],dy=this.elev[i+row*r]-this.elev[i-row*r];
+      this.shade[i]+=Math.round(clamp((dx+dy*.76)*.175,-29,34));
     }
   }
   paint(level){
@@ -41,9 +52,9 @@ class Relief {
     const water=level*8;
     for(let k=0;k<this.elev.length;k++){
       const i=k*4,d=this.elev[k]-water;
-      if(d< -102){rgba[i+3]=0;continue}
+      if(d< -190){rgba[i+3]=0;continue}
       const n=4*(d+256),sh=this.shade[k];
-      rgba[i]=this.ramp[n]+sh;rgba[i+1]=this.ramp[n+1]+sh;
+      rgba[i]=this.ramp[n]+sh*.78;rgba[i+1]=this.ramp[n+1]+sh;
       rgba[i+2]=this.ramp[n+2]+sh;rgba[i+3]=this.ramp[n+3];
     }
     this.ctx.putImageData(this.frame,0,0);

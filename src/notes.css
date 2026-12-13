@@ -26,6 +26,22 @@
 .fn-clips button{height:28px;padding:0 9px;border-radius:7px;background:#789dcd12;border:1px solid #9dc2ee2b;gap:6px;font-size:12px;color:#c8d8ed}
 .fn-clips button svg{color:var(--aqua)}
 #modal .fn-clips button:hover{color:#eafffc;border-color:#78f1e180;background-color:#78f1e11c}
+.fn-books{display:flex;margin:15px 0 17px;padding:4px;background:#040d1cb0;border-radius:12px;border:1px solid #40547166}
+.fn-books button{flex:1;color:#94aabe;font-size:13px;padding:10px 4px;font-weight:500}
+.fn-books button[aria-pressed=true]{color:#a0fff1;background:linear-gradient(110deg,#13404699,#203453bd);box-shadow:inset 0 0 0 1px #67dccc30}
+.fn-plate{display:grid;grid-template-columns:124px 1fr;gap:13px;align-items:center;isolation:isolate;
+  background:radial-gradient(ellipse 39% 100% at 13% 50%,color-mix(in srgb,var(--line) 8%,transparent),transparent),#0a1729;
+  border:1px solid #8da6d628;padding:17px 17px 17px 5px;border-radius:16px;margin:13px 0;
+  transition:border-color .25s ease}
+.fn-plate:hover{border-color:color-mix(in srgb,var(--line) 40%,#16253b)}
+.fn-plate canvas{width:100%;height:auto;mask-image:radial-gradient(circle,#000 59%,#0000 72%)}
+.fn-detail{min-width:0}
+.fn-detail b{display:block;color:var(--line);font-size:11.5px;letter-spacing:.08em;font-weight:600;text-transform:uppercase}
+#modal .fn-detail h3{margin:4px 9px 0 0;font-size:18px;display:inline-block;font-weight:550;letter-spacing:-.25px}
+#modal .fn-detail p{color:#bdd0e3}
+.fn-detail small,.fn-detail time{font-size:12px;color:#93abc3;white-space:nowrap}
+.fn-detail time{display:flex;align-items:center;gap:6px}
+.fn-detail .fn-clips{margin-top:12px;gap:10px;flex-wrap:wrap}
 @media(max-width:540px){
   #modal:has(.fn-root){padding:20px 17px 10px}
   #modal:has(.fn-root) .close{top:17px}
@@ -35,4 +51,11 @@
   .fn-chain svg{width:20px}
   .fn-chain{gap:5px}
   .fn-clips button{height:33px;padding:0 12px}
+  .fn-plate{grid-template-columns:82px 1fr;padding:14px 10px 14px 1px;gap:4px}
+  .fn-plate canvas{align-self:start}
+  .fn-books button{gap:5px;font-size:12px}
+  .fn-detail b{font-size:10.5px}
+  .fn-detail .fn-clips{gap:6px}
+  .fn-detail .fn-clips button{padding:0 7px}
+  #modal .fn-detail h3{font-size:16px}
 }

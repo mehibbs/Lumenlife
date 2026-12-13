@@ -1,0 +1,63 @@
+#phaseWrap{font-size:13px}
+#lens{font-size:13px;line-height:1;font-weight:600;letter-spacing:.03em}
+#lens[aria-pressed=true],#influence{color:#84ebdb}
+#influence{position:relative}
+#influence::after{content:attr(data-left);font-size:9px;position:absolute;top:1px;right:0;color:#b5fee6}
+#placement{z-index:10;position:absolute;top:78px;left:calc((100% - var(--rail))/2);transform:translateX(-50%);border-radius:14px;padding:11px 18px;font-size:13px;white-space:nowrap}
+.placing #ocean{cursor:crosshair}
+.influenceList div{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.influenceList div span{font-size:14px;color:#a7ffec;letter-spacing:2px;margin-right:10px}
+#popup .influenceList button svg{color:var(--ink-zone)}
+#popup .influenceList strong{font-size:14px;color:var(--ink-zone);font-weight:600}
+#popup .influenceList em{font-style:normal;display:block;color:#a4b9d2;font-size:12px;line-height:1.42;margin-top:4px}
+#universe.opening #living-tour,#universe.opening #placement,#universe.cinema #placement{display:none}
+#popup .trackChoice[aria-pressed=true]{background:#84ecd014;color:var(--aqua)}
+#popup .trackChoice{padding:8px 11px;line-height:1.4}
+#popup #voiceLevel{margin:0 12px 3px}
+#popup #voiceToggle i:last-child{font-style:normal;font-size:12px}
+#popup .callNote{padding:0 11px 4px;line-height:1.34}
+#popup .nowPlaying{padding:6px 11px 0}
+#popup .nowPlaying b,#popup .nowPlaying small{padding:0;display:block}
+#popup .nowPlaying small{margin-top:3px}
+#guideButtons{display:flex;gap:8px;flex-wrap:wrap;margin-top:17px}
+#guideButtons button{background:#72fde516;flex-grow:1;font-weight:600;color:var(--aqua);padding:11px;font-size:13px}
+#lensTools{position:absolute;display:flex;gap:3px;left:calc((100% - var(--rail))/2);transform:translateX(-50%);top:71px;align-items:center;font-size:12px;border-radius:15px;padding:5px;z-index:3}
+#lensTools button{color:#c8daee;padding:5px 11px}
+#lensTools span{color:#96afc5;margin:0 6px}
+#universe:not(.perspective) #lensTools,#universe.cinema #lensTools,#universe.opening #lensTools{display:none}
+@media(max-height:620px){#viewTools{bottom:20px;gap:4px}#viewTools .tools{padding:2px}#viewTools .tools button{height:28px}}
+@media(max-width:700px){#viewTools{bottom:112px}#lensTools span{display:none}#lensTools{top:61px}}
+#worldButton{max-width:186px}
+#popup button.golden{background:#ffca7713;color:#ffdfac;font-weight:600}
+#popup button.golden:hover{background:#ffca7725}
+
+#modal:has(.firstSpecimens){width:min(94vw,554px);background:radial-gradient(ellipse at 56% -24%,#17364b,#0b172a 54%,#091225);border-color:#314560}
+#modal:has(.firstSpecimens) h2{margin:0 0 5px;font-size:25px}
+#modal:has(.firstSpecimens) p{margin:12px 0;line-height:1.55}
+.firstSpecimens{margin:4px -8px 17px;display:flex;justify-content:space-between;text-align:center;gap:1px;font-size:12px}
+.firstSpecimens span{flex:1;min-width:0;color:var(--tint);font-weight:500}
+.firstSpecimens canvas{display:block;width:100%;max-width:132px;margin:0 auto 2px}
+#modal .welcomeActions{flex-wrap:wrap;gap:4px}
+#modal .welcomeActions button{flex-grow:1;white-space:nowrap}
+@media(max-width:500px),(max-height:610px){#modal:has(.firstSpecimens){padding:17px}#modal .welcomeActions button{padding:9px}#modal:has(.firstSpecimens) p{font-size:13px}}
+.firstSpecimens canvas{mask-image:radial-gradient(ellipse,#000 53%,transparent 80%)}
+#lensTools #roam{color:#83eedb;gap:6px;border-left:1px solid #bce8ec24;border-radius:0 10px 10px 0}
+#roam svg{width:16px;height:16px}
+@media(max-width:470px){#lensTools button{padding:5px 8px}}
+
+@media(min-width:1160px){
+  #modal:has(.introGuide)::backdrop{background:#02071155;backdrop-filter:none}
+  #modal:has(.introGuide){margin-block:auto;box-shadow:0 14px 60px 12px #01071888;animation:firstEnter .68s cubic-bezier(.2,.74,.17,1)}
+  #modal:has(.introGuide.onRight){margin-inline:auto clamp(23px,4vw,90px)}
+  #modal:has(.introGuide.onLeft){margin-inline:clamp(23px,4vw,90px) auto}
+}
+@keyframes firstEnter{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#modal:has(.introGuide){animation:none}}
+#universe.opening:not(.crossing)>#panel{opacity:clamp(0,calc(1.45 * var(--show,0) - .45),1)}
+#universe.opening:not(.crossing)>#deck{opacity:clamp(0,calc(1.22 * var(--show,0) - .22),1)}
+
+/* Keep the first world visible while the player meets their first Lume. */
+#universe:has(#modal[open] .introGuide)>:is(#bar,#panel,#deck,#viewTools,#showPanel,#veil){opacity:0;pointer-events:none}
+#universe.opening:not(.crossing):has(#skip:not([hidden]))>#viewTools{transition:opacity .3s}
+#modal .introGuide b{color:#e5fff8}
+#modal:has(.introGuide) button.close:focus:not(:focus-visible){outline:none}

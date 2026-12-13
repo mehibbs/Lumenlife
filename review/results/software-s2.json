@@ -1,0 +1,98 @@
+{
+  "mode": "software",
+  "pass": "s2",
+  "utc": "2026-12-13T00:22:18.779Z",
+  "bundle": "3f55fee85835afe9377a75d1816cf9968027316bfb826ab617e7f975c86bbf64",
+  "frames": {
+    "01-ocean": {
+      "hash": 1850752811,
+      "mean": 23.43,
+      "contrast": 20.478,
+      "clip": 0.007,
+      "medianDraw": 3.4,
+      "p95Draw": 4.2,
+      "p95Interval": 63.2,
+      "rafHz": 16.9,
+      "p95ChangeMs": -0.5
+    },
+    "02-cell": {
+      "hash": 1850752811,
+      "mean": 32.8,
+      "contrast": 25.948,
+      "clip": 0.034,
+      "medianDraw": 2,
+      "p95Draw": 2.8,
+      "p95Interval": 75.3,
+      "rafHz": 14.4,
+      "p95ChangeMs": -0.3
+    },
+    "03-shore-5.9": {
+      "hash": 3513907125,
+      "mean": 79.05,
+      "contrast": 40.758,
+      "clip": 0.051,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiError": 0,
+      "calls": 21,
+      "triangles": 76936,
+      "medianDraw": 44.7,
+      "p95Draw": 48.4,
+      "p95Interval": 52.9,
+      "rafHz": 20.1,
+      "p95ChangeMs": -34
+    },
+    "04-shore-8.5": {
+      "hash": 3513907125,
+      "mean": 89.27,
+      "contrast": 49.904,
+      "clip": 0.134,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiError": 0,
+      "calls": 20,
+      "triangles": 85422,
+      "medianDraw": 48.5,
+      "p95Draw": 53.4,
+      "p95Interval": 58.4,
+      "rafHz": 18.7,
+      "p95ChangeMs": -29.2
+    },
+    "05-shore-13.75": {
+      "hash": 3513907125,
+      "mean": 87.97,
+      "contrast": 61.169,
+      "clip": 0.487,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiError": 0,
+      "calls": 22,
+      "triangles": 99282,
+      "medianDraw": 47.3,
+      "p95Draw": 50.2,
+      "p95Interval": 55.9,
+      "rafHz": 18.7,
+      "p95ChangeMs": -27.1
+    },
+    "08-midnight": {
+      "hash": 1523946482,
+      "mean": 57.75,
+      "contrast": 26.675,
+      "clip": 0.041,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "apiError": 0,
+      "calls": 21,
+      "triangles": 162220,
+      "medianDraw": 60.7,
+      "p95Draw": 64.7,
+      "p95Interval": 70.6,
+      "rafHz": 15.3,
+      "p95ChangeMs": -28.9
+    }
+  },
+  "errors": [],
+  "setup": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+  },
+  "longestBefore3D": 98.40000000037253,
+  "warmupMs": 737.8999999994412,
+  "previous": "s1",
+  "passChecks": true
+}

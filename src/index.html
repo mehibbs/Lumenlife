@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <meta name="theme-color" content="#070e1c">
-<title>Lumenlife · The First Tide</title>
+<title>Lumenlife · Landfall</title>
 <style>/* STYLES */</style>
 </head>
 <body>
@@ -38,7 +38,17 @@
   </header>
   <aside id="panel" aria-label="Observatory"></aside>
   <button class="glass" id="showPanel" title="Show observatory  ·  B" aria-label="Show observatory" data-icon="side"></button>
+  <button id="placement" class="glass" title="Cancel nudge" hidden></button>
+  <div id="lensTools" class="glass">
+    <button id="turnLeft" title="Orbit left  ·  Q">↶</button><span>Drag to pan</span>
+    <button id="tilt" title="Change viewing angle">Lower camera</button>
+    <button id="turnRight" title="Orbit right  ·  E">↷</button><button id="roam" title="Watch through a roaming camera  ·  C" ><i data-icon="eye"></i> Roam</button>
+  </div>
   <div id="viewTools">
+    <div class="glass tools">
+      <button id="lens" aria-label="Switch 2D and 3D" title="Explore in 3D  ·  D">3D</button>
+      <button id="influence" aria-label="Nudge the world" title="Nudge the world  ·  G" data-icon="star"></button>
+    </div>
     <div class="glass tools">
       <button id="notes" data-icon="book" title="Field notes  ·  N" aria-label="Field notes"></button>
       <button id="layers" data-icon="layers" title="Observation layers  ·  L" aria-label="Observation layers"></button>
@@ -78,5 +88,6 @@
   <dialog id="modal" class="glass"></dialog>
   <div id="loading"><span>L U M E N L I F E</span><small>Opening the world…</small></div>
 </main>
+<script>/* THREE BUILD */</script>
 <script>/* LOGIC */</script>
 </body></html>

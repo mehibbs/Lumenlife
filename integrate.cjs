@@ -6,7 +6,7 @@ const url=pathToFileURL(__dirname+'/dist/index.html').href;
  const p=await b.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  const snap=async name=>{await p.waitForTimeout(135);await p.screenshot({path:__dirname+'/'+name+'.png'})};
- const go=async()=>{await p.goto(url);await p.waitForFunction(()=>typeof booted!=='undefined'&&booted);await p.keyboard.press('Space');await p.waitForFunction(()=>!opening)};
+ const go=async()=>{await p.goto(url);await p.waitForFunction(()=>typeof booted!=='undefined'&&booted);await p.keyboard.press('Space');await p.waitForFunction(()=>!opening);await p.click("#wander");await p.waitForTimeout(95)};
  await go();
  await p.click('#toggle');assert.ok(await p.evaluate(()=>!playing));await p.click('#worldButton');await p.click('[data-task="new"]');
  await p.fill('#newName','Sapphire');await p.fill('#seed','304');await p.click('.primary');
