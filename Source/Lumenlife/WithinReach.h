@@ -1,13 +1,13 @@
 #pragma once
 #include <array>
 #include <cmath>
-#include <cstdint>
 
 // Read-only views of one observed pass. Positions are native XY, times are
 // completed 16 Hz ticks. No world pointers, searches by proximity or stepping.
 namespace LumeReach
 {
 constexpr int FollowTicks=96;
+constexpr unsigned WorkingShoreV1=100; // explicit rule, independent of save or ABI version
 
 struct FSea
 {
@@ -30,7 +30,7 @@ struct FWindow
     bool Verified=false;
     bool Covers(const FSea& Source,int Tick) const
     {
-        return Verified&&Sea.Same(Source)&&First>=0&&First<=Tick&&Tick<=Through;
+        return Verified&&Sea.Rules==WorkingShoreV1&&Sea.Same(Source)&&First>=0&&First<=Tick&&Tick<=Through;
     }
 };
 
@@ -47,7 +47,7 @@ struct FSubject
     FLife Holder;
     int Piece=0,Born=0,Revision=0,HeldSince=0,Pair=0;
     int Light=0,LightBorn=0;
-    std::uint64_t LightGeneration=0; // a slot can recycle twice in the same tick
+    unsigned LightGeneration=0; // a slot can recycle twice in the same tick
 
     bool KnownAt(int Tick) const
     {
@@ -73,6 +73,7 @@ struct FPose
 {
     FPoint Grip,A,B,Light;
     bool Valid() const {return Grip.Finite()&&A.Finite()&&B.Finite()&&!A.Same(B)&&Light.Finite();}
+    bool Same(const FPose& P) const {return Grip.Same(P.Grip)&&A.Same(P.A)&&B.Same(P.B)&&Light.Same(P.Light);}
 };
 
 struct FSample

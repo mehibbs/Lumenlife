@@ -2,13 +2,14 @@
 #include <cassert>
 #include <cstdio>
 #include <limits>
+#include "Camera.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
 using namespace LumeReach;
 
 // Synthetic records only. No trajectory here is an example from a sea.
-static const FSea Sea{{1,2,3,4},17,1,2};
+static const FSea Sea{{1,2,3,4},17,100,2};
 static const FWindow Window{Sea,90,200,true};
 static const FSubject Subject{Sea,{7,-8,2},23,5,2,70,3,14,89,9};
 static const FPass Move{
@@ -49,6 +50,10 @@ static void Visibility()
     assert(Read(W,105,&Move,&F).Pass==EPass::Unknown);
     W=Window;W.Sea.Run[3]++;
     assert(Read(W,105,&Move,&F).Pass==EPass::Unknown);
+    for(const unsigned OtherRule:{0u,1u,2u,3u,4u,101u}){
+        W=Window;W.Sea.Rules=OtherRule;
+        assert(!W.Covers(W.Sea,100));
+    }
 }
 
 static void Discontinuities()
@@ -108,6 +113,8 @@ static void Attribution()
     assert(See().Reach==EReach::Both);
     F.WithMove=false;
     assert(See().Reach==EReach::Lost);
+    F.Eater=Subject.Holder;F.EndTick=101;
+    assert(See().Reach==EReach::Lost&&See().HolderAte());
     F.WithoutMove=false;
     assert(See().Reach==EReach::Neither);
     F=Meal();F.Eater=Subject.Holder;
@@ -137,7 +144,7 @@ static void Attribution()
 
 int main()
 {
-    Visibility();Discontinuities();Attribution();
+    Visibility();Discontinuities();Attribution();Framing(Window,Move);
     std::printf("PASS synthetic reed views, identity, exclusions, cursor, fixed reach and meals. Pass %zu B, follow %zu B, reading %zu B\n",
         sizeof(FPass),sizeof(FFollow),sizeof(FReading));
 }
