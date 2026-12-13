@@ -202,6 +202,30 @@ void ALumeStage::StartClip(int32 Index)
     Wild.Start=FMath::Max(Simulation.Oldest(),Beat.Tick-(Beat.Kind==LL_PURSUIT?36:20));
     Wild.Stop=FMath::Min(FMath::FloorToInt(Wild.Origin),Beat.Tick+32);
     Wild.Playback=Wild.Playing=true;bCut=true;
+    // Compose once from the recorded contact, so neither a crossing nor a
+    // sudden turn can spin the camera as the observer scrubs either way.
+    Simulation.Seek(FMath::Max(Wild.Start,Beat.Tick-int32(Beat.Kind==LL_LOSS)));
+    Simulation.Render();
+    const FLumeFrame& F=Simulation.Frame;
+    const FLumeBody* SubjectBody=F.Get(Beat.A);
+    const FLumeBody* Other=F.Get(Beat.B);
+    Wild.ViewRadius=FMath::Max(SubjectBody?SubjectBody->Radius:50.f,Other?Other->Radius:50.f);
+    const bool Pair=SubjectBody&&Other;
+    const FVector Axis=Pair?Other->Position-SubjectBody->Position:FVector::ZeroVector;
+    const double Bearing=Pair?Axis.Rotation().Yaw:SubjectBody?FMath::RadiansToDegrees(double(SubjectBody->Angle)):0.;
+    // Pairs are broadside. A single feeding animal is seen obliquely
+    // from its front flank, keeping the jaws and lateral stomach visible.
+    const double Offset=Pair?90.:116.;
+    auto Obstruction=[&](double Angle){
+        const FVector Out=FRotator(0.,Angle,0.).Vector();
+        double Cost=0.;
+        for(int32 I=1;I<=4;I++){
+            const FVector P=Beat.Position-Out*(Wild.ViewRadius*I);
+            Cost+=FMath::Max(0.,F.Surface(P.X,P.Y)-Beat.Position.Z);
+        }
+        return Cost;
+    };
+    Wild.ViewHeading=Bearing+(Obstruction(Bearing+Offset)<=Obstruction(Bearing-Offset)?Offset:-Offset);
     Simulation.Seek(Wild.Start);
     WildAdvance(0.f);
 }
@@ -251,10 +275,11 @@ void ALumeStage::WildCamera(FVector& Aim,double& Distance,double& Heading,double
     }
     if(Beat.Kind==LL_LOSS&&!Beat.B&&F.Tick<Beat.Tick)SecondPoint=FirstPoint;
     Aim=FMath::Lerp(FirstPoint,SecondPoint,.5);
-    const double Radius=FMath::Max(FirstBody?FirstBody->Radius:64.f,SecondBody?SecondBody->Radius:64.f);
+    const double Radius=Wild.ViewRadius;
     const double Span=FVector::Distance(FirstPoint,SecondPoint);
-    Distance=FMath::Max(8.1*Radius,2.48*Span+5.1*Radius);
-    Heading=-36.+Seconds*2.6;
-    Altitude=F.Time<180.f?61.:44.;
+    Distance=FMath::Max(10.2*Radius,2.12*Span+6.6*Radius);
+    Heading=Wild.ViewHeading+Seconds*2.6;
+    Altitude=F.Time<180.f?56.:(Beat.Kind==LL_FEED||Beat.Kind==LL_SCAVENGE)?26.:34.;
+    Aim.Z+=.10*Radius;
     Fov=54.;Shift=0.;
 }

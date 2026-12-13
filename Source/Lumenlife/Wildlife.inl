@@ -73,19 +73,27 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
             Fill(0,82,1300*Progress,3,Hue);
             Fill(1298*(Beat.Tick-Atlas.Start)/Length,78,2,11,White);
 
-            // Identify the two moving bodies without painting over them.
-            float PreviousX=-1000.f,PreviousY=-1000.f;
-            for(const int32 Who:{Beat.A,Beat.B}){
-                const FLumeBody* Body=F.Get(Who);
-                FVector2D P;
-                if(!Body||!PC->ProjectWorldLocationToScreen(Body->Position+FVector::UpVector*(1.85*Body->Radius),P))continue;
-                const float U=FMath::Clamp(float((P.X-X)/K),70.f,1230.f);
-                float V=float((P.Y-Y)/K)-46;
-                if(FMath::Abs(U-PreviousX)<138&&FMath::Abs(V-PreviousY)<38)V=PreviousY-38;
-                if(V<105||V>573)continue;
-                Fill(U-65,V,130,31,Alpha(Navy,.85f));
-                TextAt(LumeName(Who,F.Seed),U,V+4,18,116,Who==Beat.A?Hue:White,.5f);
-                PreviousX=U;PreviousY=V;
+            // Label the outside of each silhouette. The space between
+            // bodies belongs to the exchange, including on crowded shores.
+            FVector2D Points[2];
+            bool Seen[2]={};
+            for(int32 I=0;I<2;I++){
+                const FLumeBody* Body=F.Get(I?Beat.B:Beat.A);
+                if(!Body)continue;
+                const FVector Centre=Body->Position+FVector::UpVector*((.34+.54*Body->Ground)*Body->Radius);
+                Seen[I]=PC->ProjectWorldLocationToScreen(Centre,Points[I]);
+            }
+            for(int32 I=0;I<2;I++){
+                if(!Seen[I])continue;
+                const float Side=Seen[1-I]?((Points[0].X<Points[1].X)==(I==0)?-1.f:1.f):1.f;
+                const float PX=(Points[I].X-X)/K,PY=(Points[I].Y-Y)/K;
+                const float U=FMath::Clamp(PX+Side*310.f,68.f,1232.f);
+                const float V=FMath::Clamp(PY-48.f,124.f,549.f);
+                const FLinearColor Accent=I?White:Hue;
+                Fill(U-56,V-16,112,32,Alpha(Navy,.94f));
+                TextAt(LumeName(I?Beat.B:Beat.A,F.Seed),U,V-12,18,99,Accent,.5f);
+                DrawLine(X+K*(U-Side*56.f),Y+K*V,X+K*(U-Side*102.f),Y+K*(V+10),Accent,K);
+                Fill(U-Side*102.f-2,V+8,4,4,Accent);
             }
             // An exchange shortly after birth is a separate observation.
             for(int32 I=F.Beats.Num()-1;I>=0;--I){
@@ -171,11 +179,26 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
             auto Stroke=[&](FVector2D P,FVector2D Q,FLinearColor Colour,float Size){
                 DrawLine(X+K*P.X,Y+K*P.Y,X+K*Q.X,Y+K*Q.Y,Colour,K*Size);
             };
+            FCanvasTriangleItem Shell(FVector2D::ZeroVector,FVector2D::ZeroVector,FVector2D::ZeroVector,GWhiteTexture);
+            Shell.BlendMode=SE_BLEND_Translucent;
+            Shell.TriangleList.Reset(128);
+            const auto Screen=[&](FVector2D P){return FVector2D(X,Y)+P*K;};
             for(int32 I=0;I<64;I++){
                 const float T=I*.09817477f,T1=(I+1)*.09817477f;
-                Stroke(Edge(T,.04f),Edge(T,.93f),Alpha(Tissue,.12f),2.4f);
-                Stroke(Edge(T,1.f),Edge(T1,1.f),Alpha(Tissue,.9f-.34f*L.Veil),1.2f+1.8f*L.Plate);
-                Stroke(Edge(T,.55f),Edge(T1,.55f),Alpha(Tissue,.36f),1.2f);
+                for(int32 Layer=0;Layer<2;Layer++){
+                    FCanvasUVTri& Tri=Shell.TriangleList.AddDefaulted_GetRef();
+                    const float Scale=Layer?.45f:1.f;
+                    Tri.V0_Pos=Screen(FVector2D(U,V));
+                    Tri.V1_Pos=Screen(Edge(T,Scale));Tri.V2_Pos=Screen(Edge(T1,Scale));
+                    Tri.V0_Color=Layer?Gold:Alpha(Tissue,.12f);
+                    Tri.V1_Color=Tri.V2_Color=Alpha(Tissue,Layer?0.f:.5f-.23f*L.Veil);
+                }
+            }
+            Canvas->DrawItem(Shell);
+            for(int32 I=0;I<64;I++){
+                const float T=I*.09817477f,T1=(I+1)*.09817477f;
+                Stroke(Edge(T,1.f),Edge(T1,1.f),Tissue,1.f+1.2f*L.Plate);
+                Stroke(Edge(T,.55f),Edge(T1,.55f),Tissue*.53f,1.f);
             }
             for(int32 J=0;J<Lobes;J++){
                 const float T=J*6.2831853f/Lobes;

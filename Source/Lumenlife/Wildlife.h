@@ -10,7 +10,7 @@ struct FWildlife
     bool Open=false, Playback=false, Playing=false, Captions=true, Personal=false;
     bool WasPaused=false, WasHidden=false;
     int32 Focus=0, Index=0, Ancestor=0, Start=0, Stop=0;
-    double Origin=0.;
+    double Origin=0.,ViewHeading=0.,ViewRadius=0.;
     FVector Viewpoint=FVector::ZeroVector;
     TArray<FLumeBody> Ancestors;
     TArray<FLumeBeat> Choices;

@@ -723,7 +723,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     }
     Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm);
     Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
-    Works.Draw(Simulation.Frame,Eye,QualityTier,Featured);
+    Works.Draw(Simulation.Frame,Eye,QualityTier,Featured,Wild.Playback?&Wild.Choices[Wild.Index]:nullptr);
 }
 
 // Draw representative views behind the opening title. This lets the driver

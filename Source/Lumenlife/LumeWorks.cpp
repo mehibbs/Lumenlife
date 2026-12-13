@@ -232,7 +232,7 @@ struct FReed
     }
 };
 
-static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Detail)
+static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Detail,bool Veiled)
 {
     // Preserve the same translucent film at every distance. Background
     // surfaces carry a subtle midrib in their dye rather than solid fill.
@@ -259,7 +259,7 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
             }
         }
     }
-    if(!Detail&&!R.Degree)return;
+    if(Veiled||(!Detail&&!R.Degree))return;
 
     const auto Stem=[&](float U){return R.Spine(U);};
     Fibre(Wood,Stem,R.Stem,Steps,Detail==2?10:Detail==1?6:3,.104f*W,.029f*W,true);
@@ -388,6 +388,8 @@ struct FLumeWorks::FBuffers
     TArray<FLumeFrond> LastPieces;
     bool bCull=!FParse::Param(FCommandLine::Get(),TEXT("LumeFullGeometry"));
     FVector Camera=FVector::ZeroVector,Direction=FVector::ZeroVector;
+    FVector ClipPoint=FVector::ZeroVector;
+    bool bClip=false;
     int32 LastTier=-1,LastFeatured=0,LastLevel=0,LastTick=-1;
     uint32 LastSeed=0;
     float LastTime=-1.f,LastDay=-1.f;
@@ -403,7 +405,7 @@ void FLumeWorks::Init(AActor* Owner)
     Buffers->Glow.Init(Owner,TEXT("BoundLumens"),TEXT("Glow"),2);
 }
 
-void FLumeWorks::Draw(const FLumeFrame& F,const FVector& Eye,int32 Tier,int32 Featured)
+void FLumeWorks::Draw(const FLumeFrame& F,const FVector& Eye,int32 Tier,int32 Featured,const FLumeBeat* Clip)
 {
     using namespace LumeWeave;
     if(!Buffers)return;
@@ -412,14 +414,16 @@ void FLumeWorks::Draw(const FLumeFrame& F,const FVector& Eye,int32 Tier,int32 Fe
     const auto* Lens=B.Lens.Get();
     const FVector Forward=Lens?Lens->GetForwardVector():FVector::ZeroVector;
     if(B.LastPieces.Num()==F.Fronds.Num()&&B.LastTime==F.Time&&B.LastSeed==F.Seed&&
-       B.LastTick==F.Tick&&B.LastDay==F.Daylight&&
+       B.LastTick==F.Tick&&B.LastDay==F.Daylight&&B.bClip==(Clip!=nullptr)&&
+       (!Clip||B.ClipPoint.Equals(Clip->Position,.01))&&
        B.LastLevel==F.Level&&B.LastFeatured==Featured&&B.LastTier==Tier&&
        B.Camera.Equals(Eye,.01)&&B.Direction.Equals(Forward,.00001)&&
        FMemory::Memcmp(B.LastPieces.GetData(),F.Fronds.GetData(),sizeof(FLumeFrond)*F.Fronds.Num())==0)return;
     B.LastTime=F.Time;B.LastLevel=F.Level;B.LastSeed=F.Seed;
     B.LastFeatured=Featured;B.LastTier=Tier;B.LastPieces=F.Fronds;
     B.LastTick=F.Tick;B.LastDay=F.Daylight;
-    B.Camera=Eye;B.Direction=Forward;
+    B.Camera=Eye;B.Direction=Forward;B.bClip=Clip!=nullptr;
+    if(Clip)B.ClipPoint=Clip->Position;
     B.Wood.Reset();B.Glass.Reset();B.Glow.Reset();
 
     struct FEntry
@@ -459,8 +463,20 @@ void FLumeWorks::Draw(const FLumeFrame& F,const FVector& Eye,int32 Tier,int32 Fe
     });
     for(const FEntry& E:Visible){
         const FLumeFrond& Piece=*E.Piece;
-        const FReed R(F,Piece,Featured);
-        Blade(B.Wood,B.Glass,B.Glow,R,E.Detail);
+        FReed R(F,Piece,Featured);
+        // During an atlas close-up, render the shelter crossing the
+        // contact as a thin translucent film. Keep the grip and every
+        // connected blade in place, without an opaque rib across a face.
+        bool Veiled=false;
+        if(Clip&&!Piece.Owner){
+            const FVector Gap=Clip->Position-Piece.Position;
+            const double Along=FMath::Clamp(FVector::DotProduct(Gap,R.Axis),-double(R.Span),double(R.Span));
+            const double Range=(Gap-R.Axis*Along).Size2D()-R.Breadth;
+            const float Clear=1.f-FMath::SmoothStep(225.f,335.f,float(Range));
+            R.Petal.A*=1.f-.86f*Clear;
+            Veiled=Clear>.5f;
+        }
+        Blade(B.Wood,B.Glass,B.Glow,R,E.Detail,Veiled);
         // Links are reciprocal and one-based. Draw each contact once.
         for(const int32 J:Piece.Links){
             if(J<=Piece.Id||!F.Fronds.IsValidIndex(J-1))continue;
