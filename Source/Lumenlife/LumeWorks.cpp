@@ -240,8 +240,16 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
     const int32 Cuts=Detail==2?8:Detail==1?4:2;
     const float W=R.Breadth;
     const bool Lit=R.Fire.A>0.f;
+    // Fade the pressure mark in with the same reach as the forelegs. Use
+    // the recorded grip location so the shadow slides when the reed slips.
+    const float Clasp=R.Hold>0.f?FMath::SmoothStep(0.f,2.5f,R.World.Time*16.f-R.Piece.HeldSince):0.f;
+    const auto Pressure=[&](float U){
+        const float Offset=FMath::Abs((2.f*U-1.f)*R.Span-R.Piece.GrabOffset);
+        return Clasp*(1.f-FMath::SmoothStep(.23f*R.Hold,1.42f*R.Hold+1.f,Offset));
+    };
     for(int32 I=0;I<=Steps;I++){
         const float U=float(I)/Steps;
+        const float Pad=Pressure(U);
         const FVector Along=R.Spine(Sat(U+.043f))-R.Spine(Sat(U-.043f));
         const FVector SpineNormal=FVector::CrossProduct(Along,R.Side).GetSafeNormal();
         for(int32 J=0;J<=Cuts;J++){
@@ -250,6 +258,9 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
             const float Border=FMath::Abs(V);
             FLinearColor C=Mix(R.Petal,R.Tip,.19f*Border*Border+.075f*U);
             if(!Detail&&J==1)C=Mix(C,R.Stem,.42f);
+            const float Grain=.5f+.5f*FMath::Sin(27.f*U-1.4f*Border+R.ColourKey*Tau);
+            C=Mix(C,R.Tip,.09f*Grain*R.Fresh);
+            C=Mix(C,FLinearColor(.024f,.013f,.027f),.74f*Pad*(1.f-Border));
             C.A=R.Petal.A*(.75f+.18f*Border+.07f*FMath::Sin(6.f*Tau*U))*(Detail?1.f:.82f);
             const int32 K=Glass.V(R.Edge(U,V),Normal,C,U,.5f+.5f*V);
             if(I&&J){
@@ -262,7 +273,18 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
     if(Veiled||(!Detail&&!R.Degree))return;
 
     const auto Stem=[&](float U){return R.Spine(U);};
-    Fibre(Wood,Stem,R.Stem,Steps,Detail==2?10:Detail==1?6:3,.104f*W,.029f*W,true);
+    const int32 Base=Wood.Pigment.Num();
+    const int32 Sides=Detail==2?10:Detail==1?6:3;
+    Fibre(Wood,Stem,R.Stem,Steps,Sides,.104f*W,.029f*W,true);
+    if(Clasp>0.f)
+        for(int32 J=0;J<=Steps;++J){
+            const float Occlusion=.57f*Pressure(float(J)/Steps);
+            if(Occlusion<=0.f)continue;
+            for(int32 K=0;K<=Sides;++K){
+                FLinearColor& Colour=Wood.Pigment[Base+J*(Sides+1)+K];
+                Colour=Mix(Colour,FLinearColor(.024f,.013f,.027f),Occlusion);
+            }
+        }
     if(!Detail)return;
     for(const float Side:{-1.f,1.f}){
         Fibre(Wood,[&](float U){return R.Edge(U,Side);},R.Tip,Steps,Detail==2?5:3,.022f*W,.009f*W,true);

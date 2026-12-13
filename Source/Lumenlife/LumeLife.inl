@@ -122,7 +122,7 @@ void FShape::Anatomy() const
                 const float Lift=.54f+.17f*FMath::Cos(Tau*U);
                 const FVector P=At(X*L,Sign*W*Arc*FMath::Cos(Lift),H*Arc*FMath::Sin(Lift));
                 const float Flash=.5f+.5f*FMath::Sin(1.6f*Tau*U-Frame.Time*13.7f);
-                Ripple[I]={P,(.013f+.028f*Flash)*R,Dye(C,.84f,Bloom*(.23f+.39f*Flash))};
+                Ripple[I]={P,(.007f+.015f*Flash)*R,Dye(C,.82f,Bloom*(.14f+.26f*Flash))};
             }
             Tendril(Glow,Ripple,17,4);
         }
@@ -135,7 +135,7 @@ using FAnchors=TArray<FAnchor,TInlineAllocator<256>>;
 // Gifts travel in a high arc. Drains use a short, asymmetric tug and an
 // immediate recoil, even when the other animal receives nothing at the cap.
 static void Transfer(FLayer& Glow, FLayer& Glass, const FAnchor& To,
-                     const FVector& Origin, EBeat Kind, float Age, bool Close)
+                     const FVector& Origin, EBeat Kind, float Age, bool Close, int32 Lane=0)
 {
     const bool Tear=IsDrain(Kind), Offer=Kind==EBeat::Gift;
     const float Progress=Age/(Tear?.53f:Offer?.97f:.68f);
@@ -146,36 +146,42 @@ static void Transfer(FLayer& Glow, FLayer& Glass, const FAnchor& To,
     const double Span=Delta.Size();
     if(Span<.001 || Span>15.*R)return;
     const FVector Side=FVector::CrossProduct(FVector::UpVector,Delta).GetSafeNormal();
-    const float Bow=(Offer?.44f:Tear?.11f:.23f)*R;
+    // A single shallow curve carries each pulse. Reciprocal withdrawals
+    // rise to different heights and bend away from one another, with no
+    // change to their shared start tick or the order of the recorded events.
+    const float Reach=FMath::Clamp(float(Span)/R,.43f,1.72f);
+    const float Bow=(Offer?.35f:Tear?(Lane?.38f:.16f):.20f)*Reach;
+    const float Rise=Tear?(.70f+.237f*Lane):Offer?1.23f:1.03f;
     const FLinearColor Hue=Nectar(Kind);
-    const float Alpha=1.f-Ease(Progress,.61f,1.f);
+    const float Alpha=1.f-Ease(Progress,.67f,1.f);
     const auto Path=[&](float T)
     {
-        const float Front=4.f*T*(1.f-T);
-        const float Rise=Tear?.49f:Offer?1.16f:1.35f;
-        const float Twist=Tear?.59f*FMath::Sin(1.63f*Tau*T):.27f*FMath::Sin(Tau*T);
-        return Origin+Delta*T+(FVector::UpVector*(R*Rise)+Side*(Bow+R*Twist))*Front;
+        const float Arch=4.f*T*(1.f-T);
+        const float Curl=(Offer?.23f:.14f)*(2.f*T-1.f);
+        return Origin+Delta*T+(FVector::UpVector*(Rise-Curl)+Side*(Bow+Curl))*(R*Arch);
     };
-    const float Head=Ease(Progress,-.065f,.69f);
-    const int32 N=Close?15:8;
-    FJoint Track[16];
+    const auto Along=[&](float Time){return Ease(Time,-.065f,.92f);};
+    const float Head=Along(Progress);
+    const int32 N=Close?26:9;
+    FJoint Track[27];
     for(int32 I=0;I<=N;++I)
     {
         const float T=float(I)/N;
-        const float Peak=1.f-Ease(FMath::Abs(T-Head),0.f,.21f);
-        const float Tail=FMath::Square(FMath::Sin(.5f*Tau*T));
-        const float Thick=(Tear?.058f:.024f)*Tail+.009f+.032f*Peak;
-        Track[I]={Path(T),R*Thick,Dye(Hue,.86f,Alpha*(.21f+.46f*Peak))};
+        const float Tail=Ease(T,Head-.47f,Head)*(1.f-Ease(T,Head,Head+.045f));
+        const float Swell=1.f-Ease(FMath::Abs(T-Head),0.f,.079f);
+        const float Width=.009f+(Tear?.026f:.019f)*Tail+.023f*Swell;
+        Track[I]={Path(T),R*Width,Dye(Hue,.86f,Alpha*(.127f+.32f*Tail+.22f*Swell))};
     }
     Tendril(Glow,Track,N+1,Close?5:3);
     const FAxes Axis{FVector::ForwardVector,FVector::RightVector,FVector::UpVector};
     for(int32 I=0;I<(Close?4:2);++I)
     {
-        const float T=Ease(Progress-.088f*I,-.065f,.69f);
+        const float T=Along(Progress-.076f*I);
         const FVector P=Path(T);
-        const float Size=(I?.052f:.097f)*R*(1.f-.59f*T);
-        const FLinearColor Light=Dye(Tint(Hue,FLinearColor::White,I?.03f:.34f),.93f,Alpha*(I?.44f:.77f));
-        Oval(Glow,P,Axis,FVector(Size),Light,Light,Close?8:5,Close?5:3);
+        const float Size=(I?.046f-.008f*I:.083f)*R*(1.f-.38f*T);
+        const float Visible=I?Ease(Progress,.061f*I,.091f*I):1.f;
+        const FLinearColor Light=Dye(Tint(Hue,FLinearColor::White,I?.05f:.42f),.93f,Visible*Alpha*(I?.38f:.79f));
+        Oval(Glow,P,Axis,FVector(Size),Light,Light,Close?10:5,Close?6:3);
         if(Close && !I)
             Oval(Glass,P,Axis,FVector(Size*1.51f),Dye(Hue,.9f,.61f*Alpha),Dye(Light,.78f,.47f*Alpha),10,5);
     }
@@ -222,8 +228,8 @@ static void Budding(FLayer& Glass, FLayer& Glow, const FAnchor& Bud,
         const float Pinch=FMath::Square(2.f*U-1.f);
         const float Pulse=1.f-Ease(FMath::Abs(U-1.47f*Age),0.f,.21f);
         const FVector P=Start+Span*U+FVector::UpVector*(.39f*Scale*(1.f-Pinch));
-        Skin[I]={P,Scale*(.024f+.34f*Pinch+.133f*Seal),Dye(Silk,.8f,.69f*Seal)};
-        Cord[I]={P,Scale*(.035f+.069f*Pulse),Dye(Tint(Silk,Pearl,Pulse),.85f,(.51f+.34f*Pulse)*Seal)};
+        Skin[I]={P,Scale*(.018f+.24f*Pinch+.105f*Seal),Dye(Silk,.8f,.69f*Seal)};
+        Cord[I]={P,Scale*(.017f+.043f*Pulse),Dye(Tint(Silk,Pearl,Pulse),.85f,(.51f+.34f*Pulse)*Seal)};
     }
     Tendril(Glass,Skin,N+1,Close?10:5);
     Tendril(Glow,Cord,N+1,Close?5:3);
@@ -258,7 +264,26 @@ static void Exchanges(FLayer& Glass, FLayer& Glow, const FLumeFrame& Frame, cons
             const FAnchor* From=Kind==EBeat::Gift?A:B;
             const FAnchor* To=Kind==EBeat::Gift?B:A;
             if(From && To)
-                Transfer(Glow,Glass,*To,From->Centre+FVector::UpVector*(.55f*From->R),Kind,Age,Close);
+            {
+                int32 Lane=0;
+                if(IsDrain(Kind) && Close)
+                {
+                    // Look only inside this tick, including if stepping in
+                    // reverse. Stable IDs decide which path clears the other.
+                    int32 J=I;
+                    while(J>0 && Frame.Beats[J-1].Tick==Event.Tick)--J;
+                    for(;J<Frame.Beats.Num() && Frame.Beats[J].Tick==Event.Tick;++J)
+                    {
+                        const FLumeBeat& Back=Frame.Beats[J];
+                        if(Back.A==Event.B && Back.B==Event.A && IsDrain(EBeat(Back.Kind)))
+                        {
+                            Lane=Event.A<Event.B?1:-1;
+                            break;
+                        }
+                    }
+                }
+                Transfer(Glow,Glass,*To,From->Centre+FVector::UpVector*(.55f*From->R),Kind,Age,Close,Lane);
+            }
             else if(To && IsDrain(Kind))
             {
                 // A fatal contact has no living anchor on this tick.
