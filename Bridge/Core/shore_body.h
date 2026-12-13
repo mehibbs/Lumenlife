@@ -70,7 +70,7 @@ static int shore_body_pose(const Mote *a,int pair,ShoreBodyPose *out){
     const LLMaterials *m=&s.materials;
     if(m->count<0||m->count>MAT_MAX||a->holding<0||a->holding>m->count)return 0;
     const LLFrond *p=a->holding?m->pieces+a->holding-1:0;
-    if(p&&(p->owner!=a->id||p->revision<0||p->born<=0||p->born>p->grabTick||
+    if(p&&(p->owner!=a->id||p->revision<0||p->born<0||p->born>p->grabTick||
            p->grabTick<a->birth||p->grabTick>s.tick||
            !(p->half>=14&&p->half<=27&&p->width>=6&&p->width<=10&&
              p->grabOffset>=-p->half&&p->grabOffset<=p->half&&
