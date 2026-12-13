@@ -35,3 +35,8 @@ Thumbs.db
 *.p12
 id_rsa
 id_ed25519
+*.ppk
+*.jks
+*.keystore
+*.kdbx
+*.zip
