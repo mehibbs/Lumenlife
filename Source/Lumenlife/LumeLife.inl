@@ -6,14 +6,14 @@ void FShape::Anatomy() const
     // Vary both depth and arc so lightly armoured siblings retain a soft back.
     if(Shield>.025f && (Detail || Shield>.55f))
     {
-        const int32 Sides=Detail==2?16:(Detail?8:4);
-        const int32 Rows=Detail==2?5:3;
+        const int32 Sides=Detail==2?22:(Detail?8:4);
+        const int32 Rows=Detail==2?8:3;
         const FLinearColor Enamel=Tint(Base,FLinearColor(.062f,.088f,.19f),.67f);
         const FLinearColor Edge=Tint(Pale,FLinearColor(.98f,.78f,.38f),.33f);
         for(int32 K=0;K<3;++K)
         {
             const int32 Begin=Skin.Points.Num();
-            FJoint Lip[17];
+            FJoint Lip[23];
             for(int32 J=0;J<=Rows;++J)
             {
                 const float V=float(J)/Rows;
@@ -23,17 +23,19 @@ void FShape::Anatomy() const
                     const float U=float(I)/Sides;
                     const float Az=(2.f*U-1.f)*(.27f+.96f*Shield);
                     float Sn,Cs; FMath::SinCos(&Sn,&Cs,Az);
-                    const float Spine=FMath::Square(1.f-FMath::Abs(2.f*U-1.f));
+                    const float Spine=FMath::Square(1.f-FMath::Square(2.f*U-1.f));
                     const float X=.404f-.313f*K-.369f*V-.13f*Spine*V;
                     const float Shell=(1.f+.11f*X)*FMath::Sqrt(1.f-X*X);
                     const float Wrap=Ease(FMath::Min(U,1.f-U),0.f,.19f)*Ease(V,0.f,.36f);
                     const float Crest=(.06f+.09f*Arch+.116f*V+.12f*Spine*V)*Shield;
                     const float Ridge=FMath::Lerp(-.18f,Crest,Wrap);
                     const FVector P=At(X*L,(Shell+Ridge)*W*Sn,(Shell+Ridge)*H*Cs);
-                    const FVector N=Axes.Dir(X-.26f*Arch*Shield,Shell*Sn,Shell*Cs).GetSafeNormal();
+                    const float RimRoll=.29f*Ease(V,.78f,1.f);
+                    const FVector N=Axes.Dir((X-.26f*Arch*Shield-RimRoll)/L,Shell*Sn/W,Shell*Cs/H).GetSafeNormal();
                     const FVector T=Axes.Dir(0.,Cs,-Sn);
-                    const FLinearColor C=Tint(Enamel,Edge,J==Rows?.71f:.047f+.21f*Spine+.12f*Arch);
-                    Skin.Push(P,N,T,C,U,V);
+                    const float Relief=Wrap*Ease(V,.10f,.51f);
+                    const FLinearColor C=Tint(Enamel,Edge,J==Rows?.58f:.045f+.20f*Spine+.105f*Arch);
+                    Skin.Push(P,N,T,Dye(C,.58f+.42f*Ease(V,.11f,.45f)),U,V,2.f,Relief);
                     if(J==Rows)Lip[I]={P,R*(.006f+.009f*Spine),Dye(Edge,.75f,(.06f+.26f*Strength)*Shield)};
                 }
             }

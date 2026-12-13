@@ -13,6 +13,10 @@ public:
     void Init(AActor* Owner);
     void Draw(const FLumeFrame& Frame, const FVector& Camera, const FVector& Look,int32 Tier);
 
+    // Current support points of the observed animal, in world cm.
+    // W is the body radius scaled by the fraction of weight on that pad.
+    TConstArrayView<FVector4> WetPads() const;
+
 private:
     struct FBuffers;
     TSharedPtr<FBuffers> Buffers;
