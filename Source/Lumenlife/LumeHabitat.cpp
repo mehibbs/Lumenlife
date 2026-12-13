@@ -643,7 +643,7 @@ static void Weather(FPatch& M,const FSquall& S,const FLumeFrame& F,const FVector
     }
 }
 
-static void Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
+static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
 {
     M.Reset();
     for(const FLumeFood& Food:F.Food)
@@ -685,6 +685,7 @@ static void Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
             }
         }
     }
+    const int32 FoodVertices=M.P.Num();
     // Silt rises from the exposed shoals. All positions are functions of
     // seed and simulation time, including when scrubbing back to the tide.
     const float WaterColumn=1.f-Fade(153.f,175.f,F.Time);
@@ -724,6 +725,7 @@ static void Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
                           (1.f-Fade(5000.f,8300.f,Distance))*(F.Bed(X,Y)<-182.f?WaterColumn:1.f);
         M.Spore(P,FVector::ForwardVector,Up*Size*1.3f,Size,FLinearColor(.29f,.785f,.92f,Alpha));
     }
+    return FoodVertices;
 }
 } // namespace LumeCoast
 
@@ -764,6 +766,7 @@ struct FLumeCoastStage
     LumeCoast::FPatch Floating;
     int32 LastTide=INDEX_NONE;
     int32 LastParticles=INDEX_NONE;
+    int32 LastFoodVertices=INDEX_NONE;
     float LastDay=-1.f;
     float LastTime=-1.f;
     FVector LastCamera=FVector::ZeroVector;
@@ -1015,9 +1018,10 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     if(!bAdvance&&S.LastCamera.Equals(Camera,.01))return;
     S.LastCamera=Camera;
     S.LastTime=F.Time;
-    // A birth or loss of a nutrient can change topology. Position-only
-    // changes take the cheaper update path.
-    Drift(S.Floating,F,Camera);
-    S.Floating.Publish(S.Particles,S.LastParticles==S.Floating.P.Num());
+    // A seek can trade eight 21-vertex food discs for 21 eight-vertex
+    // spores. Reuse indices only if the boundary between them also matches.
+    const int32 FoodVertices=Drift(S.Floating,F,Camera);
+    S.Floating.Publish(S.Particles,S.LastParticles==S.Floating.P.Num()&&S.LastFoodVertices==FoodVertices);
+    S.LastFoodVertices=FoodVertices;
     S.LastParticles=S.Floating.P.Num();
 }
