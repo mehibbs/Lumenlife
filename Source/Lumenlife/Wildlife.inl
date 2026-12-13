@@ -87,13 +87,18 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
                 if(!Seen[I])continue;
                 const float Side=Seen[1-I]?((Points[0].X<Points[1].X)==(I==0)?-1.f:1.f):1.f;
                 const float PX=(Points[I].X-X)/K,PY=(Points[I].Y-Y)/K;
-                const float U=FMath::Clamp(PX+Side*310.f,68.f,1232.f);
-                const float V=FMath::Clamp(PY-48.f,124.f,549.f);
+                const float U=FMath::Clamp(PX+Side*328.f,68.f,1232.f);
+                const float V=FMath::Clamp(PY-98.f,124.f,549.f);
                 const FLinearColor Accent=I?White:Hue;
                 Fill(U-56,V-16,112,32,Alpha(Navy,.94f));
                 TextAt(LumeName(I?Beat.B:Beat.A,F.Seed),U,V-12,18,99,Accent,.5f);
-                DrawLine(X+K*(U-Side*56.f),Y+K*V,X+K*(U-Side*102.f),Y+K*(V+10),Accent,K);
-                Fill(U-Side*102.f-2,V+8,4,4,Accent);
+                // The pin must land on this animal, even when another
+                // animal swims between the label and the encounter.
+                const float PinX=PX+Side*24.f,PinY=PY-10.f;
+                DrawLine(X+K*(U-Side*56.f),Y+K*V,X+K*PinX,Y+K*PinY,Navy,2.6f*K);
+                DrawLine(X+K*(U-Side*56.f),Y+K*V,X+K*PinX,Y+K*PinY,Accent,K);
+                Fill(PinX-4,PinY-4,8,8,Navy);
+                Fill(PinX-2,PinY-2,4,4,Accent);
             }
             // An exchange shortly after birth is a separate observation.
             for(int32 I=F.Beats.Num()-1;I>=0;--I){
