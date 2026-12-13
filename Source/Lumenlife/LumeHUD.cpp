@@ -513,7 +513,7 @@ void ALandfallHUD::DrawHUD()
         Button(A->bSilent?TEXT("M    Sound off"):TEXT("M    Sound on"),X+246*K,Y+527*K,166,EKeys::M,!A->bSilent);
         Button(A->bFreeze?TEXT("Space    Play"):TEXT("Space    Pause"),X+420*K,Y+527*K,178,EKeys::SpaceBar,A->bFreeze);
         Button(A->bNative?TEXT("P    Full detail"):TEXT("P    Auto detail"),X+31*K,Y+577*K,164,EKeys::P,A->bNative);
-        Fit(FString::Printf(TEXT("%s    /    %d%% rendering     /     F8    Photo mode"),
+        Fit(FString::Printf(TEXT("%s    /    %d%% rendering     /     F8    Take photo"),
             A->bShowcase?TEXT("Showcase"):TEXT("Auto"),A->RenderScale),X+214*K,Y+585*K,17,454,Gold);
     }
 }

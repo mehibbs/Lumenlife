@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param([string]$Windows,[string]$Baseline,[switch]$Bench,[string]$Tag='Packaged',[switch]$Wild)
+param([string]$Windows,[string]$Baseline,[switch]$Bench,[string]$Tag='Packaged',[switch]$Wild,
+    [switch]$Light,[switch]$ReversePair,[switch]$Showcase,[int]$Width=1920,[int]$Height=1080)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if(!$Windows){$Windows="$root\Saved\Package\Windows"}
@@ -9,7 +10,8 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
     $dest=(New-Item -ItemType Directory -Force -Path "$root\Saved\Checks\$Tag\$Case").FullName
     $log="$dest\Run.log"
     $params=@('-RenderOffscreen','-windowed','-NoSound','-NoVSync','-NoSplash','-Unattended','-NoCrashDialog',
-        '-ForceRes','-ResX=1920','-ResY=1080','-NoLoadingScreen','-NoScreenMessages',("-UserDir=`"$dest`""),("-abslog=`"$log`""))+$Flags
+        '-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoLoadingScreen','-NoScreenMessages',("-UserDir=`"$dest`""),("-abslog=`"$log`""))+$Flags
+    if($Showcase){$params+='-LumeShowcase'}
     $start=[DateTime]::UtcNow
     $p=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe -Parent) -ArgumentList $params -WindowStyle Hidden -PassThru
     if(!$p.WaitForExit(360000)){throw "Timeout in $Case ($($p.Id))"}
@@ -23,11 +25,13 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
         if($line -notmatch 'LUMEN_TIMING'){throw 'Invalid timing'}
     }else{
         $png=@($files | Where-Object Extension -eq '.png')
-        $minimum=if($Case -eq 'Lesson'){10}elseif($Case -eq 'Watch'){26}else{14}
+        $minimum=if($Case -eq 'Lesson'){10}elseif($Case -eq 'Watch'){32}elseif($Case -eq 'Civilisation'){22}elseif($Case -eq 'Opening'){26}else{15}
+        if($Case -eq 'Watch' -and !($png | Where-Object Name -like 'LivingLight*.png')){throw 'Missing F8 photograph'}
         if($Case -eq 'Wild'){
             $minimum=23
             $record=$files | Where-Object Name -eq 'Verified.txt' | Select-Object -First 1
             if(!$record -or !(Select-String -LiteralPath $record.FullName -Pattern $Marker -Quiet)){throw 'Wild proof did not finish'}
+            if(!(Select-String -LiteralPath $record.FullName -SimpleMatch -Pattern 'seed=709 world=3312381551 tide=3506400662 frames=23' -Quiet)){throw 'Wild replay diverged'}
             Get-Content -LiteralPath $record.FullName
         }
         if($png.Count -lt $minimum){throw "Missing $Case captures"}
@@ -38,12 +42,18 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
 if($Bench){
     foreach($speed in 1,3,10){
         $flags=@('-LumeBench','-LumeLive',"-LumePace$speed")
-        if($Baseline){Invoke-LumeCheck $Baseline "Five$speed" $flags 'timing'}
+        if($Baseline -and !$ReversePair){Invoke-LumeCheck $Baseline "Five$speed" $flags 'timing'}
         if($Wild){Invoke-LumeCheck $Windows "Wild$speed" $flags 'timing'}
         else{Invoke-LumeCheck $Windows "Six$speed" $flags 'timing'}
+        if($Baseline -and $ReversePair){Invoke-LumeCheck $Baseline "Five$speed" $flags 'timing'}
     }
 }else{
-    if($Wild){Invoke-LumeCheck $Windows Wild @('-LumeProof','-LumeWild') LUMEN_WILD_DONE}
+    if($Light){
+        Invoke-LumeCheck $Windows Crossing @('-LumeProof') LUMEN_PROOF_COMPLETE
+        Invoke-LumeCheck $Windows Calm @('-LumeProof','-LumeCalm') LUMEN_PROOF_COMPLETE
+        Invoke-LumeCheck $Windows Opening @('-LumeProof','-LumeBegin') LUMEN_FIRST_COMPLETE
+    }
+    if($Wild -or $Light){Invoke-LumeCheck $Windows Wild @('-LumeProof','-LumeWild') LUMEN_WILD_DONE}
     Invoke-LumeCheck $Windows Lesson @('-LumeProof','-LumeLesson') LUMEN_LESSON_DONE
     Invoke-LumeCheck $Windows Watch @('-LumeProof','-LumeWatch') LUMEN_WATCH_DONE
     Invoke-LumeCheck $Windows Civilisation @('-LumeProof','-LumeCiv') LUMEN_WEAVE_DONE

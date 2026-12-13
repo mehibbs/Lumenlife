@@ -424,9 +424,14 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
-    if(Key(EKeys::F8)&&!FScreenshotRequest::IsScreenshotRequested()&&!bProof){
+    if(Key(EKeys::F8)&&!FScreenshotRequest::IsScreenshotRequested()){
+        const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Gallery/Photos")));
+        if(!IFileManager::Get().MakeDirectory(*Folder,true)){
+            Note(TEXT("Could not open the photo folder"));return;
+        }
         bPhoto=true;
-        FScreenshotRequest::RequestScreenshot(TEXT("LivingLight"),false,true);
+        const FString Name=FString::Printf(TEXT("LivingLight-%u-%d-"),Simulation.Frame.Seed,Simulation.Frame.Tick);
+        FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder,Name),false,true);
         return;
     }
     if(Simulation.Review){LessonInput(Button);return;}

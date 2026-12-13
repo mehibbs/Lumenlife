@@ -88,7 +88,12 @@ void ALumeStage::WatchTest()
           case 146:Act(EKeys::Three);break;
           case 147:Check(QualityTier==1&&RenderScale==87,TEXT("3x scale"));Act(EKeys::P);break;
           case 148:Check(QualityTier==0&&RenderScale==100,TEXT("locked full quality"));Act(EKeys::P);Act(EKeys::Two);break;
-          case 149:Check(QualityTier==0&&RenderScale==100,TEXT("native at 1x"));break;
+          case 149:
+            Check(QualityTier==0&&RenderScale==100,TEXT("native at 1x"));
+            Act(EKeys::F8);
+            Check(bPhoto&&FScreenshotRequest::IsScreenshotRequested(),TEXT("photograph"));
+            break;
+          case 150:Check(!bPhoto&&!Hits.IsEmpty(),TEXT("controls after photograph"));break;
           default:UE_LOG(LogTemp,Display,TEXT("LUMEN_WATCH_DONE"));FPlatformMisc::RequestExit(false);break;
         }
         return;

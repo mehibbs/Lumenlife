@@ -94,7 +94,11 @@ try{
       $frames|Copy-Item -Destination $logs -Force
     }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeWatch'){
       $watch=@(Get-ChildItem -LiteralPath "$root\Saved\Watch" -Filter '*.png' -File |Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
-      if($watch.Count -lt 26 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WATCH_DONE' -Quiet)){throw 'Failed unattended observation'}
+      if($watch.Count -lt 31 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WATCH_DONE' -Quiet)){throw 'Failed unattended observation'}
+      $photo=Get-ChildItem -LiteralPath "$root\Saved\Gallery\Photos" -File -Filter 'LivingLight*.png' |
+        Where-Object {$_.LastWriteTimeUtc -ge $captureBegan} | Select-Object -First 1
+      if(!$photo){throw 'The clean photograph was not captured'}
+      Copy-Item -LiteralPath $photo.FullName -Destination $logs -Force
       $watch|Copy-Item -Destination $logs -Force
     }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeBegin'){
       $cohort=@(Get-ChildItem -LiteralPath "$root\Saved\Genesis" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
