@@ -25,7 +25,7 @@ static Outcome follow(const LLShoreEffect *e,int suppress){
     // The only writes of the resolver are XY. Neither death nor birth reads
     // a light in this ruleset. Undo just the selected write, retaining all
     // other displacements, draws, grip costs and the original expiry.
-    if(suppress){p->x=e->fromX;p->y=e->fromY;}
+    if(suppress)assert(ll_shore_undo(&branch,e,pass.scope.tick));
     for(int dt=1;dt<=LL_SHORE_OUTCOME_TICKS;dt++){
         assert(ll_shore_step(&branch,&next)&&next.scope.complete);
         int tick=next.scope.tick;

@@ -98,6 +98,17 @@ typedef struct {
 int ll_shore_step(void *ctx,LLShoreTick *out);
 int ll_shore_grip(void *ctx,int id,LLShoreGrip *out);
 
+// Read one live single in its native one-based slot at the completed tick.
+// Supply all three outputs. Failure clears them, including for a pearl,
+// an empty slot or a different rule. Compare all key fields on every read.
+int ll_shore_light(const void *ctx,int slot,LLShoreLight *key,float *x,float *y);
+
+// Research only. Use a disposable copy immediately after the same run's
+// recorded tick, never the live sea. Restore only this winning light's XY.
+// The tick, light, destination and held reed must still match. Failure leaves
+// the copy untouched. The caller is responsible for record provenance.
+int ll_shore_undo(void *ctx,const LLShoreEffect *e,int tick);
+
 #ifdef __cplusplus
 }
 #endif

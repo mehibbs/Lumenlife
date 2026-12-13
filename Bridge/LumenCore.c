@@ -123,6 +123,36 @@ int ll_shore_grip(void *ctx,int id,LLShoreGrip *out){
     activeContext=saved;
     return out->id==id;
 }
+int ll_shore_light(const void *ctx,int slot,LLShoreLight *key,float *x,float *y){
+    if(key)*key=(LLShoreLight){0};
+    if(x)*x=0;
+    if(y)*y=0;
+    if(!key||!x||!y||slot<1||slot>FOOD||ll_rules(ctx)!=LL_RULE_WORKING_SHORE_V1)return 0;
+    const LLContext *c=ctx;
+    const Light *p=c->state.lights+slot-1;
+    if(p->type!=1||!shore_light_valid(c,slot-1))return 0;
+    *key=(LLShoreLight){slot,p->birth,c->shore.generation[slot-1]};
+    *x=p->x;*y=p->y;
+    return 1;
+}
+int ll_shore_undo(void *ctx,const LLShoreEffect *e,int tick){
+    LLContext *c=ctx;
+    LLShoreLight key;
+    float x,y;
+    if(!c||!e||tick<=0||tick!=c->state.tick||
+       !ll_shore_light(c,e->light.slot,&key,&x,&y)||
+       key.born!=e->light.born||key.generation!=e->light.generation||
+       x!=e->toX||y!=e->toY||!(e->fromX>=0&&e->fromX<=W&&e->fromY>=0&&e->fromY<=H))return 0;
+    double dx=(double)x-e->fromX,dy=(double)y-e->fromY;
+    if((!dx&&!dy)||dx*dx+dy*dy>4.)return 0;
+    LLShoreGrip grip;
+    if(c->state.n<1||c->state.n>MAX||!ll_shore_grip(c,e->holder,&grip)||
+       !grip.activePair||grip.activePair!=e->pair||grip.reed.slot!=e->reed.slot||
+       grip.reed.born!=e->reed.born||c->state.materials.pieces[grip.reed.slot-1].revision!=e->revision)return 0;
+    Light *p=c->state.lights+key.slot-1;
+    p->x=e->fromX;p->y=e->fromY;
+    return 1;
+}
 int ll_is_social(const void *ctx){return ctx&&((const LLContext*)ctx)->social.enabled;}
 unsigned int ll_social_hash(const void *ctx){
     if(!ll_is_social(ctx))return 0;

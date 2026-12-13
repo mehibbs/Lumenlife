@@ -6,21 +6,41 @@ _Static_assert(MAX==256&&FOOD==320&&MAT_MAX==192&&REED_LIGHTS==FOOD&&REED_CELLS=
                "Keep the tick record large enough for a full sea");
 _Static_assert(REED_HELD==1&&LL_SHORE_HELD==1,"Sweep eligibility");
 
+static int shore_light_valid(const LLContext *ctx,int index){
+    const Light *p=ctx->state.lights+index;
+    const uint generation=ctx->shore.generation[index];
+    int tick=ctx->state.tick;
+    if(tick<0||tick>2000000000||p->type<0||p->type>2||p->birth<0||p->birth>tick||
+       !(p->x>=0&&p->x<=W&&p->y>=0&&p->y<=H))return 0;
+    // Empty slots keep their last allocation counter. At most one ordinary
+    // supply per slot per tick, plus three initial nudges and at most one
+    // recharge per tick. Even this loose bound fits uint through tick 2e9.
+    if(!generation)return !p->type&&!p->birth&&!p->x&&!p->y;
+    if(generation>4u+2u*(uint)p->birth)return 0;
+    // Decay runs only on the second boundary and uses a strict age test.
+    return !p->type||tick/HZ-p->birth/HZ<=(p->type==2?112:86);
+}
 static int shore_valid(void){
     const ShoreState *state=&activeContext->shore;
     if(!state->rules)return shore_disabled(state);
     if(state->rules!=LL_RULE_WORKING_SHORE_V1||activeContext->livingShore!=1||
-       activeContext->tide.wild!=1||activeContext->social.enabled)return 0;
+       activeContext->tide.wild!=1||activeContext->social.enabled||
+       s.epoch<1||s.epoch>s.tick+1||s.serial<s.n)return 0;
     for(int i=0;i<MAX;i++){
         if(i>=s.n){if(state->pair[i])return 0;continue;}
-        ShoreBodyMap map;
-        if(!shore_body_map(s.life+i,state->pair[i],&map))return 0;
+        const Mote *a=s.life+i;
+        ShoreBodyPose pose;
+        if(a->id>s.serial||!shore_body_pose(a,state->pair[i],&pose))return 0;
+        for(int j=0;j<i;j++)if(a->id==s.life[j].id)return 0;
     }
-    for(int i=0;i<FOOD;i++){
-        const Light *p=s.lights+i;
-        if(p->type&&(!state->generation[i]||p->type<1||p->type>2||p->birth<0||p->birth>s.tick||
-           !(p->x>=0&&p->x<=W&&p->y>=0&&p->y<=H)))return 0;
+    for(int i=0;i<s.materials.count;i++){
+        const LLFrond *p=s.materials.pieces+i;
+        if(p->born<0||p->born>s.tick||p->revision<0||
+           (p->grabTick&&(p->grabTick<p->born||p->grabTick>s.tick))||
+           (p->revision?(p->placed<p->born||p->placed>s.tick):p->placed!=0)||
+           !isfinite(p->slipX)||!isfinite(p->slipY)||!isfinite(p->torque))return 0;
     }
+    for(int i=0;i<FOOD;i++)if(!shore_light_valid(activeContext,i))return 0;
     return 1;
 }
 static LLReedLight shore_light(const void *user,int index){
