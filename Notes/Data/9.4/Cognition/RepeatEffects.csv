@@ -1,0 +1,9 @@
+name,metric,observed,reference,seeds,diff,lower,upper,positive,negative
+social-recurrent,food,29.59958378,30.66452259,24,-1.06493881,-2.63448435,0.47216045,10,14
+social-recurrent,alive,0.91666667,0.875,24,0.04166667,-0.0625,0.14583333,5,3
+social-recurrent,buds,0.22916667,0.35416667,24,-0.125,-0.33333333,0.08333333,5,8
+wild-tenPaid-minus-ninePaid,extinct,8.33333333,12.5,24,-4.16666667,-16.66666667,8.33333333,1,2
+wild-tenPaid-minus-ninePaid,lines,1.20833333,0.91666667,24,0.29166667,0.04166667,0.58333333,8,2
+wild-tenPaid-minus-ninePaid,turnPct,0.10330106,0.10312498,24,0.00017609,-0.04952236,0.05606977,10,14
+wild-tenPaid-minus-ninePaid,postBirths,206.95833333,211.91666667,24,-4.95833333,-22.25,10.91666667,12,12
+wild-tenPaid-minus-ninePaid,overlapTicks,0,0,24,0,0,0,0,0
