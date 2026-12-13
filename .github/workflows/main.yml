@@ -56,6 +56,9 @@ jobs:
           ./Tests/ShoreView/Run.ps1
           ./Tests/WorkingShore/Run.ps1 -Phase Check
           node Tests/ReedOutcomes/Check.cjs
+          node Tests/Performance100/NativeCheck.cjs --archive
+          node Tests/Performance100/LiveCheck.cjs --self-test
+          ./Tests/Performance100/FramesCheck.ps1
       - name: Verify research figures
         run: node Scripts/ResearchFigures.cjs
       - name: Compare effects with the shipped masters

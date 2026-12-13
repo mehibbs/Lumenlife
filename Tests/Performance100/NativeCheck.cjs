@@ -258,5 +258,21 @@ function selfTest(){
     checkLoad([job,{...job,attempt:2,overlap:0}]);
     console.log('PASS synthetic report, 20% boundary, drift, order, coverage, signed overhead correction and contaminated trials');
 }
-if(process.argv[2]==='--self-test')selfTest();
+function archived(){
+    const dir=path.resolve(__dirname,'../../Notes/Data/10.0/Performance');
+    const windows=read(dir,'Windows'),held=read(dir,'Held'),replay=read(dir,'Replay');
+    audit(windows,held,replay);
+    checkHeld(held,read(dir,'Control'),2);
+    function verify(file,rows){
+        const lines=[Object.keys(rows[0]).join(','),...rows.map(r=>Object.values(r).join(','))];
+        assert.equal(fs.readFileSync(path.join(dir,file+'.csv'),'utf8').trim().replaceAll('\r',''),lines.join('\n'),file);
+    }
+    const results=gate(windows);
+    verify('Gate',results);
+    verify('HeldSummary',heldSummary(held));
+    assert(results.every(r=>r.pass));
+    console.log('PASS archived native order, 12 gates, held contacts, replay and endpoints');
+}
+if(process.argv[2]==='--archive')archived();
+else if(process.argv[2]==='--self-test')selfTest();
 else report(process.argv[2]);

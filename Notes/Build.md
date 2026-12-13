@@ -182,6 +182,8 @@ Launch with `-LumeWorkingShore` to start the experimental rules directly. An ord
 
 After compiling, run `./Scripts/VerifyReach.ps1 -Editor`. For Shipping, point `-Windows` at the packaged Windows directory. Add `-Large` for the 200% panel test. Each run uses a fresh proof profile. The script checks screenshots, isolated preview controls, the live readback and its return to the original fractional cursor.
 
+The [performance report](Performance100.md) covers raw tick costs, sustained live 10× and the two-hour restore. Use `node Tests/Performance100/NativeCheck.cjs --archive` to verify the paired native tables.
+
 ## 9.7 performance review
 
 Run `./Scripts/BuildCore.ps1 -CheckEndpoints` to compare the current native simulation with the 9.7 reference game. It replays 37 distinct states across both wild ecologies, including the quiet and crowded scenes, a two-hour sea, its preceding tick and its continuation. It checks the world, tide and memory hashes for every reference and the random state where recorded. This check takes no frame timings and needs no Unreal installation.
