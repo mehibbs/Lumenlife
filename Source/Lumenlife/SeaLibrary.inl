@@ -4,7 +4,7 @@ if(A->bLibrary){
     Target(0,0,W/K,H/K,EKeys::Home);
     Target(X,Y,808,630,EKeys::AnyKey);
     Box(X,Y,808,630,Panel);Box(X,Y,808,2,Mint);
-    Label(TEXT("A SEA OF LIVES     /     8.1"),X+32*K,Y+24*K,15,Mint);
+    Label(TEXT("THE SOUNDING SEA     /     8.2"),X+32*K,Y+24*K,15,Mint);
     if(A->ReplaceAction.IsValid()){
         const FKey Action=A->ReplaceAction;
         const TCHAR* Goal=Action==EKeys::Enter?TEXT("load the selected world"):Action==EKeys::N?TEXT("start a new sea"):

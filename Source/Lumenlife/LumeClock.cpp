@@ -12,13 +12,13 @@ namespace
     FString SaveFolder()
     {
         return FPaths::Combine(FPaths::ProjectSavedDir(),
-            FParse::Param(FCommandLine::Get(),TEXT("LumeProof"))?TEXT("ProofWorlds81"):TEXT("Worlds81"));
+            (FParse::Param(FCommandLine::Get(),TEXT("LumeProof"))||FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof")))?TEXT("ProofWorlds82"):TEXT("Worlds82"));
     }
     // Saves identify the milestone and the ecology. Resume verifies the full replay.
     const TCHAR* SavePrefix(bool Shore,bool Wild,bool Auto)
     {
-        if(Wild)return Auto?TEXT("Lumenlife-81A-"):TEXT("Lumenlife-81W-");
-        return Shore?TEXT("Lumenlife-81S-"):TEXT("Lumenlife-81R-");
+        if(Wild)return Auto?TEXT("Lumenlife-82A-"):TEXT("Lumenlife-82W-");
+        return Shore?TEXT("Lumenlife-82S-"):TEXT("Lumenlife-82R-");
     }
     FString SaveLeaf(const TCHAR* Prefix,uint32 Seed,int32 Tick,int32 Focus,const FString& Nonce,const FString& Json)
     {
@@ -242,7 +242,7 @@ FString FLumeClock::SnapshotJson() const
     const FString Data=FBase64::Encode(ll_bytes(World),ll_state_size());
     const uint32 Check=StateHash();
     const FString Name=Frame.Seed==306?TEXT("Opal Deep"):Frame.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Frame.Seed);
-    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-8.1\",\"schema\":80101,\"shore\":%d,\"wild\":%d,\"tide\":%u,\"policy\":\"civilisation-5\",\"hz\":16,\"cells\":10,\"mask\":1023,\"pins\":\"%s\",\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"origin\":\"%s\",\"checksum\":%u}"),
+    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-8.2\",\"schema\":80201,\"shore\":%d,\"wild\":%d,\"tide\":%u,\"policy\":\"civilisation-5\",\"hz\":16,\"cells\":10,\"mask\":1023,\"pins\":\"%s\",\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"origin\":\"%s\",\"checksum\":%u}"),
         int32(bShore),int32(Frame.bWild),ll_tide_hash(World),*PinList(),Frame.Seed,*Name,Frame.Tick,*Data,Check);
     return Json;
 }
@@ -256,7 +256,7 @@ FString FLumeClock::Export(bool Auto) const
     Files.MakeDirectory(*Dir,true);
     const FString Nonce=FGuid::NewGuid().ToString().Left(8);
     const FString Leaf=CanResume()?SaveLeaf(SavePrefix(bShore,Frame.bWild,Auto),Frame.Seed,Frame.Tick,Frame.Focus,Nonce,Json):
-        FString::Printf(TEXT("Lumenlife-81Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
+        FString::Printf(TEXT("Lumenlife-82Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
     const FString File=FPaths::Combine(Dir,Leaf);
     // Only a complete write can become the latest save.
     const FString Temp=File+TEXT(".part");
@@ -280,7 +280,7 @@ TArray<FSeaSave> FLumeClock::Library() const
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
-    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-81*.lumen")),true,false);
+    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-82*.lumen")),true,false);
     TArray<FSeaSave> Result;
     for(const FString& Item:Leaves)
     {
@@ -335,7 +335,7 @@ bool FLumeClock::Restore(const FSeaSave& Save)
     Candidate.Reset(Seed,Save.bWild);
     if(Candidate.bShore!=bShore)return false;
     FString Left,Right,Pins;
-    if(!Json.StartsWith(TEXT("{\"format\":\"lumen-8.1\",\"schema\":80101,"))||
+    if(!Json.StartsWith(TEXT("{\"format\":\"lumen-8.2\",\"schema\":80201,"))||
        !Json.Split(TEXT("\"pins\":\""),&Left,&Right)||!Right.Split(TEXT("\""),&Pins,&Left)||
        !Candidate.RestorePins(Pins,Tick))return false;
     Candidate.Seek(Tick);
