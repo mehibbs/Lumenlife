@@ -5,6 +5,7 @@
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Engine/Font.h"
+#include "LightHistory.h"
 #include "TideType.h"
 #include "WeaveType.h"
 #include "LumeNames.h"

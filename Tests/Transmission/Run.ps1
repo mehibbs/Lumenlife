@@ -27,6 +27,17 @@ try {
         if($LASTEXITCODE){throw 'Scratch instrumentation failed'}
         & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoStudy.obj /FeStudy.exe src/Tests/Transmission/Study.c
         if($LASTEXITCODE){throw 'Compilation failed'}
+        if($Smoke){
+            Copy-Item -LiteralPath "$PSScriptRoot/History.c" -Destination src/Tests/Transmission
+            & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoHistory.obj /FeHistory.exe src/Tests/Transmission/History.c
+            if($LASTEXITCODE){throw 'History compilation failed'}
+            & ./History.exe
+            if($LASTEXITCODE){throw 'Archived light replay failed'}
+            & "$vc\bin\Hostx64\x64\cl.exe" /nologo /std:c++17 /O2 /fp:strict /EHsc /MD /utf-8 /FoMap.obj /FeMap.exe "$PSScriptRoot/Map.cpp"
+            if($LASTEXITCODE){throw 'Map compilation failed'}
+            & ./Map.exe
+            if($LASTEXITCODE){throw 'Map check failed'}
+        }
         $hashes=Get-ChildItem -Recurse -File -LiteralPath src | Sort-Object FullName | Get-FileHash | Select-Object -ExpandProperty Hash
         $signature="$ver $sdk "+($hashes -join ' ')
         foreach($seed in 71001..$last){
@@ -43,6 +54,10 @@ try {
     }
     & node "$PSScriptRoot/Analyse.cjs" $last ([int]$Check.IsPresent)
     if($LASTEXITCODE){throw 'Analysis failed'}
+    if($Smoke){
+        & node "$PSScriptRoot/History.cjs" ([int]$Check.IsPresent)
+        if($LASTEXITCODE){throw 'Light diagram verification failed'}
+    }
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib

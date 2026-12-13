@@ -87,6 +87,8 @@ public:
     bool bLearnTry=false;
     bool Learning() const{return LearnTopic!=ELearnTopic::None;}
     static FKey LearnKey(int32 Index);
+    int32 LightSample=INDEX_NONE;
+    bool bCompareLight=false;
     bool bJournal=false,bFamily=false,bWorks=false;
     double AgeFilm=-1.;
     bool bCivQA=false;

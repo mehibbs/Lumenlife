@@ -4,6 +4,8 @@
 
 **Keep the existing learner.** Hiding one sender's light sometimes reversed the recipient's turn in both development blocks and both ecologies. We found no reliable food advantage from that reception. Short sequences of real lessons failed the two-link route test. Ordinary wild remains the default. The experiment changes neither ecology.
 
+**Try it.** In **Learn more…** (F12), choose **7 · Light history**. Predict whether Esme will keep turning the same way, then press **Space** to compare. **1–3** or the left and right arrows select a decision. **7** returns to the previous lesson and its experiment. **Esc** closes Learn.
+
 ## One light in a crowd
 
 In ordinary Sea 71001 at tick 257, #13 emitted a positive pulse of 0.7063. It cost #13 about 0.00561 energy. With the pulse, #5 turned +0.08315. On an identical copy with only #13's direct contribution hidden from #5, the turn was −0.05769. Substituting #15's pulse gave +0.04829. Receiving #13's one-second-old pulse gave +0.06995. **None of the four versions of #5 got food in the next six seconds.** There was no teacher available to #5 at that decision.
@@ -79,9 +81,13 @@ We looked for at least **10 percentage points** more unaided route completions a
 
 [What each pupil copied](Data/9.5/Transmission/Demonstrations.csv) · [All chains with two sequences](Data/9.5/Transmission/Sequences.csv) · [Results for both links](Data/9.5/Transmission/LinkEffects.csv) · [Individual lessons](Data/9.5/Transmission/LessonEffects.csv)
 
-## What a player could reasonably see
+## Reading Esme's light history
 
-**An optional history of direct reception is justified.** It could show which neighbour contributed light at a decision, the actual turn, and the turn on an explicitly labelled one-sender replay, including ties. A receipt alone cannot say the movement changed. Emission, reception and the comparison belong on separate lines. The [existing history](../Source/ThirdParty/Lumen/LumeHistory.h) records accepted lessons but has no per-sender light log. Exact attribution needs the original sensing order on a retained copy through the viewed tick. A later map or a combined light reading cannot recover it. The evidence supports no translation of a pulse, teaching-success badge or tradition label. This study adds no interface.
+The [diagram](../Source/Lumenlife/LightHistory.inl) always shows the same three sampled decisions from **ordinary Sea 71001, era 1**, even when opened from another world, a rewind or a lesson film. It starts on the middle sample. Nilo was Esme's nearest visible neighbour at ticks 17 and 257. The turn kept its direction in the first comparison and reversed in the second. Poppy was nearest at 497. Even with Poppy's contribution hidden, the light band still read 0.084. All three cases have the same six-second food outcome under either treatment.
+
+The sender marker gives the position Esme sensed at that instant. The solid path follows Esme, with a dot each second. The dashed path follows the research copy after hiding just that sender's direct light for one decision. The pulse, visibility, cost and trail stay intact. The diagram shows the combined positive band. The mask also removes this neighbour's contribution to the signed bearing input. The turn plot magnifies commands between −0.25 and +0.25. The two paths use the same spatial scale within each sample. Later movement includes new decisions and interactions.
+
+A focused comparison is useful because the [ordinary journal](../Source/ThirdParty/Lumen/LumeHistory.h) has no per-sender light log. A later map or a combined reading cannot establish which animal changed a turn. The archive uses the exact original sensing order and makes no claim about what a pulse means. No extra recording or inference runs in the player's sea.
 
 ## How the tests work
 
@@ -132,3 +138,5 @@ Use PowerShell 7, Node.js 24, MSVC x64 14.44 and Windows SDK 10.0.26100.0 from t
 ```
 
 Smoke checks both versions of 71001. `-Resume` reuses completed native runs with the same scratch sources and toolchain. The [analysis](../Tests/Transmission/Analyse.cjs) checks both passes against [9.0 field records](Data/9.0/Field/Field.csv) at minutes 2, 10, 12 and 30. [Coverage](Data/9.5/Transmission/Seas.csv) includes the final hashes and a SHA-256 digest of the raw World, Light, Pupils, Displays and Courses CSVs in that order with LF endings. `social=0` denotes ordinary wild, `social=1` Second Nature. The raw Courses files use one bit per lane. The summary reports counts or fractions. `wins` and `losses` count observations with larger and smaller factual values. For squared error smaller is better.
+
+Smoke also [replays the three decisions](../Tests/Transmission/History.c) and compares each unaltered tick with a plain copy. The [archive check](../Tests/Transmission/History.cjs) joins each arm to its study record and verifies the [576 positions](../Source/Lumenlife/LightPaths.inl) to 0.001 world units. A [native projection test](../Tests/Transmission/Map.cpp) checks the map bounds and command scales. The Learn proof exercises the archive through the real controls, including return to a lesson, a rewind and a running replay.
