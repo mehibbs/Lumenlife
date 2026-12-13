@@ -17,6 +17,7 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #define LL_DESKTOP 1
 #include "../Source/ThirdParty/Lumen/LumeInquiry.h"
 #include "../Source/ThirdParty/Lumen/LumeSocial.h"
+#include "../Source/ThirdParty/Lumen/LumeShore.h"
 #include "../Source/ThirdParty/Lumen/LumeFaces.h"
 static LL6Trial *watch6;
 // Set only while advancing a private observer copy. No observer pointers
@@ -30,10 +31,11 @@ unsigned int ll_size(void){return (unsigned int)sizeof(LLContext);}
 unsigned int ll_state_size(void){return (unsigned int)sizeof(World);}
 static void ll_begin(void *ctx,unsigned int seed,int wild){
     activeContext=(LLContext*)ctx;
-    memset(&activeContext->tide,0,sizeof(Tide));
-    memset(&activeContext->social,0,sizeof(SocialState));
+    // init clears World. Clear the rest in one pass, including the alignment
+    // gap after terrain, so recycled and fresh checkpoint storage agree.
+    memset((byte*)ctx+sizeof(World),0,sizeof(LLContext)-sizeof(World));
     activeContext->tide.wild=wild;
-    activeContext->seed=seed;activeContext->pioneer=0;activeContext->livingShore=0;
+    activeContext->seed=seed;
     unsigned int saved=ll_fp_begin();init(seed,30);ll_fp_end(saved);
 }
 void ll_init(void *ctx,unsigned int seed){ll_begin(ctx,seed,0);}
@@ -44,6 +46,32 @@ void ll_init_social(void *ctx,unsigned int seed){
     // Founders have neither prior encounters nor any learned response to
     // recognition. The world and its random streams start exactly as before.
     activeContext->social.enabled=1;
+}
+int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
+    if(!ctx)return 0;
+    switch(rules){
+        case LL_RULE_REFERENCE: ll_init(ctx,seed);break;
+        case LL_RULE_SHORE: ll_init_shore(ctx,seed);break;
+        case LL_RULE_WILD: ll_init_wild(ctx,seed);break;
+        case LL_RULE_SOCIAL: ll_init_social(ctx,seed);break;
+        default: return 0;
+    }
+    return 1;
+}
+unsigned int ll_rules(const void *ctx){
+    const LLContext *c=ctx;
+    if(!c||c->state.epoch<1||!shore_disabled(&c->shore))return LL_RULE_UNKNOWN;
+    // Each legacy option requires the preceding one.
+    int shore=c->livingShore,wild=c->tide.wild,social=c->social.enabled;
+    if(social<0||social>wild||wild>shore||shore>1)return LL_RULE_UNKNOWN;
+    if(social)return LL_RULE_SOCIAL;
+    if(wild)return LL_RULE_WILD;
+    return shore?LL_RULE_SHORE:LL_RULE_REFERENCE;
+}
+int ll_shore_hashes(const void *ctx,LLShoreHashes *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    return ll_rules(ctx)!=LL_RULE_UNKNOWN;
 }
 int ll_is_social(const void *ctx){return ctx&&((const LLContext*)ctx)->social.enabled;}
 unsigned int ll_social_hash(const void *ctx){

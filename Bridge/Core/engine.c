@@ -140,7 +140,18 @@ typedef struct {
   float value[LL_SOCIAL_INPUTS],trace[LL_SOCIAL_INPUTS];
 } SocialBody;
 typedef struct {int enabled; SocialBody bodies[MAX];} SocialState;
-typedef struct {World state; byte terrain[GW*GH]; uint seed; int pioneer; int livingShore; Tide tide; SocialState social;} LLContext;
+// Reserved native state, separate from the historical hashes. Pair keys
+// belong to living slots. Allocation counters belong to fixed light slots.
+// No rule currently activates either. Require every disabled byte to be zero.
+typedef struct {uint rules; byte pair[MAX]; uint generation[FOOD];} ShoreState;
+static int shore_disabled(const ShoreState *state){
+  static const ShoreState empty={0};
+  return !memcmp(state,&empty,sizeof empty);
+}
+typedef struct {
+  World state; byte terrain[GW*GH]; uint seed; int pioneer; int livingShore;
+  Tide tide; SocialState social; ShoreState shore;
+} LLContext;
 static LLContext *activeContext;
 #define s (activeContext->state)
 #define topo (activeContext->terrain)
@@ -653,7 +664,7 @@ API(valid) int valid(void){
   for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
 #ifdef LL_DESKTOP
-  if(!tide_valid()||!social_valid())return 0;
+  if(!tide_valid()||!social_valid()||!shore_disabled(&activeContext->shore))return 0;
 #endif
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];
