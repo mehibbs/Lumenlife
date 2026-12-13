@@ -8,7 +8,7 @@ void FShape::Anatomy() const
     {
         const int32 Sides=Detail==2?22:(Detail?8:4);
         const int32 Rows=Detail==2?8:3;
-        const FLinearColor Enamel=Tint(Base,FLinearColor(.062f,.088f,.19f),.67f);
+        const FLinearColor Enamel=Tint(Base,FLinearColor(.173f,.18f,.32f),.53f);
         const FLinearColor Edge=Tint(Pale,FLinearColor(.98f,.78f,.38f),.33f);
         for(int32 K=0;K<3;++K)
         {
@@ -21,21 +21,27 @@ void FShape::Anatomy() const
                 for(int32 I=0;I<=Sides;++I)
                 {
                     const float U=float(I)/Sides;
-                    const float Az=(2.f*U-1.f)*(.27f+.96f*Shield);
+                    // A rounded leading shoulder and a lobed trailing lip
+                    // meet at the sides, including on the transparent bell.
+                    const float Span=1.f-FMath::Square(2.f*U-1.f);
+                    const float Round=FMath::Sqrt(FMath::Max(0.f,Span));
+                    const float Az=(2.f*U-1.f)*(.27f+.96f*Shield)*(.85f+.15f*Arch);
                     float Sn,Cs; FMath::SinCos(&Sn,&Cs,Az);
-                    const float Spine=FMath::Square(1.f-FMath::Square(2.f*U-1.f));
-                    const float X=.404f-.313f*K-.369f*V-.13f*Spine*V;
+                    const float Spine=Span*Span;
+                    const float X=FMath::Lerp(.258f+.154f*Round,.197f-.211f*Round-.102f*Spine,V)-.313f*K;
                     const float Shell=(1.f+.11f*X)*FMath::Sqrt(1.f-X*X);
                     const float Wrap=Ease(FMath::Min(U,1.f-U),0.f,.19f)*Ease(V,0.f,.36f);
                     const float Crest=(.06f+.09f*Arch+.116f*V+.12f*Spine*V)*Shield;
-                    const float Ridge=FMath::Lerp(-.18f,Crest,Wrap);
+                    const float Ridge=FMath::Lerp(-.123f,Crest,Wrap);
                     const FVector P=At(X*L,(Shell+Ridge)*W*Sn,(Shell+Ridge)*H*Cs);
                     const float RimRoll=.29f*Ease(V,.78f,1.f);
-                    const FVector N=Axes.Dir((X-.26f*Arch*Shield-RimRoll)/L,Shell*Sn/W,Shell*Cs/H).GetSafeNormal();
+                    const float Roll=Az*(1.f+.21f*(1.f-Wrap));
+                    const FVector N=Axes.Dir((X+.21f*(1.f-V)-.26f*Arch*Shield-RimRoll)/L,
+                        Shell*FMath::Sin(Roll)/W,Shell*FMath::Cos(Roll)/H).GetSafeNormal();
                     const FVector T=Axes.Dir(0.,Cs,-Sn);
                     const float Relief=Wrap*Ease(V,.10f,.51f);
                     const FLinearColor C=Tint(Enamel,Edge,J==Rows?.58f:.045f+.20f*Spine+.105f*Arch);
-                    Skin.Push(P,N,T,Dye(C,.58f+.42f*Ease(V,.11f,.45f)),U,V,2.f,Relief);
+                    Skin.Push(P,N,T,Dye(C,.78f+.22f*Ease(V,.03f,.45f)),U,V,2.f,Relief);
                     if(J==Rows)Lip[I]={P,R*(.006f+.009f*Spine),Dye(Edge,.75f,(.06f+.26f*Strength)*Shield)};
                 }
             }

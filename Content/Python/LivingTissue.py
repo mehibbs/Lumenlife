@@ -50,11 +50,23 @@ def skin(m):
             float resolve = 1.-smoothstep(.0025,.011,length(stepSize));
             float a = uv.x*6.2831853;
             float v = uv.y + .009*sin(5.*a + 13.*uv.y);
-            float2 small = cos(float2(79.*a + 286.*v, 79.*a - 311.*v));
-            small *= sin(float2(53.*a - 221.*v, 47.*a + 261.*v));
-            float furrow = sin(v*179. + sin(7.*a + 6.*v)) + .45*cos(421.*v);
+            // Tangent gradients of an irregular, warped height field. The
+            // first and last meridians share samples around the forehead.
+            float2 p = uv*float2(199.,95.) +
+                       .78*sin(float2(9.*a+41.*uv.y, 13.*a-72.*uv.y)) +
+                       .27*sin(float2(38.*a-153.*v, 25.*a+71.*v));
+            float2 cell = floor(p);
+            float4 ix = frac((cell.x + float4(0,1,0,1))/199.);
+            float4 iy = cell.y + float4(0,0,1,1);
+            float4 h = frac(ix*128.91 + iy*.13337);
+            h = frac(h*(h+33.33)*(h*2.+.127));
+            float2 uvCell = frac(p);
+            float2 f = uvCell*uvCell*(3.-2.*uvCell);
+            float2 slope = float2(lerp(h.y-h.x,h.w-h.z,f.y),lerp(h.z-h.x,h.w-h.y,f.x));
+            slope *= 6.*uvCell*(1.-uvCell);
+            float groove = sin(v*179. + sin(7.*a + 6.*v)) + .45*cos(421.*v);
             float plate = saturate(1. - abs(TissueUV.x-2.));
-            detail = resolve * lerp(.066*small, float2(.024*small.x,.037*furrow),plate);
+            detail = resolve * lerp(.048*slope, float2(.019*slope.x,.029*groove),plate);
         #endif
         return normalize(float3(detail,1.));
     """)
@@ -64,8 +76,10 @@ def skin(m):
         float plate = saturate(1. - abs(TissueUV.x - 2.));
         float thin = mantle*(1. - saturate(TissueUV.y));
         float3 warm = float3(1.,.57,.32);
-        float3 scatter = (.066 + .205*Rim)*Dye.rgb;
-        return scatter + (.075 + .22*thin)*Rim*warm + plate*Rim*float3(.036,.082,.14);
+        float3 scatter = (.092 + .224*Rim)*Dye.rgb;
+        float3 opal = .5+.5*cos(float3(.95,1.13,1.35)*(8.*Rim+2.5*TissueUV.y)+float3(3.,1.,2.));
+        return scatter + (.09 + .21*thin)*Rim*warm
+             + plate*(.05+.25*Rim)*(.37+opal)*float3(.65,.83,1.);
     """)
 
 
@@ -137,9 +151,19 @@ def glass(m):
             #if defined(PIXELSHADER) && PIXELSHADER
                 visible = 1.-smoothstep(.24,.9,length(fwidth(cell)));
             #endif
-            veil += (.29+.64*adult)*pearl*pearl*smoothstep(.64,.97,bead.y)*visible;
-            veil += sunlight*(1.-adult)*float3(.41,.92,.91)*(.27+.86*Rim);
-            veil += float3(.75,.82,1.)*sheen*sheen + .072*Dye.rgb*thick;
+            float crease = .45*sin(3.*angle+st.y*14.) + .32*cos(7.*angle-21.*st.y);
+            float arc = 7.*st.y + .18*sin(4.*angle+crease) + crease*.31;
+            float fold = abs(frac(arc)-.5);
+            float aa = .02;
+            #if defined(PIXELSHADER) && PIXELSHADER
+                aa = max(.014,.55*fwidth(arc));
+            #endif
+            float filament = (1.-smoothstep(0.,.015+aa,fold))*min(1.,.053/aa);
+            float3 frost = lerp(float3(.64,.76,1.),Dye.rgb,.38);
+            veil += (.53+.54*adult)*pearl*pearl*smoothstep(.72,.97,bead.y)*visible;
+            veil += (1.-adult)*(sunlight*float3(.48,.96,1.)*(.33+.92*Rim) +
+                    frost*(.23+.54*Rim+.49*filament*(.61+.58*crease)));
+            veil += (.042+.19*Rim)*spectral + float3(.75,.82,1.)*sheen*sheen + .08*Dye.rgb*thick;
         }
         return veil;
     """)
