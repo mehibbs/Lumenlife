@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
@@ -107,8 +108,10 @@ struct FString:std::string{
     bool IsEmpty() const{return empty();}
     int Len() const{return int(size());}
     FString Left(int Count) const{return substr(0,Count);}
+    FString Mid(int From,int Count) const{return substr(From,Count);}
     bool Equals(const FString& Other,ESearchCase) const{return *this==Other;}
     bool StartsWith(const FString& Prefix,ESearchCase=ESearchCase::CaseSensitive) const{return compare(0,Prefix.size(),Prefix)==0;}
+    bool EndsWith(const FString& Suffix,ESearchCase) const{return size()>=Suffix.size()&&compare(size()-Suffix.size(),Suffix.size(),Suffix)==0;}
     bool IsNumeric() const{return !empty()&&find_first_not_of("0123456789")==npos;}
     bool Split(const FString& Delimiter,FString* Head,FString* Tail) const{
         const auto At=find(Delimiter);
@@ -130,11 +133,8 @@ struct FString:std::string{
         return Result;
     }
 };
-struct FCString{
-    static int Atoi(const char* S){return std::atoi(S);}
-    static int64 Atoi64(const char* S){return std::atoll(S);}
-    static int Strlen(const char* S){return int(std::strlen(S));}
-};
+namespace FChar{inline bool IsHexDigit(char C){return std::isxdigit(static_cast<unsigned char>(C))!=0;}}
+namespace FCString{inline int Atoi(const char* S){return std::atoi(S);}}
 template<class T> bool LexTryParseString(T& Out,const char* Text){
     const char* End=Text+std::strlen(Text);
     const auto Result=std::from_chars(Text,End,Out);

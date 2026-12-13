@@ -1,6 +1,8 @@
 #pragma once
 #include "CoreMinimal.h"
 
+#include "LumeShore.h"
+
 // Snapshots are read-only presentations of the live 16Hz C simulation.
 // Coordinates are centimetres in Unreal's X,Y plane. Water datum is Z=0.
 // Ground points and body centres share the exact same height function.
@@ -51,6 +53,7 @@ struct FLumeRemains
 };
 struct FLumeFrame
 {
+    uint32 Rules=LL_RULE_UNKNOWN;
     bool bWild=false;
     TArray<FLumeBeat> Beats;
     TArray<FLumeRemains> Remains;

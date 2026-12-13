@@ -9,24 +9,86 @@
 
 namespace
 {
+    bool ReferenceMode()
+    {
+        return FParse::Param(FCommandLine::Get(),TEXT("LumeReference"));
+    }
     FString SaveFolder()
     {
-        return FPaths::Combine(FPaths::ProjectSavedDir(),
-            (FParse::Param(FCommandLine::Get(),TEXT("LumeProof"))||FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof"))||
-             FParse::Param(FCommandLine::Get(),TEXT("LumeDawnProof"))||FParse::Param(FCommandLine::Get(),TEXT("LumeWatch")))?
-            TEXT("ProofWorlds96"):TEXT("Worlds96"));
+        for(const TCHAR* Param:{TEXT("LumeProof"),TEXT("LumeAudioProof"),TEXT("LumeDawnProof"),TEXT("LumeLearnProof"),
+            TEXT("LumeWatch"),TEXT("LumeCapture"),TEXT("LumeBench"),TEXT("LumeTour")})
+            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds100"));
+        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds100"));
     }
-    // Saves identify the milestone and the ecology. Resume verifies the full replay.
-    const TCHAR* SavePrefix(bool Shore,bool Wild,bool Auto,bool Social)
+    struct FSaveFormat
     {
-        if(Wild&&Social)return Auto?TEXT("Lumenlife-96A-"):TEXT("Lumenlife-96W-");
-        if(Wild)return Auto?TEXT("Lumenlife-96H-"):TEXT("Lumenlife-96V-");
-        return Shore?TEXT("Lumenlife-96S-"):TEXT("Lumenlife-96R-");
+        uint32 Rules;
+        const TCHAR* Manual;
+        const TCHAR* Automatic;
+        bool Wild,Social;
+        bool Shore() const{return Rules!=LL_RULE_REFERENCE;}
+    };
+    constexpr FSaveFormat SaveFormats[]={
+        {LL_RULE_REFERENCE,       TEXT("Lumenlife-100R-"),    nullptr,                        false,false},
+        {LL_RULE_SHORE,           TEXT("Lumenlife-100S-"),    nullptr,                        false,false},
+        {LL_RULE_WILD,            TEXT("Lumenlife-100V-"),    TEXT("Lumenlife-100H-"),        true,false},
+        {LL_RULE_SOCIAL,          TEXT("Lumenlife-100W-"),    TEXT("Lumenlife-100A-"),        true,true},
+        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-100Reach-"),TEXT("Lumenlife-100ReachAuto-"),true,false}
+    };
+    const FSaveFormat* SaveFormat(uint32 Rules)
+    {
+        for(const auto& Format:SaveFormats)if(Format.Rules==Rules)return &Format;
+        return nullptr;
+    }
+    FString SaveKey(const TCHAR* Prefix,uint32 Seed,int32 Tick,int32 Focus,const FString& Nonce)
+    {
+        return FString::Printf(TEXT("%s%u-%d-%d-%s"),Prefix,Seed,Tick,Focus,*Nonce);
     }
     FString SaveLeaf(const TCHAR* Prefix,uint32 Seed,int32 Tick,int32 Focus,const FString& Nonce,const FString& Json)
     {
-        const FString Key=FString::Printf(TEXT("%s%u-%d-%d-%s"),Prefix,Seed,Tick,Focus,*Nonce);
+        const FString Key=SaveKey(Prefix,Seed,Tick,Focus,Nonce);
         return FString::Printf(TEXT("%s-%08X.lumen"),*Key,FCrc::StrCrc32(*Json,FCrc::StrCrc32(*Key)));
+    }
+    // Listing, rotation and restore all accept exactly the same file names.
+    const FSaveFormat* ReadSaveName(const FString& Leaf,FSeaSave& Item,FString& Nonce)
+    {
+        if(FPaths::GetCleanFilename(Leaf)!=Leaf)return nullptr;
+        TArray<FString> Parts;
+        if(Leaf.ParseIntoArray(Parts,TEXT("-"),false)!=7||Parts[5].Len()!=8||Parts[6].Len()!=14||
+           !Leaf.EndsWith(TEXT(".lumen"),ESearchCase::CaseSensitive))return nullptr;
+        for(int32 I=0;I<8;++I)if(!FChar::IsHexDigit(Parts[5][I])||!FChar::IsHexDigit(Parts[6][I]))return nullptr;
+        if(!LexTryParseString(Item.Seed,*Parts[2])||!LexTryParseString(Item.Tick,*Parts[3])||
+           !LexTryParseString(Item.Focus,*Parts[4])||Item.Tick<0||Item.Tick>FLumeClock::MaxReplayTicks||Item.Focus<0)return nullptr;
+        Nonce=Parts[5];
+        const bool Shore=!ReferenceMode();
+        for(const auto& Format:SaveFormats){
+            if(Format.Shore()!=Shore)continue;
+            const bool Auto=Format.Automatic&&Leaf.StartsWith(Format.Automatic,ESearchCase::CaseSensitive);
+            const TCHAR* Prefix=Auto?Format.Automatic:Format.Manual;
+            if(!Leaf.StartsWith(SaveKey(Prefix,Item.Seed,Item.Tick,Item.Focus,Nonce)+TEXT("-"),ESearchCase::CaseSensitive))continue;
+            Item.Leaf=Leaf;Item.Rules=Format.Rules;Item.bAuto=Auto;Item.bWild=Format.Wild;Item.bSocial=Format.Social;
+            return &Format;
+        }
+        return nullptr;
+    }
+    FString SaveHeader(const FSaveFormat& Format,uint32 Seed,int32 Tick,int32 Focus)
+    {
+        const FString Name=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
+        return FString::Printf(TEXT("{\"format\":\"lumen-10.0\",\"schema\":100001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
+            Format.Rules,int32(Format.Shore()),int32(Format.Wild),Format.Social?TEXT("second-nature-9"):TEXT("civilisation-5"),
+            Seed,*Name,Tick,Focus);
+    }
+    FString SaveChecks(uint32 Tide,uint32 Social,uint32 World,LLShoreHashes Shore)
+    {
+        return FString::Printf(TEXT("\",\"tide\":%u,\"social\":%u,\"checksum\":%u,\"rulesHash\":%u,\"bodyHash\":%u,\"lightsHash\":%u,\"origin\":\""),
+            Tide,Social,World,Shore.rules,Shore.body,Shore.lights);
+    }
+    void RotateAutosaves(const TArray<FSeaSave>& Sorted,const FString& Dir,const FString& Newest,uint32 Rules)
+    {
+        // Count the completed write first, even on a coarse filesystem clock.
+        int32 Kept=1;
+        for(const auto& Item:Sorted)if(Item.bAuto&&Item.Rules==Rules&&Item.Leaf!=Newest&&++Kept>4)
+            IFileManager::Get().Delete(*FPaths::Combine(Dir,Item.Leaf));
     }
 
     FLinearColor Lineage(int32 Family, float Hue)
@@ -46,25 +108,31 @@ namespace
 }
 void FLumeClock::Reset(uint32 Seed,bool Wild,bool Social)
 {
+    ResetRules(Seed,ReferenceMode()?LL_RULE_REFERENCE:!Wild?LL_RULE_SHORE:Social?LL_RULE_SOCIAL:LL_RULE_WILD);
+}
+bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
+{
+    const auto* Format=SaveFormat(Rules);
+    if(!Format||Format->Shore()==ReferenceMode())return false;
+    TArray<uint8> Fresh;
+    Fresh.SetNumUninitialized(ll_size());
+    if(!ll_init_rules(Fresh.GetData(),Seed,Rules)||ll_rules(Fresh.GetData())!=Rules)return false;
     Review.Reset();Bookmarks.Reset();
     Portraits.Reset();ArchivedThrough=0;
-    Active.SetNumZeroed(ll_size());
+    Active=MoveTemp(Fresh);
     LookAhead.SetNumUninitialized(ll_size());
     Now=MakeUnique<LLPicture>(); Next=MakeUnique<LLPicture>();
-    bShore=!FParse::Param(FCommandLine::Get(),TEXT("LumeReference"));
-    if(bShore&&Wild&&Social)ll_init_social(Active.GetData(),Seed);
-    else if(bShore&&Wild)ll_init_wild(Active.GetData(),Seed);
-    else if(bShore)ll_init_shore(Active.GetData(),Seed);
-    else ll_init(Active.GetData(),Seed);
+    bShore=Format->Shore();
     LiveNotes=MakeUnique<LLHistory>();PastNotes=MakeUnique<LLHistory>();
     Ledger.Begin(Active.GetData(),*LiveNotes);
     Frame=FLumeFrame();
-    Frame.bWild=bShore&&Wild;
+    Frame.Rules=Rules;Frame.bWild=Format->Wild;
     Frame.Seed=Seed;
     Frame.Height.SetNumUninitialized(181*118);
     ll_map(Active.GetData(),Frame.Height.GetData());
     LastTick=INDEX_NONE;
     Site=FSite();Reel.Reset();Rewind.Reset();At=0;bPreview=false;Store();
+    return true;
 }
 bool FLumeClock::Remember(int32 Id,int32 Tick,LLSocialView& View) const
 {
@@ -270,30 +338,42 @@ int32 FLumeClock::Score() const
 {
     return Record().score;
 }
-FString FLumeClock::SnapshotJson() const
+bool FLumeClock::ShoreHashes(LLShoreHashes& Out) const
+{
+    Out={};
+    return Source().Num()==int32(ll_size())&&ll_rules(Source().GetData())==Frame.Rules&&
+        ll_shore_hashes(Source().GetData(),&Out)!=0;
+}
+FString FLumeClock::SnapshotJson(int32 Focus) const
 {
     // The observer stores identities, never the results of a counterfactual.
     // The private terrain cache, render interpolation and replay stay here.
-    const void* World=Source().GetData();
-    const FString Data=FBase64::Encode(ll_bytes(World),ll_state_size());
-    const uint32 Check=StateHash();
-    const FString Name=Frame.Seed==306?TEXT("Opal Deep"):Frame.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Frame.Seed);
-    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-9.6\",\"schema\":96001,\"shore\":%d,\"wild\":%d,\"tide\":%u,\"social\":%u,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"pins\":\"%s\",\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"origin\":\"%s\",\"checksum\":%u}"),
-        int32(bShore),int32(Frame.bWild),ll_tide_hash(World),SocialHash(),HasSocialMemory()?TEXT("second-nature-9"):TEXT("civilisation-5"),
-        *PinList(),Frame.Seed,*Name,Frame.Tick,*Data,Check);
+    LLShoreHashes Shore{};
+    if(!ShoreHashes(Shore))return FString();
+    FString Json=SaveHeader(*SaveFormat(Frame.Rules),Frame.Seed,Frame.Tick,Focus);
+    Json+=PinList();
+    Json+=SaveChecks(TideHash(),SocialHash(),StateHash(),Shore);
+    Json+=FBase64::Encode(ll_bytes(Source().GetData()),ll_state_size());
+    Json+=TEXT("\"}");
     return Json;
 }
 FString FLumeClock::Export(bool Auto) const
 {
-    if(Auto&&(!Frame.bWild||InPast()||Review||!CanResume()))return FString();
+    const auto* Format=SaveFormat(Frame.Rules);
+    if(!Format||Format->Shore()!=bShore||Format->Wild!=Frame.bWild||Source().Num()!=int32(ll_size())||
+       Format->Social!=HasSocialMemory()||!Ledger.Complete()||Frame.Tick!=Record().tick||Frame.Tick!=LastTick||
+       Frame.Tick!=ll_tick(Source().GetData())||Frame.Tick!=Now->tick||Frame.Seed!=Now->seed)return FString();
+    if(Auto&&(!Format->Automatic||InPast()||Review||!CanResume()))return FString();
     if(Review&&Review->Showing>=0)return FString();
-    const FString Json=SnapshotJson();
+    const int32 Focus=Frame.Get(Frame.Focus)?Frame.Focus:(Frame.Bodies.IsEmpty()?0:Frame.Bodies[0].Id);
+    const FString Json=SnapshotJson(Focus);
+    if(Json.IsEmpty())return FString();
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     Files.MakeDirectory(*Dir,true);
     const FString Nonce=FGuid::NewGuid().ToString().Left(8);
-    const FString Leaf=CanResume()?SaveLeaf(SavePrefix(bShore,Frame.bWild,Auto,HasSocialMemory()),Frame.Seed,Frame.Tick,Frame.Focus,Nonce,Json):
-        FString::Printf(TEXT("Lumenlife-96Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
+    const FString Leaf=CanResume()?SaveLeaf(Auto?Format->Automatic:Format->Manual,Frame.Seed,Frame.Tick,Focus,Nonce,Json):
+        FString::Printf(TEXT("Lumenlife-100Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
     const FString File=FPaths::Combine(Dir,Leaf);
     // Only a complete write can become the latest save.
     const FString Temp=File+TEXT(".part");
@@ -303,12 +383,7 @@ FString FLumeClock::Export(bool Auto) const
         Files.Delete(*Temp);
         return FString();
     }
-    if(Auto){
-        // Rotate only this ruleset's automatic files after the new one is complete.
-        int32 Kept=1;
-        for(const auto& Item:Library())if(Item.bAuto&&Item.bSocial==HasSocialMemory()&&Item.Leaf!=Leaf&&++Kept>4)
-            Files.Delete(*FPaths::Combine(Dir,Item.Leaf));
-    }
+    if(Auto)RotateAutosaves(Library(),Dir,Leaf,Frame.Rules);
     return FPaths::ConvertRelativePathToFull(File);
 }
 
@@ -317,20 +392,13 @@ TArray<FSeaSave> FLumeClock::Library() const
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
-    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-96*.lumen")),true,false);
+    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-100*.lumen")),true,false);
     TArray<FSeaSave> Result;
     for(const FString& Item:Leaves)
     {
-        const bool Social=Item.StartsWith(SavePrefix(true,true,true,true))||Item.StartsWith(SavePrefix(true,true,false,true));
-        const bool Auto=Item.StartsWith(SavePrefix(true,true,true,Social));
-        const bool Wild=Auto||Item.StartsWith(SavePrefix(true,true,false,Social));
-        if(Wild?!bShore:!Item.StartsWith(SavePrefix(bShore,false,false,false)))continue;
-        TArray<FString> Parts;
-        if(Item.ParseIntoArray(Parts,TEXT("-"),false)!=7||Parts[5].Len()!=8||Parts[6].Len()!=14)continue;
         FSeaSave Entry;
-        if(!LexTryParseString(Entry.Seed,*Parts[2])||!LexTryParseString(Entry.Tick,*Parts[3])
-            ||!LexTryParseString(Entry.Focus,*Parts[4])||Entry.Tick<0||Entry.Tick>MaxReplayTicks||Entry.Focus<0)continue;
-        Entry.Leaf=Item;Entry.bWild=Wild;Entry.bAuto=Auto;Entry.bSocial=Social;
+        FString Nonce;
+        if(!ReadSaveName(Item,Entry,Nonce))continue;
         Entry.When=Files.GetTimeStamp(*FPaths::Combine(Dir,Item));
         Result.Add(Entry);
     }
@@ -352,37 +420,38 @@ bool FLumeClock::ResumeLatest()
 }
 bool FLumeClock::Restore(const FSeaSave& Save)
 {
-    const FString Dir=SaveFolder();
+    FSeaSave Item;
+    FString Nonce;
+    const auto* Format=ReadSaveName(Save.Leaf,Item,Nonce);
+    if(!Format||Item.Rules!=Save.Rules||Item.bWild!=Save.bWild||Item.bSocial!=Save.bSocial||
+       Item.bAuto!=Save.bAuto||Item.Seed!=Save.Seed||Item.Tick!=Save.Tick||Item.Focus!=Save.Focus)return false;
+    const FString File=FPaths::Combine(SaveFolder(),Item.Leaf);
     IFileManager& Files=IFileManager::Get();
-    const FString& Leaf=Save.Leaf;
-    if(FPaths::GetCleanFilename(Leaf)!=Leaf)return false;
-    TArray<FString> Parts;
-    if(Leaf.ParseIntoArray(Parts,TEXT("-"),false)!=7 || Parts[5].Len()!=8)return false;
-    const uint32 Seed=uint32(FCString::Atoi64(*Parts[2]));
-    const int32 Tick=FCString::Atoi(*Parts[3]),Focus=FCString::Atoi(*Parts[4]);
-    const FString File=FPaths::Combine(Dir,Leaf);
+    // Canonical UTF-8 is ASCII. Bound the variable part (four pins and
+    // decimal hashes) before reading. The final two bytes close origin and the object.
+    const FString Header=SaveHeader(*Format,Item.Seed,Item.Tick,Item.Focus);
     const int64 Bytes=Files.FileSize(*File),Payload=FBase64::GetEncodedDataSize(ll_state_size());
-    if(Tick<0||Tick>MaxReplayTicks||Focus<0||Bytes<Payload||Bytes>Payload+768)return false;
+    const int64 Variable=Bytes-Payload-Header.Len()-2;
+    if(Variable<SaveChecks(0,0,0,{}).Len()||Variable>96+SaveChecks(~0u,~0u,~0u,{~0u,~0u,~0u}).Len())return false;
     FString Json;
-    if(!FFileHelper::LoadFileToString(Json,*File)
-        || !Leaf.Equals(SaveLeaf(SavePrefix(bShore,Save.bWild,Save.bAuto,Save.bSocial),Seed,Tick,Focus,Parts[5],Json),ESearchCase::CaseSensitive))return false;
+    const TCHAR* Prefix=Item.bAuto?Format->Automatic:Format->Manual;
+    if(!FFileHelper::LoadFileToString(Json,*File)||Json.Len()!=Bytes||!Json.StartsWith(Header,ESearchCase::CaseSensitive)||
+       !Item.Leaf.Equals(SaveLeaf(Prefix,Item.Seed,Item.Tick,Item.Focus,Nonce,Json),ESearchCase::CaseSensitive))return false;
+    FString Pins,Rest;
+    if(!Json.Mid(Header.Len(),int32(Variable)).Split(TEXT("\""),&Pins,&Rest))return false;
 
     // No bytes from disk enter the native simulation. Re-run the exact
     // random stream, storing only the last five minutes of replay history.
     FLumeClock Candidate;
-    Candidate.Reset(Seed,Save.bWild,Save.bSocial);
-    if(Candidate.bShore!=bShore)return false;
-    FString Left,Right,Pins;
-    if(!Json.StartsWith(TEXT("{\"format\":\"lumen-9.6\",\"schema\":96001,"))||
-       !Json.Split(TEXT("\"pins\":\""),&Left,&Right)||!Right.Split(TEXT("\""),&Pins,&Left)||
-       !Candidate.RestorePins(Pins,Tick))return false;
-    Candidate.Seek(Tick);
-    if(!Candidate.Ledger.Complete()||Candidate.Ledger.Num()!=Candidate.Record().serial)return false;
+    if(!Candidate.ResetRules(Item.Seed,Item.Rules)||!Candidate.RestorePins(Pins,Item.Tick))return false;
+    Candidate.Seek(Item.Tick);
+    if(Candidate.Present()!=Item.Tick||Candidate.Record().tick!=Item.Tick||!ll_valid(Candidate.Active.GetData())||
+       !Candidate.Ledger.Complete()||Candidate.Ledger.Num()!=Candidate.Record().serial)return false;
     Candidate.Render();
-    const FString Expected=Candidate.SnapshotJson();
+    if(Item.Focus?!Candidate.Frame.Get(Item.Focus):!Candidate.Frame.Bodies.IsEmpty())return false;
+    const FString Expected=Candidate.SnapshotJson(Item.Focus);
     if(Json.Len()!=Expected.Len()||FMemory::Memcmp(*Json,*Expected,Json.Len()*sizeof(TCHAR))!=0)return false;
-    Candidate.Frame.Focus=Candidate.Frame.Get(Focus)?Focus:
-        (Candidate.Frame.Bodies.IsEmpty()?0:Candidate.Frame.Bodies[0].Id);
+    Candidate.Frame.Focus=Item.Focus;
     *this=MoveTemp(Candidate);
     return true;
 }
