@@ -117,6 +117,47 @@ function earlier(a,b,j){
     return a.p.tick-b.p.tick||a.times[j]-b.times[j]||a.p.reed-b.p.reed||
         a.p.born-b.p.born||a.p.actor-b.p.actor;
 }
+function checkSolver(bySea){
+    const key=p=>[p.seed,p.tick,p.light].join('/');
+    const best=new Map();
+    for(const list of bySea.values())for(const d of list){
+        const p=d.p,m=d.motion[0];
+        if(!m||!m.rate||m.t>=1||(m.closing!==null&&m.closing<=0))continue;
+        const dt=Math.min(1-m.t,2/m.rate);
+        const dx=dt*m.vx,dy=dt*m.vy;
+        // Positive native coordinates. If neither component can reach
+        // even the next float toward its destination, there is no move.
+        function moves(x,delta){
+            const f=new Float32Array([x]),bits=new Uint32Array(f.buffer);
+            bits[0]+=Math.sign(delta);
+            return delta!==0&&Math.abs(f[0]-x)<=Math.abs(delta);
+        }
+        if(!moves(p.x,dx)&&!moves(p.y,dy))continue;
+        const id=key(p),old=best.get(id);
+        const contenders=(old?.contenders??0)+1;
+        if(old&&earlier(old.d,d,0)<0)old.contenders=contenders;
+        else best.set(id,{d,dx,dy,contenders});
+    }
+    const total=best.size;
+    for(const r of rows('Solver.csv')){
+        const id=key(r);
+        assert(best.has(id),'Unexpected solver output '+id);
+        const {d,dx,dy,contenders}=best.get(id),p=d.p,m=d.motion[0];
+        for(const k of ['actor','reed','born','birth'])assert.equal(p[k],r[k],id+' '+k);
+        assert.equal(contenders,r.contenders,id);
+        // One storage quantum at the far shore, plus room for the native
+        // float value of pi when an angle wraps in the middle of a haul.
+        assert(Math.abs(r.time-m.t)<1e-4&&Math.abs(r.z-m.z)<2e-4,id+' contact');
+        const a=p.a0+m.t*Math.atan2(Math.sin(p.a1-p.a0),Math.cos(p.a1-p.a0));
+        assert(Math.abs(r.cx-p.x0-m.t*(p.x1-p.x0)-m.z*Math.cos(a))<2e-4,id+' X');
+        assert(Math.abs(r.cy-p.y0-m.t*(p.y1-p.y0)-m.z*Math.sin(a))<2e-4,id+' Y');
+        assert(Math.abs(r.x-p.x-dx)<2e-4&&Math.abs(r.y-p.y-dy)<2e-4,id+' destination');
+        assert(Math.hypot(Math.fround(r.x)-p.x,Math.fround(r.y)-p.y)<=2,id+' cap');
+        best.delete(id);
+    }
+    assert.equal(best.size,0,'Missing solver winner '+best.keys().next().value);
+    console.log('PASS',total,'flat-terrain solver winners vs independent swept poses');
+}
 function summary(check,list,scale,food,ambiguous,examples){
     const {seed,tick,held,still,comparisons}=check;
     const n={seed,tick,scale,hauls:held,moving:held-still,comparisons,nearSweeps:0,nearPairs:0,
@@ -218,6 +259,7 @@ function report(){
         const d=describe(p);
         if(d)bySea.get(p.seed).push(d);
     }
+    if(process.argv[2]==='Solver')checkSolver(bySea);
     const counts=[],examples=[],misses=[];
     for(const r of checks){
         assert.equal(broad.get(r.seed+'/'+r.tick)||0,r.broad);
@@ -241,6 +283,17 @@ function report(){
     const pairFields=['seed','epoch','tick','actor','actorBirth','reed','born','revision','grab','light','birth',
         'x0','y0','a0','x1','y1','a1','half','width','offset','x','y','hx','hy','reach','observed','present',
         'holder','gap','others','losses','inReach','nextX','nextY','nextReach'];
+    // Negative control. A holder can enter the point-light envelope and
+    // eat one tick later in an ordinary sea that never moves the light.
+    assert(examples.some(r=>r.scale===0&&r.seed===71001&&r.tick===4511&&r.actor===47&&r.reed===122&&
+        r.light===260&&r.birth===4266&&r.t>0&&r.inReach&&r.eater===r.actor&&r.feedTick===4512));
+    const pilot=counts.filter(r=>r.tick===last).map(r=>{
+        const c=checks.find(v=>v.tick===r.tick&&v.seed===r.seed);
+        return {seed:r.seed,tick:r.tick,hash:c.hash,tideHash:c.tideHash,socialHash:c.socialHash,
+            freeTicks:c.freeTicks,ready:c.ready,readyPairs:c.readyPairs,passedPairs:c.passedPairs,
+            heldPairs:c.heldPairs,directPairs:c.directPairs,broad:c.broad,...r};
+    });
+    write('Pilot.csv',pilot);
     write('Ecology.csv',ecology);
     write('Census.csv',counts);
     write('First.csv',examples,[...pairFields,'scale','clearance','t','z','tip','vx','vy','rate',

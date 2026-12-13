@@ -95,27 +95,24 @@ function margins(control,candidate,first,n){
     return out;
 }
 
-// Secondary comparisons take a single scale, one row per seed and horizon.
+// Secondary comparisons take one row per seed, arm and horizon.
 // A missing rate in any sea withholds the estimate. Never drop a quiet sea.
-function shoreEffects(control,candidate,first,n){
+function effects(control,candidate,first,n,read){
     const result=[];
     for(const group of pair(control,candidate,first,n)){
-        const {tick,scale}=group[0][0];
-        assert(Number.isFinite(scale)&&group.every(([x,y])=>x.scale===scale&&y.scale===scale));
-        const metrics=['moving','nearPairs','misses','entries','overlaps','distinctLights','nextKnown','nextInReach',
-            'owner','other','ownerEnergy','otherEnergy','uneaten','expired','censored','unknown'];
-        const read=Object.fromEntries(metrics.map(k=>[k,r=>r[k]]));
-        read.entriesPer1000=r=>r.moving?1000*r.entries/r.moving:null;
-        read.reachPct=r=>r.nextKnown?100*r.nextInReach/r.nextKnown:null;
+        const minutes=group[0][0].tick/960;
         for(const [metric,f] of Object.entries(read)){
             const x=group.map(([r])=>f(r)),y=group.map(([,r])=>f(r));
             const missing=group.filter(([a,b])=>f(a)===null||f(b)===null).length;
             assert(x.concat(y).every(v=>v===null||Number.isFinite(v)),metric);
-            const stats={first,n,tick,scale,metric,missing,control:null,candidate:null,difference:null,low:null,high:null};
+            const stats={first,n,minutes,metric,missing,ordinary:null,working:null,difference:null,low:null,high:null,
+                higher:null,lower:null,tied:null};
             if(!missing){
                 const d=y.map((v,i)=>v-x[i]);
-                const [low,high]=interval(d);
-                Object.assign(stats,{control:mean(x),candidate:mean(y),difference:mean(d),low,high});
+                const [low,high]=metric==='sitePct'||metric==='extinctPct'?discordance(d):interval(d);
+                Object.assign(stats,{ordinary:round(mean(x)),working:round(mean(y)),difference:round(mean(d)),
+                    low:round(low),high:round(high),higher:d.filter(v=>v>0).length,lower:d.filter(v=>v<0).length,
+                    tied:d.filter(v=>v===0).length});
             }
             result.push(stats);
         }
@@ -125,16 +122,14 @@ function shoreEffects(control,candidate,first,n){
 function tests(){
     assert(discordance(Array(48).fill(0))[1]>5,'No discordance still leaves uncertainty');
     assert(Math.abs(upper(1,2)-Math.sqrt(.9875))<1e-12);
-    const a=[1,2].flatMap(seed=>ticks.map(tick=>({seed,tick,scale:7,moving:seed-1,nearPairs:0,
-        misses:0,entries:0,overlaps:0,distinctLights:0,nextKnown:0,nextInReach:0,owner:0,other:0,
-        ownerEnergy:0,otherEnergy:0,uneaten:0,expired:0,censored:0,unknown:0,
+    const a=[1,2].flatMap(seed=>ticks.map(tick=>({seed,tick,moving:seed-1,
         firstEmpty:0,firstSite:0,food:0,bodyTicks:100,births:1,effective:1,turnTicks:0,shared:0})));
     const b=a.map(r=>({...r,moving:r.seed===2?11:0,food:1})).reverse();
     assert.throws(()=>pair(a,b.slice(1),1,2),/Incomplete/);
     assert.throws(()=>pair(a,[b[1],...b.slice(1)],1,2),/Duplicate/);
-    const effects=shoreEffects(a,b,1,2);
-    assert.equal(effects.find(r=>r.metric==='moving').difference,5);
-    assert.equal(effects.find(r=>r.metric==='entriesPer1000').difference,null);
+    const sample=effects(a,b,1,2,{moving:r=>r.moving,rate:r=>r.moving?1/r.moving:null});
+    assert.equal(sample.find(r=>r.metric==='moving').difference,5);
+    assert.equal(sample.find(r=>r.metric==='rate').difference,null);
     assert.equal(margins(a,b,1,2).find(r=>r.metric==='food').clear,0);
     console.log('PASS seed pairing, missing and duplicate rows, zero exposure and rare discordance');
 }
@@ -161,4 +156,4 @@ if(require.main===module){
     tests();
     if(process.argv[2]!=='Fixtures')historical();
 }
-module.exports={margins,shoreEffects};
+module.exports={margins,effects};
