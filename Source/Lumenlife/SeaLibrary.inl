@@ -4,7 +4,7 @@ if(A->bLibrary){
     Target(0,0,W/K,H/K,EKeys::Home);
     Target(X,Y,808,630,EKeys::AnyKey);
     Box(X,Y,808,630,Panel);Box(X,Y,808,2,Mint);
-    Label(TEXT("SECOND NATURE     /     9.0"),X+32*K,Y+24*K,15,Mint);
+    Label(TEXT("THE WAY BACK     /     9.2"),X+32*K,Y+24*K,15,Mint);
     if(A->ReplaceAction.IsValid()){
         const FKey Action=A->ReplaceAction;
         const TCHAR* Goal=Action==EKeys::B?TEXT("start a new Second Nature sea"):

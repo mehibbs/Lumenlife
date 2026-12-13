@@ -124,6 +124,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bDawnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeDawnProof"));
     bLearnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeLearnProof"));
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
+    bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
     bLiveTrial=bBench && FParse::Param(FCommandLine::Get(),TEXT("LumeLive"));
@@ -169,7 +170,9 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const bool Social=FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bSocialProof||bOpenMemory){
+    if(bPlaceProof){
+        Visit(71028,9720,false,true,true);Shot=0;Rate=10.;
+    }else if(bSocialProof||bOpenMemory){
         // Only the viewpoint is selected. The two animals meet on their own.
         Visit(709,1744,false,true,true);Choose(1);Shot=0;
     }else if(bExplorerProof||bOpenFamily){
@@ -459,6 +462,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Mapping()){PlaceInput(Button);return;}
     if(Learning()||Key(EKeys::F12)){LearnInput(Button);return;}
     if((bMixOpen||Key(EKeys::F9))&&MixInput(Button))return;
     if(Key(EKeys::M)){
@@ -480,6 +484,10 @@ void ALumeStage::Inputs(float DeltaSeconds)
         RestoreExplorer();
         if(Key(EKeys::End)){CloseExplorer();if(Wild.Open)WildInput(EKeys::End);else SeekForViewer(Simulation.Present(),true);}
         return;
+    }
+    if(Key(EKeys::F7)&&!Wild.Open&&!Wild.Playback&&!bExplorerClip&&!bHiddenUI&&
+        Genesis<0.&&Film<0.&&AgeFilm<0.&&!PrimeLeft&&Simulation.Frame.bWild){
+        PlaceInput(Button);return;
     }
     if(Key(EKeys::F10)&&Genesis<0.&&Film<0.&&AgeFilm<0.&&!PrimeLeft&&!Wild.Open&&
        Simulation.HasSocialMemory()&&Simulation.Frame.Get(Simulation.Frame.Focus)){
@@ -829,7 +837,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     bPhoto=false;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    const bool Reading=Learning();
+    const bool Reading=Learning()||Mapping();
     if(!Reading){
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     }
@@ -845,7 +853,8 @@ void ALumeStage::Tick(float DeltaSeconds)
     else if(!PrimeLeft)TestFrame(Dt);
     // The replay clock runs independently of bFreeze. Hold it, the camera
     // and live time through the dismissal frame, including in fast forward.
-    if(Reading||Learning()){
+    if(Reading||Learning()||Mapping()){
+        if(Mapping())DevelopPlaces();
         UpdateSeaSound(Dt);
         return;
     }
@@ -964,6 +973,7 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bPlaceProof){PlaceTest();return;}
     if(bLearnProof){LearnTest();return;}
     if(bDawnProof){DawnTest();return;}
     if(bSocialProof){SocialTest();return;}
