@@ -17,6 +17,7 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #define LL_DESKTOP 1
 #include "../Source/ThirdParty/Lumen/LumeInquiry.h"
 #include "../Source/ThirdParty/Lumen/LumeSocial.h"
+#include "../Source/ThirdParty/Lumen/LumeShore.h"
 #include "../Source/ThirdParty/Lumen/LumeFaces.h"
 static LL6Trial *watch6;
 // Set only while advancing a private observer copy. No observer pointers
@@ -28,22 +29,99 @@ _Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
 _Static_assert(sizeof(Mote)<11000,"5.0 per-body footprint");
 unsigned int ll_size(void){return (unsigned int)sizeof(LLContext);}
 unsigned int ll_state_size(void){return (unsigned int)sizeof(World);}
-static void ll_begin(void *ctx,unsigned int seed,int wild){
+static void ll_begin(void *ctx,unsigned int seed,int wild,uint rules){
     activeContext=(LLContext*)ctx;
-    memset(&activeContext->tide,0,sizeof(Tide));
-    memset(&activeContext->social,0,sizeof(SocialState));
+    // init clears World. Clear the rest in one pass, including the alignment
+    // gap after terrain, so recycled and fresh checkpoint storage agree.
+    memset((byte*)ctx+sizeof(World),0,sizeof(LLContext)-sizeof(World));
     activeContext->tide.wild=wild;
-    activeContext->seed=seed;activeContext->pioneer=0;activeContext->livingShore=0;
+    activeContext->shore.rules=rules;
+    activeContext->seed=seed;
     unsigned int saved=ll_fp_begin();init(seed,30);ll_fp_end(saved);
 }
-void ll_init(void *ctx,unsigned int seed){ll_begin(ctx,seed,0);}
-void ll_init_shore(void *ctx,unsigned int seed){ll_begin(ctx,seed,0);activeContext->livingShore=1;}
-void ll_init_wild(void *ctx,unsigned int seed){ll_begin(ctx,seed,1);activeContext->livingShore=1;}
+void ll_init(void *ctx,unsigned int seed){ll_begin(ctx,seed,0,0);}
+void ll_init_shore(void *ctx,unsigned int seed){ll_begin(ctx,seed,0,0);activeContext->livingShore=1;}
+void ll_init_wild(void *ctx,unsigned int seed){ll_begin(ctx,seed,1,0);activeContext->livingShore=1;}
 void ll_init_social(void *ctx,unsigned int seed){
     ll_init_wild(ctx,seed);
     // Founders have neither prior encounters nor any learned response to
     // recognition. The world and its random streams start exactly as before.
     activeContext->social.enabled=1;
+}
+int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
+    if(!ctx)return 0;
+    switch(rules){
+        case LL_RULE_REFERENCE: ll_init(ctx,seed);break;
+        case LL_RULE_SHORE: ll_init_shore(ctx,seed);break;
+        case LL_RULE_WILD: ll_init_wild(ctx,seed);break;
+        case LL_RULE_SOCIAL: ll_init_social(ctx,seed);break;
+        case LL_RULE_WORKING_SHORE_V1:
+            ll_begin(ctx,seed,1,rules);activeContext->livingShore=1;break;
+        default: return 0;
+    }
+    return 1;
+}
+unsigned int ll_rules(const void *ctx){
+    const LLContext *c=ctx;
+    if(!c||c->state.epoch<1)return LL_RULE_UNKNOWN;
+    if(c->shore.rules==LL_RULE_WORKING_SHORE_V1&&c->livingShore==1&&
+       c->tide.wild==1&&!c->social.enabled)return c->shore.rules;
+    if(!shore_disabled(&c->shore))return LL_RULE_UNKNOWN;
+    // Each legacy option requires the preceding one.
+    int shore=c->livingShore,wild=c->tide.wild,social=c->social.enabled;
+    if(social<0||social>wild||wild>shore||shore>1)return LL_RULE_UNKNOWN;
+    if(social)return LL_RULE_SOCIAL;
+    if(wild)return LL_RULE_WILD;
+    return shore?LL_RULE_SHORE:LL_RULE_REFERENCE;
+}
+static uint shore_hash(const void *data,usize size){
+    const byte *p=data;
+    uint h=2166136261u;
+    for(usize i=0;i<size;i++)h=(h^p[i])*16777619u;
+    return h;
+}
+int ll_shore_hashes(const void *ctx,LLShoreHashes *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    uint rules=ll_rules(ctx);
+    if(rules==LL_RULE_WORKING_SHORE_V1){
+        const ShoreState *state=&((const LLContext*)ctx)->shore;
+        out->rules=shore_hash(&state->rules,sizeof state->rules);
+        out->body=shore_hash(state->pair,sizeof state->pair);
+        out->lights=shore_hash(state->generation,sizeof state->generation);
+    }
+    return rules!=LL_RULE_UNKNOWN;
+}
+int ll_shore_step(void *ctx,LLShoreTick *out){
+    if(!out||shoreRecord)return 0;
+    out->scope=(LLShoreScope){0};
+    out->mouths=out->meals=out->hauls=out->effects=out->blocked=out->unresolved=0;
+    if(ll_rules(ctx)!=LL_RULE_WORKING_SHORE_V1)return 0;
+    shoreRecord=out;
+    out->scope.complete=1;
+    ll_step(ctx,1);
+    shoreRecord=NULL;
+    out->scope=(LLShoreScope){LL_SHORE_ABI,LL_RULE_WORKING_SHORE_V1,activeContext->seed,
+        s.epoch,s.tick,out->scope.complete};
+    return 1;
+}
+int ll_shore_grip(void *ctx,int id,LLShoreGrip *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    if(ll_rules(ctx)!=LL_RULE_WORKING_SHORE_V1||id<=0)return 0;
+    LLContext *saved=activeContext;
+    activeContext=ctx;
+    uint fp=ll_fp_begin();
+    for(int i=0;i<s.n;i++)if(s.life[i].id==id){
+        ShoreBodyPose p;
+        if(shore_body_pose(s.life+i,activeContext->shore.pair[i],&p))
+            *out=(LLShoreGrip){id,s.life[i].birth,p.map.pairs,p.map.gripPair,p.activePair,
+                {p.piece,p.born},p.map.targetX,p.map.targetY,p.x,p.y,p.offset,p.slipX,p.slipY};
+        break;
+    }
+    ll_fp_end(fp);
+    activeContext=saved;
+    return out->id==id;
 }
 int ll_is_social(const void *ctx){return ctx&&((const LLContext*)ctx)->social.enabled;}
 unsigned int ll_social_hash(const void *ctx){

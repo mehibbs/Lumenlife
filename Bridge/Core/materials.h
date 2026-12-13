@@ -82,7 +82,18 @@ static void materials_begin(void){
     }
 }
 
+#ifdef LL_DESKTOP
+#include "shore_body.h"
+#endif
 static void mat_hand(const Mote *a,float *hx,float *hy){
+#ifdef LL_DESKTOP
+    if(activeContext->shore.rules){
+        ShoreBodyMap body;
+        if(shore_body_map(a,activeContext->shore.pair[a-s.life],&body)){
+            *hx=body.targetX;*hy=body.targetY;return;
+        }
+    }
+#endif
     float arm=rBody((Mote*)a)*(1.06f+.52f*a->reach);
     *hx=a->x+arm*cs(a->angle);*hy=a->y+arm*sn(a->angle);
 }
@@ -365,7 +376,7 @@ static void mat_sites(void){
         }
     }
 }
-static void materials_end(void){
+static void mat_finish(void){
     LLMaterials *m=&s.materials;
     if(!m->count)return;
     byte handled[MAT_MAX]={0};

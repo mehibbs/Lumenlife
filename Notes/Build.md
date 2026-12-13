@@ -165,6 +165,8 @@ The first command alternates which build goes first across three pairs per speed
 
 ## 9.7 performance review
 
+Run `./Scripts/BuildCore.ps1 -CheckEndpoints` to compare the current native simulation with the 9.7 reference game. It replays 37 distinct states across both wild ecologies, including the quiet and crowded scenes, a two-hour sea, its preceding tick and its continuation. It checks the world, tide and memory hashes for every reference and the random state where recorded. This check takes no frame timings and needs no Unreal installation.
+
 The v9.7 tag adds [measurements and reproduction instructions](Performance97.md) for the verified v9.6 Windows build. The game, package and save schema are unchanged. Run `node Tests/Performance97/Check.cjs` to check the archived results without Unreal. Run fresh benchmarks in isolation using a separate output folder.
 
 ## 9.6 verification
