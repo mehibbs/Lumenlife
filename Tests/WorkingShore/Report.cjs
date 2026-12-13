@@ -114,8 +114,8 @@ function describe(p){
 // Order ties only by identity. This selects one index for follow-up, without
 // assigning any of these hypothetical interactions a physical effect.
 function earlier(a,b,j){
-    return a.p.tick-b.p.tick||a.times[j]-b.times[j]||a.p.born-b.p.born||
-        a.p.reed-b.p.reed||a.p.actor-b.p.actor;
+    return a.p.tick-b.p.tick||a.times[j]-b.times[j]||a.p.reed-b.p.reed||
+        a.p.born-b.p.born||a.p.actor-b.p.actor;
 }
 function summary(check,list,scale,food,ambiguous,examples){
     const {seed,tick,held,still,comparisons}=check;
@@ -229,14 +229,14 @@ function report(){
                 'lights',n.distinctLights,'holder',n.owner,'other',n.other);
         }
         if(r.tick!==last)continue;
-        // Closest approach for each grip/light pair that never touched at +7.
+        // Closest approach for each grip/light pair that never touched.
         const closest=new Map();
         for(const d of list)if(d.moving){
             const key=gripKey(d.p)+'/'+lightKey(d.p);
             if(!closest.has(key)||d.clearance<closest.get(key).clearance)closest.set(key,d);
         }
-        for(const d of closest.values())if(d.clearance>7)
-            misses.push({...d.p,clearance:d.clearance,closest:d.closest,missBy:d.clearance-7});
+        for(const scale of scales)for(const d of closest.values())if(d.clearance>scale)
+            misses.push({...d.p,scale,clearance:d.clearance,closest:d.closest,missBy:d.clearance-scale});
     }
     const pairFields=['seed','epoch','tick','actor','actorBirth','reed','born','revision','grab','light','birth',
         'x0','y0','a0','x1','y1','a1','half','width','offset','x','y','hx','hy','reach','observed','present',
@@ -245,7 +245,7 @@ function report(){
     write('Census.csv',counts);
     write('First.csv',examples,[...pairFields,'scale','clearance','t','z','tip','vx','vy','rate',
         'closing','angle','outcome','eater','feedTick','value']);
-    write('Misses.csv',misses,[...pairFields,'clearance','closest','missBy']);
+    write('Misses.csv',misses,[...pairFields,'scale','clearance','closest','missBy']);
 }
 tests();
 if(process.argv[2]!=='Fixtures')report();
