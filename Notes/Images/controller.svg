@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 454" width="960" height="454" role="img" aria-labelledby="title desc">
+<title id="title">Inside one Lume</title>
+<desc id="desc">Ten recurrent values feed an actor, a critic and a hand policy. The full controller has 696 adjustable weights.</desc>
+<defs>
+  <linearGradient id="sea" x2="1" y2="1"><stop stop-color="#102c42"/><stop offset="1" stop-color="#090f23"/></linearGradient>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 1L7 4L0 7Z" fill="#95bfd1"/></marker>
+</defs>
+<rect width="960" height="454" rx="20" fill="url(#sea)"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="32" y="40" font-size="16" fill="#b6cde0" font-weight="bold">INPUTS</text>
+<text x="368" y="40" font-size="16" fill="#b6cde0" font-weight="bold">WEIGHTS</text>
+<text x="660" y="40" font-size="16" fill="#b6cde0" font-weight="bold">OUTPUTS</text>
+<rect x="24" y="58" width="912" height="102" rx="12" fill="#112439" stroke="#345069"/>
+<rect x="24" y="72" width="4" height="74" rx="2" fill="#78efcf"/>
+<text x="46" y="101" font-size="23" fill="#78efcf" font-weight="bold">32 + 10</text>
+<text x="46" y="132" font-size="18" fill="#b6cde0">Senses + prior memory</text>
+<path d="M304 109h39" fill="none" stroke="#95bfd1" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="368" y="101" font-size="23" fill="#e7f5ff" font-weight="bold">Recurrent layer</text>
+<text x="368" y="132" font-size="18" fill="#b6cde0">10 × 42 = 420</text>
+<path d="M598 109h39" fill="none" stroke="#95bfd1" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="660" y="101" font-size="23" fill="#78efcf" font-weight="bold">10 memory values</text>
+<text x="660" y="132" font-size="18" fill="#b6cde0">Carried to the next step</text>
+<rect x="24" y="174" width="912" height="102" rx="12" fill="#112439" stroke="#345069"/>
+<rect x="24" y="188" width="4" height="74" rx="2" fill="#a5c4ff"/>
+<text x="46" y="217" font-size="23" fill="#a5c4ff" font-weight="bold">32 + 10</text>
+<text x="46" y="248" font-size="18" fill="#b6cde0">Senses + new memory</text>
+<path d="M304 225h39" fill="none" stroke="#95bfd1" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="368" y="217" font-size="23" fill="#e7f5ff" font-weight="bold">Actor and critic</text>
+<text x="368" y="248" font-size="18" fill="#b6cde0">(4 + 1) × 42 = 210</text>
+<path d="M598 225h39" fill="none" stroke="#95bfd1" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="660" y="217" font-size="23" fill="#a5c4ff" font-weight="bold">4 motors + 1 value</text>
+<text x="660" y="248" font-size="18" fill="#b6cde0">Turn, pace, exchange, call</text>
+<rect x="24" y="290" width="912" height="102" rx="12" fill="#112439" stroke="#345069"/>
+<rect x="24" y="304" width="4" height="74" rx="2" fill="#ffcb87"/>
+<text x="46" y="333" font-size="23" fill="#ffcb87" font-weight="bold">8 + 4 + 10</text>
+<text x="46" y="364" font-size="18" fill="#b6cde0">Frond, body¹ + memory</text>
+<path d="M304 341h39" fill="none" stroke="#95bfd1" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="368" y="333" font-size="23" fill="#e7f5ff" font-weight="bold">Hand policy</text>
+<text x="368" y="364" font-size="18" fill="#b6cde0">3 × 22 = 66</text>
+<path d="M598 341h39" fill="none" stroke="#95bfd1" stroke-width="2.5" marker-end="url(#arrow)"/>
+<text x="660" y="333" font-size="23" fill="#ffcb87" font-weight="bold">Grip, turn, pace</text>
+<text x="660" y="364" font-size="18" fill="#b6cde0">Adjusts the first two motors</text>
+<text x="32" y="430" font-size="18" fill="#b6cde0">¹ The four extra inputs are energy, reach, strength and a constant. Both policies use the new memory.</text>
+
+</g>
+</svg>

@@ -1,38 +1,163 @@
-# Lumenlife 5.0 · Civilisation
+# Lumenlife
 
-This milestone builds on the Unreal Engine 5.8.4 project for Windows x64. The packaged game runs independently of the editor. See Notes/Guide.md for controls and Notes/Study5.md for the controlled experiments. The world and save layout are specific to 5.0.
+**An artificial life simulation where you can follow a family from the open ocean to the first shared shelter, then rewind and look inside the brain of a single creature.**
 
-## Build on Windows
+[Watch a world](#watch-a-world) · [Inside a Lume](#inside-a-lume) · [The shelter experiment](#the-shelter-experiment) · [Build and run](#build-and-run) · [Release history](#release-history)
 
-Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ tools. The tested setup used MSVC 14.44 and Windows SDK 10.0.26100. Install the .NET Framework SDK component if UnrealBuildTool requests NetFxSDK. From a short project path run these commands in PowerShell.
+![Vika, a translucent Lume, dragging a veined frond across the shore in Civilisation.](Notes/Images/Lumenlife-5-Vika.png)
 
-```powershell
-./Scripts/BuildCore.ps1 -Test
-./Scripts/Build.ps1 -Phase Compile
-./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
-./Scripts/Build.ps1 -Phase Package
+*Opal Deep · Generation 6 · Lumenlife 5.0*
+
+Vika finds shade under a frond that another creature moved. Later, Vika drags a second frond into the same structure, adjusts it, and dies. **Three quarters of a second later, the simulation records that the shelter has helped Vika’s child, Alea.**
+
+You can watch that moment from the shore. You can also copy the entire world one tick before it happens, change which fronds cast shade, and measure the difference in Alea’s energy.
+
+The same C simulation powers the experiment and the game. Unreal Engine puts you on the beach.
+
+## Watch a world
+
+In **5.0 · Civilisation**, you’re an observer. Each creature, called a Lume, steers itself. Some food lights take two bodies to open. A neighbour close enough to share a meal is also close enough to drain your energy. Calling out in the dark costs energy too.
+
+Start a packaged Windows build with `Lumenlife.exe`, or [build from source](#build-and-run). The opening takes you from orbit into **Opal Deep**, a repeatable world with seed `306`. Leave the camera running to see who reaches land first. In a fresh world, the first pioneer might come from a different family.
+
+| To follow the story | Keys |
+| --- | --- |
+| Compare a Lume’s inherited responses with its current ones | **I** |
+| Trace its family or jump to a living parent or offspring | **F** / **J** |
+| Find the first shore or open the world journal | **Y** / **G** |
+| Follow a frond carrier and inspect its grip | **X** then **B** |
+| Replay the first shared shelter once it happens | **U** |
+| Restart Opal Deep at the shelter film or start a fresh world | **D** / **N** |
+
+**Save with S before restarting or quitting.** There’s no autosave. Keep saves with the version that made them. The [observer guide](Notes/Guide.md) covers replay, camera controls and weather, including how to disable the lightning during the crossing.
+
+![Hal on the shore in 4.0. The inspector compares turn, thrust, exchange and signal preferences at birth and now.](Notes/Images/Lumenlife-4-Hal.png)
+
+*Hal Bloom at landfall in 4.0. The inspector gives both policies the same sensations and incoming memory. The two columns compare motor preferences before exploration noise.*
+
+## Inside a Lume
+
+The world advances at **16 ticks per simulated second**. Every six ticks, each Lume makes a decision. That gives it 375 milliseconds of simulated life between choices. Its entire controller fits into **696 adjustable weights**.
+
+![The 420 recurrent weights update ten memory values. The actor and critic use 210 weights. A separate 66-weight hand policy shares the new memory.](Notes/Images/controller.svg)
+
+The [recurrent network](Bridge/Core/brain.h) takes 32 inputs, including a constant, together with ten values from the previous decision. A nearby light arrives as a strength and two directions relative to the body. Turn around and the same light produces different inputs. The ten memory cells update at different rates, so some hold onto a sensation longer than others.
+
+The **actor** chooses how to turn, how fast to move, whether to give or take energy on contact, and how to drive a [light signal](Bridge/Core/signals.h). The **critic** predicts future personal reward. Both read the current sensations and the updated memory.
+
+When fronds appear, a separate [hand policy](Bridge/Core/palm.h) also reads local measurements such as wetness, proximity and slip. It samples grip and can adjust steering and pace. The creature gets no site count, family tree or instruction to build a shelter.
+
+### How reinforcement learning works
+
+Imagine a Lume trying a slightly different turn. It slips into shade. Walking now costs a little less energy than the critic expected. At the next decision, that difference can change how the Lume responds in similar circumstances.
+
+![A clockwise loop from sampling an action through energy costs and gains to a prediction error that updates earlier decisions before the next action.](Notes/Images/learning.svg)
+
+In [`respond()`](Bridge/Core/brain.h), the **temporal-difference error** compares the last forecast with what the Lume has earned since then, plus a discounted estimate of what comes next.
+
+```text
+δ = clamp(reward / 11 + 0.96 × current_value − previous_forecast, −1.5, 1.5)
 ```
 
-The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The package lands in Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+The order matters. **The error credits earlier choices.** The Lume updates its weights before sampling its next action. A positive error tends to reinforce recent exploratory movements. A negative one pushes the policy in the opposite direction. The world score and the camera’s decision to celebrate a shelter never enter this calculation.
 
-## Checks
+<details>
+<summary>Implementation details · exploration, eligibility traces and recurrent credit</summary>
 
-- **Opening** starts automatically on an ordinary launch. The benchmark and capture switches default to Landfall for comparison with prior builds. Add `-LumeBegin` to test the first act. For instance, `./Scripts/Build.ps1 -Phase Proof -Tag first -Extra @('-LumeBegin')` captures 26 observations from orbit through the first crossing. `-Phase Tour -Extra @('-LumeBegin')` writes 780 game frames to Saved/Overture, including two seconds after the title. Encode them with Scripts/EncodeOpening.ps1 and a local FFmpeg executable. The packaged build accepts the same `-LumeBegin` flag alongside `-LumeProof`, `-LumeBench` or `-LumeTour`.
+- **Exploration.** Each base motor adds 0.285 times the sum of three independent uniform draws on [−1, 1] before smooth saturation. The policy update uses the noise distribution’s piecewise score function with capped tails. The hand uses its own random stream and scale of 0.35.
+- **Eligibility traces.** Each decision leaves a weighted record of which connections contributed. Motor, hand and hidden traces retain 0.84 of the preceding trace per decision. The critic retains 0.67. The same prediction error drives all four updates.
+- **Recurrent credit.** `assign_hidden()` propagates the policy signal and a smaller critic contribution back through up to four cached recurrent transitions. It uses the current recurrent weights for that reverse pass. The traces can carry credit further back. `learn_hidden()` caps the norm of the error-driven step at 0.09 before applying a small pull towards birth weights and clipping.
 
-- **Core** runs the C engine at 16 Hz with a strict floating point environment, independently of the host rendering thread. Origins checks the first two meals, birth, mutual exchange, handoff and landing directly against simulation events. The Coast test checks seed 306 at the original landing, across the first step and after 10 minutes. It verifies deterministic continuation after copying a complete simulation.
-- **Civilisation** uses `./Scripts/Build.ps1 -Phase Proof -Tag site -Extra @('-LumeCiv')`. A save and load, a pinned replay beyond five minutes, named carrier and guest, the keyboard shortcuts, field notes and title all have checks. Use `-Phase Tour -Extra @('-LumeCiv')` to write 720 game frames under Saved/CivReel. Scripts/EncodeWeave.ps1 takes a local FFmpeg executable. The shipping executable accepts the same -LumeCiv flag alongside -LumeBench, -LumeTour or -LumeProof. With no diagnostic flags, -LumeCiv starts the film directly.
-- **Continuity** uses `./Scripts/Continuity.ps1 -Archive41 C:\path\to\Lumenlife-4.1-Source.zip`. It needs the trusted 4.1 source archive. It compiles the common state probe against both versions under Saved/Continuity and compares seed 306. The shared fields stay identical through tick 4,139.
-- **Learning study** runs with `./Scripts/Study.ps1`. Add `-CheckOnly` for a quick verification or `-ReportOnly` to summarise the supplied observations. The earlier 4.1 archive retains the native versus WebAssembly compatibility checks for that version.
-- **Watch** exercises twelve simulated minutes of hands-off viewing before issuing any observer action. Run `./Scripts/Build.ps1 -Phase Proof -Tag watch -Extra @('-LumeWatch')` or supply `-LumeWatch` to the offscreen Windows build with an isolated `-UserDir`. This diagnostic writes a test save. It checks journal, family, weather, replay, saving, loading, hit targets and return to live. The 31 captures include quiet play, family history and the named coast.
-- **Proof** runs the offscreen editor game and produces eight standard views, a startup title, four storm views, two live walking views and a verified round trip through save and resume. Run `./Scripts/Build.ps1 -Phase Proof -Tag pass1`. Use `node Tests/Frames.cjs pass1` with pngjs installed for simple exposure checks and optional comparison with a second tag. Simulation hashes should stay identical across visual changes.
-- **Bench** uses a 90-frame warmup and 720 timed frames. Add `-Extra @('-LumeLive')` for a busy 10× run with a moving camera and live brain panel. Results measure the time between game ticks including waiting for rendering. They do not isolate GPU execution. For the packaged game use `-LumeBench -RenderOffscreen -NoVSync -NoSound -windowed -ForceRes -ResX=1920 -ResY=1080` with a distinct `-UserDir` for each test. The full profile uses 100% resolution with TSR. Automatic 3× and 10× play request 87% and 75% respectively. Use `-LumeNative` to force the full profile, `-LumeFullGeometry` to include remote off-camera geometry or `-LumeCalm` to disable weather. Combine `-LumeLive` with `-LumePace1` or `-LumePace3` for slower comparison runs.
-- **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
-- **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
+See [the controller](Bridge/Core/brain.h), [the decision schedule and reward accounting](Bridge/Core/engine.c) and [the hand update](Bridge/Core/palm.h).
 
-## Layout
+</details>
 
-The C core and neural controller are under Bridge/Core. The public ABI is Source/ThirdParty/Lumen/LumenCore.h. The history holds up to five minutes of simulated time. The game reconstructs a checked .lumen snapshot from its original seed under the matching rule set. A damaged or incompatible load leaves the current world intact. The simulator rebuilds up to seven simulated days. Longer histories are archival only. SiteMemory pins the shots from the first shared shelter independently of the five-minute timeline.
+### What passes between Lumes?
 
-FirstTide handles the planet, descent, discovery captions and the lens handoff. The orbit and the bioluminescent water column use M_Orbit and M_Current. M_Stratus forms the cloud banks. The older M_Deep material remains available for comparison. TideType.h draws the engraved wordmark from the 3.0 contours. LumeClock drives simulation and replay. Bridge/History.inc mirrors the observation data at each tick alongside every checkpoint. LivingJournal.cpp chooses brief notices from that record. Landfall handles the camera, controls and capture. LumeShoal batches animated meshes. LumeHabitat builds the landscape, sea, lighting and sky. LumeHUD renders the observer controls. All geometry uses the simulation’s coordinate space. The shoreline material reads signed water depth from the displaced mesh. Clocks, camera motion, plant geometry and particle lighting never consume the simulation random stream.
+**During life, a juvenile can imitate a nearby adult.** An energy gain can leave a two-second demonstration of the adult’s movements. A juvenile that takes a lesson nudges its own outputs towards those movements using its own sensory inputs. Grip can be copied too. In Opal Deep, Zora imitates Hal at tick 6,070. Hal dies 108 ticks later. The [encounter test](Tests/Encounter.c) can verify the lesson. Whether it still helps Zora after Hal is gone is a separate question.
 
-See Bridge/Audio/README.md, Weave.md and FirstTide.md for the public-domain editions, existing performances, cue timing and effects. Unreal Engine and its build tools are separate from this project archive.
+**At birth, a child inherits some of the changes its parent acquired.** The starting weights include 52% of the parent’s changes to recurrent connections, 68% of changes to the four motor outputs and 60% of hand policy changes, subject to damping, mutation and clipping. Reach and strength can mutate too. Each child starts with fresh memory activations, critic weights and learning traces.
+
+## The shelter experiment
+
+![Alea Reef in 5.0 with Field notes open. The panel identifies Vika as the mover and compares inherited, learned and sampled grip.](Notes/Images/Lumenlife-5-Field-notes.png)
+
+*Field notes, Opal Deep. The three grip readings separate what Alea inherited, what her current policy prefers and what she actually tried.*
+
+The [material rules](Bridge/Core/materials.h) let wet fronds join, slip, wear and break. Carrying one slows a Lume down. Shade reduces its movement cost. A shared shelter requires at least three connected pieces, two movers, two beneficiaries and evidence across generations. A useful visit must save at least 0.056 energy after allowing for overlapping shade. That measure excludes the cost of hauling the frond.
+
+**Did Vika change Alea’s world?** At tick 8,940, [the test](Tests/Study.c) copies the world. In one copy, only fronds that have never been placed can provide cover. One tick later, Alea has the same position, heading, motor outputs and hand policy in both copies.
+
+| At tick 8,941 | Alea’s energy |
+| --- | ---: |
+| Ordinary shade | 77.540596 |
+| Shade from unplaced fronds only | 77.532623 |
+
+All moved shade together saved Alea **0.007973 energy** in that tick. The observer attributes **0.005104** to Vika’s frond alone. In a separate copy, the test suppresses the first-shelter detector and checks another minute of life. The bodies, learning and materials still agree.
+
+**Did learning make shelters more likely?** Across 48 matched seeds, each run lasted 12 simulated minutes. The base brain kept learning in both conditions.
+
+| Hand policy | Worlds with useful placements | Worlds with a shared shelter |
+| --- | ---: | ---: |
+| Adaptive | 48 / 48 | 37 / 48 |
+| Weights frozen | 48 / 48 | 35 / 48 |
+
+Six worlds reached a shelter only with adaptive hands. Four did so only with frozen hands. On these development seeds, the estimated difference was **+4.17 percentage points**, with a paired 95% bootstrap interval from **−8.33 to +16.67**. The study demonstrates a physical benefit from moved shade. It leaves open whether hand learning improves shelter formation or whether any Lume intended to build.
+
+[Study design and all seven conditions](Notes/Study5.md) · [343 trial records](Notes/Data/Study5.csv) · [The encounter log](Notes/Data/5.0/Encounter.csv)
+
+## Build and run
+
+### Run the experiment without Unreal
+
+On Windows x64, install Visual Studio 2022 with Desktop development with C++ and a Windows SDK. From the repository root in PowerShell, choose the check you want.
+
+```powershell
+# Build the C core and test replay, the shore crossing, materials and encounters
+./Scripts/BuildCore.ps1 -Test
+
+# Reproduce the single-tick shade comparison and learning checks
+./Scripts/Study.ps1 -CheckOnly
+
+# Run all seven conditions on 48 matched seeds plus Opal Deep
+./Scripts/Study.ps1
+```
+
+The full run writes `Saved/Study5/Study5.csv` and compares it with the committed results. Look for **All 343 rows match the archived baseline**. To calculate the tables from the archived data with PowerShell alone, run `./Scripts/Study.ps1 -ReportOnly`.
+
+### Play in Unreal Engine
+
+The 5.0 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+
+```powershell
+./Scripts/Build.ps1 -Phase Compile
+./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
+```
+
+For a standalone build, run `./Scripts/Build.ps1 -Phase Package`. The output goes to `Saved/Package/Windows`. See [build, test and capture instructions](Notes/Build.md) for custom engine paths, benchmarks and cinematic capture.
+
+### Follow a tick through the source
+
+| Layer | Where to look |
+| --- | --- |
+| Life | [`engine.c`](Bridge/Core/engine.c) advances movement, feeding, social contact, births and deaths. |
+| Observation | [`History.inc`](Bridge/History.inc) records events alongside simulation checkpoints. [`LumenCore.h`](Source/ThirdParty/Lumen/LumenCore.h) exposes the native interface. |
+| Time | [`LumeClock.cpp`](Source/Lumenlife/LumeClock.cpp) drives live time and replay. [`SiteMemory.cpp`](Source/Lumenlife/SiteMemory.cpp) keeps the first shelter available beyond the ordinary five-minute window. |
+| Presentation | [`Landfall.cpp`](Source/Lumenlife/Landfall.cpp) controls the camera. [`LumeShoal.cpp`](Source/Lumenlife/LumeShoal.cpp) draws the creatures. [`LumeHabitat.cpp`](Source/Lumenlife/LumeHabitat.cpp) builds the coast. |
+
+The simulation uses a fixed step and strict floating-point arithmetic. Camera movement, weather and lighting leave the simulation’s random stream alone. That separation lets a headless test reproduce a moment you saw on screen.
+
+## Release history
+
+![Lightning over the coast as a Lume walks ashore in The First Shore, version 4.1.](Notes/Images/Lumenlife-4.1-First-Storm.png)
+
+*The First Shore · 4.1. Switch the storm off with W and the crossing still happens.*
+
+| Git tag | Release | What you can see |
+| --- | --- | --- |
+| `v1.0` | The First Tide | A C simulation running in WebAssembly. Watch creatures exchange light signals and leave traces in their environment. |
+| `v2.0` | Landfall | The sea recedes. Follow a swimmer onto land and look for the first shore birth. |
+| `v3.0` | Landfall | Step through neural decisions and remove groups of sensory inputs to see how a response changes. |
+| `v4.0` | The First Tide and Landfall | The simulation moves to a native Windows build with a 3D Unreal Engine world, from orbit to the waterline. |
+| `v4.1` | The First Shore | Return to the named crossing and trace nearby births, gifts and lessons through the journal. |
+| `v5.0` | Civilisation | Lumes inherit reach and strength, drag materials and leave behind structures that can help another generation. |

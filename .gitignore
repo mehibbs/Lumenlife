@@ -1,0 +1,33 @@
+# Unreal Engine
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Build/Windows/FileOpenOrder/
+/Source/ThirdParty/Lumen/LumenCore.lib
+
+# Local tools and settings
+.vs/
+.idea/
+*.sln
+*.suo
+*.user
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+Thumbs.db
+.DS_Store
+
+# Local project notes and credentials
+/AGENTS.md
+/Notes/*Plan*.md
+/Notes/*Handoff*.md
+/Notes/Civilisation.md
+/Notes/Home.md
+/Notes/Opening.md
+/Private/
+*.pem
+*.pfx
+*.key
