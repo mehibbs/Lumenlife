@@ -22,15 +22,24 @@ try {
     foreach($name in 'CoreMinimal','Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager'){
         New-Item -ItemType File -Force -Path "include/$name.h" | Out-Null
     }
+    # A separate birth binding for the alternate grip test only. The normal
+    # run, including all old controls, still assigns pair 1.
+    New-Item -ItemType Directory -Force -Path 'include/Bridge/Core' | Out-Null
+    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination 'include/Bridge/LumenCore.c'
+    $engine=Get-Content -LiteralPath "$root/Bridge/Core/engine.c" -Raw
+    $binding='activeContext->shore.pair[slot(a)]=1;'
+    if([regex]::Matches($engine,[regex]::Escape($binding)).Count -ne 1){throw 'Check the birth binding'}
+    $engine=$engine.Replace($binding,'activeContext->shore.pair[slot(a)]=fixturePair;')
+    Set-Content -LiteralPath 'include/Bridge/Core/engine.c' -Value $engine -Encoding utf8
     $cl="$vc/bin/Hostx64/x64/cl.exe"
-    & $cl /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoCore.obj "$root/Bridge/LumenCore.c"
+    & $cl /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /Iinclude/Bridge "/I$root/Bridge" "/I$root/Bridge/Core" /FoCore.obj "$PSScriptRoot/Pair.c"
     if($LASTEXITCODE){throw 'Native core compilation failed'}
     & $cl /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" /FoReplay.obj /FeReplay.exe "$PSScriptRoot/Replay.cpp" Core.obj Crypt32.lib
     if($LASTEXITCODE){throw 'Replay fixture compilation failed'}
     $run=New-Item -ItemType Directory -Path ("Run-"+[guid]::NewGuid().ToString('N').Substring(0,10))
     Write-Output "MSVC $version, Windows SDK $sdk, $($run.FullName)"
     Set-Location -LiteralPath $run.FullName
-    & ../Replay.exe
+    & ../Replay.exe | Tee-Object -FilePath Replay.log
     if($LASTEXITCODE){throw 'Replay verification failed'}
 } finally {
     $env:INCLUDE=$oldInc

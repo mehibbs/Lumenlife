@@ -44,6 +44,7 @@ struct FSeaSave
 // between neighbouring real ticks, including over wraps and slot compaction.
 class FLumeClock
 {
+    friend struct FReedSession;
     struct FStamp
     {
         int32 Tick=0;
@@ -89,7 +90,7 @@ public:
     FLifeLedger Ledger;
     // An unavailable rule leaves the current run and observer state intact.
     bool ResetRules(uint32 Seed,uint32 Rules);
-    void Reset(uint32 Seed,bool Wild=false,bool Social=false);
+    bool Reset(uint32 Seed,bool Wild=false,bool Social=false,bool Working=false);
     TArray<FLumeBody> Forebears(int32 Id) const;
     void Seek(double Tick);
     void Render(FLessonClip::FBranch* Footage=nullptr);
@@ -102,6 +103,10 @@ public:
     void ObserveSiblings(LumeSiblings::FGroup& Group) const;
     bool Mind(int32 Id,LLMind& Out) const{return ll_mind(Source().GetData(),Id,&Out)!=0;}
     bool HasSocialMemory() const{return ll_is_social(Source().GetData())!=0;}
+    bool IsWorkingShore() const{return Frame.Rules==LL_RULE_WORKING_SHORE_V1;}
+    // Caller-owned observation copies. Retain Ledger.RunId() with any results.
+    bool CopyShore(TArray<uint8>& Out) const;
+    bool CopyShoreAt(int32 Tick,TArray<uint8>& Out) const;
     uint32 SocialHash() const{return ll_social_hash(Source().GetData());}
     bool ShoreHashes(LLShoreHashes& Out) const;
     bool Remember(int32 Id,int32 Tick,LLSocialView& View) const;

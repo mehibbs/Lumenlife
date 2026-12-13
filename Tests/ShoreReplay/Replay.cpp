@@ -5,6 +5,8 @@
 #include "../../Source/Lumenlife/LessonMemory.cpp"
 #include "../../Source/Lumenlife/SiteMemory.cpp"
 
+extern "C" void fixture_second_pair(int);
+
 namespace
 {
     void Visit(FLumeClock& Clock,int Tick)
@@ -31,6 +33,10 @@ namespace
         assert(A.StateHash()==B.StateHash()&&A.TideHash()==B.TideHash()&&A.SocialHash()==B.SocialHash());
         assert(!std::memcmp(&A.Record(),&B.Record(),sizeof(LLHistory)));
         assert(!std::memcmp(&A.Sample().materials,&B.Sample().materials,sizeof(LLMaterials)));
+        if(A.IsWorkingShore()){
+            TArray<uint8> One,Two;
+            assert(A.CopyShore(One)&&B.CopyShore(Two)&&One==Two);
+        }
     }
 
     FSeaSave Save(FLumeClock& Clock,bool Auto=false)
@@ -167,15 +173,8 @@ namespace
         Visit(Clock,160);
         assert(Clock.Export(true).IsEmpty());
         const auto Manual=Save(Clock);
-        // Exercise the reserved rule bucket with filenames only. The native
-        // contract rejects creation until the physics is available.
-        FString Newest;
-        for(int I=1;I<=6;++I){
-            Newest=SaveLeaf("Lumenlife-100ReachAuto-",709,I*160,1,"10000000","name only");
-            Write(FPaths::Combine(SaveFolder(),Newest),"name only");
-        }
-        for(bool Social:{false,true}){
-            Clock.Reset(709,true,Social);
+        for(uint32 Rules:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1}){
+            assert(Clock.Reset(709,true,Rules==LL_RULE_SOCIAL,Rules==LL_RULE_WORKING_SHORE_V1)&&Clock.Frame.Rules==Rules);
             for(int I=1;I<=6;++I){
                 Visit(Clock,I*160);
                 Save(Clock,true);
@@ -184,10 +183,6 @@ namespace
         IFileManager::Get().FailMove=true;
         assert(Clock.Export(true).IsEmpty());
         IFileManager::Get().FailMove=false;
-        int Reserved=0;
-        for(const auto& Item:Clock.Library())if(Item.Rules==LL_RULE_WORKING_SHORE_V1)++Reserved;
-        assert(Reserved==6);
-        RotateAutosaves(Clock.Library(),SaveFolder(),Newest,LL_RULE_WORKING_SHORE_V1);
         int Mask[3]={},Count[3]={};
         bool Found=false;
         for(const auto& Item:Clock.Library()){
@@ -196,11 +191,191 @@ namespace
             assert(Item.bWild&&Item.Seed==709&&Item.Tick>=480&&Item.Tick<=960&&!(Item.Tick%160));
             const int Index=Item.Rules==LL_RULE_WORKING_SHORE_V1?2:Item.bSocial?1:0;
             ++Count[Index];Mask[Index]|=1<<(Item.Tick/160);
+            if(Item.Tick==960)assert(Clock.Restore(Item)&&Clock.Frame.Rules==Item.Rules);
         }
         assert(Found);
         for(int I=0;I<3;++I)assert(Count[I]==4&&Mask[I]==120);
         assert(Clock.Restore(Manual)&&!Clock.Frame.bWild&&!Clock.HasSocialMemory());
-        std::puts("PASS four autos per rule (Working Shore names, ordinary and social saves), failed move, manual classic");
+        std::puts("PASS four autos per wild rule, failed move, manual classic");
+    }
+
+    void CheckGrip(const FLumeClock& Clock,int Actor,int Reed,int Pair)
+    {
+        const auto* Body=Clock.Frame.Get(Actor);
+        if(!Body||Body->Holding!=Reed||!Body->bHasShoreGrip)
+            std::fprintf(stderr,"tick %d actor %d holds %d, expected %d, grip available %d\n",
+                Clock.Frame.Tick,Actor,Body?Body->Holding:-1,Reed,Body&&Body->bHasShoreGrip);
+        assert(Body&&Body->Holding==Reed&&Body->bHasShoreGrip);
+        const auto& Grip=Body->ShoreGrip;
+        assert(Grip.id==Actor&&Grip.birth==Body->Birth&&Grip.pairs==Body->Pairs);
+        assert(Grip.boundPair==Pair&&Grip.activePair==(Reed?Pair:0)&&Grip.reed.slot==Reed);
+        if(!Reed){
+            assert(!Grip.reed.born&&!Grip.loadedX&&!Grip.loadedY&&!Grip.grabOffset);
+            return;
+        }
+        const auto& Piece=Clock.Frame.Fronds[Reed-1];
+        const auto& Source=Clock.Sample().materials.pieces[Reed-1];
+        assert(Piece.Owner==Actor&&Piece.Born==Grip.reed.born&&Piece.Born==Source.born);
+        assert(Piece.Revision==Source.revision&&Piece.Placed==Source.placed);
+        assert(Grip.grabOffset==Source.grabOffset&&Grip.slipX==Source.slipX&&Grip.slipY==Source.slipY);
+        TArray<uint8> Copy;
+        LLShoreGrip Native{};
+        assert(Clock.CopyShore(Copy)&&ll_shore_grip(Copy.GetData(),Actor,&Native));
+        assert(!std::memcmp(&Native,&Grip,sizeof Grip));
+    }
+
+    void Sweep()
+    {
+        FLumeClock Clock;
+        assert(Clock.Reset(709,true,false,true)&&Clock.IsWorkingShore());
+        Visit(Clock,10868);
+        Clock.Frame.Focus=107;
+        CheckGrip(Clock,107,0,1);
+        const auto Before=Save(Clock);
+        assert(Before.Leaf.StartsWith("Lumenlife-100Reach-709-10868-107-"));
+        TArray<uint8> Expected,Copy;
+        assert(Clock.CopyShore(Expected));
+        auto Info=MakeUnique<LLShoreTick>();
+        assert(ll_shore_step(Expected.GetData(),Info.Get())&&Info->scope.complete);
+        assert(Info->scope.version==LL_SHORE_ABI&&Info->scope.tick==10869&&Info->scope.seed==709&&
+            Info->scope.epoch==Clock.Frame.Epoch&&Info->scope.rules==LL_RULE_WORKING_SHORE_V1);
+        const LLShoreEffect* Move=nullptr;
+        for(int I=0;I<Info->effects;++I)if(Info->effect[I].light.slot==270)Move=&Info->effect[I];
+        assert(Move&&Move->holder==107&&Move->pair==1&&Move->reed.slot==27&&
+            Move->reed.born==Clock.Frame.Fronds[26].Born&&Move->light.born==10568&&Move->light.generation==4);
+        const LLShoreEffect Effect=*Move;
+        Visit(Clock,10869);
+        assert(Clock.CopyShore(Copy)&&Copy==Expected);
+        const auto After=Save(Clock);
+        CheckGrip(Clock,107,27,1);
+        Trace("sweep",Clock);
+        LLShoreHashes Hash{};
+        assert(Clock.ShoreHashes(Hash)&&Hash.rules&&Hash.body&&Hash.lights);
+        std::printf("Working Shore rules=%u rulesHash=%u bodyHash=%u lightsHash=%u\n",
+            Clock.Frame.Rules,Hash.rules,Hash.body,Hash.lights);
+        {
+            FLumeClock Earlier;
+            assert(Earlier.Restore(Before));
+            CheckGrip(Earlier,107,0,1);
+            Visit(Earlier,10869);Match(Clock,Earlier);
+        }
+        FLumeClock Later;
+        assert(Later.Restore(After));
+        Match(Clock,Later);
+        assert(ll_shore_step(Expected.GetData(),Info.Get())&&Info->scope.complete&&Info->scope.tick==10870);
+        int Found=0;
+        for(int I=0;I<Info->meals;++I){
+            const LLShoreMeal& Meal=Info->meal[I];
+            if(Meal.light.slot!=Effect.light.slot)continue;
+            assert(Meal.light.born==Effect.light.born&&Meal.light.generation==Effect.light.generation);
+            assert(Meal.eater==107&&std::abs(Meal.absorbed-13.5803442f)<.00001f);
+            ++Found;
+        }
+        assert(Found==1);
+        Visit(Clock,10870);Visit(Later,10870);Match(Clock,Later);
+        assert(Clock.CopyShore(Copy)&&Copy==Expected);
+        const auto Run=Clock.Ledger.RunId();
+        Trace("before inspection",Clock);
+        Clock.Seek(10868.75);Clock.Render();
+        CheckGrip(Clock,107,0,1);
+        assert(!Clock.Frame.Fronds[26].Owner);
+        assert(Clock.CopyShoreAt(Clock.Oldest(),Copy)&&ll_tick(Copy.GetData())==Clock.Oldest());
+        assert(!Clock.CopyShoreAt(Clock.Oldest()-1,Copy)&&Copy.IsEmpty());
+        assert(!Clock.CopyShoreAt(10869,Copy)&&Copy.IsEmpty());
+        assert(Clock.CopyShoreAt(10868,Copy));
+        TArray<uint8> Viewed;
+        assert(Clock.CopyShore(Viewed)&&Copy==Viewed);
+        ll_step(Copy.GetData(),2);
+        assert(Copy==Expected&&Clock.InPast()&&Clock.Cursor()==10868.75&&Clock.Present()==10870);
+        assert(Clock.CopyShore(Copy)&&Copy==Viewed&&Clock.Ledger.RunId()==Run&&Clock.Frame.Focus==107);
+        Trace("viewed",Clock);
+        Visit(Clock,10870);
+        assert(Clock.CopyShore(Copy)&&Copy==Expected&&Clock.Ledger.RunId()==Run&&Clock.Frame.Focus==107);
+        Trace("after inspection",Clock);
+        Visit(Clock,10965);Visit(Later,10965);Match(Clock,Later);
+        assert(Clock.Reset(709,true));
+        Visit(Clock,160);
+        assert(!Clock.IsWorkingShore()&&!Clock.Frame.Bodies[0].bHasShoreGrip);
+        assert(!Clock.CopyShore(Copy)&&Copy.IsEmpty()&&!Clock.CopyShoreAt(1,Viewed)&&Viewed.IsEmpty());
+        std::puts("PASS before and after sweep, exact light and eater, 96-tick continuation, private copies");
+    }
+
+    void SecondPair()
+    {
+        fixture_second_pair(1);
+        FLumeClock Clock;
+        assert(Clock.ResetRules(709,LL_RULE_WORKING_SHORE_V1));
+        Visit(Clock,0);
+        const auto Genesis=Save(Clock);
+        const uint32 World=Clock.StateHash(),Tide=Clock.TideHash();
+        LLShoreHashes Bound{},Normal{};
+        assert(Clock.ShoreHashes(Bound));
+        fixture_second_pair(0);
+        assert(Clock.ResetRules(709,LL_RULE_WORKING_SHORE_V1));
+        Visit(Clock,0);
+        assert(Clock.StateHash()==World&&Clock.TideHash()==Tide&&Clock.ShoreHashes(Normal));
+        assert(Bound.body!=Normal.body&&Bound.rules==Normal.rules&&Bound.lights==Normal.lights);
+        assert(!Clock.Restore(Genesis));
+        fixture_second_pair(1);
+        TArray<uint8> Control;
+        Control.SetNumZeroed(ll_size());
+        assert(ll_init_rules(Control.GetData(),709,LL_RULE_WORKING_SHORE_V1));
+        LLShoreGrip Grip{};
+        int Tick=0;
+        for(int T=1;T<=9600&&!Tick;++T){
+            ll_step(Control.GetData(),1);
+            const auto& M=*ll_materials(Control.GetData());
+            for(int I=0;I<M.count;++I){
+                const LLFrond& P=M.pieces[I];
+                if(P.owner&&P.grabTick<T&&ll_shore_grip(Control.GetData(),P.owner,&Grip)&&Grip.activePair==2){
+                    Tick=T;
+                    break;
+                }
+            }
+        }
+        assert(Tick>0);
+        assert(Clock.ResetRules(709,LL_RULE_WORKING_SHORE_V1));
+        Visit(Clock,Tick);
+        Clock.Frame.Focus=Grip.id;
+        CheckGrip(Clock,Grip.id,Grip.reed.slot,2);
+        const auto File=Save(Clock);
+        TArray<uint8> Copy;
+        assert(Clock.CopyShore(Copy)&&Copy==Control);
+        const auto Run=Clock.Ledger.RunId();
+        fixture_second_pair(0);
+        assert(!Clock.Restore(File)&&Clock.Ledger.RunId()==Run&&Clock.CopyShore(Copy)&&Copy==Control);
+        fixture_second_pair(1);
+        assert(Clock.Restore(File)&&Clock.CopyShore(Copy)&&Copy==Control);
+        CheckGrip(Clock,Grip.id,Grip.reed.slot,2);
+        Trace("alternate pair resume",Clock);
+        Visit(Clock,Tick+96);
+        ll_step(Control.GetData(),96);
+        assert(Clock.CopyShore(Copy)&&Copy==Control);
+        Visit(Clock,Tick);
+        CheckGrip(Clock,Grip.id,Grip.reed.slot,2);
+        fixture_second_pair(0);
+        std::printf("PASS alternate pair 2, holder %d reed %d tick %d, wrong binding rejected\n",
+            Grip.id,Grip.reed.slot,Tick);
+    }
+
+    void Reseed()
+    {
+        FLumeClock Live,Restored;
+        assert(Live.Reset(70020,true));
+        Visit(Live,7882);
+        assert(Live.Frame.Bodies.IsEmpty()&&!Live.Frame.Focus);
+        const auto Empty=Save(Live);
+        assert(!Empty.Focus&&Restored.Restore(Empty));
+        Match(Live,Restored);
+        Visit(Live,7930);Visit(Restored,7930);
+        Match(Live,Restored);
+        assert(Live.Frame.Epoch==2&&Live.Frame.Bodies.Num()==30);
+        const auto NewEra=Save(Live);
+        assert(Restored.Restore(NewEra));
+        Match(Live,Restored);
+        Visit(Restored,7929);
+        assert(Restored.Frame.Epoch==1&&Restored.Frame.Bodies.IsEmpty());
+        std::puts("PASS empty sea, new era and rewind before new founders");
     }
 
     void Damage()
@@ -232,7 +407,7 @@ namespace
         };
         Trace("before rejection",Clock);
         assert(!Clock.ResetRules(306,LL_RULE_UNKNOWN)&&!Clock.ResetRules(306,LL_SHORE_ABI));
-        assert(!Clock.ResetRules(306,LL_RULE_WORKING_SHORE_V1));
+        assert(!Clock.Reset(306,true,true,true)&&!Clock.Reset(306,false,false,true));
         Unchanged();
         int Rejections=0;
         const auto Reject=[&](const FSeaSave& Bad){
@@ -304,14 +479,24 @@ namespace
 
 int main()
 {
+    std::setvbuf(stdout,nullptr,_IONBF,0);
     assert(!FS::exists(*FPaths::ProjectSavedDir()));
     Paths();
     Carry();
     Past();
     Rotation();
     Damage();
+    Sweep();
+    SecondPair();
+    Reseed();
+    for(const auto* Dir:{"Worlds96","ProofWorlds96","Worlds100","ProofWorlds100"}){
+        FString Text;
+        const auto File=FPaths::Combine(FPaths::ProjectSavedDir(),Dir)+"/Lumenlife-96H-709-160-1-11223344-12345678.lumen";
+        assert(FFileHelper::LoadFileToString(Text,File.c_str())&&Text=="older");
+    }
     PROCESS_MEMORY_COUNTERS Memory{};
     assert(GetProcessMemoryInfo(GetCurrentProcess(),&Memory,sizeof Memory));
     std::printf("bytes context=%u world=%u history=%zu ring=%zu life=%zu peak-working-set=%zu\n",
         ll_size(),ll_state_size(),sizeof(LLHistory),32*(ll_size()+sizeof(LLHistory)),sizeof(FLifeRow),Memory.PeakWorkingSetSize);
+    std::printf("bytes grip=%zu caller-owned tick=%zu\n",sizeof(LLShoreGrip),sizeof(LLShoreTick));
 }

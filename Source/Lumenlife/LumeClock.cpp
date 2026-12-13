@@ -9,9 +9,9 @@
 
 namespace
 {
-    bool ReferenceMode()
+    bool ShoreMode()
     {
-        return FParse::Param(FCommandLine::Get(),TEXT("LumeReference"));
+        return !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"));
     }
     FString SaveFolder()
     {
@@ -60,7 +60,7 @@ namespace
         if(!LexTryParseString(Item.Seed,*Parts[2])||!LexTryParseString(Item.Tick,*Parts[3])||
            !LexTryParseString(Item.Focus,*Parts[4])||Item.Tick<0||Item.Tick>FLumeClock::MaxReplayTicks||Item.Focus<0)return nullptr;
         Nonce=Parts[5];
-        const bool Shore=!ReferenceMode();
+        const bool Shore=ShoreMode();
         for(const auto& Format:SaveFormats){
             if(Format.Shore()!=Shore)continue;
             const bool Auto=Format.Automatic&&Leaf.StartsWith(Format.Automatic,ESearchCase::CaseSensitive);
@@ -106,14 +106,15 @@ namespace
         Body.Burst=A.burst;Body.Rot=A.rot;
     }
 }
-void FLumeClock::Reset(uint32 Seed,bool Wild,bool Social)
+bool FLumeClock::Reset(uint32 Seed,bool Wild,bool Social,bool Working)
 {
-    ResetRules(Seed,ReferenceMode()?LL_RULE_REFERENCE:!Wild?LL_RULE_SHORE:Social?LL_RULE_SOCIAL:LL_RULE_WILD);
+    if(Working)return Wild&&!Social&&ResetRules(Seed,LL_RULE_WORKING_SHORE_V1);
+    return ResetRules(Seed,!ShoreMode()?LL_RULE_REFERENCE:!Wild?LL_RULE_SHORE:Social?LL_RULE_SOCIAL:LL_RULE_WILD);
 }
 bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
 {
     const auto* Format=SaveFormat(Rules);
-    if(!Format||Format->Shore()==ReferenceMode())return false;
+    if(!Format||Format->Shore()!=ShoreMode())return false;
     TArray<uint8> Fresh;
     Fresh.SetNumUninitialized(ll_size());
     if(!ll_init_rules(Fresh.GetData(),Seed,Rules)||ll_rules(Fresh.GetData())!=Rules)return false;
@@ -133,6 +134,32 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
     LastTick=INDEX_NONE;
     Site=FSite();Reel.Reset();Rewind.Reset();At=0;bPreview=false;Store();
     return true;
+}
+bool FLumeClock::CopyShore(TArray<uint8>& Out) const
+{
+    Out.Reset();
+    if(!IsWorkingShore()||Review||!Ledger.Complete()||Source().Num()!=int32(ll_size())||
+       ll_rules(Source().GetData())!=Frame.Rules||ll_tick(Source().GetData())!=FMath::FloorToInt(At))return false;
+    Out=Source();
+    return true;
+}
+bool FLumeClock::CopyShoreAt(int32 Tick,TArray<uint8>& Out) const
+{
+    Out.Reset();
+    if(!IsWorkingShore()||Review||!Ledger.Complete()||Rewind.IsEmpty()||Tick<Oldest()||
+       Tick>FMath::FloorToInt(At)||Tick>Record().tick)return false;
+    for(int32 I=Rewind.Num()-1;I>=0;--I){
+        const FStamp& Stamp=Rewind[I];
+        if(Stamp.Tick>Tick)continue;
+        if(Tick-Stamp.Tick>=160||Stamp.Data.Num()!=int32(ll_size())||
+           ll_tick(Stamp.Data.GetData())!=Stamp.Tick||ll_rules(Stamp.Data.GetData())!=Frame.Rules)return false;
+        Out=Stamp.Data;
+        if(Tick>Stamp.Tick)ll_step(Out.GetData(),Tick-Stamp.Tick);
+        if(ll_tick(Out.GetData())==Tick&&ll_rules(Out.GetData())==Frame.Rules&&ll_valid(Out.GetData()))return true;
+        Out.Reset();
+        return false;
+    }
+    return false;
 }
 bool FLumeClock::Remember(int32 Id,int32 Tick,LLSocialView& View) const
 {
@@ -241,7 +268,9 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
     auto& Image=Footage?Footage->Data:(bPreview?Preview:Active);
     const int32 Tick=ll_tick(Image.GetData());
     const double CursorTime=Footage?Review->Position:At;
-    if(Tick!=LastTick||bPreview!=bLastPreview)
+    const bool NewSample=Tick!=LastTick||bPreview!=bLastPreview;
+    const bool Working=IsWorkingShore();
+    if(NewSample)
     {
         LastTick=Tick;bLastPreview=bPreview;
         ll_view(Image.GetData(),Now.Get());
@@ -262,7 +291,7 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
                 if(Next->actors[J].id==Now->actors[I].id){Neighbours[I]=J;break;}
         }
         Frame.Tick=Tick;Frame.FirstLanding=Now->firstLanding;Frame.Pioneer=Now->pioneer;
-        Frame.Level=Now->level;
+        Frame.Level=Now->level;Frame.Epoch=Now->epoch;
         Frame.Beats.Reset(Now->numBeats);
         for(int32 I=0;I<Now->numBeats;I++){
             const LLBeat& E=Now->beats[I];
@@ -288,13 +317,22 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
     Frame.Time=float(CursorTime/16.);
     Frame.Daylight=FMath::Lerp(Now->daylight,Next->daylight,T);
     const LLMaterials& M=Now->materials;
+    const auto SameReed=[&](int32 I){
+        if(I<0||I>=M.count||I>=Next->materials.count)return false;
+        const LLFrond& A=M.pieces[I];
+        const LLFrond& B=Next->materials.pieces[I];
+        if(A.born!=B.born)return false;
+        return !Working||(Now->epoch==Next->epoch&&A.owner==B.owner&&A.revision==B.revision&&
+            A.grabTick==B.grabTick&&!FMemory::Memcmp(A.links,B.links,sizeof A.links));
+    };
     Frame.Fronds.Reset(M.count);
     for(int32 I=0;I<M.count;++I)
     {
         const LLFrond& A=M.pieces[I];
-        const LLFrond& B=I<Next->materials.count&&Next->materials.pieces[I].born==A.born?Next->materials.pieces[I]:A;
+        const LLFrond& B=SameReed(I)?Next->materials.pieces[I]:A;
         FLumeFrond& P=Frame.Fronds.AddDefaulted_GetRef();
         P.Id=I+1;P.Owner=A.owner;P.Maker=A.maker;P.Generation=A.gen;P.Builder=A.builder;
+        P.Born=A.born;P.Revision=A.revision;P.Placed=A.placed;
         P.User=A.user;P.Uses=A.uses;P.Shared=A.shared;P.Returns=A.returns;P.HeldSince=A.grabTick;
         for(int32 J=0;J<3;++J)P.Links[J]=A.links[J];
         const double X=10.*FMath::Lerp(A.x,B.x,T),Y=10.*FMath::Lerp(A.y,B.y,T);
@@ -303,12 +341,25 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
         P.Half=10*A.half;P.Width=10*A.width;P.Wet=A.wet;P.Wear=A.wear;
         P.GrabOffset=10*A.grabOffset;P.Age=float((CursorTime-A.born)/16.);P.bSite=M.sitePiece==P.Id;
     }
-    Frame.Bodies.Reset(Now->count);
+    if(NewSample)Frame.Bodies.Reset(Now->count);
     for(int32 I=0;I<Now->count;++I)
     {
         const LLActor& A=Now->actors[I];
-        const LLActor& B=Neighbours[I]<0?A:Next->actors[Neighbours[I]];
-        FLumeBody& Body=Frame.Bodies.AddDefaulted_GetRef();
+        const LLActor& Future=Neighbours[I]<0?A:Next->actors[Neighbours[I]];
+        FLumeBody& Body=NewSample?Frame.Bodies.AddDefaulted_GetRef():Frame.Bodies[I];
+        if(Working&&NewSample){
+            LLShoreGrip Grip{};
+            if(ll_shore_grip(Image.GetData(),A.id,&Grip)&&Grip.id==A.id&&Grip.birth==A.birthTick&&
+               Grip.pairs==A.pairs&&Grip.boundPair>0&&Grip.boundPair<=A.pairs&&
+               Grip.activePair==(A.holding?Grip.boundPair:0)&&Grip.reed.slot==A.holding&&
+               (!A.holding||(A.holding>0&&A.holding<=M.count&&Grip.reed.born==M.pieces[A.holding-1].born))){
+                Body.ShoreGrip=Grip;
+                Body.bHasShoreGrip=true;
+            }
+        }
+        const bool Continuous=!Working||(Now->epoch==Next->epoch&&A.birthTick==Future.birthTick&&
+            A.holding==Future.holding&&(!A.holding||SameReed(A.holding-1)));
+        const LLActor& B=Continuous?Future:A;
         Inheritance(Body,A);
         Body.Decisions=A.decisions;
         Body.Children=A.children;Body.Meals=A.meals;Body.Gifts=A.gifts;Body.Lessons=A.lessons;
