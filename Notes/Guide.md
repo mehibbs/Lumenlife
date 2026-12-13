@@ -36,6 +36,8 @@ Open **Start Second Nature.cmd**, launch with `-LumeSocial`, or use **Home** the
 
 In a Second Nature sea, press **F10** while following a Lume or **M** on its Family card. Try **Meet Otis.cmd** or `-LumeOtis` for one example in Sea 709. Select Bela #2 in the list. Four gaps of over six seconds have passed between sightings of Bela as Otis’s nearest neighbour. Another swimmer may simply have been closer during those gaps.
 
+Press **H** to open [encounter history](FamiliarFaces.md). It covers up to two minutes through the tick you are viewing. **R** shows neighbours seen again after a separation of more than 300 units. Use **Left** and **Right** to change neighbours and **V** to inspect the other living Lume’s memory. The two records can start at different times. Press **H** to return to memory.
+
 - **Remembered** lists up to five individuals by serial number. The weakest record can give way to a new one. A Lume can still remember another animal that has died.
 - **Encounters** shows totals since this particular record began. Gifts and drains are separate in each direction. A drain counts the energy removed before conversion. The bars show what remains of past experience. Their strength fades by 2% each second.
 - **Last decision** always refers to the nearest visible animal at that choice, even when you select someone else in the list. Recall shows the signed contribution of the four remembered inputs to each control before saturation. Preference includes everything the network used before exploration and any hand adjustment. A positive number alone cannot tell you why a Lume turned.

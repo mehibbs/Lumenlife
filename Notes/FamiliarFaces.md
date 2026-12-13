@@ -13,6 +13,8 @@ Open **Meet Otis.cmd** or launch with `-LumeOtis`. Otis’s memory is open at ti
 
 ### Otis and Bela
 
+![Otis and Bela saw one another again at different ticks after swimming apart.](Images/Lumenlife-91-Encounters.png)
+
 | Tick | What happened |
 | --- | --- |
 | 190 and 200 | Otis saw Bela as nearest at 190. Bela saw Otis as nearest at 200. |
