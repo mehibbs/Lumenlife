@@ -83,6 +83,7 @@ public:
     static constexpr int32 SeaRows=5;
     float Welcome=0.f;
     TArray<FObserverHit> Hits;
+    TSharedPtr<struct FLumeSettingsMenu> SettingsMenu;
     ELearnTopic LearnTopic=ELearnTopic::None;
     bool bLearnTry=false;
     bool Learning() const{return LearnTopic!=ELearnTopic::None;}
@@ -152,6 +153,12 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    void OpenSettings();
+    void SettingsInput(FKey Button);
+    void UpdateSettings();
+    void LoadDisplay();
+    bool bDisplayProof=false;
+    void DisplayTest();
     bool bPlaceProof=false;
     void PlaceInput(FKey Button);
     void DevelopPlaces();

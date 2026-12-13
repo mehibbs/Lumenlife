@@ -77,6 +77,7 @@ jobs:
           ./Scripts/VerifyDawn.ps1 -Social -Tag SocialDawn
           ./Scripts/VerifySocial.ps1 -Tag Memory
           ./Scripts/VerifyPlaces.ps1 -Tag Places
+          ./Scripts/VerifyDisplay.ps1
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light
       - name: Verify packaged audio
