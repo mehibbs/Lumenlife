@@ -51,6 +51,24 @@ unsigned int ll_tide_hash(const void *ctx){
     for(usize i=0;i<sizeof(Tide);i++)h=(h^p[i])*16777619u;
     return h;
 }
+int ll_mind(const void *ctx,int id,LLMind *out){
+    // Never run a second inference or switch the active simulation.
+    const World *world=&((const LLContext*)ctx)->state;
+    for(int i=0;i<world->n;i++){
+        const Mote *a=&world->life[i];
+        if(a->id!=id || !a->neural[0])continue;
+        out->tick=a->think-6;
+        memcpy(out->inputs,a->input[0],sizeof out->inputs);
+        memcpy(out->previous,a->input[0]+IN,sizeof out->previous);
+        memcpy(out->hidden,a->hidden,sizeof out->hidden);
+        for(int j=0;j<MOT;j++)
+            memcpy(out->motorWeights[j],a->brain[j]+IN,sizeof out->motorWeights[j]);
+        out->error=a->probs[4];
+        out->change=a->neural[2];
+        return 1;
+    }
+    return 0;
+}
 void ll_view(void *ctx,LLPicture *out){
     activeContext=(LLContext*)ctx;
     out->materials=s.materials;

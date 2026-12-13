@@ -92,6 +92,7 @@ public:
     int32 Present() const{return ll_tick(Active.GetData());}
     int32 Oldest() const{return FMath::Max(Rewind[0].Tick,Present()-4800);}
     const LLPicture& Sample() const{return *Now;}
+    bool Mind(int32 Id,LLMind& Out) const{return ll_mind(Source().GetData(),Id,&Out)!=0;}
     uint32 StateHash() const{return ll_hash(Source().GetData());}
     uint32 TideHash() const{return ll_tide_hash(Source().GetData());}
     const LLHistory& Record() const {return bPreview?*PastNotes:*LiveNotes;}
