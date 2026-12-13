@@ -38,7 +38,7 @@ static void light(int number,float x,float y){
 static LLReedSweep sweep(int piece,float x,float y,float dx,float dy){
     LLReedPose start={x,y,0,400+piece,piece+30},end=start;
     end.x+=dx;end.y+=dy;
-    return (LLReedSweep){TICK,piece,0,20,8,start,end};
+    return (LLReedSweep){TICK,piece,REED_HELD,20,8,start,end};
 }
 static int run(const LLReedSweep *sweeps,int n){
     LLReedLight frozen[320];
@@ -78,6 +78,7 @@ static void translations(void){
         light(15,120+sign*35.f,124.001f);
         assert(run(&a,1)==1&&result[0].light==320);
         assert(result[0].time==.5&&result[0].along==sign*20&&result[0].x1==120+sign*36);
+        assert(result[0].contactX==120+sign*30&&result[0].contactY==120);
     }
 }
 
@@ -110,12 +111,16 @@ static void contenders(void){
     assert(run(reverse,2)==2&&!memcmp(original,result,sizeof original));
     LLReedMove guard=original[1];
     assert(reed_contacts(a,2,&scene,&guard,1,NULL)<0&&!memcmp(&guard,original+1,sizeof guard));
-    a[0].after.holder=0;a[0].release=1;
+    a[0].release=0;
+    assert(run(a,2)==2&&stats.contested==0);
+    a[0].after.holder=0;a[0].release=2;
     assert(run(a,2)==2&&result[1].piece==2&&stats.contested==0);
     a[1].after.born++;assert(!run(a,2));
     a[1].after=a[1].before;a[1].after.y-=4;a[1].after.holder++;
     assert(!run(a,2));
     a[1].after.holder--;a[1].tick--;assert(!run(a,2));
+    a[1].tick++;a[1].before.born=a[1].after.born=0;
+    assert(run(a,2)==2&&result[0].born==0);
 }
 
 static void eligibility(void){
