@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [ValidateSet('Compile','Assets','Light','Prepare','Run','Proof','Bench','Tour','Package')][string]$Phase='Prepare',
+ [ValidateSet('Compile','Assets','Light','Prepare','Run','Proof','Bench','Tour','Gallery','Package')][string]$Phase='Prepare',
  [string]$Engine="C:\Program Files\Epic Games\UE_5.8",
  [string]$Tag='local',
  [int]$Width=2560,[int]$Height=1440,
@@ -68,11 +68,19 @@ try{
   if($Phase -eq 'Run'){
     Start-Process -FilePath "$Engine\Engine\Binaries\Win64\UnrealEditor.exe" -WorkingDirectory $root -ArgumentList @(('"'+$project+'"'),'-game','-windowed',"-ResX=$Width","-ResY=$Height",'-nosplash','-ddc=InstalledNoZenLocalFallback')
   }
-  if($Phase -in 'Proof','Bench','Tour'){
-    $arg=if($Phase -eq 'Tour'){'-LumeTour'}else{"-Lume$Phase"}
+  if($Phase -in 'Proof','Bench','Tour','Gallery'){
+    $arg=if($Phase -eq 'Gallery'){'-LumeCapture'}else{"-Lume$Phase"}
     $captureBegan=[DateTime]::UtcNow
     Invoke-LumenEditor $Phase @('-game','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoVSync','-NoLoadingScreen',$arg)
-    if($Phase -eq 'Proof' -and $Extra -contains '-LumeWild'){
+    if($Phase -eq 'Gallery'){
+      $index=Get-ChildItem -LiteralPath "$root\Saved\Gallery" -File -Recurse -Filter Gallery.csv |
+        Where-Object {$_.LastWriteTimeUtc -ge $captureBegan} | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+      if(!$index -or !(Select-String -Path "$logs\Gallery.log" -Pattern 'LUMEN_GALLERY_DONE 9' -Quiet)){
+        throw 'Incomplete gallery'
+      }
+      & "$PSScriptRoot\CheckGallery.ps1" -Gallery $index.DirectoryName -Width $Width -Height $Height
+      Get-ChildItem -LiteralPath $index.DirectoryName -File | Copy-Item -Destination $logs -Force
+    }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeWild'){
       $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Wild" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
       if($frames.Count -lt 23 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WILD_DONE' -Quiet)){throw 'Missing wild observations'}
       $frames|Copy-Item -Destination $logs -Force

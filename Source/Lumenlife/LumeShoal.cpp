@@ -1213,6 +1213,26 @@ namespace LumeAnatomy
         void Anatomy() const;
         void Emit() const
         {
+            if(Detail&&Frame.Level<256)
+            {
+                // Occlusion from the belly is broad and soft. Draw it before
+                // the membranes, and suppress it over water or a steep drop.
+                // This affects diffuse fill visually, never measured shelter.
+                const int32 First=Glass.Points.Num();
+                const float Span=1.32f*R;
+                constexpr int32 Steps=6;
+                for(int32 J=0;J<=Steps;++J)
+                for(int32 I=0;I<=Steps;++I){
+                    const float U=I/float(Steps),V=J/float(Steps);
+                    FVector P=Centre+Span*(Forward*((2.f*U-1.f)*L)+Side*((2.f*V-1.f)*W));
+                    const float Bed=Frame.Bed(P.X,P.Y);
+                    const float Gap=(Centre.Z-Bed)/R-H;
+                    const float Occlusion=(1.f-Ease(Gap,.15f,1.35f))*Ease(Bed,.5f,7.f);
+                    P.Z=Bed+1.35f;
+                    Glass.Push(P,FVector::UpVector,Forward,FLinearColor(.004f,.007f,.017f,.54f*Occlusion),U,V,4.f);
+                }
+                Glass.Grid(First,Steps,Steps);
+            }
             float Tissue=1.f;
             if(Frame.Level==256 && Frame.Time<179.f)
             {

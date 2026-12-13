@@ -988,8 +988,11 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     {
         // A warm grazing key catches plate rims and stone. The diffuse sky
         // stays cool, even when a break in the storm reveals the sun.
-        S.Key->SetRelativeRotation(FRotator(6.f-14.f*Sun,-163.,0.));
-        S.Key->SetIntensity((.21f+11.2f*Sun)*(1.f-.89f*Depth)*(1.f-.73f*Gale.Rain));
+        // Keep the low sun in the crossing. On subsequent days a higher
+        // arc lights the landward side of the shelf and shortens shadows.
+        const float Rise=F.FirstLanding>0?Fade(12.f,64.f,F.Time-F.FirstLanding/16.f):0.f;
+        S.Key->SetRelativeRotation(FRotator(6.f-(14.f+31.f*Rise)*Sun,-163.,0.));
+        S.Key->SetIntensity((.21f+(11.2f-4.8f*Rise)*Sun)*(1.f-.89f*Depth)*(1.f-.73f*Gale.Rain));
         S.Moon->SetIntensity(2.37f*(1.f-Fade(.035f,.78f,Sun)));
         S.Key->SetLightColor(Mix(FLinearColor(.19f,.34f,1.f),FLinearColor(1.f,.739f,.54f),Sun));
         S.Fill->SetIntensity(1.39f+.37f*Sun-.61f*Depth+.61f*Gale.Rain+2.13f*Gale.Light);

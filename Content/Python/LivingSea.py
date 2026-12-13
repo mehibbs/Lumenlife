@@ -30,9 +30,9 @@ def current(m):
         float shelf = w.fbm(p*2.+.92*curl);
         float reef = smoothstep(.35,.76,shelf+.16*w.n(p*23.));
         float ridge = abs(w.n(p*9.+.82*curl)-w.n(p.yx*13.-curl));
-        float2 cone = uv-float2(.23,-.14);
-        float top = exp2(-3.95*dot(cone,cone));
-        float2 beam = float2((uv.x-.27*uv.y)*2.4,uv.y*.44);
+        float2 cone = uv-float2(.18,-.10);
+        float top = exp2(-5.4*dot(cone,cone));
+        float2 beam = float2((uv.x-.21*uv.y)*2.4,uv.y*.44);
         float tilt = .56*w.n(p*.55+drift);
         float shafts = 0.;
         [unroll] for(int i=0;i<3;i++){
@@ -45,15 +45,17 @@ def current(m):
         float atten = .13+.87*SkyPower;
         float3 sea = lerp(float3(.0017,.008,.026),float3(.003,.055,.082),reef);
         sea += float3(.008,.062,.057)*reef*exp2(-11.*ridge);
-        sea += float3(.026,.28,.39)*sunlight*(.24+.76*reef);
-        float3 rays = float3(.027,.29,.38)*top*(.42+1.46*shafts);
-        rays += float3(.20,.28,.23)*top*top*sunlight*3.6;
-        float surface = exp2(-10.*uv.y)*(.4+.6*shafts);
-        rays += surface*float3(.13,.38,.48);
-        float grit = w.motes((p+.115*ray)*13.+.82*drift,.05,t)*.53+
-                     w.motes((p+.32*ray)*7.2-drift,.35,t)*.55+
-                     w.motes((p+.50*ray)*4.5+drift*1.2,.72,t)*.19;
-        return sea*(.36+.64*atten)+rays*atten+float3(.42,.81,.92)*grit*(.66+top);
+        sea += float3(.009,.068,.115)*sunlight*(.16+.64*reef);
+        float3 rays = float3(.011,.165,.285)*top*(.43+1.04*shafts);
+        rays += float3(.17,.32,.29)*top*top*sunlight*1.82;
+        float2 lip = float2(uv.x*17.,uv.y*61.)+.66*curl.xy+drift;
+        float ripple = abs(w.n(lip)-w.n(lip.yx*1.71));
+        float surface = exp2(-19.*uv.y)*(.44+.56*shafts);
+        rays += surface*(float3(.032,.19,.29)+float3(.73,.96,.93)*exp2(-23.*ripple));
+        float grit = w.motes((p+.115*ray)*27.+.82*drift,.10,t)*1.12+
+                     w.motes((p+.32*ray)*15.2-drift,.31,t)*.89+
+                     w.motes((p+.50*ray)*7.5+drift*1.2,.62,t)*.27;
+        return sea*(.39+.61*atten)+rays*atten+float3(.42,.81,.92)*grit*(.84+top);
     """)
     m.shader("OPACITY", "Emergence", ("SimSeconds",),
              "return 1.-smoothstep(156.,172.,SimSeconds);")
@@ -63,28 +65,28 @@ def current(m):
 # height for tide and rain. Band-limit the fracturing and pores independently.
 rock = field + """
     float h = Site.z-BedCentre.z;
-    float2 p = Site.xy + float2(.35,-.57)*h;
+    float2 p = Site.xy + float2(.17,-.13)*h;
     float2 r = float2(.885*p.x-.465*p.y,.465*p.x+.885*p.y);
     float pix = 24.;
     #if defined(PIXELSHADER) && PIXELSHADER
         pix=max(.03,length(fwidth(r)));
     #endif
-    float nearMask = 1.-smoothstep(.47,3.5,pix);
-    float midMask = 1.-smoothstep(3.,17.,pix);
+    float nearMask = 1.-smoothstep(.95,4.2,pix);
+    float midMask = 1.-smoothstep(6.,24.,pix);
+    float mountains = 1.-smoothstep(.09,.155,Coverage);
     float bed = w.n(r*float2(.0026,.0067));
     float fault = w.n(.017*r + bed*1.7);
-    float2 bent = r + float2(16.,34.)*fault + bed*16.;
-    float chips = w.n(bent*float2(.043,.095));
-    float pores = w.n(r*.316+chips*.45);
-    float grit = w.n(r.yx*.78+fault);
-    float2 cell = bent*float2(.015,.034);
-    float sheet = h*.032 + r.y*.008 + 1.5*fault + .42*chips;
+    float2 bent = r + float2(4.8,7.1)*fault + bed*7.;
+    float chips = w.n(bent*float2(.092,.138));
+    float pores = w.n(p*.331+chips*.21);
+    float grit = w.n(r.yx*.73+fault);
+    float sheet = h*.017 + r.y*.004 + .51*fault + .096*chips;
     float seam = abs(frac(sheet)-.5);
     float mark = (1.-smoothstep(.007,.09,seam))*midMask;
     float ice = smoothstep(.60,.88,chips*.57+pores*.43);
     float trail = 22.*(chips-.5)+41.*(fault-.5);
-    float damp = 1.-smoothstep(1.,78.,Site.z + trail);
-    float wet = saturate(damp + Squall*(.58+.36*fault));
+    float damp = 1.-smoothstep(1.,53.,Site.z + trail);
+    float wet = saturate(damp + Squall*(.27+.57*fault))*(1.-mountains);
     float micro = nearMask*(pores-.5 + .52*(grit-.5));
     float layer = (chips-.5)*midMask + .70*(fault-.5);
 """
@@ -92,40 +94,36 @@ rock = field + """
 def stone(m):
     inputs = ("Site","BedCentre","Squall","Dye","Coverage")
     m.shader("BASE_COLOR", "Riven basalt, copper and salt", inputs, rock + """
-        float lichen = smoothstep(.34,.60,Coverage)*smoothstep(.23,.73,bed+.51*layer);
-        float3 silicate = lerp(float3(.047,.047,.061),Dye.rgb,.81);
-        float3 mineral = lerp(silicate, float3(.034,.21,.17), .59*lichen);
-        mineral *= saturate(.49+.39*layer+.48*micro+.16*(bed-.5))*1.85;
-        mineral += float3(.15,.091,.062)*mark*(.18+.82*chips);
+        float lichen = smoothstep(.38,.60,Coverage)*smoothstep(.48,.86,bed+.55*layer);
+        float3 silicate = lerp(float3(.096,.073,.082),Dye.rgb,.82);
+        float3 mineral = lerp(silicate, float3(.049,.156,.118), .67*lichen);
+        mineral *= saturate(.57+.32*layer+.40*micro+.12*(bed-.5))*2.;
+        mineral += float3(.092,.071,.052)*mark*(.18+.82*chips);
         mineral += float3(.18,.155,.10)*ice*nearMask;
-        return saturate(mineral*(1.-.42*wet));
+        return saturate(mineral*(1.-.27*wet));
     """)
     m.shader("NORMAL", "Flakes, ledges and grains", inputs, rock + """
-        // Project the height gradient into the mesh tangent basis. Silhouette
-        // and true ground height remain the ones the simulation supplied.
-        float2 slope = 0.;
-        #if defined(PIXELSHADER) && PIXELSHADER
-            float relief = .64*layer - .38*mark + .28*micro + .22*ice*nearMask;
-            float2 sx=ddx(p), sy=ddy(p);
-            float d=sx.x*sy.y-sx.y*sy.x;
-            float2 g = (float2(sy.y,-sy.x)*ddx(relief) + float2(-sx.y,sx.x)*ddy(relief));
-            slope = g*d/(d*d+.001);
-        #endif
-        return normalize(float3(-clamp(slope,-.61,.61)*lerp(1.,.74,wet),1.));
+        // Derive stable normals from the grain in rock space. Screen
+        // gradients across triangles caused blocks in wet highlights.
+        float2 slope = (float2(chips,w.n(bent.yx*.104))-.5)*midMask*.42;
+        slope += (float2(pores,grit)-.5)*nearMask*.38;
+        slope += float2(.026,-.092)*mark;
+        return normalize(float3(-slope*lerp(1.,.79,wet),1.));
     """)
     m.shader("ROUGHNESS","Patchy wet film",inputs,rock+"""
         float dry=.69-.17*Coverage+.08*layer+.14*micro;
-        return clamp(lerp(dry,.177+.16*chips+.092*micro,wet),.135,.89);
+        return lerp(clamp(lerp(dry,.26+.17*chips+.075*micro,wet),.235,.89),.87,mountains);
     """)
     m.shader("EMISSIVE_COLOR","Low growth and submerged shelf",inputs+("SkyPower","SimSeconds"),rock+"""
-        float velvet=smoothstep(.29,.57,Coverage)*smoothstep(.47,.79,bed+.56*layer+.33*micro);
+        float velvet=smoothstep(.36,.61,Coverage)*smoothstep(.57,.84,bed+.52*layer+.43*micro);
         float under=smoothstep(-160.,-27.,Site.z)*(1.-smoothstep(-13.,2.,Site.z));
         float2 d=bent*.031+float2(.22,-.34)*SimSeconds;
         float v=abs(w.n(d)-w.n(d.yx*1.36+2.));
-        return .049*Dye.rgb + float3(.012,.075,.064)*velvet*(.43+.83*chips)
-             + under*SkyPower*float3(.11,.32,.24)*exp2(-24.*v)*midMask;
+        float3 ambient = Dye.rgb*(.134+.043*layer+.068*micro);
+        return ambient + float3(.014,.038,.033)*velvet*(.34+.67*chips)
+             + under*SkyPower*float3(.076,.181,.149)*exp2(-25.*v)*midMask;
     """)
-    m.value("SPECULAR",.39)
+    m.shader("SPECULAR","Distant rock",("Coverage",),"return lerp(.085,.32,smoothstep(.09,.17,Coverage));")
 
 
 def bloom(m):
@@ -149,7 +147,7 @@ wash = field + """
     float2 wind=p*float2(.013,.021)+float2(-.38,.26)*t;
     float2 wav=sin(wind+sin(wind.yx*.86));
     float breaking=w.n(p*.025 + .47*wav);
-    float swash=depth-4.-(8.+9.*Squall)*breaking-2.7*wav.x;
+    float swash=depth-2.-(6.+8.*Squall)*breaking-3.4*wav.x;
     float2 flow=p*.083+.86*wav+.47*sin(wind*2.4);
     float holes=abs(w.n(flow)-w.n(flow.yx*1.63+3.));
     float pixel=12.;
@@ -157,11 +155,11 @@ wash = field + """
         pixel=max(.01,length(fwidth(p)));
     #endif
     float resolved=1.-smoothstep(3.,21.,pixel);
-    float lace=lerp(.36,exp2(-12.5*holes),resolved);
+    float lace=lerp(.21,exp2(-19.5*holes),resolved);
     float leading=exp2(-.34*abs(swash));
     float band=1.-smoothstep(-4.,17.+Squall*9.,swash);
     float wakes=saturate(SurfaceUV.y)*(.38+.62*resolved);
-    float foam=saturate(leading*(.19+.71*breaking) + band*(.10+.88*lace) + wakes*(.27+.89*lace));
+    float foam=saturate(leading*(.14+.68*breaking) + band*(.048+.89*lace) + wakes*(.27+.89*lace));
     float shallows=exp2(-.013*depth);
 """
 
@@ -187,11 +185,11 @@ def surface(m, clear):
                         +t*float4(-4.75,5.8,-6.25,7.3)+1.6*trains.zwxy);
         cap*=saturate(1.-pix*float4(.036,.061,.10,.17));
         n+=float2(dot(cap,float4(.009,.013,-.012,.01)),dot(cap,float4(.022,-.015,.009,.003)));
-        n*=(.76+.31*broad.z+.87*Squall+.62*SurfaceUV.y)*lerp(.44,1.,smoothstep(0.,65.,SurfaceUV.x));
+        n*=(1.08+.33*broad.z+1.12*Squall+.62*SurfaceUV.y)*lerp(.46,1.,smoothstep(0.,65.,SurfaceUV.x));
         return normalize(float3(-n,1.));
     """)
     m.shader("ROUGHNESS","Smooth troughs, broken crests",inputs,wash+"""
-        return .124+.102*smoothstep(1.,24.,pixel)+.28*foam+.034*Squall;
+        return .155+.079*smoothstep(1.,24.,pixel)+.28*foam+.024*Squall;
     """)
     m.value("SPECULAR", .285)
     m.shader("BASE_COLOR","Mineral wash",inputs+("Dye","Rim"),wash+"""
@@ -199,17 +197,17 @@ def surface(m, clear):
         return saturate(lerp(colour*(1.-.48*Rim),float3(.59,.77,.74),foam));
     """)
     m.shader("EMISSIVE_COLOR","Light under the swash",inputs+("Dye","SkyPower","Rim"),wash+"""
-        float3 subsurface=Dye.rgb*float3(.11,.17,.23)+float3(.003,.009,.016);
+        float3 subsurface=Dye.rgb*float3(.11,.22,.29)+float3(.003,.011,.026);
         float2 q=wind*1.26+wav*.71;
         float focus=abs(sin(q.x-.67*wav.y)+.91*sin(q.y)+.61*sin(1.72*q.x+q.y));
         float shafts=exp2(-10.*focus)*resolved;
-        float3 bed=float3(.03,.157,.13)*shallows*(.21+.72*breaking+.69*shafts);
+        float3 bed=float3(.044,.219,.182)*shallows*(.27+.62*breaking+.77*shafts);
         float3 fizz=float3(.42,.68,.63)*foam*(.29+.71*SkyPower);
         return (subsurface+bed)*(1.-.69*Rim)*TRANSMISSION+fizz*(.44+.47*breaking);
-    """.replace("TRANSMISSION",".27" if clear else "1."))
+    """.replace("TRANSMISSION","1.27" if clear else "1."))
     if clear:
         m.shader("OPACITY","Coverage of sea foam",inputs,wash+"""
-            return saturate(.08+.87*foam+.1*wakes);
+            return saturate(.49-.32*shallows+.82*foam+.1*wakes);
         """)
 
 
@@ -220,7 +218,7 @@ def water(m):
 def lagoon(m):
     surface(m, True)
     # UE coefficients are per cm. Extinguish warm wavelengths first.
-    values=((.00055,.0032,.0045),(.016,.0046,.0022),.12,(.92,1.02,.99))
+    values=((.00039,.0022,.0062),(.023,.009,.0024),.06,(.85,1.09,1.25))
     sources=[]
     for index,value in enumerate(values):
         y=1070+index*144
@@ -269,8 +267,8 @@ def banks(m):
         return col;
     """)
     m.shader("OPACITY","Rain curtains and openings",("ViewRay","Squall","SimSeconds"),cloud+"""
-        float band=smoothstep(.012,.095,h)*(1.-smoothstep(.36,.76,h));
+        float band=smoothstep(.004,.075,h)*(1.-smoothstep(.38,.76,h));
         float window=1.-.94*smoothstep(.986,.9998,sun);
         float front=smoothstep(.003,.074,h)*(.52+.47*cover)*(.71+.29*window);
-        return lerp(.66*band*cover*window,front,Squall);
+        return lerp(.84*band*cover*window,front,Squall);
     """)
