@@ -1,4 +1,4 @@
-# Lumenlife 9.3 · A Moment Ahead
+# Lumenlife 9.4 · The Cost of Thought
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
 
@@ -29,6 +29,12 @@ Click **Learn more…** or press **F12**. The first topic depends on what you we
 Use **1–6** or the tabs to jump to any topic. Try **4** to delay a meal and see how much credit an earlier turn can still receive. **Space** applies or undoes a change in the diagram. **Esc** closes it and restores the previous pause state. The animal keeps its real weights and memory.
 
 [How to read the diagrams and check their sources](Learn.md) · [See how the network learns](../README.md#inside-a-lume)
+
+## Comparing siblings
+
+Open **Family** with **F5**. Choose **Siblings** on a life card or press **S** while viewing a branch. The first column stays on the selected Lume. **Left** and **Right** page through the other children in birth order. At enlarged text sizes use **Page Up** and **Page Down** to scroll. **Esc** goes back and **F5** returns to the sea.
+
+Move to an earlier tick to see who had been born by then. A missing decision record is different from a count of zero. [The family study](Cognition.md) explains how to read the inherited learning and imitation settings alongside what each animal actually did.
 
 ## Display settings
 
@@ -253,12 +259,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 9.3 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 9.4 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds93`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and a separate checksum for social memory. Press Space to resume. Long histories can take time to reconstruct. Version 9.0 keeps its saves in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds94`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and a separate checksum for social memory. Press Space to resume. Long histories can take time to reconstruct. Version 9.0 keeps its saves in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

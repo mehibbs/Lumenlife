@@ -12,6 +12,12 @@ In the Second Nature version of Sea 709, Bela gives Otis energy and also takes s
 
 *Hal comes ashore in Opal Deep. A little over two and a half minutes later, a young Lume called Zora will copy him.*
 
+## The Cost of Thought
+
+Open **Family** with **F5** and select **Siblings** on a life card. In ordinary Sea 709 at tick 9,600, three siblings have similar chances to imitate an eligible demonstration. One has copied seven lessons, one has copied three and the youngest has copied none. Compare their ages and decisions before drawing conclusions.
+
+[See the family comparison and inheritance experiments](Notes/Cognition.md)
+
 ## A Moment Ahead
 
 During play, press **Esc** to open [Settings](Notes/Display.md). Preview a resolution, then choose **Keep** to use it across worlds. If the new size is hard to read, wait 15 seconds and the previous size returns.
@@ -164,7 +170,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 
 ## Watch a world
 
-**Lumenlife 9.3 · A Moment Ahead** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
+**Lumenlife 9.4 · The Cost of Thought** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
 
 ![Brin swimming between sensory inputs and motor outputs, with ten memory cells lit around the bell.](Notes/Images/Lumenlife-83-Brin.png)
 
@@ -208,7 +214,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 | **U** | Replay the first shared shelter. |
 | **F8** | Take a clean photograph, even during a replay. |
 
-**S keeps a permanent save.** Wild play keeps four autosaves per rule set in `Worlds93`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play keeps four autosaves per rule set in `Worlds94`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 For a particular sea, launch with `-LumeSeed=709`. **Showcase.cmd** opens a 2560 × 1440 window with denser shore plants and finer wakes. **Capture the tide in 4K.cmd** renders nine silent views. **W** switches off the storm in the classic crossing.
 
@@ -265,7 +271,7 @@ Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` 
 
 ### Play in Unreal Engine
 
-The 9.3 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 9.4 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -319,3 +325,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v9.1` | Familiar Faces | Trace real separations, returns, meals and transfers from both animals’ perspectives. |
 | `v9.2` | The Way Back | Follow visitors and see gaps in activity at shelters, feeding places and crossings. |
 | `v9.3` | A Moment Ahead | Choose a persistent resolution and explore two recorded forecasts for Bela in the research guide. |
+| `v9.4` | The Cost of Thought | Compare siblings’ inherited tendencies and the decisions and lessons recorded in their lifetimes. |
