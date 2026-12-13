@@ -162,7 +162,7 @@ void ALumeStage::UpdateExplorer()
     }
     Detach(Viewport,S);
     Project(S,Simulation);
-    M.bReduced=bReducedMotion;
+    M.bReduced=bReducedMotion;M.Zoom=ExplorerZoom;
     S.Window=MakeLifeWindow(S.Model,S.bHelp,ExplorerZoom);
     Viewport->AddViewportWidgetContent(S.Window.ToSharedRef(),100);
     const TSharedPtr<SWidget> Focus=M.PreferredFocus.IsValid()?M.PreferredFocus.Pin():S.Window;

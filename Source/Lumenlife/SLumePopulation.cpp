@@ -410,7 +410,7 @@ namespace LumePopulation
                     FLifeFilter Filter;
                     Filter.Status=1;Filter.Min[Trait]=Lo;Filter.Max[Trait]=Hi;
                     Model->Results(Filter);
-                },false,Model->Zoom?3.f:7.f)
+                },false,2.f)
             ];
         }
         return Box(SNew(SVerticalBox)

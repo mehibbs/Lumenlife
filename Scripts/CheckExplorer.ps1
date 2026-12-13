@@ -7,13 +7,14 @@ param(
     [int]$Height=1080
 )
 $ErrorActionPreference='Stop'
-$expected='LUMEN_EXPLORER_DONE seed=709 world=3312381551 tide=3506400662 lives=121 frames=16'
+$expected='LUMEN_EXPLORER_DONE seed=709 world=3312381551 tide=3506400662 lives=121 frames=23'
 $record=Get-Item -LiteralPath (Join-Path $Folder 'Verified.txt')
 if($record.LastWriteTimeUtc -lt $Since -or (Get-Content -Raw -LiteralPath $record.FullName).Trim() -ne $expected){
     throw 'Explorer did not finish this run with both expected hashes'
 }
 Add-Type -AssemblyName System.Drawing
 $views='tree','search','ranges','matches','population','bin','changes','dead','record','large','double','extinction','reseed','tara','classic','confirm'
+$views+='directory','card','chart','traits','founders','totals','help'
 $digests=@{}
 for($i=0;$i -lt $views.Count;$i++){
     $leaf='{0:d2}-{1}.png' -f ($i+1),$views[$i]

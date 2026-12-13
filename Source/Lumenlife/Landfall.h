@@ -131,6 +131,7 @@ public:
 
 private:
     TSharedPtr<FLifeSession> Explorer;
+    TSharedPtr<struct FExplorerSample> LifeTiming;
     FGuid TrackedRun;
     TSet<int32> TrackedLives;
     int32 ExplorerZoom=0;

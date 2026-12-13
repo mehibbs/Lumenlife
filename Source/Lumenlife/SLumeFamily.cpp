@@ -40,9 +40,10 @@ namespace LumeFamily
     {
         return SNew(SBox).WidthOverride(Width).HAlign(HAlign_Right).VAlign(VAlign_Center)[Text(Label,13,Ink)];
     }
-    static TSharedRef<SWidget> Scroll(TSharedRef<SWidget> Content)
+    static TSharedRef<SWidget> Scroll(TSharedRef<SWidget> Content,bool Instant)
     {
-        return SNew(SScrollBox).AnimateWheelScrolling(false).ScrollBarThickness(FVector2f(6,6))
+        return SNew(SScrollBox).AnimateWheelScrolling(!Instant).ScrollBarThickness(FVector2f(6,6))
+            .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
             + SScrollBox::Slot().Padding(0,0,4,0)[Content];
     }
     static TSharedRef<SWidget> Key(const FString& Label,TFunction<void()> OnClick,bool ActiveKey=false,FName NameTag=NAME_None)
@@ -106,11 +107,11 @@ namespace LumeFamily
             [
                 SNew(SHorizontalBox)
                 + SHorizontalBox::Slot().AutoWidth().Padding(0,0,2,0)
-                [SNew(SBox).WidthOverride(314)[Box(Scroll(Left),Panel,FMargin(14,12,7,10))]]
+                [SNew(SBox).WidthOverride(314)[Box(Scroll(Left,Model->bReduced),Panel,FMargin(14,12,7,10))]]
                 + SHorizontalBox::Slot().FillWidth(1)
-                [Box(Scroll(SAssignNew(Branch,SBox)),Navy,FMargin(16,12,8,10))]
+                [Box(Scroll(SAssignNew(Branch,SBox),Model->bReduced),Navy,FMargin(16,12,8,10))]
                 + SHorizontalBox::Slot().AutoWidth().Padding(2,0,0,0)
-                [SNew(SBox).WidthOverride(420)[Box(Scroll(SAssignNew(Card,SBox)),Panel,FMargin(14,12,6,10))]]
+                [SNew(SBox).WidthOverride(420)[Box(Scroll(SAssignNew(Card,SBox),Model->bReduced),Panel,FMargin(14,12,6,10))]]
             ];
             Rebuild();
             if(State.FocusRegion==2)Model->PreferredFocus=Search;
@@ -155,7 +156,7 @@ namespace LumeFamily
                 .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
                 .NavigationDestination(CentreSelection?EDescendantScrollDestination::Center:EDescendantScrollDestination::IntoView)
                 .ScrollBarThickness(FVector2f(9,9)).ScrollBarAlwaysVisible(true)
-                .AnimateWheelScrolling(false)
+                .AnimateWheelScrolling(!Model->bReduced)
                 + SScrollBox::Slot().Padding(0,0,7,0)[Content];
             CompactBody->SetContent(Box(ScrollArea, CentreSelection?Navy:Panel, FMargin(12,8,4,8)));
             if(CentreSelection&&Centre)ScrollArea->ScrollDescendantIntoView(Centre,false,EDescendantScrollDestination::Center);
@@ -261,9 +262,11 @@ namespace LumeFamily
             }
             if(HasFocus(Search)){
                 if(Code==EKeys::Escape){
+                    // Once the field is clear let the host pop the previous
+                    // pane. Switching panes here would push a new history entry.
+                    if(CompactBody&&Search->GetText().IsEmpty())return false;
                     Search->SetText(FText::GetEmpty());
-                    if(CompactBody)SwitchPane(0);
-                    else FSlateApplication::Get().SetKeyboardFocus(Centre);
+                    if(!CompactBody)FSlateApplication::Get().SetKeyboardFocus(Centre);
                     return true;
                 }
                 if(Code==EKeys::Down&&!Rows.IsEmpty()){

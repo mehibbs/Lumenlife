@@ -12,6 +12,12 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "Engine/GameViewportClient.h"
+#include "Engine/World.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Widgets/SCompoundWidget.h"
+#include "ExplorerTiming.inl"
 
 namespace
 {
@@ -94,6 +100,14 @@ void ALumeStage::ExplorerTest()
     switch(Capture++){
     case 0:
         IFileManager::Get().MakeDirectory(*Dir,true);
+        if(FParse::Param(FCommandLine::Get(),TEXT("LumeMeasure"))){
+            if(!LifeTiming)LifeTiming=MakeShared<FExplorerSample>();
+            if(!LifeTiming->Advance(*GetWorld()->GetGameViewport())){
+                Capture=0;Draws=5;return;
+            }
+            if(!Assert(FFileHelper::SaveStringToFile(LifeTiming->Report,*(Dir/TEXT("Menu.csv"))),TEXT("menu timing report")))return;
+            LifeTiming.Reset();
+        }
         if(!Assert(Original()&&Simulation.Ledger.Num()==121&&F.Focus==83,TEXT("Willa baseline")))return;
         Simulation.Seek(9600.25);Simulation.Render();
         Act(EKeys::F5);break;
@@ -246,9 +260,19 @@ void ALumeStage::ExplorerTest()
     case 59:
         if(!Assert(M&&M->Entry==9440&&!M->Find(121),TEXT("past entry ceiling")))return;
         M->At(9600);M->Send(ELifeAction::Close);break;
-    case 60:
+    case 60:{
         if(!Assert(!Explorer&&F.Tick==9440&&Simulation.InPast(),TEXT("stay in past")))return;
+        if(!Assert(!Simulation.Export().IsEmpty(),TEXT("keep past moment")))return;
+        const auto History=Simulation.Library();
+        const auto* Prior=History.FindByPredicate([](const FSeaSave& Item){
+            return Item.Seed==709&&Item.Tick==9440&&Item.bWild&&!Item.bAuto;
+        });
+        FLumeClock Earlier;
+        if(!Assert(Prior&&Earlier.Restore(*Prior)&&Earlier.Present()==9440&&Earlier.Ledger.Num()<121&&
+            Earlier.StateHash()==Simulation.StateHash()&&Earlier.TideHash()==Simulation.TideHash()&&
+            Simulation.Present()==9600&&Simulation.Ledger.Num()==121,TEXT("past save has no later lives")))return;
         Act(EKeys::End);Act(EKeys::Home);Act(EKeys::N);break;
+    }
     case 61:
         if(!Assert(bLibrary&&ReplaceAction==EKeys::N&&Original(),TEXT("confirm replace")))return;
         Picture(TEXT("16-confirm"));break;
@@ -261,9 +285,50 @@ void ALumeStage::ExplorerTest()
     case 66:
         if(!Assert(!Explorer&&bFreeze&&F.Tick==8734&&F.Focus==83,TEXT("visit on pause")))return;
         Act(EKeys::End);break;
+    case 67: Act(EKeys::F5);break;
+    case 68: case 69: Click(TEXT("LifeSize"));break;
+    case 70: Key(EKeys::Slash);break;
+    case 71:
+        if(!Assert(M&&M->Zoom==2&&M->State.Pane==1&&Find(TEXT("LifeSearch")),TEXT("large directory")))return;
+        Picture(TEXT("17-directory"));break;
+    case 72: Click(TEXT("LifeCardTab"));break;
+    case 73: Picture(TEXT("18-card"));break;
+    case 74: Click(TEXT("LifePopulation"));break;
+    case 75: Picture(TEXT("19-chart"));break;
+    case 76: Click(TEXT("LifeGraphPane1"));break;
+    case 77: Picture(TEXT("20-traits"));break;
+    case 78: Click(TEXT("LifeGraphPane2"));break;
+    case 79: Picture(TEXT("21-founders"));break;
+    case 80: Click(TEXT("LifeGraphPane3"));break;
+    case 81: Picture(TEXT("22-totals"));break;
+    case 82: Click(TEXT("LifeSize"));break;
+    case 83: Key(EKeys::F1);break;
+    case 84: Picture(TEXT("23-help"));break;
+    case 85: Key(EKeys::Escape);break;
+    case 86: Key(EKeys::F5);break;
+    case 87:
+        if(!Assert(!Explorer&&Original(),TEXT("close help and population")))return;
+        Act(EKeys::H);Act(EKeys::F5);break;
+    case 88: case 89: Click(TEXT("LifeSize"));break;
+    case 90: Key(EKeys::Slash);break;
+    case 91:
+        if(!Assert(M&&M->State.Pane==1&&M->Stack.Num()==1,TEXT("keyboard directory")))return;
+        Slate.ProcessKeyCharEvent(FCharacterEvent('W',FModifierKeysState(),0,false));break;
+    case 92:
+        if(!Assert(M&&M->State.Filter.Search==TEXT("W"),TEXT("large keyboard search")))return;
+        Key(EKeys::Escape);break;
+    case 93:
+        if(!Assert(M&&M->State.Filter.Search.IsEmpty()&&M->Stack.Num()==1,TEXT("cancel text only")))return;
+        Key(EKeys::Escape);break;
+    case 94:
+        if(!Assert(M&&M->State.Pane==0&&M->Stack.IsEmpty(),TEXT("back without re-entering search")))return;
+        Key(EKeys::Escape);break;
+    case 95:
+        if(!Assert(!Explorer&&bHiddenUI&&Original(),TEXT("restore hidden interface")))return;
+        Act(EKeys::H);break;
     default:{
-        if(!Assert(Original()&&F.Focus==83&&!bFreeze&&Simulation.Ledger.Num()==121,TEXT("unchanged after actions")))return;
-        const FString Report=TEXT("LUMEN_EXPLORER_DONE seed=709 world=3312381551 tide=3506400662 lives=121 frames=16");
+        if(!Assert(!Explorer&&Original()&&F.Focus==83&&!bFreeze&&Simulation.Ledger.Num()==121,TEXT("unchanged after actions")))return;
+        const FString Report=TEXT("LUMEN_EXPLORER_DONE seed=709 world=3312381551 tide=3506400662 lives=121 frames=23");
         FFileHelper::SaveStringToFile(Report,*(Dir/TEXT("Verified.txt")));
         UE_LOG(LogTemp,Display,TEXT("%s"),*Report);
         FPlatformMisc::RequestExit(false);

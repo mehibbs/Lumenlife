@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param([string]$Windows,[string]$Baseline,[switch]$Bench,[string]$Tag='Packaged',[switch]$Wild,
-    [switch]$Light,[switch]$Explorer,[switch]$ReversePair,[switch]$Showcase,[int]$Width=1920,[int]$Height=1080)
+    [switch]$Light,[switch]$Explorer,[switch]$Measure,[switch]$ReversePair,[switch]$Showcase,[int]$Width=1920,[int]$Height=1080)
 $ErrorActionPreference='Stop'
+if($Measure -and (!$Explorer -or $Bench)){throw 'Use -Measure with -Explorer only'}
 $root=Split-Path $PSScriptRoot -Parent
 if(!$Windows){$Windows="$root\Saved\Package\Windows"}
 if($Tag -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Use a simple tag'}
@@ -31,6 +32,18 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
             $record=$files | Where-Object { $_.Name -eq 'Verified.txt' -and $_.Directory.Name -eq 'Explorer' } | Select-Object -First 1
             if(!$record){throw 'Missing Explorer verification record'}
             & "$PSScriptRoot/CheckExplorer.ps1" -Folder $record.DirectoryName -Since $start -Width $Width -Height $Height
+            if($Measure){
+                $timing=Get-Item -LiteralPath (Join-Path $record.DirectoryName 'Menu.csv')
+                $samples=@(Import-Csv -LiteralPath $timing.FullName)
+                if($timing.LastWriteTimeUtc -lt $start -or $samples.Count -ne 81){throw 'Missing menu timings'}
+                foreach($name in 'first','open','filter','page','population'){
+                    $expected=if($name -eq 'first'){1}else{20}
+                    $times=@($samples | Where-Object { $_.view -eq $name -and $_.lives -eq '150000' } |
+                        ForEach-Object {[double]$_.first_paint_ms} | Sort-Object)
+                    if($times.Count -ne $expected -or $times[0] -le 0){throw "Incomplete $name timings"}
+                    "PASS $name  $expected samples, p95 $($times[[Math]::Ceiling(.95*$expected)-1]) ms"
+                }
+            }
         }
         if($Case -eq 'Wild'){
             $minimum=23
@@ -53,7 +66,9 @@ if($Bench){
         if($Baseline -and $ReversePair){Invoke-LumeCheck $Baseline "Five$speed" $flags 'timing'}
     }
 }elseif($Explorer){
-    Invoke-LumeCheck $Windows Explorer @('-LumeProof','-LumeExplorer') LUMEN_EXPLORER_DONE
+    $arguments=@('-LumeProof','-LumeExplorer')
+    if($Measure){$arguments+='-LumeMeasure'}
+    Invoke-LumeCheck $Windows Explorer $arguments LUMEN_EXPLORER_DONE
 }else{
     if($Light){
         Invoke-LumeCheck $Windows Crossing @('-LumeProof') LUMEN_PROOF_COMPLETE

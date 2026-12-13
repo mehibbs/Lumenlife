@@ -48,6 +48,7 @@ void FLifeExplorer::Select(int32 Id)
     State.Selected=Id;
     State.bPopulation=false;
     State.Page=-1;
+    State.Pane=0;
     State.SiblingPage=State.ChildPage=State.Line=State.LinePage=State.FocusRegion=0;
     if(State.Compare==Id)State.Compare=0;
     Refresh();
@@ -70,7 +71,7 @@ void FLifeExplorer::Results(const FLifeFilter& Filter)
     State.Filter=Filter;
     State.bPopulation=false;
     State.Page=State.ChildPage=State.SiblingPage=State.Sort=0;
-    State.FocusRegion=1;
+    State.FocusRegion=State.Pane=1;
     State.Selected=0; // Select the first matching result after the new projection.
     Refresh();
 }
@@ -115,19 +116,9 @@ public:
             [Button(TEXT("Close"),[InModel]{InModel->Send(ELifeAction::Close);},false,14,TEXT("LifeClose"))],Panel,FMargin(14,12));
 
         TSharedRef<SWidget> Body=Help?Instructions(InModel):Page.bPopulation?BuildLumePopulation(InModel):BuildLumeFamily(InModel);
-        if(Zoom>0){
-            // Keep navigation and the time bar in place. Both scroll axes accept
-            // focus navigation as well as drag for a magnified directory or chart.
-            Body=SNew(SScrollBox).Orientation(Orient_Vertical).AnimateWheelScrolling(!Model->bReduced)
-                .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
-                +SScrollBox::Slot()[
-                    SNew(SScrollBox).Orientation(Orient_Horizontal).AnimateWheelScrolling(!Model->bReduced)
-                    .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
-                    +SScrollBox::Slot()[
-                        SNew(SDPIScaler).DPIScale(1.f+.5f*Zoom)[SNew(SBox).WidthOverride(1440).HeightOverride(660)[Body]]
-                    ]
-                ];
-        }
+        // At large type sizes each view arranges its own narrow panes. The
+        // fixed navigation and time controls remain reachable at every size.
+        if(Zoom>0)Body=SNew(SDPIScaler).DPIScale(1.f+.5f*Zoom)[Body];
         ChildSlot[
             Box(SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::Both)
             [
@@ -147,6 +138,7 @@ public:
     {
         const FKey K=Event.GetKey();
         if(K==EKeys::Escape&&Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
+        if(K==EKeys::Slash&&Model->Zoom&&Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
         if(K==EKeys::Escape||K==EKeys::F5||K==EKeys::F1){
             if(!Event.IsRepeat())Model->Send(K==EKeys::Escape?ELifeAction::Back:K==EKeys::F1?ELifeAction::Help:ELifeAction::Close);
             return FReply::Handled();
@@ -249,7 +241,9 @@ private:
         List->AddSlot().AutoHeight().Padding(0,12).HAlign(HAlign_Left)[Button(
             M->bReduced?TEXT("Reduced motion on"):TEXT("Reduced motion off"),
             [M]{M->Send(ELifeAction::Motion);},M->bReduced)];
-        return Box(List,Navy,FMargin(110,42));
+        return Box(SNew(SScrollBox).AnimateWheelScrolling(!M->bReduced)
+            .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
+            +SScrollBox::Slot()[List],Navy,M->Zoom?FMargin(20,14):FMargin(110,34));
     }
 };
 }
