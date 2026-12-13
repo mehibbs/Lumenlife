@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "LifeLedger.h"
+#include "LumeSocial.h"
 #include "LumeFrame.h"
 #include "LumeNames.h"
 #include "InputCoreTypes.h"
@@ -29,13 +30,18 @@ struct FLifePage
     bool bPopulation=false, bLinear=false, bTable=false, bEraSort=false;
 };
 
-enum class ELifeAction : uint8 { Redraw, Back, Close, Follow, View, Watch, Help, Live, Zoom, Motion };
+enum class ELifeAction : uint8 {
+    Redraw, Back, Close, Follow, View, Watch, Help, Live, Zoom, Motion, Social
+};
 
 // A presentation snapshot. Rows and Beats only include information through State.Tick.
 // The host processes actions on the next stage tick outside the Slate callback.
 struct FLifeExplorer
 {
     FLifePage State;
+    TSharedPtr<LLSocialView> Social;
+    bool bSocial=false;
+    int32 SocialPeer=0, SocialPane=0;
     TArray<FLifeRow> Rows;
     TArray<FLumeBeat> Beats; // oldest first, within replay and at the entry cursor
     TSet<int32> Tracked;
