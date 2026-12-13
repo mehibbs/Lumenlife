@@ -1,0 +1,405 @@
+#pragma once
+// Temporary observation of a single paused cursor. No controller, world,
+// history or save structures depend on this header. Used in native tests too.
+#include "LumenCore.h"
+#include "LumeSocial.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstring>
+#include <map>
+#include <memory>
+#include <vector>
+
+namespace LumePlaces
+{
+constexpr int Window=4800;
+enum class EKind { Shelter, Food, Crossing };
+
+struct FPoint
+{
+    float X=0, Y=0;
+    float Squared(FPoint Other) const
+    {
+        const float DX=X-Other.X,DY=Y-Other.Y;
+        return DX*DX+DY*DY;
+    }
+};
+struct FTrack
+{
+    int First=0;
+    float Gathered=0;
+    bool Walking=false;
+    std::vector<FPoint> Points;
+    int Last() const {return First+int(Points.size())-1;}
+    FPoint At(int Tick) const {return Points[Tick-First];}
+};
+struct FPiece
+{
+    int Number=0,Born=0,Revision=0;
+    std::array<int,3> Links{};
+    FPoint Centre;
+    float Angle=0,Half=0;
+    bool Same(const LLFrond& P) const
+    {
+        return !P.owner&&Born==P.born&&Revision==P.revision&&Centre.X==P.x&&Centre.Y==P.y&&
+            Angle==P.angle&&Half==P.half&&std::equal(Links.begin(),Links.end(),P.links);
+    }
+};
+struct FUse
+{
+    int Tick=0,Id=0,Piece=0,Maker=0,Next=-1;
+    int Left=0,Out=0;
+    bool Returned=false;
+    int Rank() const {return Returned?(Out?2:1):0;}
+};
+struct FSite
+{
+    EKind Kind=EKind::Shelter;
+    FPoint Pin;
+    int Last=0,Best=0;
+    std::vector<FPiece> Pieces;
+    std::vector<FUse> Uses;
+    float Distance2(FPoint P) const
+    {
+        float D=Pin.Squared(P);
+        for(const FPiece& Piece:Pieces)D=std::min(D,Piece.Centre.Squared(P));
+        return D;
+    }
+    int Clear() const {return Kind==EKind::Shelter?150:300;}
+};
+struct FJourney
+{
+    int End=0,PeakTick=0,Left=0,Out=0,EmptyFirst=0,EmptyTicks=0;
+    double Distance=0;
+    float Peak=0;
+    bool Died=false;
+    std::vector<unsigned char> Presence;
+};
+
+// The current founding era only. The first sample establishes continuity. A
+// visit at the rewind boundary cannot prove a prior material state or a meal.
+class FBook
+{
+    struct FMember
+    {
+        FPiece Piece;
+        int Head=-1;
+    };
+    struct FGroup
+    {
+        int Count=0,Site=-1;
+        bool Stable=false;
+    };
+    std::array<FMember,MAT_MAX> Members{};
+    std::array<FGroup,MAT_MAX> Groups{};
+    int Visits=0;
+    bool HadMaterials=false;
+
+    void Components(const LLMaterials& M,int Tick)
+    {
+        std::array<FGroup,MAT_MAX> Next{};
+        std::array<bool,MAT_MAX> Seen{};
+        int Queue[MAT_MAX];
+        for(int I=0;I<M.count;I++){
+            if(Seen[I])continue;
+            const LLFrond& Lead=M.pieces[I];
+            if(!Lead.links[0]&&!Lead.links[1]&&!Lead.links[2]){
+                Members[I].Head=-1;
+                continue;
+            }
+            Queue[0]=I;Seen[I]=true;
+            int Count=1;
+            bool Held=false,Same=Groups[I].Count>0;
+            for(int J=0;J<Count;J++){
+                const int Slot=Queue[J];
+                const LLFrond& P=M.pieces[Slot];
+                const FMember& Old=Members[Slot];
+                if(P.owner)Held=true;
+                if(Same&&(Old.Head!=I||!Old.Piece.Same(P)))Same=false;
+                for(int Edge:P.links)if(Edge>0&&Edge<=M.count&&!Seen[Edge-1]){
+                    Queue[Count++]=Edge-1;
+                    Seen[Edge-1]=true;
+                }
+            }
+            if(Count<3||Held){
+                for(int J=0;J<Count;J++)Members[Queue[J]].Head=-1;
+                continue;
+            }
+            Same=Same&&Count==Groups[I].Count;
+            Next[I]={Count,Same?Groups[I].Site:-1,Same};
+            if(Next[I].Site>=0)Sites[Next[I].Site].Last=Tick;
+            if(!Same)for(int J=0;J<Count;J++){
+                const int Slot=Queue[J];
+                const LLFrond& P=M.pieces[Slot];
+                Members[Slot]={{Slot+1,P.born,P.revision,{P.links[0],P.links[1],P.links[2]},
+                    {P.x,P.y},P.angle,P.half},I};
+            }
+        }
+        Groups=Next;
+    }
+
+    void Pin(EKind Kind,FPoint P,FUse Visit)
+    {
+        // A location stays at its first body position. Do not let a succession
+        // of nearby visits slowly move it across the sea.
+        int Found=-1;
+        float Best=48*48;
+        for(int I=0;I<int(Sites.size());I++)if(Sites[I].Kind==Kind){
+            const float D=P.Squared(Sites[I].Pin);
+            if(D<=Best&&(Found<0||D<Best)){Best=D;Found=I;}
+        }
+        if(Found<0){
+            Found=int(Sites.size());
+            FSite& S=Sites.emplace_back();
+            S.Kind=Kind;S.Pin=P;S.Last=Through;
+        }
+        Sites[Found].Uses.push_back(Visit);
+        ++Visits;
+    }
+
+    void Shade(const LLMaterials& M,int Tick)
+    {
+        Components(M,Tick);
+        for(const LLExposure& V:M.visits){
+            if(V.visitTick!=Tick||V.visited<1||V.visited>M.count)continue;
+            const LLFrond& P=M.pieces[V.visited-1];
+            if(P.maker<FirstId||P.maker==V.actor||!P.placed||P.placed>=Tick||
+               P.born!=V.visitBorn||P.revision!=V.visitRevision)continue;
+            const auto Visitor=Tracks.find(V.actor);
+            if(Visitor==Tracks.end()||Visitor->second.Last()!=Tick)continue;
+            const int Head=Members[V.visited-1].Head;
+            if(Head<0||!Groups[Head].Stable)continue;
+            int& Site=Groups[Head].Site;
+            if(Site<0){
+                Site=int(Sites.size());
+                FSite& S=Sites.emplace_back();
+                S.Last=Tick;S.Pin={P.x,P.y};
+                for(int I=0;I<M.count;I++)if(Members[I].Head==Head)S.Pieces.push_back(Members[I].Piece);
+            }
+            Sites[Site].Uses.push_back({Tick,V.actor,V.visited,P.maker});
+            ++Visits;
+        }
+    }
+
+public:
+    const unsigned Seed;
+    const int Epoch,FirstId,From,Through;
+    int SeenThrough,Start=-1;
+    bool Ready=false;
+    std::map<int,FTrack> Tracks;
+    std::vector<FSite> Sites;
+    std::array<std::vector<int>,3> Pages;
+    std::vector<int> Levels;
+
+    FBook(unsigned InSeed,int InEpoch,int InId,int InFrom,int InThrough)
+        : Seed(InSeed),Epoch(InEpoch),FirstId(InId),From(InFrom),Through(InThrough),SeenThrough(InFrom-1) {}
+
+    bool Observe(const LLPicture& P)
+    {
+        if(Ready||Through<From||Through-From>Window||From<0||P.seed!=Seed||!P.wild||P.epoch>Epoch||
+           P.tick!=SeenThrough+1||P.tick>Through||FirstId<1||P.count<0||P.count>256||
+           P.materials.count<0||P.materials.count>MAT_MAX)return false;
+        SeenThrough=P.tick;
+        if(P.epoch<Epoch)return Start<0;
+        if(Start<0)Start=P.tick;
+        Levels.push_back(P.level);
+        for(int I=0;I<P.count;I++){
+            const LLActor& A=P.actors[I];
+            if(A.id<FirstId)return false;
+            FTrack& Row=Tracks[A.id];
+            const FPoint Here={A.x,A.y};
+            if(Row.Points.empty())Row.First=P.tick;
+            else{
+                if(Row.Last()+1!=P.tick)return false;
+                if(A.gathered>Row.Gathered)Pin(EKind::Food,Here,{P.tick,A.id});
+                if(A.walking&&!Row.Walking)Pin(EKind::Crossing,Here,{P.tick,A.id});
+            }
+            Row.Walking=A.walking!=0;Row.Gathered=A.gathered;
+            Row.Points.push_back(Here);
+        }
+        if(P.materials.count)Shade(P.materials,P.tick);
+        else if(HadMaterials)Groups={};
+        HadMaterials=P.materials.count!=0;
+        // A corrupt or unexpectedly dense sample must never look complete.
+        return Visits<=65536;
+    }
+
+    bool Finish()
+    {
+        if(Ready||SeenThrough!=Through||Start<0||Visits>65536)return false;
+        for(int I=0;I<int(Sites.size());I++){
+            FSite& S=Sites[I];
+            std::map<int,int> Following;
+            for(int J=int(S.Uses.size())-1;J>=0;J--){
+                FUse& U=S.Uses[J];
+                const auto It=Following.find(U.Id);
+                if(It!=Following.end()){
+                    U.Next=It->second;
+                    const int Stop=S.Uses[U.Next].Tick;
+                    const FTrack& Path=Tracks.find(U.Id)->second;
+                    if(Stop-U.Tick>96)for(int T=U.Tick+1;T<Stop;T++){
+                        const float D=S.Distance2(Path.At(T));
+                        if(!U.Left&&D>72*72)U.Left=T;
+                        if(D>S.Clear()*S.Clear()){U.Out=T;break;}
+                    }
+                    U.Returned=U.Left>0;
+                }
+                Following[U.Id]=J;
+                const FUse& Best=S.Uses[S.Best];
+                if(U.Rank()>Best.Rank()||(U.Rank()==Best.Rank()&&U.Tick>Best.Tick))S.Best=J;
+            }
+            Pages[int(S.Kind)].push_back(I);
+        }
+        for(auto& Indices:Pages)std::stable_sort(Indices.begin(),Indices.end(),[this](int A,int B){
+            const FSite& X=Sites[A];const FSite& Y=Sites[B];
+            const FUse& U=X.Uses[X.Best];const FUse& V=Y.Uses[Y.Best];
+            return U.Rank()!=V.Rank()?U.Rank()>V.Rank():U.Tick>V.Tick;
+        });
+        Ready=true;
+        return true;
+    }
+
+    FJourney Journey(const FSite& Site,const FUse& U) const
+    {
+        const FTrack& Path=Tracks.find(U.Id)->second;
+        FJourney J;
+        J.End=U.Next>=0?Site.Uses[U.Next].Tick:std::min(Site.Last,Path.Last());
+        J.Died=U.Next<0&&Path.Last()<Site.Last;
+        // The gap strip covers the whole remaining observation of the place,
+        // even if this visitor died or came back before the end.
+        J.Presence.resize(Site.Last-U.Tick+1);
+        for(const auto& Pair:Tracks){
+            const FTrack& Row=Pair.second;
+            const int Last=std::min(Row.Last(),Site.Last);
+            for(int T=std::max(Row.First,U.Tick);T<=Last;T++){
+                auto& Present=J.Presence[T-U.Tick];
+                if(!Present&&Site.Distance2(Row.At(T))<=72*72)Present=1;
+            }
+        }
+        int Gap=0;
+        for(int T=U.Tick;T<=Site.Last;T++){
+            Gap=J.Presence[T-U.Tick]?0:Gap+1;
+            if(Gap>J.EmptyTicks){J.EmptyTicks=Gap;J.EmptyFirst=T-Gap+1;}
+            if(T>J.End)continue;
+            const FPoint P=Path.At(T);
+            if(T>U.Tick)J.Distance+=std::sqrt(double(P.Squared(Path.At(T-1))));
+            const float D=Site.Distance2(P);
+            if(!J.Left&&D>72*72)J.Left=T;
+            if(!J.Out&&D>Site.Clear()*Site.Clear())J.Out=T;
+            if(!J.PeakTick||D>J.Peak){J.Peak=D;J.PeakTick=T;}
+        }
+        J.Peak=std::sqrt(J.Peak);
+        return J;
+    }
+};
+
+// Map coordinates in a 600 by 388 design surface. Keep the scale identical
+// along both axes. All metrics are calculated before sampling for display.
+struct FPlot
+{
+    float Scale=1;
+    FPoint Centre;
+    std::vector<int> Ticks;
+    FPoint Project(FPoint P) const {return {300+(P.X-Centre.X)*Scale,194+(P.Y-Centre.Y)*Scale};}
+    FPoint World(float X,float Y) const {return {Centre.X+(X-300)/Scale,Centre.Y+(Y-194)/Scale};}
+    void Build(const FSite& Site,const FTrack& Path,const FUse& U,const FJourney& J)
+    {
+        FPoint Low=Site.Pin,High=Low;
+        const auto Include=[&](FPoint P,float Extra){
+            Low.X=std::min(Low.X,P.X-Extra);Low.Y=std::min(Low.Y,P.Y-Extra);
+            High.X=std::max(High.X,P.X+Extra);High.Y=std::max(High.Y,P.Y+Extra);
+        };
+        Include(Site.Pin,72);
+        for(const FPiece& Piece:Site.Pieces)Include(Piece.Centre,72);
+        Ticks.clear();
+        const int Stride=1+(J.End-U.Tick)/512;
+        for(int T=U.Tick;T<=J.End;T++){
+            Include(Path.At(T),0);
+            if((T-U.Tick)%Stride==0||T==J.Left||T==J.Out||T==J.PeakTick||T==J.End)Ticks.push_back(T);
+        }
+        Centre={(Low.X+High.X)*.5f,(Low.Y+High.Y)*.5f};
+        Scale=std::min(554.f/(High.X-Low.X),342.f/(High.Y-Low.Y));
+    }
+};
+
+struct FSelection
+{
+    static constexpr int Rows=6;
+    int Tab=0,Index=0,Visit=0;
+    FJourney Trip;
+    FPlot Plot;
+
+    int Offset() const {return Index/Rows*Rows;}
+    const FSite* Current(const FBook& B) const
+    {
+        if(!B.Ready||B.Pages[Tab].empty())return nullptr;
+        return &B.Sites[B.Pages[Tab][Index]];
+    }
+    void Select(const FBook& B,int Category,int Row,int Entry=-1)
+    {
+        if(!B.Ready||Category<0||Category>=3)return;
+        const int Count=int(B.Pages[Category].size());
+        Tab=Category;Index=Count?std::clamp(Row,0,Count-1):0;
+        const FSite* Site=Current(B);
+        if(!Site){Visit=0;Trip={};Plot={};return;}
+        Visit=Entry<0?Site->Best:std::min(Entry,int(Site->Uses.size())-1);
+        Trip=B.Journey(*Site,Site->Uses[Visit]);
+        const FUse& U=Site->Uses[Visit];
+        Plot.Build(*Site,B.Tracks.find(U.Id)->second,U,Trip);
+    }
+    void Open(const FBook& B)
+    {
+        int Category=0;
+        while(Category<2&&B.Pages[Category].empty())++Category;
+        Select(B,B.Pages[Category].empty()?0:Category,0);
+    }
+    void NextVisit(const FBook& B,int Direction)
+    {
+        const FSite* Site=Current(B);
+        if(!Site)return;
+        const int Count=int(Site->Uses.size());
+        Select(B,Tab,Index,(Visit+Direction+Count)%Count);
+    }
+};
+
+// Bounded readback on the game thread. The retained source and visible cursor
+// are borrowed only during construction. Publication requires three checksums.
+struct FReader
+{
+    FBook Book;
+    const bool Social;
+    const unsigned WorldHash,TideHash,MemoryHash;
+    bool Failed=false;
+
+    FReader(const void* Stamp,const void* Cursor,unsigned Seed,int Era,int FirstId,int Oldest)
+        : Book(Seed,Era,FirstId,Oldest,ll_tick(Cursor)),Social(ll_is_social(Cursor)!=0),
+          WorldHash(ll_hash(Cursor)),TideHash(ll_tide_hash(Cursor)),MemoryHash(ll_social_hash(Cursor)),
+          Copy(ll_size()),Picture(std::make_unique<LLPicture>())
+    {
+        const int Begin=ll_tick(Stamp);
+        Failed=Begin>Oldest||Oldest-Begin>=160||Oldest>Book.Through||Book.Through-Oldest>Window||
+            (ll_is_social(Stamp)!=0)!=Social;
+        if(!Failed)std::memcpy(Copy.data(),Stamp,Copy.size());
+    }
+    void Step(int Limit)
+    {
+        if(Failed||Book.Ready)return;
+        void* State=Copy.data();
+        while(Limit-->0){
+            if(ll_tick(State)<Book.SeenThrough+1)ll_step(State,1);
+            if(ll_tick(State)<Book.From)continue;
+            ll_view(State,Picture.get());
+            if(!Book.Observe(*Picture)){Failed=true;return;}
+            if(Book.SeenThrough==Book.Through){
+                Failed=WorldHash!=ll_hash(State)||TideHash!=ll_tide_hash(State)||
+                    MemoryHash!=ll_social_hash(State)||!Book.Finish();
+                return;
+            }
+        }
+    }
+private:
+    std::vector<unsigned char> Copy;
+    std::unique_ptr<LLPicture> Picture;
+};
+}

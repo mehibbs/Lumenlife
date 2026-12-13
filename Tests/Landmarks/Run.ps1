@@ -1,6 +1,6 @@
 # Serial native studies. Each program writes only to its own Saved folder.
 [CmdletBinding()]
-param([ValidateSet('Map','Arena','All')][string]$Study='All',[switch]$ReportOnly,[switch]$Check)
+param([ValidateSet('Map','Arena','Places','All')][string]$Study='All',[switch]$ReportOnly,[switch]$Check)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $oldInc=$env:INCLUDE
@@ -20,11 +20,21 @@ try {
         $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
         Write-Host "MSVC $ver, Windows SDK $sdk"
     }
-    foreach($test in 'Map','Arena'){
+    foreach($test in 'Places','Map','Arena'){
         if($Study -ne 'All' -and $Study -ne $test){continue}
         $dir=New-Item -ItemType Directory -Force -Path "$root/Saved/Landmarks/$test"
         Push-Location -LiteralPath $dir
         try {
+            if($test -eq 'Places'){
+                if($ReportOnly){continue}
+                & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoBridge.obj "$root/Bridge/LumenCore.c"
+                if($LASTEXITCODE){throw 'Native bridge build failed'}
+                & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FoPlaces.obj /FePlaces.exe "$PSScriptRoot/Places.cpp" Bridge.obj
+                if($LASTEXITCODE){throw 'Places build failed'}
+                & ./Places.exe
+                if($LASTEXITCODE){throw 'Places tests failed'}
+                continue
+            }
             if(!$ReportOnly){
                 & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$root/Bridge" "/Fo$test.obj" "/Fe$test.exe" "$PSScriptRoot/$test.c"
                 if($LASTEXITCODE){throw "Build failed for $test"}

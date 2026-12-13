@@ -39,9 +39,15 @@ The most useful view would let a player pick a linked shelter, a meal or a cross
 
 The [native readback test](../Tests/Landmarks/Readback.h) starts with a copy at tick 8,160. Using only the public picture and material records it follows the selected members #5, #62, #73 and #129. The earlier guest list requires an earlier checkpoint. Perry’s frond #5 was born at tick 4,053 and placed by #52 at 6,254, revision 2. Its centre is (1564.94, 417.93). [Fifteen cursor checks](Data/9.2/Landmarks/Cursors.csv) compare the copy with forward history. At 8,607 the return is absent. At 8,608 it appears. At 9,600 only 965 consecutive empty ticks are visible. At 9,719 the count reaches 1,084. The full contexts agree byte for byte at 9,768. One more step on the copy ends the episode and leaves the source hashes unchanged.
 
-A bounded implementation could use the [existing five-minute rewind](../Source/Lumenlife/LumeClock.h) and a single scratch copy. Key a query by run token, seed, rules, era, subject ID, pin or piece identity and viewed tick. Start from a retained checkpoint, verify the episode and read each completed tick through the cursor. Keep just the selected path and changes in presence, use and membership. For one path, 4,801 triples of tick and two 32-bit coordinates take 57,612 bytes before overhead. The scratch context alone takes 2,830,716 bytes on this build. Avoid a permanent position log for the population.
+### Using Places
 
-A clipped start, a death and missing history need distinct labels. Never infer a first visit across a gap. Invalidate a query on reset or restore, even if the seed repeats. Step copies serially, with no connection to live sounds, saves or future journal entries. Longer queries can span many more steps than a single memory lookup. Interactive latency and frame cost remain unmeasured. This study contains no game interface or rule change.
+Press **F7** while watching an ordinary wild or Second Nature sea, live or in rewind. **Q**, **W** and **E** choose shelters, feeding places and crossings. Click a row or use **Up** and **Down** to select a place. **Left** and **Right** change the visit. **Esc** or **F7** closes the map and restores the prior pause state. In the Atlas, F7 keeps its original family shortcut.
+
+The [map](../Source/Lumenlife/PlaceSheet.inl) shows the visit and the outward path in gold, then the path after the farthest point in mint. The pale dashed edge is 72 units from the nearest member centre or the location pin. The path ends at the same visitor’s next use, the last living position, a change to the structure or the viewed tick, whichever comes first. The strip continues for the observed lifetime of that place from the selected visit. Mint marks ticks when at least one Lume was nearby. The longest uninterrupted gap is given separately.
+
+The [reader](../Source/Lumenlife/PlaceRoutes.h) uses the [five-minute rewind](../Source/Lumenlife/LumeClock.h) and one scratch copy. It checks the run, seed, rules, era and cursor, then verifies world, tide and social hashes before showing results. A query may cover less time when viewing the past or a new founding era. The first sample establishes continuity. Only visits with an observed preceding tick and a living position are shown. Food and crossing pins stay at the first recorded position, grouping later events of the same kind within 48 units of the nearest pin. The list is rebuilt each time, so extending or shortening the interval can change the pins.
+
+Positions are temporary and indexed by serial ID. The native 9.0 fixture at tick 9,720 used 1,359,752 bytes of position buffers for 138,453 positions and 2,830,716 bytes for the copied world, excluding picture, indices and other overhead. All steps count toward path length. Long lines on screen use a subset of positions plus the endpoints, departures and farthest point. The clock reads in short batches on one thread. Closing discards the query. No material, food, world rule or animal memory is changed.
 
 ## Does a local memory help?
 
@@ -96,10 +102,11 @@ Use PowerShell 7, MSVC with a Windows SDK and Node.js 24 from the project root. 
 
 ```powershell
 ./Tests/Landmarks/Run.ps1 -Check
+./Tests/Landmarks/Run.ps1 -Study Places
 node Tests/Landmarks/Route.cjs
 ```
 
-The [runner](../Tests/Landmarks/Run.ps1) writes full local results under `Saved/Landmarks`. Add `-Study Map` or `-Study Arena` to run one part or `-ReportOnly` to reanalyse existing output. `-Check` compares all summaries and the figure with the archive. The standalone [figure check](../Tests/Landmarks/Route.cjs) needs only Node and the archived measurements.
+The [runner](../Tests/Landmarks/Run.ps1) writes full local results under `Saved/Landmarks`. Add `-Study Map`, `-Study Arena` or `-Study Places` to run one part or `-ReportOnly` to reanalyse existing output. `-Check` compares all summaries and the figure with the archive. The standalone [figure check](../Tests/Landmarks/Route.cjs) needs only Node and the archived measurements. The [native Places tests](../Tests/Landmarks/Places.cpp) exercise real and synthetic visits. With a compiled editor, `./Scripts/VerifyPlaces.ps1 -Editor` checks the input paths, captures the map and rejects any world save.
 
 - [Field analysis](../Tests/Landmarks/Map.cjs) follows each completed tick of four 30-minute histories. `social=0` denotes ordinary wild. `episode` is local to the history. In the trips file `away` and `out` are first crossings of 72 and 150 units, or 300 for the stronger location test. Zero means no recorded crossing. A quiet row ends at the last observed position in its interval. The survey’s quiet columns identify selected examples in the social runs only.
 - [Course analysis](../Tests/Landmarks/Arena.cjs) reports raw counts and means across seeds. For rates and intervals, average within seed first. Resample whole paired seeds 10,000 times with replacement and take sorted draws 250 and 9,750. The follow-up uses the 26 food and 37 cover seeds with eligible decisions. Intervals are exploratory, with no adjustment for multiple outcomes. Sparse events and zero observed differences do not establish equivalence.
