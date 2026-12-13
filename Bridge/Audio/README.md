@@ -1,0 +1,14 @@
+# Landfall audio
+
+The source for the crossing is **Claude Debussy, Clair de lune**, from *Suite bergamasque*, Fromont, Paris, 1905, pages 16–17. This cue uses the opening part of Lumenlife 3.0’s electronic adaptation of bars 37–46. The public-domain piano engraving is [preserved by the Bibliothèque nationale de France](https://commons.wikimedia.org/wiki/File%3ASuite_bergamasque%2C_Claude_Debussy_-_n%C2%B0_1._Pr%C3%A9lude_%3B_n%C2%B0_2._Menuet_%3B_n%C2%B0_3._Clair_de_lune_%3B_n%C2%B0_4._Passepied_-_btv1b100770024_%2815_of_27%29.jpg). Lumenlife uses its own Web Audio instruments and no third-party recording.
+
+The cue reuses the existing in-game performance in isolation. Its 3.0 piano arrangement, instrumentation, and triggering stay intact. The prior scene's music does not carry in. The wet press was cued at 6.90 seconds, to match the observed support event in Hal’s 3.0 film. This baked effect is specific to Opal Deep, seed 306. The wide-shot crest follows at 13.6 seconds. When the film ends at 21.6 seconds, the final 1.9 seconds fade out as the observer returns to the live world. Skipping the film should fade out the cue promptly.
+
+Both exported masters are stereo 48 kHz 16-bit PCM.
+
+| Master | Duration | Peak | Description |
+| --- | ---: | ---: | --- |
+| S_Crossing.wav | 23.5 seconds | −10.21 dBFS | One-shot music, air and shore effects |
+| S_Water.wav | 24 seconds | −26.46 dBFS | Looping water and wind from filtered stereo noise only |
+
+Run `Content/Python/BuildLumeSound.py` from Unreal’s Python commandlet. It imports the included masters as SoundWave assets under `/Game/Lumen`. The Python script sets the water wave to loop during direct playback. The shipped game does not need Python or a browser. The optional regeneration tool `node render.cjs <path-to-3.0-src>` uses Node, Playwright, and Chrome. It reads `random.js`, `repertoire.js` and `music.js` from Lumenlife 3.0 source. The masters are included, so this step is optional.

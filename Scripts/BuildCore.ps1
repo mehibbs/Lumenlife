@@ -1,0 +1,55 @@
+[CmdletBinding()]
+param([switch]$Test,[switch]$Survey)
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+$finder=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$vs=& $finder -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if(!$vs){throw "Install Desktop development with C++ in Visual Studio 2022 or newer"}
+$ver=(Get-Content (Join-Path $vs 'VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt') -Raw).Trim()
+$vc=Join-Path $vs "VC\Tools\MSVC\$ver"
+$bin=Join-Path $vc 'bin\Hostx64\x64'
+$kits=Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10'
+$sdk=Get-ChildItem "$kits\Include" -Directory|Where-Object {Test-Path "$($_.FullName)\ucrt\stdio.h"} |Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 -ExpandProperty Name
+if(!$sdk){throw 'A Windows SDK is required'}
+$oldInc=$env:INCLUDE
+$oldLib=$env:LIB
+Push-Location $root
+try{
+ $env:INCLUDE="$vc\include;$kits\Include\$sdk\ucrt;$kits\Include\$sdk\shared;$kits\Include\$sdk\um"
+ $env:LIB="$vc\lib\x64;$kits\Lib\$sdk\ucrt\x64;$kits\Lib\$sdk\um\x64"
+ New-Item -ItemType Directory -Force -Path 'Intermediate\Native'|Out-Null
+ & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /c /Zl /utf-8 /FoIntermediate\Native\Simulation.obj Bridge\LumenCore.c
+ if($LASTEXITCODE){throw "Native engine compilation failed"}
+ & "$bin\lib.exe" /NOLOGO /OUT:Source\ThirdParty\Lumen\LumenCore.lib Intermediate\Native\Simulation.obj
+ if($LASTEXITCODE){throw "Library failed"}
+ Write-Output "MSVC $ver + SDK $sdk built LumenCore.lib"
+ if($Test){
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Check.obj /FeIntermediate\Native\Check.exe Tests\Check.c /link Source\ThirdParty\Lumen\LumenCore.lib
+  if($LASTEXITCODE){throw "Bridge check build failed"}
+  & .\Intermediate\Native\Check.exe
+  if($LASTEXITCODE){throw "Bridge test failed"}
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Coast.obj /FeIntermediate\Native\Coast.exe Tests\Coast.c /link Source\ThirdParty\Lumen\LumenCore.lib
+  if($LASTEXITCODE){throw "Shore test build failed"}
+  & .\Intermediate\Native\Coast.exe
+  if($LASTEXITCODE){throw "Shore crossing regression"}
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Origins.obj /FeIntermediate\Native\Origins.exe Tests\Origins.c
+  if($LASTEXITCODE){throw "First Tide test build failed"}
+  & .\Intermediate\Native\Origins.exe
+  if($LASTEXITCODE){throw "First Tide regression"}
+ }
+ if($Survey){
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Gatherings.obj /FeIntermediate\Native\Gatherings.exe Tests\Gatherings.c
+  if($LASTEXITCODE){throw "Gatherings observer failed to build"}
+  New-Item -ItemType Directory -Path Saved\Survey -Force | Out-Null
+  & .\Intermediate\Native\Gatherings.exe 306 1 | Set-Content -Encoding ascii Saved\Survey\Opal.csv
+  if($LASTEXITCODE){throw "Opal verification failed"}
+  & .\Intermediate\Native\Gatherings.exe 3001 48 | Set-Content -Encoding ascii Saved\Survey\Baseline.csv
+  if($LASTEXITCODE){throw "Cohort verification failed"}
+  node Tests/Gatherings.cjs Saved/Survey/Baseline.csv Saved/Survey/Opal.csv
+  if($LASTEXITCODE){throw "Survey summary failed"}
+ }
+}finally{
+ $env:INCLUDE=$oldInc
+ $env:LIB=$oldLib
+ Pop-Location
+}

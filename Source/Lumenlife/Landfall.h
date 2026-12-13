@@ -1,0 +1,112 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/PlayerController.h"
+#include "LumeClock.h"
+#include "LumeHabitat.h"
+#include "LumeShoal.h"
+#include "Landfall.generated.h"
+
+class UCameraComponent;
+class UAudioComponent;
+class ALumeStage;
+class UProceduralMeshComponent;
+class UMaterialInstanceDynamic;
+
+UCLASS()
+class ALandfallMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    ALandfallMode();
+};
+
+UCLASS()
+class ALandfallController : public APlayerController
+{
+    GENERATED_BODY()
+public:
+    ALandfallController();
+    virtual void BeginPlay() override;
+    UPROPERTY(Transient) TObjectPtr<ALumeStage> Stage;
+};
+
+UCLASS()
+class ALandfallHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};
+
+UCLASS()
+class ALumeStage : public AActor
+{
+    GENERATED_BODY()
+public:
+    ALumeStage();
+    void Enter(ALandfallController* Controller);
+    virtual void Tick(float DeltaSeconds) override;
+    FLumeClock Simulation;
+    double Genesis=-1.;
+    double Film=-1., Rate=1., FlashTime=0., Hints=0.;
+    float Fps=0.f;
+    bool bFreeze=false,bPanel=false,bHiddenUI=false,bSilent=false,bAutoCamera=false,bHelp=false;
+    int32 Shot=0;
+    FString Flash,WorldLabel;
+    FString Discovery,Observation;
+    float DiscoveryLeft=0.f,DisplayGain=1.f;
+    const FLumeBody* Relative() const;
+    FString Subject() const;
+    FString RateText() const;
+    float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
+
+private:
+    UPROPERTY(Transient) TObjectPtr<UCameraComponent> Lens;
+    UPROPERTY(Transient) TObjectPtr<ALandfallController> Observer;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Crossing;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Surf;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Prelude;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Undercurrent;
+    UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Orbit;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> OrbitalLight;
+    bool bFirstQA=false,bOpeningControls=false;
+    float SurfGain=0.f;
+    int32 OceanWarm=0,SeenEvents=0;
+    bool bClosingMusic=false;
+    void BuildOpening();
+    void UpdateOpeningView(float Fov);
+    void BeginTide();
+    void SampleTide(double ScreenTime);
+    void EndTide(bool bSkip);
+    void OpeningTest();
+    void UpdateSeaSound(float Dt);
+    void ObserveOcean(float Dt);
+    void ShowDiscovery(const FString& Title,const FString& Detail);
+    FLumeHabitat Habitat;
+    FLumeShoal Shoal;
+    int32 Hero=0,First=0,Landing=0;
+    double Yaw=0.,Pitch=19.,Zoom=8.25;
+    FVector OrbitPoint=FVector::ZeroVector;
+    FVector PreviousAim=FVector::ZeroVector;
+    bool bCut=true;
+    void Note(const FString& Value);
+    void Visit(uint32 Seed,int32 AtTick,bool bIntro);
+    void Replay();
+    void LeaveFilm(bool bFinish);
+    void Inputs(float DeltaSeconds);
+    void Camera(float DeltaSeconds);
+    void Sound();
+    void Choose(int32 Id);
+    void Advance(float DeltaSeconds);
+    void TestFrame(float DeltaSeconds);
+    int32 Capture=0,Draws=0;
+    double Mark=0.,NextCapture=-1.;
+    bool bBench=false,bProof=false,bWalkthrough=false,bLiveTrial=false;
+    int32 Fewest=MAX_int32,Most=0;
+    int32 WarmFrames=0,PrimeLeft=0;
+    void Prime(int32 Index);
+    TArray<double> Timings;
+};

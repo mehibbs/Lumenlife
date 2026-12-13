@@ -1,0 +1,50 @@
+#pragma once
+#include "CoreMinimal.h"
+
+// Snapshots are read-only presentations of the live 16Hz C simulation.
+// Coordinates are centimetres in Unreal's X,Y plane. Water datum is Z=0.
+// Ground points and body centres share the exact same height function.
+struct FLumeBody
+{
+    int32 Id=0, Parent=0, Family=0, Generation=0, Pairs=2, Decisions=0;
+    FVector Position=FVector::ZeroVector; // foot anchor at surface height, excludes body lift
+    FVector Velocity=FVector::ZeroVector;
+    FLinearColor Colour=FLinearColor::White;
+    float Angle=0, Radius=1, Energy=0, Signal=0, Ground=0, Stride=0, Flash=0;
+    float Traits[6]={}; // speed, senses, size, learning, imitation, land affinity
+    float Motor[4]={}, Memory[10]={}, Preference[4]={}, Inherited[4]={};
+    int32 TrailCount=0;
+    FVector2D Trail[12]{};
+    bool bOnLand=false;
+};
+struct FLumeFood
+{
+    FVector Position=FVector::ZeroVector;
+    int32 Type=1;
+};
+struct FLumeFrame
+{
+    int32 Tick=0, FirstLanding=0, Pioneer=0, Focus=0, Level=256;
+    uint32 Seed=306;
+    float Time=0, Daylight=1; // simulation seconds, 0 to 1 sunlight
+    TArray<FLumeBody> Bodies;
+    TArray<FLumeFood> Food;
+    TArray<uint8> Height; // 181 x 118, 100 cm spacing along X, Y
+    static constexpr float Width=18000.f, Depth=11700.f;
+    float Elevation(double X,double Y) const
+    {
+        if(Height.Num()!=181*118) return 0.f;
+        const float U=FMath::Clamp(static_cast<float>(X*.01),0.f,180.f);
+        const float V=FMath::Clamp(static_cast<float>(Y*.01),0.f,117.f);
+        const int32 Col=FMath::Min(179,FMath::FloorToInt(U)), Row=FMath::Min(116,FMath::FloorToInt(V));
+        const int32 I=Col+Row*181;
+        return FMath::Lerp(FMath::Lerp(float(Height[I]),float(Height[I+1]),U-Col),
+                           FMath::Lerp(float(Height[I+181]),float(Height[I+182]),U-Col),V-Row);
+    }
+    float Bed(double X,double Y) const{return 8.7f*(Elevation(X,Y)-Level);}
+    float Surface(double X,double Y) const{return FMath::Max(0.f,Bed(X,Y));}
+    const FLumeBody* Get(int32 Id) const
+    {
+        return Bodies.FindByPredicate([Id](const FLumeBody& B){return B.Id==Id;});
+    }
+};

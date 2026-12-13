@@ -1,0 +1,809 @@
+#include "LumeHabitat.h"
+
+#include "LumeFrame.h"
+#include "LumeMaterials.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "GameFramework/Actor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "ProceduralMeshComponent.h"
+
+// All local positions are centimetres, XY horizontal. Tide changes only move
+// the seabed. The water datum, mountain backdrop and atmosphere remain fixed.
+namespace LumeCoast
+{
+constexpr float Tau=6.283185307f;
+static const FVector Up(0,0,1);
+static const FVector Centre(9000,5850,0);
+static const FVector PlanetBearing=FRotator(9.,-16.7,0).Vector();
+
+static float Unit(float T){return FMath::Clamp(T,0.f,1.f);}
+static float Fade(float L,float H,float X)
+{
+    const float U=Unit((X-L)/(H-L));
+    return U*U*(3.f-2.f*U);
+}
+static FVector Azimuth(float A){return FVector(FMath::Cos(A),FMath::Sin(A),0);}
+static FLinearColor Mix(const FLinearColor& A,const FLinearColor& B,float T)
+{
+    return A+(B-A)*Unit(T);
+}
+static float Grain(double X,double Y){return FMath::PerlinNoise2D(FVector2D(X,Y));}
+
+// UE uses clockwise triangles. Every strip here runs first along its
+// horizontal parameter then along its vertical one.
+struct FPatch
+{
+    TArray<FVector> P,N;
+    TArray<FVector2D> UV;
+    TArray<int32> Tri;
+    TArray<FLinearColor> Colours;
+    TArray<FProcMeshTangent> Tangents;
+
+    void Reset()
+    {
+        P.Reset(); N.Reset(); UV.Reset(); Tri.Reset(); Colours.Reset(); Tangents.Reset();
+    }
+    int32 V(const FVector& Pos,const FVector& Normal,FLinearColor Colour,
+            FVector2D Tex=FVector2D::ZeroVector)
+    {
+        const FVector Axis=FMath::Abs(Normal.X)>.96?FVector::RightVector:FVector::ForwardVector;
+        Tangents.Emplace((Axis-Normal*FVector::DotProduct(Axis,Normal)).GetSafeNormal(),false);
+        N.Add(Normal); UV.Add(Tex); Colours.Add(Colour);
+        return P.Add(Pos);
+    }
+    void Face(int32 A,int32 B,int32 C){Tri.Add(A);Tri.Add(B);Tri.Add(C);}
+    void Strip(int32 A,int32 Step)
+    {
+        Face(A,A+Step,A+1);
+        Face(A+1,A+Step,A+Step+1);
+    }
+    void ReverseStrip(int32 A,int32 Step)
+    {
+        Face(A,A+1,A+Step);
+        Face(A+1,A+Step+1,A+Step);
+    }
+    void Publish(UProceduralMeshComponent* Mesh,bool bFixed=false) const
+    {
+        if(Tri.IsEmpty()){if(Mesh->GetNumSections())Mesh->ClearAllMeshSections();return;}
+        const TArray<FVector2D> NoUV;
+        if(bFixed&&Mesh->GetNumSections()>0)
+            Mesh->UpdateMeshSection_LinearColor(0,P,N,UV,NoUV,NoUV,NoUV,Colours,Tangents,false);
+        else
+            Mesh->CreateMeshSection_LinearColor(0,P,Tri,N,UV,NoUV,NoUV,NoUV,Colours,Tangents,false,false);
+    }
+    // An oriented spindle with continuously shaded sides and two polar caps.
+    void Spore(const FVector& CentrePoint,const FVector& Side,const FVector& Axis,
+               float R,FLinearColor Colour)
+    {
+        const FVector B=FVector::CrossProduct(Axis,Side).GetSafeNormal();
+        const FVector Tip=Axis.GetSafeNormal();
+        const int32 Start=V(CentrePoint+Axis,Tip,Colour,FVector2D(.5,1));
+        V(CentrePoint-Axis,-Tip,Colour,FVector2D(.5,0));
+        for(int32 I=0;I<6;++I)
+        {
+            const float A=I*Tau/6.f;
+            const FVector D=Side*FMath::Cos(A)+B*FMath::Sin(A);
+            V(CentrePoint+D*R,D,Colour,FVector2D(I/6.f,.5));
+            const int32 A0=Start+2+I, A1=Start+2+(I+1)%6;
+            Face(Start,A1,A0); Face(Start+1,A0,A1);
+        }
+    }
+};
+
+template<class T> static T* Part(AActor* Owner,const TCHAR* Name)
+{
+    T* Item=NewObject<T>(Owner,FName(Name),RF_Transient);
+    Owner->AddInstanceComponent(Item);
+    Item->SetupAttachment(Owner->GetRootComponent());
+    Item->SetMobility(EComponentMobility::Movable);
+    return Item;
+}
+static UProceduralMeshComponent* Geometry(AActor* Owner,const TCHAR* Label,
+                                         const TCHAR* Material,bool bShadow)
+{
+    UProceduralMeshComponent* Mesh=Part<UProceduralMeshComponent>(Owner,Label);
+    Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Mesh->SetGenerateOverlapEvents(false);
+    Mesh->SetCanEverAffectNavigation(false);
+    Mesh->SetCastShadow(bShadow);
+    if(UMaterialInterface* Mat=ULumeMaterials::Get(FName(Material))) Mesh->SetMaterial(0,Mat);
+    Mesh->RegisterComponent();
+    return Mesh;
+}
+
+// Keep exact elevations on the playable rectangle. Beyond its rim the
+// same field tapers below the water for both the rock mesh and the shoals.
+static float Shelf(const FLumeFrame& F,float X,float Y)
+{
+    const float OX=FMath::Max(0.f,FMath::Max(-X,X-FLumeFrame::Width));
+    const float OY=FMath::Max(0.f,FMath::Max(-Y,Y-FLumeFrame::Depth));
+    const float H=F.Elevation(X,Y);
+    if(OX+OY==0.f)return H;
+    const float Fall=FMath::Max(.58f,1.f+.53f*Grain(X*.0037,Y*.0037)+.17f*Grain(X*.009,Y*.009));
+    return FMath::Max(-18.f,H-Fall*.0005f*(OX*OX+OY*OY));
+}
+
+// A single mesh with extra rows beyond the simulated rectangle. Its anchors
+// are the original height samples. Midpoints also use the C core's bilerp.
+// Level changes simply translate this mesh, preserving all of its detail.
+static void BuildBed(const FLumeFrame& F,FPatch& M)
+{
+    constexpr int32 NX=389, NY=263;
+    for(int32 J=0;J<NY;++J)
+    for(int32 I=0;I<NX;++I)
+    {
+        const float X=(I-14)*50.f, Y=(J-14)*50.f;
+        const auto Z=[&F](float A,float B)
+        {
+            return 8.7f*(Shelf(F,A,B)-136.f);
+        };
+        const float H=Z(X,Y);
+        const FVector N=FVector(Z(X-33,Y)-Z(X+33,Y),Z(X,Y-33)-Z(X,Y+33),66).GetSafeNormal();
+        const float V=Grain(.0017*X,.0017*Y)+.35f*Grain(X*.009,Y*.009);
+        const float Mineral=Unit(.41f+V*.75f+.24f*FMath::Sin(.055f*H+V*4.f));
+        FLinearColor C=Mix(FLinearColor(.049f,.035f,.112f),FLinearColor(.24f,.158f,.20f),Mineral);
+        const float Lichen=Fade(.8f,1.f,static_cast<float>(N.Z))*Fade(.01f,.62f,.23f-V);
+        C=Mix(C,FLinearColor(.064f,.25f,.226f),Lichen*.76f);
+        C.A=.26f+.39f*Lichen;
+        const int32 Id=M.V(FVector(X,Y,H),N,C,FVector2D(X/320.f,Y/320.f));
+        if(I&&J) M.Strip(Id-NX-1,NX);
+    }
+}
+
+// Curved leaves around an off-axis flower. Shape and distribution are
+// keyed to terrain, never driven by world PRNG or frame timing.
+static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
+                    const FVector& Root,float Scale,float Heading,bool bFlower)
+{
+    const int32 Count=bFlower?7:5;
+    const float Lean=Rng.FRandRange(.09f,.37f);
+    const FVector Drift=Azimuth(Heading)*Lean;
+    const FLinearColor Rim=Mix(FLinearColor(.032f,.49f,.37f),FLinearColor(.375f,.22f,.57f),Rng.FRand());
+    const FLinearColor Base(.012f,.033f,.077f);
+    for(int32 K=0;K<Count;++K)
+    {
+        const FVector Forward=Azimuth(Heading+K*2.39996f);
+        const FVector Side=FVector::CrossProduct(Up,Forward);
+        const float Length=Scale*Rng.FRandRange(.48f,.98f);
+        const float Rise=Rng.FRandRange(.39f,.85f);
+        for(int32 J=0;J<=4;++J)
+        {
+            const float T=J*.25f;
+            const float Width=.013f+.118f*FMath::Sin(T*3.14159f);
+            const FVector P=Root+(Up*(T*(Rise+.65f-.66f*T))+Forward*(.51f*T*T)+Drift*T)*Length;
+            const FVector N=(Up*(.15f+.91f*T)-Forward*(1.53f-1.17f*T)).GetSafeNormal();
+            const FLinearColor C=Mix(Base,Rim,T*T*.79f);
+            const int32 I=Leaves.V(P-Side*(Width*Length),N,C,FVector2D(0,T));
+            Leaves.V(P+N*(Width*.44f*Length),N,Mix(C,Rim,.23f),FVector2D(.5,T));
+            Leaves.V(P+Side*(Width*Length),N,C,FVector2D(1,T));
+            if(J){Leaves.ReverseStrip(I-3,3);Leaves.ReverseStrip(I-2,3);}
+        }
+    }
+    if(!bFlower) return;
+    const FLinearColor Tip=Mix(FLinearColor(.91f,.18f,.076f),FLinearColor(.98f,.62f,.175f),Rng.FRand());
+    const FVector Stem=Up+Drift;
+    const FVector Bud=Root+Stem*Scale;
+    Leaves.Spore(Root+Stem*(Scale*.5f),FVector::CrossProduct(Up,Drift).GetSafeNormal(),Stem*(Scale*.56f),Scale*.027f,Rim);
+    for(int32 K=0;K<6;++K)
+    {
+        const FVector D=Azimuth(K*Tau/6.f+Heading);
+        Leaves.Spore(Bud+D*(Scale*.093f),FVector::CrossProduct(Up,D),
+                     (D*.11f+Up*.064f)*Scale,.051f*Scale,Tip);
+    }
+    Lanterns.Spore(Bud+Up*(Scale*.047f),FVector::ForwardVector,Up*(.061f*Scale),Scale*.079f,
+                   FLinearColor(.98f,.66f,.217f,.89f));
+}
+static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps)
+{
+    // Grow a permanent shelf. Tides reveal the submerged plants by occlusion.
+    FRandomStream Rng(static_cast<int32>(F.Seed^0x49de182eu));
+    for(int32 K=0;K<3150;++K)
+    {
+        const float X=Rng.FRandRange(38.f,FLumeFrame::Width-38.f);
+        const float Y=Rng.FRandRange(38.f,FLumeFrame::Depth-38.f);
+        const float H=F.Elevation(X,Y);
+        if(H<118.f||Grain(X*.0027,Y*.0027)<-.19f)continue;
+        const float Scale=Rng.FRandRange(25.f,98.f);
+        const bool bBlossom=Rng.FRand()<.19f;
+        const int32 Count=bBlossom?3:2;
+        const float Angle=Rng.FRand()*Tau;
+        for(int32 J=0;J<Count;++J)
+        {
+            const FVector Off=Azimuth(Angle+J*2.12f)*(J*Scale*.5f);
+            const FVector Root=FVector(X,Y,8.7f*(F.Elevation(X+Off.X,Y+Off.Y)-136.f)-4.f)+Off;
+            Rosette(Leaves,Lamps,Rng,Root,Scale*(1.f-.28f*J),Angle+J,bBlossom&&J==0);
+        }
+    }
+}
+
+
+// The central basin opens eastward. A low pass leaves room for the solar
+// reflection, while the closer reef breaks into unconnected, eroded islands.
+static void SeaArch(FPatch& M)
+{
+    const FVector Out=Azimuth(.592f), Side=FVector::CrossProduct(Up,Out);
+    const FVector Base=Centre+Out*19600.-Up*320.;
+    constexpr int32 Around=25;
+    for(int32 J=0;J<=80;++J)
+    {
+        const float T=Tau*.5f*J/80.f;
+        const float S=FMath::Sin(T), C=FMath::Cos(T);
+        const FVector Spine=Base-Side*(1620.*C+280.*S*S)+Up*(1710.*S)+Out*(355.*S*C);
+        const FVector Crown=(Up*S-Side*C).GetSafeNormal();
+        const float Thickness=257.f+908.f*(1.f-Fade(.09f,1.05f,S))+.5f*(C+1.f)*189.f;
+        for(int32 I=0;I<Around;++I)
+        {
+            const float B=Tau*I/(Around-1.f);
+            const float U=FMath::Sin(B), V=FMath::Cos(B);
+            const float Fault=.23f*Grain(6.7*T+U,V*1.73)+.11f*Grain(T*17.+.7*V,U*3.);
+            const FVector Pos=Spine+(Crown*(U*Thickness)+Out*(V*(Thickness+251.f)))*(1.f+Fault);
+            FLinearColor C0=Mix(FLinearColor(.027f,.021f,.051f),FLinearColor(.16f,.101f,.128f),
+                               .41f+.43f*U*S+Fault);
+            C0.A=.07f;
+            const int32 Id=M.V(Pos,Up,C0,FVector2D(T,B));
+            if(I&&J)M.ReverseStrip(Id-Around-1,Around);
+        }
+    }
+}
+
+static void Headlands(FPatch& M)
+{
+    // Follow each watershed from sea level up to a winding crest. The large
+    // forms are coherent across the entire slope. Only the last two octaves
+    // change quickly to model small gullies and fractures in the rock.
+    constexpr int32 NX=1665, Rows=11;
+    constexpr float Relief[]={.052f,.076f,.132f};
+    constexpr float Radius[]={24500.f,39300.f,55600.f};
+    constexpr float Width[]={4140.f,5410.f,7750.f};
+    const FVector Sunrise=Azimuth(.268f);
+    for(int32 Layer=0;Layer<3;++Layer)
+    for(int32 I=0;I<NX;++I)
+    {
+        const float A=Tau*I/(NX-1.f);
+        const FVector D=Azimuth(A);
+        const float X=static_cast<float>(D.X),Y=static_cast<float>(D.Y);
+        auto Noise=[&](float Octave,float Offset){
+            return Grain(X*Octave+Layer*18.2f+Offset,Y*Octave-Layer*4.6f-Offset*.37f);
+        };
+        const float Valley=1.f-Fade(.965f,.998f,static_cast<float>(FVector::DotProduct(Sunrise,D)));
+        const float Planet=Fade(.948f,.989f,static_cast<float>(FVector::DotProduct(PlanetBearing,D)));
+        const float Gap=1.f-Fade(.968f,.996f,static_cast<float>(FVector::DotProduct(Azimuth(.592f),D)));
+        const float Shoulders=.62f+.64f*Noise(3.7f,6.1f)+.49f*Noise(8.6f,.8f)+.30f*Noise(16.3f,1.1f);
+        const float Crest=Unit(Shoulders+.13f)*(.17f+.83f*Valley)*(1.f-.57f*Planet);
+        const float Ramp=Layer==0?Gap:1.f;
+        const float Winding=Noise(4.1f,3.7f)+.48f*Noise(11.7f,9.1f);
+        const float Cliffs=Fade(-.2f,.56f,Noise(7.5f,9.5f));
+        const float Lean=Noise(14.4f,-6.9f);
+        const float Crag=Noise(115.1f,1.35f);
+        for(int32 J=0;J<Rows;++J)
+        {
+            const float T=J/(Rows-1.f), V=2.f*T-1.f, Along=FMath::Abs(V);
+            const float Strata=1.f-FMath::Pow(Along,1.17f+.5f*Cliffs);
+            const float Fold=Grain(28.*X+Layer*1.6+V*Lean,28.*Y-1.6*V);
+            const float Channel=1.f-FMath::Abs(Grain(65.*X+Lean*V,65.*Y+.74*V+Layer));
+            const float Slab=Grain(153.*X+V,153.*Y+V*2.1+Layer);
+            const float Mass=.59f+.38f*Channel+.245f*Fold+.074f*Slab+.087f*Crag;
+            const float Height=Radius[Layer]*Relief[Layer]*Ramp*Strata*Crest*Mass-(Layer?378.f:486.f);
+            const float Rad=Radius[Layer]+Width[Layer]*(Winding+V*(1.f-.59f*Cliffs)+.135f*Fold+.052f*Crag);
+            const float Mineral=.54f+.34f*Fold+.21f*Channel+.18f*Slab;
+            FLinearColor Shade=Mix(FLinearColor(.039f,.025f,.067f),FLinearColor(.153f,.181f,.32f),
+                                   .32f*Layer+.28f*Mineral);
+            Shade=Mix(Shade,FLinearColor(.32f,.35f,.48f),Fade(.083f,.123f,Height/Radius[Layer])*.68f);
+            Shade=Mix(Shade,FLinearColor(.22f,.184f,.285f),.18f*Layer*(1.f-Fade(0.f,.075f,Height/Radius[Layer])));
+            Shade.A=.07f;
+            const int32 Id=M.V(Centre+D*Rad+Up*Height,Up,Shade,FVector2D(A*65.f,T*5.f));
+            if(I&&J) M.Strip(Id-Rows-1,Rows);
+        }
+    }
+    SeaArch(M);
+    // Replace coarse radial normals by the true face gradients, retaining
+    // smooth silhouettes and separate light/shadow on each distant flank.
+    for(FVector& N:M.N) N=FVector::ZeroVector;
+    for(int32 I=0;I<M.Tri.Num();I+=3)
+    {
+        const int32 A=M.Tri[I], B=M.Tri[I+1], C=M.Tri[I+2];
+        const FVector N=FVector::CrossProduct(M.P[C]-M.P[A],M.P[B]-M.P[A]);
+        M.N[A]+=N; M.N[B]+=N; M.N[C]+=N;
+    }
+    for(int32 I=0;I<M.N.Num();++I)
+    {
+        FVector& N=M.N[I];
+        N=N.GetSafeNormal();
+        FVector Side=FVector::CrossProduct(FVector::RightVector,N).GetSafeNormal();
+        if(Side.IsNearlyZero())Side=FVector::ForwardVector;
+        M.Tangents[I]=FProcMeshTangent(Side,false);
+    }
+}
+
+// A gas giant with wind-sheared bands. The tilted rings cross in front and
+// behind the limb, with genuine depth testing in the shared planet material.
+static void Giant(FPatch& M)
+{
+    const FVector Forward=PlanetBearing;
+    const FVector East=FVector::CrossProduct(Up,Forward).GetSafeNormal();
+    const FVector North=FVector::CrossProduct(Forward,East);
+    const FVector Horizon=East*.95534+North*.29552;
+    const FVector Zenith=North*.95534-East*.29552;
+    const FVector Y=Forward*.9759+Zenith*.2182;
+    const FVector Z=Zenith*.9759-Forward*.2182;
+    const FVector Sunward=(East*.89+North*.31-Forward*.26).GetSafeNormal();
+    constexpr float R=14400.f;
+    constexpr int32 Seg=128, Rings=114;
+    for(int32 J=0;J<=Rings;++J)
+    for(int32 I=0;I<=Seg;++I)
+    {
+        const float V=J/float(Rings), U=I/float(Seg);
+        const float A=(V-.5f)*Tau*.5f;
+        const FVector D=Horizon*FMath::Cos(U*Tau)+Y*FMath::Sin(U*Tau);
+        const FVector N=D*FMath::Cos(A)+Z*FMath::Sin(A);
+        const float Storm=Grain(D.X*6.+V*11.,D.Y*7.+V*18.);
+        const float Cirrus=Grain(D.Y*12.+V*36.,D.X*21.-V*23.);
+        const float Latitude=V+.012f*Storm+.004f*Cirrus;
+        const float Bands=.51f+.21f*FMath::Sin(Latitude*53.f)+.11f*FMath::Sin(Latitude*139.f)
+                              +.087f*FMath::Sin(Latitude*209.f)+.12f*Cirrus+.08f*Storm;
+        const float Light=Fade(-.31f,.68f,static_cast<float>(FVector::DotProduct(Sunward,N)));
+        FLinearColor C=Mix(FLinearColor(.093f,.035f,.11f),FLinearColor(.934f,.438f,.251f),Bands);
+        C=Mix(FLinearColor(.015f,.033f,.109f),C,Light*.94f+.034f);
+        C.A=1.f;
+        const int32 Id=M.V(N*R,N,C,FVector2D(U,V));
+        if(I&&J) M.ReverseStrip(Id-Seg-2,Seg+1);
+    }
+    constexpr float Belts[][2]={{1.16f,1.19f},{1.23f,1.36f},{1.38f,1.42f},
+                                 {1.45f,1.51f},{1.52f,1.63f},{1.67f,1.684f},{1.78f,1.79f}};
+    for(const auto& Belt:Belts)
+    for(int32 J=0;J<=5;++J)
+    for(int32 I=0;I<=Seg;++I)
+    {
+        const float A=I*Tau/float(Seg);
+        const FVector P=Horizon*FMath::Cos(A)+Y*FMath::Sin(A);
+        const float Rad=FMath::Lerp(Belt[0],Belt[1],J*.2f);
+        const float Soft=(J==0||J==5)?.37f:1.f;
+        const float Shade=Unit(static_cast<float>(FVector::DotProduct(Sunward,P))+.93f);
+        FLinearColor C=Mix(FLinearColor(.096f,.043f,.142f),FLinearColor(.87f,.414f,.227f),
+                           Soft*Shade*(.66f+.27f*FMath::Cos(Rad*143.f)));
+        const int32 Id=M.V(P*(Rad*R),Z,C,FVector2D(I/float(Seg),Rad));
+        if(I&&J)M.Strip(Id-Seg-2,Seg+1);
+    }
+}
+
+// Cache each wave's spatial phase once. The surface and its analytic
+// derivatives then need only four sine/cosine pairs per rendered frame.
+struct FWave
+{
+    float KX,KY,Speed,Amplitude;
+};
+constexpr FWave Swell[]={
+    {.0041f,.0092f,1.26f,4.61f},{-.0087f,.0051f,1.47f,3.55f},
+    {.0141f,-.002f,1.81f,1.78f},{-.0094f,-.0162f,2.13f,.92f}
+};
+struct FWavePoint
+{
+    float S[4],C[4];
+    float Depth=0, Strength=0;
+    FLinearColor Shade;
+};
+
+struct FSurface
+{
+    // 100 cm sample spacing near land. Geometric falloff extends the plane
+    // to the outer ridge without a T-junction or a world-sized dense grid.
+    static constexpr int32 Edge=18,NX=181+Edge*2,NY=118+Edge*2;
+    FPatch M;
+    TArray<FWavePoint> Wave;
+    float S[4]={},C[4]={};
+    static float Local(int32 I,int32 Count)
+    {
+        const int32 CentreIndex=FMath::Clamp(I,Edge,Count-Edge-1);
+        const float A=static_cast<float>(I-CentreIndex);
+        const float Span=FMath::Max(0.f,FMath::Abs(A)-7.f);
+        return (CentreIndex-Edge)*100.f+A*100.f+FMath::Sign(A)*Span*Span*543.f;
+    }
+    void Init(const FLumeFrame& F)
+    {
+        M.Reset();Wave.SetNum(NX*NY);
+        for(int32 J=0;J<NY;++J)
+        for(int32 I=0;I<NX;++I)
+        {
+            const float X=Local(I,NX),Y=Local(J,NY);
+            const int32 Id=M.V(FVector(X,Y,0),Up,FLinearColor::Black,FVector2D(X/800.f,Y/800.f));
+            if(I&&J)M.Strip(Id-NX-1,NX);
+            FWavePoint& Q=Wave[Id];
+            Q.Depth=Shelf(F,X,Y);
+            Q.Strength=1.f-Fade(0.f,7.3f,FMath::Max(FMath::Abs(I-(NX-1)*.5f)-90.f,
+                                                   FMath::Abs(J-(NY-1)*.5f)-58.f));
+            for(int32 K=0;K<4;++K)
+            {
+                const float Phase=Swell[K].KX*X+Swell[K].KY*Y;
+                FMath::SinCos(&Q.S[K],&Q.C[K],Phase);
+            }
+        }
+    }
+    void Colour(int32 Level)
+    {
+        for(FWavePoint& Q:Wave)
+        {
+            const float Thickness=FMath::Max(0.f,(Level-Q.Depth)*8.7f);
+            const float T=Q.Strength*FMath::Exp(-Thickness*.0067f);
+            Q.Shade=Mix(FLinearColor(.007f,.026f,.089f),FLinearColor(.028f,.257f,.276f),T);
+            Q.Shade=Mix(Q.Shade,FLinearColor(.165f,.421f,.356f),T*T*T*.69f);
+        }
+    }
+    void Draw(UProceduralMeshComponent* Mesh,const FLumeFrame& F)
+    {
+        for(int32 K=0;K<4;++K) FMath::SinCos(&S[K],&C[K],Swell[K].Speed*F.Time);
+        for(int32 I=0;I<Wave.Num();++I)
+        {
+            const FWavePoint& Q=Wave[I];
+            float H=0,DX=0,DY=0;
+            for(int32 K=0;K<4;++K)
+            {
+                const FWave& W=Swell[K];
+                const float D=W.Amplitude*(Q.C[K]*C[K]-Q.S[K]*S[K]);
+                H+=W.Amplitude*(Q.S[K]*C[K]+Q.C[K]*S[K]);
+                DX+=W.KX*D;
+                DY+=W.KY*D;
+            }
+            const float Scale=Q.Strength*(.36f+.64f*Fade(0.f,17.f,F.Level-Q.Depth));
+            M.P[I].Z=H*Scale;
+            M.N[I]=FVector(-DX*Scale,-DY*Scale,1.);
+            M.Colours[I]=Q.Shade;
+        }
+        // Bounded work per swimmer, including local bioluminescent lighting.
+        for(const FLumeBody& B:F.Bodies)
+        {
+            if(B.Ground>=1.f)continue;
+            const float X=static_cast<float>(B.Position.X),Y=static_cast<float>(B.Position.Y);
+            const int32 CX=Edge+FMath::Clamp(FMath::RoundToInt(.01f*X),0,180);
+            const int32 CY=Edge+FMath::Clamp(FMath::RoundToInt(.01f*Y),0,117);
+            const float Wet=1.f-B.Ground;
+            const float Reach=2.7f*B.Radius+109.f;
+            const int32 Half=FMath::Min(Edge-1,FMath::CeilToInt(Reach*.01f));
+            for(int32 J=CY-Half;J<=CY+Half;++J)
+            for(int32 I=CX-Half;I<=CX+Half;++I)
+            {
+                const int32 At=J*NX+I;
+                const float A=static_cast<float>(M.P[At].X)-X,D=static_cast<float>(M.P[At].Y)-Y;
+                const float R=FMath::Sqrt(A*A+D*D+1.f);
+                if(R>=Reach)continue;
+                const float Amount=Wet*(1.f-Fade(.22f,1.f,R/Reach));
+                const float Phase=R*.025f-F.Time*3.78f+1.73f*B.Id;
+                const float Slope=.079f*FMath::Cos(Phase)*Amount/R;
+                M.P[At].Z+=3.17f*Amount*FMath::Sin(Phase);
+                M.N[At].X-=Slope*A; M.N[At].Y-=Slope*D;
+                M.Colours[At]+=B.Colour*(Amount*.052f*(1.f+B.Flash));
+                M.Colours[At].A=1.f;
+            }
+        }
+        for(int32 I=0;I<Wave.Num();++I)
+        {
+            // The signed, moving water column drives foam, independently of
+            // the animated light that a swimmer contributes to the vertex.
+            const FWavePoint& Q=Wave[I];
+            M.UV[I].X=8.7f*(F.Level-Q.Depth)+M.P[I].Z+1300.f*(1.f-Q.Strength);
+            M.N[I].Normalize();
+            M.Tangents[I]=FProcMeshTangent(FVector(M.N[I].Z,0,-M.N[I].X).GetSafeNormal(),false);
+        }
+        M.Publish(Mesh,true);
+    }
+};
+
+
+static void Starfield(FPatch& M)
+{
+    // Soft light from a tilted belt of stars. The additive surface is behind
+    // the planet, so the disc and rings naturally occult its filaments.
+    auto Belt=[](float A){return .41f-.235f*FMath::Sin(A*2.f+.17f);};
+    constexpr int32 Columns=289, Bands=33;
+    for(int32 J=0;J<Bands;++J)
+    for(int32 I=0;I<Columns;++I)
+    {
+        const float A=Tau*I/(Columns-1.f), B=-.04f+J*(1.31f/(Bands-1.f));
+        const FVector D=Azimuth(A)*FMath::Cos(B)+Up*FMath::Sin(B);
+        const float Clouds=Grain(D.X*8.+D.Z*6.,D.Y*6.+D.Z*9.);
+        const float Dust=Grain(D.X*36.+D.Z*13.,D.Y*23.+D.Z*48.);
+        const float Lane=B-Belt(A)+Clouds*.049f;
+        const float Glow=1.f-Fade(.014f,.205f,FMath::Abs(Lane));
+        const float Gap=Fade(.001f,.033f,FMath::Abs(Lane-.014f*Dust));
+        const float DustLight=Glow*(.38f+.62f*Gap)*Unit(.61f+Clouds*.45f+Dust*.33f);
+        FLinearColor C=Mix(FLinearColor(.057f,.103f,.24f),FLinearColor(.154f,.069f,.24f),.5f+Clouds);
+        C.A=Fade(-.04f,.028f,B)*(1.f-Fade(.88f,1.26f,B))*(.007f+.023f*(1.f-Fade(.05f,.40f,B))+.058f*DustLight);
+        const int32 Id=M.V(D*204000.f,-D,C);
+        if(I&&J) M.ReverseStrip(Id-Columns-1,Columns);
+    }
+    FRandomStream Rng(5509);
+    for(int32 I=0;I<2910;++I)
+    {
+        const float A=Rng.FRand()*Tau;
+        const float B=I<1950 ? Rng.FRandRange(.045f,1.31f) :
+                      Belt(A)+.14f*(Rng.FRand()+Rng.FRand()-1.f);
+        const FVector Side=Azimuth(A+Tau*.25f);
+        const FVector D=Azimuth(A)*FMath::Cos(B)+Up*FMath::Sin(B);
+        const FVector N=FVector::CrossProduct(D,Side);
+        const FVector Pos=D*196000.f;
+        const float Power=FMath::Pow(Rng.FRand(),4.f);
+        const float Size=Rng.FRandRange(104.f,186.f)+203.f*Power;
+        FLinearColor C=Mix(FLinearColor(.46f,.68f,1.f),FLinearColor(.99f,.585f,.347f),FMath::Square(Rng.FRand()));
+        C.A=(.145f+.56f*Power)*Fade(.045f,.145f,B);
+        const int32 Pt=M.V(Pos,-D,C);
+        C.A=0.f;
+        for(int32 K=0;K<4;++K)
+        {
+            M.V(Pos+(K<2?N:Side)*((K%2?1.f:-1.f)*Size),-D,C);
+        }
+        M.Face(Pt,Pt+4,Pt+2); M.Face(Pt,Pt+1,Pt+4);
+        M.Face(Pt,Pt+3,Pt+1); M.Face(Pt,Pt+2,Pt+3);
+    }
+}
+
+static void Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
+{
+    M.Reset();
+    for(const FLumeFood& Food:F.Food)
+    {
+        // Pearls have three orbiting lights. Every food item comes from
+        // the actual simulation, including the dry land variant.
+        const bool bPearl=Food.Type==2;
+        const float Phase=static_cast<float>(Food.Position.X*.00213+Food.Position.Y*.00173);
+        const float Breath=FMath::Sin(F.Time*1.7f+Phase);
+        const FVector CentrePoint=Food.Position+Up*((bPearl?47.f:19.f)+4.7f*Breath);
+        const FLinearColor C=bPearl?FLinearColor(.322f,.764f,1.f,.83f):
+                                        FLinearColor(.141f,.851f,.511f,.75f);
+        const float Size=(bPearl?12.f:7.5f)*(1.f+.19f*Breath);
+        for(int32 J=0;J<(bPearl?3:1);++J)
+        {
+            const FVector P=bPearl?CentrePoint+Azimuth(Phase+.91f*F.Time+J*Tau/3.f)*22.f:CentrePoint;
+            // A dense drifting nucleus and diffuse outer membrane. These
+            // are visual tracers for the simulated food, with no HUD sprite.
+            const FVector ToView=(Camera-P).GetSafeNormal();
+            FVector U=FVector::CrossProduct(Up,ToView).GetSafeNormal();
+            if(U.IsNearlyZero())U=FVector::RightVector;
+            const FVector V=FVector::CrossProduct(ToView,U);
+            FLinearColor CentreTint=Mix(C,FLinearColor(.88f,1.f,.91f,1.f),.45f);
+            const int32 Start=M.V(P,ToView,CentreTint);
+            for(int32 K=0;K<10;++K){
+                const float A=K*Tau*.1f;
+                const FVector Dir=U*FMath::Cos(A)+V*FMath::Sin(A);
+                FLinearColor Mid=C;Mid.A=.52f+.12f*FMath::Sin(A+Phase+F.Time);
+                FLinearColor Halo=C;Halo.A=0;
+                const float Radius=Size*(1.f+.062f*FMath::Sin(3.f*A+Phase));
+                M.V(P+Dir*(.61f*Radius),ToView,Mid);
+                M.V(P+Dir*(1.77f*Radius),ToView,Halo);
+                const int32 Id=Start+1+K*2,Next=Start+1+((K+1)%10)*2;
+                M.Face(Start,Next,Id);M.Face(Id,Next,Next+1);M.Face(Id,Next+1,Id+1);
+            }
+        }
+    }
+    // Silt rises from the exposed shoals. All positions are functions of
+    // seed and simulation time, including when scrubbing back to the tide.
+    FRandomStream RNG(static_cast<int32>(F.Seed^0x76ac8143u));
+    for(int32 I=0;I<1064;++I)
+    {
+        const float A=RNG.FRand()*Tau;
+        const float X=RNG.FRand()*FLumeFrame::Width,Y=RNG.FRand()*FLumeFrame::Depth;
+        const float Phase=FMath::Frac(RNG.FRand()+(.018f+.022f*RNG.FRand())*F.Time);
+        const float Size=RNG.FRandRange(.96f,4.68f);
+        const float Distance=FMath::Abs(X-static_cast<float>(Camera.X))+FMath::Abs(Y-static_cast<float>(Camera.Y));
+        // Keep the number of spores stable as the camera moves so this
+        // remains a vertex-buffer update rather than a topology change.
+        const float WaterColumn=1.f-Fade(153.f,175.f,F.Time);
+        if(F.Bed(X,Y)<-182.f && WaterColumn<=0.f) continue;
+        const float Height=F.Surface(X,Y)+23.f+360.f*Phase-342.f*WaterColumn;
+        const FVector P=FVector(X,Y,Height)+Azimuth(A+F.Time*.29f)*64.f;
+        const float Alpha=FMath::Sin(Phase*Tau*.5f)*(.085f+.26f*Fade(2.f,4.f,Size))*
+                          (1.f-Fade(5000.f,8300.f,Distance))*(F.Bed(X,Y)<-182.f?WaterColumn:1.f);
+        M.Spore(P,FVector::ForwardVector,Up*Size*1.3f,Size,FLinearColor(.29f,.785f,.92f,Alpha));
+    }
+}
+} // namespace LumeCoast
+
+struct FLumeCoastStage
+{
+    // Non-owning component references. Owner retains registered components
+    // until EndPlay. Rebuilding a stage never spawns actors per frame.
+    TWeakObjectPtr<AActor> Holder;
+    UProceduralMeshComponent* Rock=nullptr;
+    UProceduralMeshComponent* Sea=nullptr;
+    UProceduralMeshComponent* Floor=nullptr;
+    UMaterialInstanceDynamic* Deep=nullptr;
+    float LastDepth=-1;
+    UProceduralMeshComponent* Garden=nullptr;
+    UProceduralMeshComponent* Lamps=nullptr;
+    UProceduralMeshComponent* Particles=nullptr;
+    UProceduralMeshComponent* Planet=nullptr;
+    UProceduralMeshComponent* Stars=nullptr;
+    UMaterialInstanceDynamic* Waves=nullptr;
+    UDirectionalLightComponent* Key=nullptr;
+    UDirectionalLightComponent* Fill=nullptr;
+    UDirectionalLightComponent* Moon=nullptr;
+    USkyLightComponent* Sky=nullptr;
+    UExponentialHeightFogComponent* Mist=nullptr;
+    UPointLightComponent* SubjectLight=nullptr;
+    LumeCoast::FSurface Ocean;
+    LumeCoast::FPatch Floating;
+    int32 LastTide=INDEX_NONE;
+    int32 LastParticles=INDEX_NONE;
+    float LastDay=-1.f;
+    float LastTime=-1.f;
+    FVector LastCamera=FVector::ZeroVector;
+    uint32 Seed=0;
+};
+
+void FLumeHabitat::Init(AActor* Owner)
+{
+    using namespace LumeCoast;
+    if(!IsValid(Owner)||!Owner->GetRootComponent()||(Stage&&Stage->Holder.Get()==Owner)) return;
+    Stage=MakeShared<FLumeCoastStage>();
+    FLumeCoastStage& S=*Stage;
+    S.Holder=Owner;
+    S.Key=Part<UDirectionalLightComponent>(Owner,TEXT("CoastSun"));
+    S.Key->SetRelativeRotation(FRotator(-8.,-163.,0.));
+    S.Key->SetAtmosphereSunLight(true);
+    S.Key->SetAtmosphereSunLightIndex(0);
+    S.Key->SetLightSourceAngle(2.15f);
+    S.Key->SetDynamicShadowDistanceMovableLight(21800.f);
+    S.Key->SetVolumetricScatteringIntensity(1.14f);
+    S.Key->SetIntensity(9.5f);
+    S.Key->RegisterComponent();
+
+    S.Fill=Part<UDirectionalLightComponent>(Owner,TEXT("CoastPlanetshine"));
+    S.Fill->SetAtmosphereSunLight(false);
+    S.Fill->SetCastShadows(false);
+    S.Fill->SetRelativeRotation(FRotator(-46.,-29.,0.));
+    S.Fill->SetLightColor(FLinearColor(.265f,.50f,1.f));
+    S.Fill->SetIntensity(1.32f);
+    S.Fill->RegisterComponent();
+    // The second atmospheric light keeps the sea and the dark side of the
+    // islands readable while the sun travels below the horizon.
+    S.Moon=Part<UDirectionalLightComponent>(Owner,TEXT("OrbitalDawn"));
+    S.Moon->SetAtmosphereSunLight(true);
+    S.Moon->SetAtmosphereSunLightIndex(1);
+    S.Moon->SetRelativeRotation(FRotator(-18.,-127.,0.));
+    S.Moon->SetCastShadows(false);
+    S.Moon->SetLightSourceAngle(3.28f);
+    S.Moon->SetLightColor(FLinearColor(.237f,.59f,1.f));
+    S.Moon->SetIntensity(0.f);
+    S.Moon->RegisterComponent();
+
+    USkyAtmosphereComponent* Air=Part<USkyAtmosphereComponent>(Owner,TEXT("CoastAir"));
+    Air->SetMieAnisotropy(.79f);
+    Air->SetMieScatteringScale(.0033f);
+    Air->SetRayleighScatteringScale(.055f);
+    Air->SetMultiScatteringFactor(1.35f);
+    Air->RegisterComponent();
+    S.Mist=Part<UExponentialHeightFogComponent>(Owner,TEXT("CoastMist"));
+    S.Mist->SetFogHeightFalloff(.185f);
+    S.Mist->SetFogDensity(.023f);
+    S.Mist->SetFogMaxOpacity(.72f);
+    S.Mist->SetStartDistance(1100.f);
+    S.Mist->SetFogCutoffDistance(92000.f);
+    S.Mist->SetDirectionalInscatteringExponent(10.f);
+    S.Mist->SetDirectionalInscatteringStartDistance(1900.f);
+    S.Mist->SetVolumetricFog(true);
+    S.Mist->SetVolumetricFogDistance(16384.f);
+    S.Mist->SetVolumetricFogScatteringDistribution(.68f);
+    S.Mist->SetVolumetricFogExtinctionScale(.79f);
+    S.Mist->RegisterComponent();
+
+    S.Sky=Part<USkyLightComponent>(Owner,TEXT("CoastSkylight"));
+    S.Sky->SetRealTimeCaptureEnabled(true);
+    S.Sky->SetLowerHemisphereColor(FLinearColor(.021f,.043f,.07f));
+    S.Sky->SetIntensity(1.f);
+    S.Sky->RegisterComponent();
+    S.SubjectLight=Part<UPointLightComponent>(Owner,TEXT("LumeSpill"));
+    S.SubjectLight->SetCastShadows(false);
+    S.SubjectLight->SetUseInverseSquaredFalloff(false);
+    S.SubjectLight->SetSourceRadius(48.f);
+    S.SubjectLight->SetLightFalloffExponent(2.6f);
+    S.SubjectLight->SetIntensity(0.f);
+    S.SubjectLight->RegisterComponent();
+
+    S.Floor=Geometry(Owner,TEXT("PelagicShelf"),TEXT("Deep"),false);
+    S.Floor->SetTranslucentSortPriority(-50);
+    S.Deep=S.Floor->CreateDynamicMaterialInstance(0);
+    FPatch Plain;
+    for(int32 Y=-1;Y<2;Y+=2)
+    for(int32 X=-1;X<2;X+=2)
+        Plain.V(Centre+FVector(80000.*X,80000.*Y,-485.),Up,FLinearColor::White);
+    Plain.Strip(0,2);Plain.Publish(S.Floor);
+    S.Rock=Geometry(Owner,TEXT("IntertidalStone"),TEXT("Stone"),true);
+    S.Garden=Geometry(Owner,TEXT("TidalGarden"),TEXT("Bloom"),true);
+    S.Lamps=Geometry(Owner,TEXT("LuminousPollen"),TEXT("Glow"),false);
+    S.Sea=Geometry(Owner,TEXT("LiquidMirror"),TEXT("Water"),false);
+    S.Waves=S.Sea->CreateDynamicMaterialInstance(0);
+    S.Particles=Geometry(Owner,TEXT("LivingTide"),TEXT("Glow"),false);
+    S.Planet=Geometry(Owner,TEXT("RingedGiant"),TEXT("Planet"),false);
+    S.Stars=Geometry(Owner,TEXT("DistantSky"),TEXT("Glow"),false);
+
+    UProceduralMeshComponent* Range=Geometry(Owner,TEXT("OuterHeadlands"),TEXT("Stone"),false);
+    FPatch M;
+    Headlands(M); M.Publish(Range);
+    M.Reset(); Giant(M); M.Publish(S.Planet);
+    M.Reset(); Starfield(M); M.Publish(S.Stars);
+}
+
+void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera)
+{
+    using namespace LumeCoast;
+    if(!Stage||!Stage->Holder.IsValid()||F.Height.Num()!=181*118)return;
+    FLumeCoastStage& S=*Stage;
+    if(S.LastTide==INDEX_NONE||S.Seed!=F.Seed)
+    {
+        S.Seed=F.Seed;
+        S.LastTide=INDEX_NONE;
+        S.LastTime=-1.f;
+        S.LastParticles=INDEX_NONE;
+        FPatch Soil,Plants,Lanterns;
+        BuildBed(F,Soil);
+        Soil.Publish(S.Rock);
+        Grow(F,Plants,Lanterns);
+        Plants.Publish(S.Garden); Lanterns.Publish(S.Lamps);
+        S.Ocean.Init(F);
+    }
+    const float Depth=1.f-Fade(156.f,180.f,F.Time);
+    if(Depth!=S.LastDepth){
+        const bool Under=Depth>0.f;
+        S.Rock->SetVisibility(!Under); S.Garden->SetVisibility(!Under);S.Lamps->SetVisibility(!Under);
+        S.Floor->SetVisibility(F.Time<172.f);
+        S.Sea->SetVisibility(F.Time>=155.f);
+        S.Sea->SetRelativeLocation(Up*(-600.*(1.-Fade(172.f,180.f,F.Time))));
+        S.Mist->SetFogDensity(.023f-.020f*Depth);
+        S.LastDepth=Depth;
+    }
+    // The surface is a full screen of refracted light until the surfacing
+    // move begins. Re-enable its geometry before the two layers dissolve.
+    if(F.Time>=155.f && !S.Sea->IsVisible())S.Sea->SetVisibility(true);
+    if(F.Time<155.f && S.Sea->IsVisible())S.Sea->SetVisibility(false);
+    const bool bTide=S.LastTide!=F.Level;
+    if(bTide)
+    {
+        const FVector TideOffset=Up*((136.f-F.Level)*8.7f);
+        S.Rock->SetRelativeLocation(TideOffset);
+        S.Garden->SetRelativeLocation(TideOffset);
+        S.Lamps->SetRelativeLocation(TideOffset);
+        S.Ocean.Colour(F.Level);
+        S.LastTide=F.Level;
+    }
+    if(S.LastDay<0.f||FMath::Abs(S.LastDay-F.Daylight)>.001f || (Depth>0.f&&Depth<1.f)||bTide)
+    {
+        const float D=Unit((F.Daylight-.115f)/.885f);
+        S.Key->SetRelativeRotation(FRotator(6.f-14.f*D,-163.,0.));
+        S.Key->SetIntensity((.25f+8.20f*D)*(1.f-.87f*Depth));
+        S.Moon->SetIntensity(2.58f*(1.f-Fade(.035f,.78f,D)));
+        S.Key->SetLightColor(Mix(FLinearColor(.19f,.34f,1.f),FLinearColor(1.f,.765f,.61f),D));
+        S.Fill->SetIntensity(1.96f+.25f*D-.94f*Depth);
+        S.Sky->SetIntensity(1.31f-1.04f*Depth);
+        S.Mist->SetFogInscatteringColor(Mix(FLinearColor(.043f,.139f,.26f),FLinearColor(.197f,.235f,.39f),D));
+        S.Mist->SetDirectionalInscatteringColor(Mix(FLinearColor(.07f,.105f,.196f),FLinearColor(.57f,.273f,.138f),D));
+        S.LastDay=F.Daylight;
+    }
+    if(const FLumeBody* Lume=F.Get(F.Focus))
+    {
+        S.SubjectLight->SetRelativeLocation(Lume->Position+Up*(Lume->Radius*(.56f+.48f*Lume->Ground)));
+        S.SubjectLight->SetLightColor(Lume->Colour);
+        S.SubjectLight->SetAttenuationRadius(Lume->Radius*3.65f);
+        S.SubjectLight->SetIntensity(.78f+Lume->Flash*.97f+.57f*FMath::Abs(Lume->Signal));
+    }
+    else S.SubjectLight->SetIntensity(0.f);
+
+    // Put the stars at infinity, with no jitter or camera parallax.
+    S.Planet->SetRelativeLocation(Camera+PlanetBearing*145000.);
+    S.Stars->SetRelativeLocation(Camera);
+    if(!bTide&&S.LastTime==F.Time&&S.LastCamera.Equals(Camera,.01)) return;
+    S.LastCamera=Camera;
+    if(bTide||S.LastTime!=F.Time)
+    {
+        if(S.Waves) S.Waves->SetScalarParameterValue(FName(TEXT("LumeTime")),F.Time);
+        if(F.Time<172.f&&S.Deep)S.Deep->SetScalarParameterValue(FName(TEXT("LumeTime")),F.Time);
+        if(F.Time>=155.f)S.Ocean.Draw(S.Sea,F);
+        S.LastTime=F.Time;
+    }
+    // A birth or loss of a nutrient can change topology. Position-only
+    // changes take the cheaper update path.
+    Drift(S.Floating,F,Camera);
+    S.Floating.Publish(S.Particles,S.LastParticles==S.Floating.P.Num());
+    S.LastParticles=S.Floating.P.Num();
+}

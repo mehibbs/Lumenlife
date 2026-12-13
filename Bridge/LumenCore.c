@@ -1,0 +1,71 @@
+// Keep the learning rule and all world dynamics in the shared 3.0 C sources.
+#include "../Source/ThirdParty/Lumen/LumenCore.h"
+#ifdef _WIN32
+#include <xmmintrin.h>
+// Some rendering threads flush subnormals. Match WebAssembly for fading
+// signals and neural traces. Restore the caller's control word on exit.
+static unsigned int ll_fp_begin(void){
+    unsigned int saved=_mm_getcsr();
+    _mm_setcsr((saved&~0xe040u)|0x1f80u);
+    return saved;
+}
+static void ll_fp_end(unsigned int saved){_mm_setcsr(saved);}
+#else
+static unsigned int ll_fp_begin(void){return 0;}
+static void ll_fp_end(unsigned int saved){(void)saved;}
+#endif
+#define LL_DESKTOP 1
+#include "Core/engine.c"
+_Static_assert(sizeof(World)==2327864,"3.0 layout mismatch");
+_Static_assert(sizeof(Mote)==8944,"3.0 neural layout mismatch");
+unsigned int ll_size(void){return (unsigned int)sizeof(LLContext);}
+unsigned int ll_state_size(void){return (unsigned int)sizeof(World);}
+void ll_init(void *ctx,unsigned int seed){
+    activeContext=(LLContext*)ctx;
+    activeContext->seed=seed;activeContext->pioneer=0;activeContext->livingShore=0;
+    unsigned int saved=ll_fp_begin();init(seed,30);ll_fp_end(saved);
+}
+void ll_init_shore(void *ctx,unsigned int seed){ll_init(ctx,seed);activeContext->livingShore=1;}
+void ll_step(void *ctx,int ticks){activeContext=(LLContext*)ctx;unsigned int saved=ll_fp_begin();advance(ticks);ll_fp_end(saved);}
+int ll_tick(const void *ctx){return ((const LLContext*)ctx)->state.tick;}
+int ll_nudge(void *ctx,int kind,float x,float y){activeContext=(LLContext*)ctx;unsigned int saved=ll_fp_begin();int accepted=influence(kind,x,y);ll_fp_end(saved);return accepted;}
+int ll_valid(void *ctx){activeContext=(LLContext*)ctx;return valid();}
+const unsigned char *ll_bytes(const void *ctx){return (const unsigned char*)&((const LLContext*)ctx)->state;}
+unsigned int ll_hash(const void *ctx){
+    const byte *p=ll_bytes(ctx); uint h=2166136261u;
+    for(usize i=0;i<sizeof(World);i++)h=(h^p[i])*16777619u;
+    return h;
+}
+void ll_map(const void *ctx,unsigned char *height){memcpy(height,((const LLContext*)ctx)->terrain,GW*GH);}
+void ll_view(void *ctx,LLPicture *out){
+    activeContext=(LLContext*)ctx;
+    out->tick=s.tick;out->count=s.n;out->firstLanding=s.firstLand;
+    out->pioneer=activeContext->pioneer;out->seed=activeContext->seed;
+    out->level=level();out->daylight=daylight();out->generation=s.record;
+    out->births=s.births;out->deaths=s.deaths;out->lessons=s.lessons;out->epoch=s.epoch;
+    for(int i=0;i<K;i++)out->lineage[i]=0;
+    for(int i=0;i<s.n;i++){
+        Mote *a=s.life+i;
+        LLActor *b=out->actors+i;
+        b->id=a->id;b->parent=a->parent;b->clan=a->clan;b->gen=a->gen;b->pairs=legs(a);
+        b->decisions=(int)a->neural[0];b->walking=a->walking;b->birthTick=a->birth;
+        b->x=a->x;b->y=a->y;b->vx=a->vx;b->vy=a->vy;b->angle=a->angle;
+        float age=(s.tick-a->birth)/16.f;
+        b->radius=(11.25f+13.5f*a->gene[2])*(.65f+.35f*limit(age/(23+13*a->gene[2]),0,1));
+        // Use the collision radius throughout this world, including before the
+        // crossing. This keeps bodies from popping smaller at the first step.
+        if(activeContext->livingShore)b->radius=rBody(a);
+        b->energy=a->energy;b->signal=a->calls[3];b->ground=a->stance;
+        b->stride=a->walkCycle;b->flash=a->flash;b->hue=a->hue;
+        memcpy(b->gene,a->gene,sizeof b->gene);memcpy(b->motor,a->motor,sizeof b->motor);
+        memcpy(b->memory,a->memory,sizeof b->memory);memcpy(b->prob,a->probs,sizeof b->prob);
+        memcpy(b->prior,a->prior,sizeof b->prior);
+        b->trailCount=a->trailN<12?a->trailN:12;
+        for(int j=0;j<b->trailCount;j++)memcpy(b->trail[j],a->trail[(a->trailN-1-j)%PATH],2*sizeof(float));
+        out->lineage[b->clan]++;
+    }
+    out->numFood=0;
+    for(int i=0;i<FOOD;i++)if(s.lights[i].type){
+        LLMote *p=&out->food[out->numFood++];p->x=s.lights[i].x;p->y=s.lights[i].y;p->kind=s.lights[i].type;
+    }
+}

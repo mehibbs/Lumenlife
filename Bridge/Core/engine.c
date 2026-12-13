@@ -1,0 +1,468 @@
+// Lumenlife. Deterministic 16 Hz simulation. All persistent state is one flat,
+// pointer-free object so a replay bookmark is an exact byte copy.
+typedef unsigned int uint;
+typedef unsigned char byte;
+#ifdef LL_DESKTOP
+#include <stddef.h>
+#include <math.h>
+#include <string.h>
+typedef size_t usize;
+#define __builtin_fabsf fabsf
+#define __builtin_sqrtf sqrtf
+#define API(name) static
+#define OFF(t,m) offsetof(t,m)
+#else
+typedef __SIZE_TYPE__ usize;
+#define API(name) __attribute__((export_name(#name)))
+#define OFF(t,m) __builtin_offsetof(t,m)
+#endif
+#define MAX 256
+#define FOOD 320
+#define LOG 384
+#define PATH 32
+#define HZ 16
+#define W 1800
+#define H 1170
+#define K 5
+#define G 6
+#define IN 32
+#define HID 10
+#define MOT 4
+#define F (IN+HID)
+#define DEPTH 4
+#define ACT 6
+#define EDGE 5
+#define GW 181
+#define GH 118
+#define CELLS 150
+#define PI 3.14159265f
+#define TAU 6.28318531f
+
+#ifndef LL_DESKTOP
+void *memset(void *p,int v,usize n){byte *a=p;for(usize i=0;i<n;i++)a[i]=v;return p;}
+void *memcpy(void *p,const void *q,usize n){byte *a=p;const byte *b=q;for(usize i=0;i<n;i++)a[i]=b[i];return p;}
+#endif
+static float mn(float a,float b){return a<b?a:b;}
+static float mx(float a,float b){return a>b?a:b;}
+static float limit(float a,float b,float c){return mn(c,mx(a,b));}
+static float sq(float a){return a*a;}
+static float root(float a){return __builtin_sqrtf(a);}
+static float diff(float a){
+  if(a>PI)a-=TAU;
+  if(a< -PI)a+=TAU;
+  return a;
+}
+static float sn(float x){
+  x=diff(x);
+  float y=1.27323954f*x-0.405284735f*x*__builtin_fabsf(x);
+  return y*(0.775f+0.225f*__builtin_fabsf(y));
+}
+static float cs(float x){return sn(x+1.5707963f);}
+enum {START=1,BORN,DIED,PAIR,DRAIN,TAUGHT,GIFT,TRUCE,LAND,ASHORE,EXTINCT,FEUD,BRANCH,BLOOM,SANCTUARY,BLIGHT,LANDBORN};
+#define MAX_ZONES 4
+typedef struct {int type,start,end;float x,y;} Zone;
+typedef struct {int id; float value;} Trust;
+typedef struct {float x,y; int type,birth;} Light;
+typedef struct {int tick,type,a,ca,b,cb,detail;float x,y;} Event;
+typedef struct {
+  int id,parent,clan,gen,birth,kids,lastKid,act,mentor,lessons,meals,joins,raids,gifts,shore,trailN;
+  float x,y,vx,vy,energy,angle,stance,flash,hue,reward,baseline,alarm,credit,travel,ageLimit,uptake;
+  float gene[G],parentGene[G];
+  int run,ancestorClan;float ancestorHue,walkCycle;int walking,groundBorn;
+  float prior[ACT],probs[ACT];
+  Trust ties[EDGE];
+  float trail[PATH][2];
+  // The original neural block and everything through lightBirth keep the
+  // previous save layout. Both recurrent and output weights now learn online.
+  float hidden[HID][F],base[MOT][F],brain[MOT][F],elig[MOT][F];
+  float value[F],trace[F],memory[HID],motor[MOT],shown[MOT];
+  int think,target,light,cool,guard,breed,demo,did,arrival,landTicks;
+  float steerX,steerY,show,boost,injury;
+  float calls[4];
+  int lightBirth;
+  // Heritable initial weights, shared policy/value eligibility, and a small
+  // tape of recent transitions. Row 0 holds the last decision, newest first.
+  float bornHidden[HID][F],hiddenTrace[HID][F];
+  float input[DEPTH][F],slope[DEPTH][HID];
+  float neural[6];
+} Mote;
+typedef struct {
+  int tick,n,serial,epoch,births,deaths,joins,raids,gifts,lessons,record,logN,firstLand,wipe;
+  uint rng;
+  float rain;
+  Mote life[MAX];
+  Light lights[FOOD];
+  Event events[LOG];
+  float fertility[96];
+  float traces[2][60*39];
+  int charges,recharge;
+  Zone zones[MAX_ZONES];
+} World;
+#ifdef LL_DESKTOP
+// Each PIE session owns its simulation. All calls run on the game thread.
+// Temporary spatial grid heads and perception scratch space rebuild each tick.
+typedef struct {World state; byte terrain[GW*GH]; uint seed; int pioneer; int livingShore;} LLContext;
+static LLContext *activeContext;
+#define s (activeContext->state)
+#define topo (activeContext->terrain)
+#else
+static World s;
+static byte topo[GW*GH];
+#endif
+static int bodyHead[CELLS],lightHead[CELLS],bodyNext[MAX],lightNext[FOOD];
+static uint hash(uint k){
+  k^=k>>16;k*=0x7feb352d;k^=k>>15;k*=0x846ca68b;k^=k>>16;return k;
+}
+static float rnd(void){s.rng+=0x9e3779b9;return (hash(s.rng)>>8)*(1.f/16777216.f);}
+static float noise(void){return (rnd()+rnd()+rnd()-1.5f)*2;}
+static int pick(int n){return (int)(rnd()*n);}
+static float d2(float x,float y,float u,float v){return sq(x-u)+sq(y-v);}
+static int grid(float x,float y){return (int)limit(x/120,0,14)+15*(int)limit(y/120,0,9);}
+static void record(int type,Mote *a,Mote *b,int detail){
+#ifdef LL_DESKTOP
+  if(type==ASHORE && a && !activeContext->pioneer)activeContext->pioneer=a->id;
+#endif
+  Event *e=&s.events[s.logN++%LOG];
+  *e=(Event){s.tick,type,a?a->id:0,a?a->clan:0,b?b->id:0,b?b->clan:0,detail,a?a->x:W/2,a?a->y:H/2};
+}
+// A smooth height field shared with the renderer. Water recedes over several minutes.
+static void geography(uint seed){
+  for(int y=0;y<GH;y++)for(int x=0;x<GW;x++){
+    float h=0,amp=0.58f;
+    for(int l=0;l<5;l++,amp*=0.55f){
+      float v=(float)(1<<l)/44,fx=x*v+0.43f,fy=y*v+0.23f;
+      int ix=(int)fx,iy=(int)fy;fx-=ix;fy-=iy;
+      fx*=fx*(3-2*fx);fy*=fy*(3-2*fy);
+      uint b=seed+ix+iy*401+l*38717;
+      float f=(1-fy)*((1-fx)*(hash(b)>>16)+fx*(hash(b+1)>>16))
+                  +fy*((1-fx)*(hash(b+401)>>16)+fx*(hash(b+402)>>16));
+      h+=amp*(f/65536.f-.5f);
+    }
+    topo[x+GW*y]=(byte)limit(124+h*305,0,255);
+  }
+}
+#ifdef LL_DESKTOP
+// Reference mode never diverges from 3.0. The optional ecology begins one tick
+// after the confirmed landing, so all creatures change medium rules together.
+static int frontier(void){return activeContext->livingShore && s.firstLand && s.tick>s.firstLand;}
+static float shoreBlend(void){return frontier()?mn(1.f,(s.tick-s.firstLand)/(float)HZ):0.f;}
+#else
+static int frontier(void){return 0;}
+static float shoreBlend(void){return 0;}
+#endif
+#include "tides.h"
+static int maturity(Mote *a){return (int)((23+13*a->gene[2])*HZ);}
+static float rBody(Mote *a){return (7.4f+9*a->gene[2])*(.65f+.35f*mn(1,(float)(s.tick-a->birth)/maturity(a)));}
+static int slot(Mote *a){return (int)(a-s.life);}
+static void senseGrid(void){
+  memset(bodyHead,-1,sizeof bodyHead);memset(lightHead,-1,sizeof lightHead);
+  for(int i=0;i<s.n;i++){
+    Mote *a=&s.life[i];int z=grid(a->x,a->y);
+    bodyNext[i]=bodyHead[z];bodyHead[z]=i;
+  }
+  for(int i=0;i<FOOD;i++)if(s.lights[i].type){
+    Light *p=&s.lights[i];int z=grid(p->x,p->y);
+    lightNext[i]=lightHead[z];lightHead[z]=i;
+  }
+}
+#include "habitat.h"
+#include "night.h"
+#include "signals.h"
+#include "traces.h"
+static void spawnLight(int type,float x,float y){
+  int i=pick(FOOD);
+  for(int k=0;k<FOOD;k++,i=(i+1)%FOOD)if(!s.lights[i].type){
+    if(x<0){
+      x=32+rnd()*(W-64);y=32+rnd()*(H-64);
+      if(rnd()<.26f && !land(x,y)){x=32+rnd()*(W-64);y=32+rnd()*(H-64);}
+      habitat_site(&x,&y);
+    }
+    s.lights[i]=(Light){x,y,type,s.tick};return;
+  }
+}
+#include "influence.h"
+static float affinity(Mote *a,int id){
+  for(int i=0;i<EDGE;i++)if(a->ties[i].id==id)return a->ties[i].value;
+  return 0;
+}
+static void relate(Mote *a,Mote *b,float dv){
+  int j=0;
+  for(int i=0;i<EDGE;i++){
+    if(a->ties[i].id==b->id){j=i;break;}
+    if(__builtin_fabsf(a->ties[i].value)<__builtin_fabsf(a->ties[j].value))j=i;
+  }
+  Trust *v=&a->ties[j];
+  if(v->id!=b->id)*v=(Trust){b->id,0};
+  float old=v->value;
+  v->value=limit(old+dv,-1,1);
+  if(a->id<b->id){
+    if(old<.66f && v->value>=.66f)record(TRUCE,a,b,0);
+    if(old>-.66f && v->value<=-.66f)record(FEUD,a,b,0);
+  }
+}
+#include "brain.h"
+static void spawn(Mote *a,Mote *p,int clan){
+  memset(a,0,sizeof *a);
+  a->id=++s.serial;a->clan=clan;a->gen=1;a->act=0;
+  a->birth=s.tick;a->think=s.tick+pick(6);a->target=a->light=-1;
+  a->angle=rnd()*TAU-PI;
+  a->steerX=cs(a->angle);a->steerY=sn(a->angle);
+  if(!p){
+    a->birth-=pick(24*HZ);
+    a->x=55+rnd()*(W-110);a->y=46+rnd()*(H-92);
+    for(int k=0;k<16;k++){
+      int clear=1;
+      for(int j=0;j<slot(a);j++)if(d2(a->x,a->y,s.life[j].x,s.life[j].y)<5400)clear=0;
+      if(clear)break;
+      a->x=55+rnd()*(W-110);a->y=46+rnd()*(H-92);
+    }
+    a->energy=54+39*rnd();a->hue=8*noise();
+    for(int i=0;i<G;i++)a->parentGene[i]=a->gene[i]=.16f+.68f*rnd();
+  }else{
+    p->lastKid=a->id;p->kids++;p->breed=s.tick+HZ*24;
+    a->parent=p->id;a->gen=p->gen+1;
+    a->x=limit(p->x+cs(a->angle)*22,26,W-26);a->y=limit(p->y+sn(a->angle)*22,26,H-26);
+    a->energy=46;p->energy-=48;
+    a->hue=limit(p->hue+noise()*3,-17,17);
+    float mutation=rnd()<.05f?.19f:.044f;
+    for(int i=0;i<G;i++){
+      a->parentGene[i]=p->gene[i];
+      a->gene[i]=limit(p->gene[i]+noise()*mutation,.025f,.975f);
+    }
+    // A major inherited change may found a new observable branch. Only
+    // assign a new palette slot when one is unoccupied, never replace a lineage.
+    float gap=0;
+    for(int i=0;i<G;i++)gap+=sq(p->gene[i]-a->gene[i]);
+    if(gap>.12f){
+      int used=0;
+      for(int i=0;i<s.n;i++)used|=1<<s.life[i].clan;
+      for(int i=0;i<K;i++)if(!(used&(1<<i))){
+        a->clan=i;record(BRANCH,a,p,0);break;
+      }
+    }
+    relate(a,p,.39f);relate(p,a,.39f);
+    s.births++;record(BORN,a,p,a->gen);
+  }
+  a->ancestorClan=p?p->clan:clan;a->ancestorHue=p?p->hue:a->hue;
+  a->groundBorn=a->walking=frontier()?(dryArea(a)>=.74f):land(a->x,a->y);a->stance=a->walking;
+  if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
+  signals_birth(a,p);inherit(a,p);
+  if(a->gen>s.record)s.record=a->gen;
+  a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
+  a->breed=s.tick+mx(0,maturity(a)-(s.tick-a->birth));
+  for(int j=0;j<PATH;j++){a->trail[j][0]=a->x;a->trail[j][1]=a->y;}
+}
+
+static void gain(Mote *a,float amount){
+  amount=mn(amount,122-a->energy);if(amount<=0)return;
+  a->energy=mn(122,a->energy+amount);
+  a->reward+=amount;a->flash=1;
+  a->demo=s.tick+HZ*2;memcpy(a->shown,a->motor,sizeof a->shown);a->show=amount;
+}
+static void move(Mote *a){
+  if(a->think<=s.tick)decide(a);
+  float x=a->x,y=a->y,pace=.93f+.67f*a->motor[1];
+  float support=frontier()?dryArea(a):(float)land(x,y);
+  int on=a->walking?support>.36f:support>=.74f;
+
+  a->angle=diff(a->angle+.085f*a->motor[0]);
+  // Soft elastic collision with the edge of the medium.
+  if((x<=23 && cs(a->angle)<0)||(x>=W-23 && cs(a->angle)>0)){
+    a->angle=diff(PI-a->angle);a->vx*=-.85f;
+  }
+  if((y<=23 && sn(a->angle)<0)||(y>=H-23 && sn(a->angle)>0)){
+    a->angle=-a->angle;a->vy*=-.85f;
+  }
+  float foot=a->gene[5],swift=a->gene[0],bulk=a->gene[2];
+  float freeSpeed=(28+38*swift)*(1.08f-.19f*bulk)*pace;
+  float speed=locomotion(a,freeSpeed,on,support);
+  a->vx+=.31f*(cs(a->angle)*speed-a->vx);a->vy+=.31f*(sn(a->angle)*speed-a->vy);
+  a->x=limit(x+a->vx/HZ,22,W-22);a->y=limit(y+a->vy/HZ,22,H-22);
+  travel(a,x,y);
+  float cost=(.243f+.225f*swift*swift*pace*pace+.13f*bulk+.12f*a->gene[1]+.05f*a->gene[3]+
+      (on?(frontier()?.094f:.33f)*(1-foot):.064f*foot)+(.094f*sq(a->motor[2])))/HZ;
+  if(frontier())cost*=1-0.24f*a->stance;
+  cost*=1-.68f*influenceAt(a->x,a->y,2);
+  cost+=2.75f*influenceAt(a->x,a->y,3)/HZ;
+  a->energy-=cost;a->reward-=cost;
+  a->alarm*=.972f;a->boost*=.965f;a->injury*=.89f;a->flash*=.88f;
+  if(!(s.tick%HZ))for(int i=0;i<EDGE;i++)a->ties[i].value*=.994f;
+}
+static void meet(Mote *a,Mote *b){
+  if(a->cool>s.tick||b->guard>s.tick||b->energy<=0)return;
+  float tap=a->motor[2];
+  float q;
+  if(tap>.28f){
+    if(influenceAt(b->x,b->y,2)>.1f)return;
+    q=mn(b->energy,(2+9*tap)*(.93f+.48f*(a->gene[2]-b->gene[2])));
+    if(q<.01f)return;
+    b->energy-=q;b->reward-=q;b->alarm=1;b->injury=1;
+    gain(a,q*.73f);
+    b->guard=s.tick+HZ*3;a->cool=s.tick+HZ*5;
+    a->raids++;s.raids++;
+    relate(a,b,-.31f);relate(b,a,-.48f);
+    record(DRAIN,a,b,(int)q);
+  }else if(tap<-.28f){
+    q=mn(mn(122-b->energy,a->energy-1),-9*tap);
+    if(q<1)return;
+    a->energy-=q;a->reward-=q;b->energy+=q;b->reward+=q;
+    a->cool=s.tick+HZ*5;b->guard=s.tick+HZ;
+    b->flash=1;a->gifts++;s.gifts++;
+    relate(a,b,.41f);relate(b,a,.48f);
+    record(GIFT,a,b,(int)q);
+  }
+}
+static Mote *partner(Mote *a,Light *p,Mote *near){
+  if(near && near->energy>0 && d2(near->x,near->y,p->x,p->y)<sq(24+rBody(near)))return near;
+  int z=grid(p->x,p->y);
+  for(int y=mx(0,z/15-1);y<=mn(9,z/15+1);y++)
+  for(int x=mx(0,z%15-1);x<=mn(14,z%15+1);x++)
+  for(int i=bodyHead[y*15+x];i>=0;i=bodyNext[i]){
+    Mote *b=&s.life[i];
+    if(b!=a && b->energy>0 && d2(b->x,b->y,p->x,p->y)<sq(24+rBody(b)))return b;
+  }
+  return 0;
+}
+static void contact(Mote *a){
+  int cell=grid(a->x,a->y);float radius=rBody(a);Mote *near=0;
+  for(int cy=mx(0,cell/15-1);cy<=mn(9,cell/15+1);cy++)
+  for(int cx=mx(0,cell%15-1);cx<=mn(14,cell%15+1);cx++){
+    int z=cy*15+cx;
+    for(int i=bodyHead[z];i>=0;i=bodyNext[i]){
+      Mote *b=&s.life[i];if(b==a||b->energy<=0)continue;
+      float dx=a->x-b->x,dy=a->y-b->y,d=dx*dx+dy*dy;
+      if(d>72*72)continue;
+      if(!near || d<d2(a->x,a->y,near->x,near->y))near=b;
+      float sep=radius+rBody(b);
+      if(d<sq(sep+9))meet(a,b);
+      if(d<sq(sep) && d>.001f){
+        float push=(sep/root(d)-1)*.37f;
+        a->x=limit(a->x+dx*push,22,W-22);a->y=limit(a->y+dy*push,22,H-22);
+      }
+    }
+  }
+  for(int cy=mx(0,cell/15-1);cy<=mn(9,cell/15+1);cy++)
+  for(int cx=mx(0,cell%15-1);cx<=mn(14,cell%15+1);cx++)
+    for(int i=lightHead[cy*15+cx];i>=0;i=lightNext[i]){
+      Light *p=&s.lights[i];if(!p->type)continue;
+      float d=d2(a->x,a->y,p->x,p->y);
+      if(p->type==1 && d<sq(radius+7)){
+        habitat_used(p->x,p->y,1);gain(a,land(p->x,p->y)?(frontier()?15:13):10);a->meals++;p->type=0;
+      }else if(p->type==2 && d<sq(radius+21) && (near=partner(a,p,near))){
+        habitat_used(p->x,p->y,2);gain(a,13);gain(near,13);
+        a->boost=near->boost=1;a->joins++;near->joins++;s.joins++;
+        relate(a,near,.43f);relate(near,a,.43f);
+        p->type=0;record(PAIR,a,near,13);
+      }
+    }
+}
+
+static void populate(int count){
+  s.epoch++;s.wipe=0;
+  for(int i=0;i<count;i++){spawn(&s.life[s.n],0,i%K);s.n++;}
+  for(int i=0;i<58;i++)spawnLight(i%9?1:2,-1,0);
+  record(START,0,0,s.epoch);
+}
+static void step(void){
+  s.tick++;night=darkness();zone_step();
+  if(!s.n && s.tick>=s.wipe)populate(30);
+  if(s.tick==180*HZ)record(LAND,0,0,0);
+  // Independent energy input. No survivor selection or species quota.
+  float phase=(s.tick%(116*HZ))*(TAU/(116*HZ))-PI;
+  s.rain+=(1.96f+.54f*sn(phase))/HZ;
+  if(frontier())s.rain+=0.8f*limit((s.tick-s.firstLand)/(45.f*HZ),0,1)/HZ;
+  while(s.rain>=1){s.rain--;spawnLight(rnd()<.086f?2:1,-1,0);}
+  if(!(s.tick%HZ))for(int i=0;i<FOOD;i++){
+    Light *p=&s.lights[i];
+    if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;
+  }
+  if(!(s.tick%HZ)){habitat_step();night_grow();}
+  senseGrid();
+  for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
+  traces_step();
+  for(int i=0;i<s.n;i++)move(&s.life[i]);
+  int offset=s.n?pick(s.n):0;
+  for(int k=0;k<s.n;k++){
+    Mote *a=&s.life[(k+offset)%s.n];
+    if(a->energy>0)contact(a);
+    if(!(s.tick%2)){
+      int t=a->trailN++%PATH;a->trail[t][0]=a->x;a->trail[t][1]=a->y;
+    }
+  }
+  for(int i=s.n-1;i>=0;i--){
+    Mote *a=&s.life[i];
+    if(a->energy<=0 || s.tick-a->birth>=a->ageLimit){
+      record(DIED,a,0,a->energy<=0?0:1);s.deaths++;
+      if(a->energy>14)spawnLight(1,a->x,a->y);
+      --s.n;
+      if(i!=s.n)*a=s.life[s.n];
+      memset(&s.life[s.n],0,sizeof(Mote));
+      if(!s.n){s.wipe=s.tick+HZ*3;record(EXTINCT,0,0,s.epoch);}
+    }else if(a->energy>=99 && s.tick>=a->breed && s.n<MAX){
+      spawn(&s.life[s.n],a,a->clan);s.n++;
+    }
+  }
+}
+API(init) void init(uint seed,int n){
+  memset(&s,0,sizeof s);s.rng=seed;s.charges=3;geography(seed);habitat_init();
+  populate((int)limit(n,1,MAX));
+}
+API(advance) void advance(int ticks){for(int i=0;i<ticks;i++)step();}
+API(reseed) void reseed(uint key){s.rng=hash(s.rng^key);}
+// 1.x and 2.x hidden weights were fixed for life. Old per-action memories,
+// accumulated learning and readout traces stay intact on import.
+API(upgradeBrain) void upgradeBrain(void){
+  for(int i=0;i<s.n && i<MAX;i++){
+    Mote *a=s.life+i;
+    memset(a->bornHidden,0,sizeof(Mote)-OFF(Mote,bornHidden));
+    memcpy(a->bornHidden,a->hidden,sizeof a->hidden);
+  }
+}
+// One-way migration of version 1. The creature prefix was reserved
+// in that ABI. No random numbers are consumed during the conversion.
+API(upgrade) void upgrade(void){
+  upgradeBrain();
+  s.charges=3;s.recharge=0;
+  for(int i=0;i<s.n && i<MAX;i++){
+    Mote *a=s.life+i;a->ancestorClan=a->clan;a->ancestorHue=a->hue;
+    a->stance=a->walking=land(a->x,a->y);
+  }
+}
+API(landAge) uint landAge(void){return OFF(Mote,landTicks);}
+API(features) uint features(void){return F;}
+API(hidden) uint hidden(void){return OFF(Mote,hidden);}
+API(bornHidden) uint bornHidden(void){return OFF(Mote,bornHidden);}
+API(policy) uint policy(void){return OFF(Mote,brain);}
+API(memoryState) uint memoryState(void){return OFF(Mote,memory);}
+API(experience) uint experience(void){return OFF(Mote,input);}
+API(neural) uint neural(void){return OFF(Mote,neural);}
+API(think) uint think(void){return OFF(Mote,think);}
+API(motors) uint motors(void){return OFF(Mote,motor);}
+#ifndef LL_DESKTOP
+API(ptr) uint ptr(void){return (uint)(usize)&s;}
+#endif
+API(bytes) uint bytes(void){return sizeof s;}
+API(body) uint body(void){return OFF(World,life);}
+API(stride) uint stride(void){return sizeof(Mote);}
+API(lights) uint lights(void){return OFF(World,lights);}
+API(events) uint events(void){return OFF(World,events);}
+#ifndef LL_DESKTOP
+API(terrain) uint terrain(void){return (uint)(usize)topo;}
+#endif
+API(level) int level(void){return coast();}
+API(calls) uint calls(void){return OFF(Mote,calls);}
+API(valid) int valid(void){
+  if(!habitat_valid()||!traces_valid()||s.charges<0||s.charges>3||s.recharge<0||s.recharge>=28*HZ)return 0;
+  for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
+  if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
+  for(int i=0;i<s.n;i++){
+    Mote *a=&s.life[i];
+    if(!brain_valid(a))return 0;
+    for(int j=0;j<4;j++)if(!(a->calls[j]>=-1 && a->calls[j]<=1))return 0;
+    if(a->ancestorClan<0||a->ancestorClan>=K||!(a->walkCycle>=0&&a->walkCycle<1e6f&&a->stance>=0&&a->stance<=1))return 0;
+    if(a->clan<0||a->clan>=K||a->light< -1||a->light>=FOOD||a->act<0||a->act>=ACT||
+       a->did<0||a->did>=ACT||a->trailN<0||a->id<1||!(a->x>=0&&a->x<=W&&a->y>=0&&a->y<=H))return 0;
+    for(int j=0;j<G;j++)if(!(a->gene[j]>=0 && a->gene[j]<=1))return 0;
+  }
+  return 1;
+}

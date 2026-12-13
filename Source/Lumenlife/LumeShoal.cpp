@@ -1,0 +1,1043 @@
+#include "LumeShoal.h"
+#include "LumeFrame.h"
+#include "LumeMaterials.h"
+#include "GameFramework/Actor.h"
+#include "Components/PointLightComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
+
+namespace LumeAnatomy
+{
+    constexpr float Tau = 6.28318530718f;
+
+    float Ease(float Value, float Low = 0.f, float High = 1.f)
+    {
+        const float V = FMath::Clamp((Value-Low)/(High-Low), 0.f, 1.f);
+        return V*V*(3.f-2.f*V);
+    }
+
+    FLinearColor Tint(const FLinearColor& A, const FLinearColor& B, float Blend)
+    {
+        return A + (B-A) * FMath::Clamp(Blend,0.f,1.f);
+    }
+
+    FLinearColor Dye(const FLinearColor& C, float Gain, float Alpha = 1.f)
+    {
+        return FLinearColor(FMath::Min(C.R*Gain,1.f), FMath::Min(C.G*Gain,1.f),
+                            FMath::Min(C.B*Gain,1.f), Alpha);
+    }
+
+    // Keep the four geometry streams resident. Index reuse is exact, even
+    // when two different combinations of legs/fins have equal vertex counts.
+    struct FLayer
+    {
+        TWeakObjectPtr<UProceduralMeshComponent> Mesh;
+        TArray<FVector> Points, Normals;
+        TArray<FVector2D> UV;
+        TArray<FProcMeshTangent> Tangents;
+        TArray<FLinearColor> Colours;
+        TArray<int32> Indices, Uploaded;
+        int32 PriorCount = 0;
+
+        void Init(AActor* Owner, const TCHAR* Material, int32 Order)
+        {
+            UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(Owner);
+            Owner->AddInstanceComponent(Component);
+            Component->SetMobility(EComponentMobility::Movable);
+            Component->SetupAttachment(Owner->GetRootComponent());
+            Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Component->SetCanEverAffectNavigation(false);
+            Component->SetCastShadow(Order==0);
+            Component->SetTranslucentSortPriority(Order);
+            Component->SetMaterial(0, ULumeMaterials::Get(FName(Material)));
+            Component->RegisterComponent();
+            Mesh = Component;
+        }
+        void Reset()
+        {
+            Points.Reset(); Normals.Reset(); UV.Reset();
+            Tangents.Reset(); Colours.Reset(); Indices.Reset();
+        }
+        void Push(const FVector& P, const FVector& N, const FVector& T,
+                  const FLinearColor& Colour, float U, float V)
+        {
+            Points.Add(P); Normals.Add(N);
+            Tangents.Emplace(T, false);
+            Colours.Add(Colour); UV.Emplace(U,V);
+        }
+        // Each grid runs around the ring first, then along its axis.
+        // Unreal faces are clockwise when seen from outside.
+        void Grid(int32 Start, int32 Sides, int32 Rows, bool bPoles=false)
+        {
+            for (int32 J=0; J<Rows; ++J)
+            {
+                for (int32 I=0; I<Sides; ++I)
+                {
+                    const int32 A=Start+J*(Sides+1)+I, B=A+Sides+1;
+                    // A latitude pole is a fan. Its sister triangle would
+                    // collapse because two vertices share the same position.
+                    if (!bPoles || J>0)
+                    {
+                        Indices.Add(A); Indices.Add(B); Indices.Add(A+1);
+                    }
+                    if (!bPoles || J+1<Rows)
+                    {
+                        Indices.Add(A+1); Indices.Add(B); Indices.Add(B+1);
+                    }
+                }
+            }
+        }
+        void Upload()
+        {
+            UProceduralMeshComponent* Component = Mesh.Get();
+            if (!Component) return;
+            const TArray<FVector2D> Empty;
+            if (Points.IsEmpty())
+            {
+                if (PriorCount) Component->ClearMeshSection(0);
+                Uploaded.Reset();
+            }
+            else if (PriorCount!=Points.Num() || Uploaded!=Indices)
+            {
+                Component->CreateMeshSection_LinearColor(0,Points,Indices,Normals,UV,Empty,Empty,Empty,Colours,Tangents,false,false);
+                Uploaded = Indices;
+            }
+            else
+            {
+                Component->UpdateMeshSection_LinearColor(0,Points,Normals,UV,Empty,Empty,Empty,Colours,Tangents,false);
+            }
+            PriorCount=Points.Num();
+        }
+    };
+
+    struct FJoint
+    {
+        FVector P;
+        float Radius;
+        FLinearColor Colour;
+    };
+
+    // Sweep a continuously transported ring down a limb. Differencing
+    // adjacent radii gives the taper its own lighting normal.
+    void Tendril(FLayer& Layer, const FJoint* Joints, int32 Count, int32 Sides)
+    {
+        const int32 Start=Layer.Points.Num();
+        FVector Axis=FVector::UpVector;
+        for (int32 J=0; J<Count; ++J)
+        {
+            const FJoint& First=Joints[FMath::Max(0,J-1)];
+            const FJoint& Last=Joints[FMath::Min(Count-1,J+1)];
+            const FVector Span=Last.P-First.P;
+            const double Length=Span.Size();
+            const FVector Along=Length>1.e-6? Span/Length:FVector::ForwardVector;
+            FVector Across=FVector::CrossProduct(Along,Axis);
+            if (!Across.Normalize())
+            {
+                Along.FindBestAxisVectors(Axis,Across);
+                Across=FVector::CrossProduct(Along,Axis);
+            }
+            Axis=FVector::CrossProduct(Across,Along);
+            const double Slope=(Last.Radius-First.Radius)/FMath::Max(0.001,Length);
+            const double Scale=1./FMath::Sqrt(1.+Slope*Slope);
+            for (int32 I=0; I<=Sides; ++I)
+            {
+                const float U=float(I)/Sides;
+                float S,C; FMath::SinCos(&S,&C,Tau*U);
+                const FVector D=Axis*C+Across*S;
+                Layer.Push(Joints[J].P+D*Joints[J].Radius, (D-Along*Slope)*Scale,
+                           Across*C-Axis*S, Joints[J].Colour, U, float(J)/(Count-1));
+            }
+        }
+        Layer.Grid(Start,Sides,Count-1);
+    }
+
+    struct FAxes
+    {
+        FVector X,Y,Z;
+        FVector Dir(double A,double B,double C) const { return X*A+Y*B+Z*C; }
+    };
+
+    // Ellipsoid with X/Y/Z semi-axes in world centimetres. Do not scale
+    // normals like positions. Eye lacquer depends on a unit, smooth normal.
+    void Oval(FLayer& Layer, const FVector& Centre, const FAxes& Axes, const FVector& Radius,
+              FLinearColor Bottom, FLinearColor Top, int32 Sides, int32 Stacks, float Pear=0.f)
+    {
+        const int32 Start=Layer.Points.Num();
+        for (int32 J=0; J<=Stacks; ++J)
+        {
+            const float V=float(J)/Stacks;
+            float Z,Width; FMath::SinCos(&Z,&Width,(V-.5f)*.5f*Tau);
+            Width=FMath::Max(0.f,Width);
+            const FLinearColor Diffuse=Tint(Bottom,Top,Ease(V));
+            for (int32 I=0; I<=Sides; ++I)
+            {
+                const float U=float(I)/Sides;
+                float S,C; FMath::SinCos(&S,&C,Tau*U);
+                const float X=C*Width, Y=S*Width;
+                const float Swell=1.f+Pear*X;
+                const FVector Offset=Axes.Dir(X*Radius.X,Y*Radius.Y*Swell,Z*Radius.Z*Swell);
+                const FVector Normal=Axes.Dir((X-Pear*(1-X*X)/Swell)/Radius.X,Y/(Radius.Y*Swell),Z/(Radius.Z*Swell)).GetSafeNormal();
+                const FVector Tangent=Axes.Dir(-S*Radius.X,(C*Swell-S*Y*Pear)*Radius.Y,-S*Z*Pear*Radius.Z).GetSafeNormal();
+                FLinearColor Pigment=Diffuse;
+                if (Pear>0.f)
+                {
+                    // Countershading follows the anatomical surface. The
+                    // pale throat folds up under the eyes and tapers aft.
+                    const float Throat=Ease(X,-.38f,.95f)*Ease(.18f-Z+.15f*X,0.f,.64f);
+                    const float Flank=Ease(FMath::Abs(Y),.46f,.92f)*Ease(.48f-X,0.f,.6f);
+                    const float Saddle=Ease(Z,.08f,.68f)*(1.f-.65f*Ease(X,.42f,.89f));
+                    const float Pattern=.5f+.5f*FMath::Cos(24.f*X-5.f*Z+3.f*X*Z);
+                    Pigment=Tint(Diffuse,FLinearColor(.071f,.033f,.144f,Diffuse.A),
+                                 .36f*Saddle+.28f*Flank*Pattern);
+                    Pigment=Tint(Pigment,FLinearColor(.84f,.67f,.51f,Diffuse.A),.53f*Throat);
+                }
+                Layer.Push(Centre+Offset,Normal,Tangent,Pigment,U,V);
+            }
+        }
+        Layer.Grid(Start,Sides,Stacks,true);
+    }
+
+    struct FShape
+    {
+        const FLumeBody& Body;
+        const FLumeFrame& Frame;
+        FLayer& Skin;
+        FLayer& Glass;
+        FLayer& Glow;
+        FLayer& Eye;
+        int32 Detail;
+        FAxes Axes;
+        FVector Centre;
+        FVector Forward, Side;
+        FLinearColor Base,Pale,Signal;
+        float R,Phase,Ground,L,W,H,Strength;
+
+        FShape(const FLumeBody& B, const FLumeFrame& World, FLayer& S, FLayer& G,
+               FLayer& Lum, FLayer& E, int32 Quality)
+            : Body(B), Frame(World), Skin(S), Glass(G), Glow(Lum), Eye(E), Detail(Quality)
+        {
+            R=FMath::Max(B.Radius,1.f);
+            Phase=Frame.Time*(1.22f+.9f*B.Traits[3])+float(B.Id%127)*13.863f;
+            Ground=Ease(B.Ground);
+            float Sn,Cs; FMath::SinCos(&Sn,&Cs,B.Angle);
+            Forward=FVector(Cs,Sn,0); Side=FVector(-Sn,Cs,0);
+            const auto Slope=[&](const FVector& D)
+            {
+                const FVector A=B.Position+D*(.55f*R), Z=B.Position-D*(.55f*R);
+                return Ground*FMath::Clamp((Frame.Surface(A.X,A.Y)-Frame.Surface(Z.X,Z.Y))/(1.1f*R),-.36f,.36f);
+            };
+            const float Beat=FMath::Cos((B.Stride-.032f)*2.f*Tau);
+            const float Rise=.19f*Ground+.81f*Ease(B.Ground,.36f,.91f);
+            const float Pitch=Slope(Forward)-.048f*Rise*Beat;
+            const float Roll=Slope(Side)+.052f*Rise*FMath::Sin((B.Stride+.07f)*Tau)+.055f*(1-Ground)*FMath::Sin(Phase);
+            Axes.X=(Forward+FVector::UpVector*Pitch).GetSafeNormal();
+            Axes.Z=FVector::CrossProduct(Axes.X,Side+FVector::UpVector*Roll).GetSafeNormal();
+            Axes.Y=FVector::CrossProduct(Axes.Z,Axes.X);
+            const float Compression=Rise*(.5f+.5f*Beat);
+            const float Lift=FMath::Lerp(.32f+.058f*FMath::Sin(Phase*2.f),.837f+.084f*B.Traits[5]-.036f*Beat,Rise);
+            // The centre of mass rolls onto the supporting side of the gait.
+            const float Shift=.039f*Rise*FMath::Sin((B.Stride+.012f)*Tau);
+            Centre=B.Position+(FVector::UpVector*Lift+Side*Shift)*R;
+            const float Breath=FMath::Sin(Phase*2.2f);
+            L=1.027f+.21f*B.Traits[0]+.014f*Breath;
+            W=.705f+.095f*B.Traits[2]-.012f*Breath+.024f*Compression;
+            H=.636f+.072f*B.Traits[5]+.016f*Breath-.026f*Compression;
+            // A swimmer can meet a submerged ridge before its centre is
+            // ashore. Test the lower hemisphere against the signed bed,
+            // preserving its draft in deeper water. The response is bounded
+            // and depends only on this pose, including during reverse seeks.
+            if (Frame.Level<256)
+            {
+                constexpr float Belly[][2]={{0,0},{.48f,0},{-.48f,0},{.86f,0},{-.86f,0},
+                    {0,.73f},{0,-.73f},{.62f,.48f},{.62f,-.48f},{-.62f,.48f},{-.62f,-.48f}};
+                float Intersect=0.f;
+                for (const auto& Site : Belly)
+                {
+                    const float X=Site[0],Y=Site[1],Swell=1.f+.11f*X;
+                    const FVector P=At(X*L,Y*W*Swell,-H*Swell*FMath::Sqrt(1.f-X*X-Y*Y));
+                    Intersect=FMath::Max(Intersect,float((Frame.Bed(P.X,P.Y)-P.Z)/R)-.047f);
+                }
+                const float Limit=.395f-.17f*Ground;
+                const float T=FMath::Min(Intersect,1.5f*Limit);
+                Centre.Z+=R*T*(1.f-FMath::Square(T/Limit)/6.75f);
+            }
+            Base=Tint(B.Colour,FLinearColor(.25f,.24f,.4f),.14f);
+            Pale=Tint(Base,FLinearColor(1.f,.91f,.78f),.49f);
+            const FLinearColor Band=B.Signal>0?FLinearColor(.17f,.88f,1.f):FLinearColor(.92f,.32f,.94f);
+            Signal=Tint(Pale,Band,.82f*FMath::Abs(B.Signal));
+            Strength=FMath::Clamp(.20f+.22f*B.Energy/122.f+.60f*FMath::Abs(B.Signal)+.30f*B.Flash,.14f,1.f);
+        }
+        FVector At(double X, double Y, double Z) const {return Centre+Axes.Dir(X,Y,Z)*R;}
+        void Pearl(const FVector& P,float Size,const FLinearColor& Colour) const
+        {
+            Oval(Glow,P,Axes,FVector(R*Size),Colour,Colour,Detail==2?6:5,Detail==2?4:3);
+        }
+
+        void Face(float Sign) const
+        {
+            // Bias gaze by real steering and close movement. The animation
+            // has no channel back into the sensory inputs.
+            float Yaw=.12f*Body.Motor[0]-.08f*Sign;
+            float Vertical=.036f*FMath::Sin(Phase*.69f)-.23f*float(Axes.X.Z);
+            if (Detail==2)
+            {
+                const float Sight=1320.f+1650.f*Body.Traits[1];
+                float Weight=.35f, Attention=0.f, Tilt=0.f;
+                for (const FLumeBody& Other : Frame.Bodies)
+                {
+                    if (Other.Id==Body.Id) continue;
+                    const FVector D=Other.Position-Body.Position;
+                    const double Distance=D.Size();
+                    if (Distance<1. || Distance>Sight) continue;
+                    const FVector Dir=D/Distance;
+                    const float Power=Ease(float(Dir|Forward),-.1f,.6f)*FMath::Square(1.f-float(Distance)/Sight);
+                    Attention+=Power*float(Dir|Side); Tilt+=Power*float(Dir.Z);
+                    Weight+=Power;
+                }
+                Yaw+=.18f*Attention/Weight; Vertical+=.17f*Tilt/Weight;
+            }
+            const float Period=3.6f+2.6f*Body.Traits[4];
+            const float Blink=FMath::Fmod(Frame.Time+float(Body.Id%127)*1.663f,Period);
+            const float Open=.095f+.905f*Ease(FMath::Abs(Blink-.12f),.015f,.117f);
+            const FVector CentreEye=At(.692f*L,Sign*.765f*W,.084f);
+            const FVector Out=Axes.Dir(.59f,.806f*Sign,.079f).GetSafeNormal();
+            const FVector Across=FVector::CrossProduct(Axes.Z,Out).GetSafeNormal();
+            const FAxes Lens{Out,Across,FVector::CrossProduct(Out,Across)};
+            const FLinearColor Dark(.004f,.009f,.025f);
+            const float Aperture=.178f*R;
+            if (Detail>0)
+            {
+                // A continuous eyelid surrounds the lacquer dome even while
+                // the iris is closed. It is set into the membrane.
+                Oval(Skin,CentreEye-Out*(.037f*R),Lens,FVector(.51,1.23,1.)*Aperture,
+                     Dye(Base,.32f),Dye(Pale,.57f),Detail==2?24:12,Detail==2?15:6);
+            }
+            const FVector Gaze=CentreEye+Lens.Dir(.16f,Yaw,Vertical-.071f*(1.f-Open))*Aperture;
+            Oval(Eye,Gaze,Lens,FVector(.51,1.,.84*Open)*Aperture,Dark,Tint(Base,Dark,.83f),
+                 Detail==2?24:8,Detail==2?16:5);
+            if (Detail<1) return;
+            if (Detail==2)
+            {
+                // The edge of the lid rides the curved cornea, covering it
+                // during a blink. A crease above shades the top of the iris.
+                for (float Upper : {-1.f,1.f})
+                {
+                    FJoint Lid[19];
+                    for (int32 J=0; J<19; ++J)
+                    {
+                        const float U=J/18.f;
+                        float S,C; FMath::SinCos(&S,&C,U*Tau*.5f);
+                        const float Rim=(Upper>0.f?.161f:.088f)*S;
+                        const float Bulge=.025f+.204f*S+.275f*S*(1.f-Open);
+                        const FVector P=Gaze+Lens.Dir(Bulge,.99f*C,Upper*.787f*S*Open)*Aperture;
+                        Lid[J]={P,Aperture*(.026f+Rim),Tint(Dye(Base,.42f),
+                            Upper>0.f?Dye(Base,.31f):Dye(Pale,.74f),S)};
+                    }
+                    Tendril(Skin,Lid,19,6);
+                }
+            }
+            const int32 Sides=Detail==2?80:18;
+            const int32 Start=Eye.Points.Num();
+            const float Pupil=.49f+.142f*(1.f-Frame.Daylight)+.037f*FMath::Abs(Body.Signal);
+            // Curved iris annulus. Camera-facing iridescence is supplied by
+            // the eye material, fine striae and limbal band by vertex pigment.
+            for (int32 J=0; J<5; ++J)
+            {
+                // Start at the rim so increasing V winds toward the pupil.
+                const float Q=FMath::Lerp(.949f,Pupil,J*.25f);
+                const float Bulge=.51f*FMath::Sqrt(1-Q*Q);
+                for (int32 I=0; I<=Sides; ++I)
+                {
+                    const float U=float(I)/Sides;
+                    float S,C; FMath::SinCos(&S,&C,Tau*U);
+                    const FVector P=Gaze+Lens.Dir(Bulge+.012f,Q*C,.84f*Q*S*Open)*Aperture;
+                    const FVector N=Lens.Dir(Bulge/.2601f,Q*C,Q*S/(.84f*Open)).GetSafeNormal();
+                    const FVector T=Lens.Dir(0.f,-S,.84f*Open*C).GetSafeNormal();
+                    const float Rays=.55f+.18f*FMath::Sin(21*Tau*U)+.19f*FMath::Sin(31*Tau*U+1.3f);
+                    const float Fade=(J==0||J==4)?.064f:(.29f+.56f*Rays)*(.87f-.53f*S);
+                    const FLinearColor Iris=Tint(Base,FLinearColor(.042f,.71f,.82f),.58f);
+                    const FLinearColor Inner=Tint(Iris,FLinearColor(.90f,.55f,.18f),.42f*Ease(-S,-.15f,.92f));
+                    Eye.Push(P,N,T,Tint(Dark,J==3?Inner:Iris,Fade),U,J*.25f);
+                }
+            }
+            Eye.Grid(Start,Sides,4);
+            if (Detail==2)
+            {
+                const float Size=.021f*Open;
+                Pearl(Gaze+Lens.Dir(.473f,-.235f,.332f*Open)*Aperture,Size,Dye(FLinearColor::White,.91f,.78f));
+                Pearl(Gaze+Lens.Dir(.45f,.036f,.46f*Open)*Aperture,Size*.38f,Dye(Pale,.92f,.7f));
+            }
+        }
+
+        // Recover an anchor from the 8 Hz centreline at the distance
+        // travelled since touchdown. This works after arbitrary seeks.
+        FVector Foot(float Phase01, float Fore, float Lateral, float& Lift) const
+        {
+            const float Step=1.12f*R;
+            const float Travel=Step*Phase01;
+            const FVector Anchor=Forward*(Fore*R+Step*.30f)+Side*(Lateral*R);
+            const FVector Naive=Body.Position+Anchor-Forward*Travel;
+            FVector Plant=Naive, Previous=Body.Position;
+            double Remaining=Travel;
+            const int32 TrailSize=FMath::Min(Body.TrailCount,int32(UE_ARRAY_COUNT(Body.Trail)));
+            for (int32 K=0; K<TrailSize; ++K)
+            {
+                const FVector Current(Body.Trail[K].X,Body.Trail[K].Y,Body.Position.Z);
+                const FVector Delta=Previous-Current;
+                const double Gap=Delta.Size();
+                if (Gap>.001 && Remaining<=Gap)
+                {
+                    const FVector Direction=Delta/Gap;
+                    const FVector Old=Previous-Direction*Remaining;
+                    const double Sn=FMath::Clamp(Direction|Side,-.36,.36);
+                    const double Cs=FMath::Sqrt(1.-Sn*Sn);
+                    const FVector Fixed=Old+(Forward*Cs+Side*Sn)*(Fore*R+Step*.30f)
+                                            +(Side*Cs-Forward*Sn)*(Lateral*R);
+                    Plant+=(Fixed-Naive).GetClampedToMaxSize(.46f*R);
+                    break;
+                }
+                Remaining-=Gap;
+                Previous=Current;
+            }
+            // Shorter flight than support keeps several feet planted.
+            const float Flight=FMath::Clamp((Phase01-.675f)/.325f,0.f,1.f);
+            Lift=FMath::Square(FMath::Sin(.5f*Tau*Flight));
+            const FVector Next=Body.Position+Anchor+Forward*(Step-Travel)+Side*(.074f*R*Lateral*Lift);
+            return Plant+(Next-Plant)*Ease(Flight);
+        }
+
+        FVector Paw(const FVector& Toe, float Sign, float Flex, float Load, float Lift) const
+        {
+            // A single soft metapodial pad seals the wrist. On touchdown
+            // the sole adopts the local tangent plane, and its three lobes
+            // compress and spread. All sizes are in physical body radii.
+            const float Weight=Load*(1.f-Lift);
+            const float Scale=.46f+.54f*Flex;
+            const FVector Ahead=Forward+Side*(Sign*.126f);
+            const FVector Across=FVector::CrossProduct(FVector::UpVector,Ahead);
+            const auto Grade=[&](const FVector& D)
+            {
+                const FVector A=Toe+D*(.105f*R), B=Toe-D*(.105f*R);
+                return Load*FMath::Clamp((Frame.Surface(A.X,A.Y)-Frame.Surface(B.X,B.Y))/(.21f*R),-.78f,.78f);
+            };
+            const FVector X=(Ahead+FVector::UpVector*(Grade(Ahead)+.39f*Lift*Load)).GetSafeNormal();
+            const FVector Up=FVector::CrossProduct(X,Across+FVector::UpVector*Grade(Across)).GetSafeNormal();
+            const FVector Y=FVector::CrossProduct(Up,X);
+            const FAxes Sole{X,Y,Up};
+            const auto Contact=[&](FVector P,float Height)
+            {
+                // Convert thickness along the ground normal into vertical
+                // clearance. A shallow overlap hides the seam on ridges.
+                const double Bed=Frame.Surface(P.X,P.Y);
+                const double SurfaceZ=Bed+.86*Height/Up.Z;
+                P.Z+=(SurfaceZ-P.Z)*Weight;
+                if(Load>.32f)P.Z=FMath::Max(P.Z,Bed+.67*Height);
+                return P;
+            };
+            const FLinearColor Underside=Dye(Base,.27f);
+            const FLinearColor Palm=Tint(Dye(Base,.72f),Dye(Pale,.67f),Weight);
+            const float Height=(.101f-.021f*Weight)*Scale*R;
+            const FVector CentrePad=Contact(Toe+X*(.036f*R*Scale),Height);
+            Oval(Skin,CentrePad,Sole,FVector(.131f,.109f+.04f*Weight,.101f-.021f*Weight)*(R*Scale),
+                 Underside,Palm,Detail==2?12:7,Detail==2?7:4);
+            for (int32 Digit=-1; Digit<=1; ++Digit)
+            {
+                const float Span=(.145f-.029f*FMath::Abs(Digit))*Scale;
+                const float Splay=Digit*(.064f+.043f*Weight)*Scale;
+                const float Thick=.069f-.014f*Weight;
+                // The terrain may drop away faster than a toe can bend.
+                // Constrain each lobe to the connecting tissue of the sole.
+                const FVector Joint=CentrePad+Sole.Dir(Span*.91f,Splay*.91f,-.021f*Scale)*R;
+                FVector P=Contact(Joint,Thick*R*Scale);
+                P.Z=FMath::Clamp(P.Z,Joint.Z-.022*R*Scale,Joint.Z+.028*R*Scale);
+                const FVector Direction=(X+Y*(Digit*(.17f+.19f*Weight))).GetSafeNormal();
+                const FAxes Lobe{Direction,FVector::CrossProduct(Up,Direction),Up};
+                Oval(Skin,P,Lobe,FVector(.089f,.058f+.01f*Weight,Thick)*(R*Scale),
+                     Underside,Dye(Pale,.74f),Detail==2?9:6,Detail==2?5:4);
+            }
+            return CentrePad;
+        }
+
+        void Leg(int32 Index, int32 Half) const
+        {
+            const float Sign=Half?1.f:-1.f;
+            const float Slot=1.f-2.f*Index/(Body.Pairs-1);
+            const float Osc=FMath::Sin(3.6f*Phase-1.35f*Index+.57f*Sign);
+            const float Spread=Body.Ground-(.064f+.0095f*Half)*(1.f-Slot);
+            const float Reach=Ease(Spread,.067f,.407f), Load=Ease(Spread,.20f,.447f);
+            const float Cycle=Body.Stride+.5f*Half+.46f*Index+.087f;
+            const float Timing=Cycle-FMath::FloorToFloat(Cycle);
+            const float Pace=Body.Traits[0], Mass=Body.Traits[2], Grip=Body.Traits[5];
+            const float ForwardHip=(.49f+.105f*Pace)*Slot;
+            const float HipSide=Sign*(.53f+.07f*(1-Slot*Slot));
+            const FVector Hip=At(ForwardHip,HipSide,-.08f-.075f*Ground);
+            const FVector Paddle=Hip+Axes.Dir(-.96f-.26f*Pace+.21f*Osc,Sign*(.39f+.09f*Osc),.16f+.12f*Osc)*R;
+            FVector Toe=Paddle;
+            float Lift=0.f;
+            if (Reach>0)
+            {
+                const float Lateral=Sign*(.705f+.086f*Grip+.063f*Mass-.078f*FMath::Abs(Slot));
+                const FVector Support=Foot(Timing,(.795f+.24f*Pace)*Slot,Lateral,Lift);
+                Toe+=(Support-Paddle)*Reach+Side*(Sign*.21f*R*FMath::Sin(Reach*.5f*Tau));
+                const float Height=Frame.Surface(Toe.X,Toe.Y)+.063f*R;
+                Toe.Z=FMath::Max(double(Height),Paddle.Z+(Height+Lift*(.145f+.061f*Grip)*R-Paddle.Z)*Load);
+            }
+            const float Flex=.55f*Reach+.45f*Ground;
+            // Use the displaced palm as the endpoint of the wrist, even
+            // during the brief transition from paddle to planted foot.
+            if(Detail)Toe=Paw(Toe,Sign,Flex,Load,Lift);
+            const FVector Root=Hip+Axes.Dir(-.065f*ForwardHip,-.29f*HipSide,.04f+.13f*Flex)*R;
+            const FVector Bend=(Hip+Toe)*.5+Axes.Dir(-.23f*Slot*Flex,Sign*(.19f+.04f*Osc)*(1-.42f*Flex),(.113f+.13f*Lift)*Flex)*R;
+            const float Width=(.133f+.037f*Mass+.031f*Grip)*(1.f-.046f*(Body.Pairs-2))*(.36f+.64f*Flex)*R;
+            const int32 Segments=Detail==2?10:(Detail?5:2);
+            FJoint Limb[12];
+            // Use a single smooth curve through the shoulder rather than
+            // joining a fixed root ring to a separately animated knee.
+            // During retraction the toe may pass close to its own shoulder.
+            // Relax the curve as the chord contracts so the tube's inside
+            // radius cannot turn through itself at the waterline.
+            const float Arch=Ease(float((Toe-Root).Size())/R,.48f,.98f);
+            const FVector First=Root+(Toe-Root)/3., Last=Toe+(Root-Toe)/3.;
+            const FVector Upper=First+(Hip+(Bend-Hip)*.28-First)*Arch;
+            const FVector Lower=Last+(Bend+(Toe-Bend)*.32-Last)*Arch;
+            Limb[0]={Root,.78f*Width,Dye(Base,.42f)};
+            for (int32 J=0; J<=Segments; ++J)
+            {
+                const float U=float(J+1)/(Segments+1), V=1.f-U;
+                const FVector Joint=Root*(V*V*V)+Upper*(3*V*V*U)+Lower*(3*V*U*U)+Toe*(U*U*U);
+                const float Shape=1.08f-.65f*Ease(U,.15f,.94f)+.079f*FMath::Sin(U*Tau)
+                     +.13f*Flex*FMath::Square(1.f-Ease(FMath::Abs(U-.67f),0,.27f));
+                Limb[J+1]={Joint,Width*Shape,Tint(Dye(Base,.44f),Dye(Pale,.63f),Ease(U,.36f,.96f))};
+            }
+            Tendril(Skin,Limb,Segments+2,Detail==2?12:(Detail?6:4));
+        }
+
+        void Fin(int32 Index,float Sign) const
+        {
+            // The shoulder web folds aft on land. A wave travels down
+            // each rib and the entire row banks with the applied turn.
+            const int32 Steps=Detail==2?22:(Detail?10:5);
+            const int32 Across=Detail==2?8:(Detail?4:2);
+            const int32 Start=Glass.Points.Num();
+            const float Sensory=Body.Traits[1];
+            const float Offset=Index*.5f;
+            const FVector Root=At((.33f-.96f*Offset)*L,Sign*(.48f+.09f*Offset)*W,(.59f-.16f*Offset)*H);
+            const float Length=(.91f+.44f*Sensory+.15f*Offset)*(1.f+.25f*(1-Ground));
+            const float Shape=.151f+.078f*Sensory;
+            const float Turn=FMath::Clamp(Body.Motor[0],-1.f,1.f);
+            const float Beat=Phase*2.57f-Index*1.07f+Sign*.44f;
+            const auto Spine=[&](float U)
+            {
+                const float Curl=FMath::Sin(Beat-3.1f*U);
+                const float Edge=.47f*U+.27f*(1-Ground)*U+.17f*FMath::Sin(.5f*Tau*U);
+                const float Up=U*(.59f-.24f*Offset)+.118f*FMath::Sin(U*.5f*Tau)+U*U*Curl*(.12f+.13f*(1-Ground));
+                return Root+Axes.Dir(-Length*U,Sign*(Edge+.05f*U*Curl)-.29f*Turn*U*U,Up)*R;
+            };
+            FJoint Midrib[23];
+            for (int32 J=0; J<=Steps; ++J)
+            {
+                const float U=float(J)/Steps;
+                const FVector P=Spine(U);
+                const FVector Along=(Spine(U+.005f)-Spine(U-.005f)).GetSafeNormal();
+                const float Angle=.49f+.25f*FMath::Sin(Beat-.76f*U)+Sign*.38f*Turn;
+                const FVector Up=Axes.Dir(0,Sign*FMath::Cos(Angle),FMath::Sin(Angle));
+                const FVector Normal=FVector::CrossProduct(Up,Along).GetSafeNormal();
+                const FVector Rib=FVector::CrossProduct(Along,Normal);
+                const float Width=R*Shape*(.04f+.96f*FMath::Sqrt(FMath::Max(0.f,FMath::Sin(U*.5f*Tau))));
+                const float Pulse=.5f+.5f*FMath::Cos(U*Tau*2.5f-Beat*1.65f);
+                const FLinearColor Hue=Tint(Base,Signal,.1f+.59f*Pulse);
+                for (int32 I=0; I<=Across; ++I)
+                {
+                    const float V=float(I)/Across, Cross=2.f*V-1.f;
+                    const float Border=FMath::Square(Cross);
+                    const FVector T=(Rib-Normal*(.41f*Cross)).GetSafeNormal();
+                    const FVector N=FVector::CrossProduct(T,Along);
+                    const float Ridge=I==Across/2?1.f:Border;
+                    const FLinearColor Colour=Dye(Tint(Hue,Pale,.45f*Ridge),.74f+.26f*Ridge,.58f+.41f*Ridge);
+                    Glass.Push(P+Rib*(Cross*Width)+Normal*(.205f*(1.f-Border)*Width),N,T,Colour,V,U);
+                }
+                Midrib[J]={P+Normal*(.205f*Width),R*(.013f-.01f*U),Dye(Hue,.74f,Strength*(.36f+.48f*Pulse))};
+                if (Detail==2 && J%2==1 && J<Steps-1)
+                {
+                    for (const float S : {-1.f,1.f})
+                    {
+                        // Swept veins branch from the axis toward the rim.
+                        const FJoint Feeler[3]={
+                            {Midrib[J].P,R*.0036f,Dye(Signal,.7f,.41f)},
+                            {P+Rib*(S*.58f*Width)+Along*(.026f*R)+Normal*(.14f*Width),R*.0028f,Dye(Pale,.71f,.36f)},
+                            {P+Rib*(S*.93f*Width)+Along*(.047f*R),R*.0013f,Dye(Pale,.7f,.19f)}};
+                        Tendril(Glow,Feeler,3,3);
+                    }
+                }
+            }
+            Glass.Grid(Start,Across,Steps);
+            if (Detail) Tendril(Glow,Midrib,Steps+1,4);
+        }
+
+        void Feelers(float Sign) const
+        {
+            const int32 Count=Detail==2?15:6;
+            FJoint Antenna[16], Fringe[16];
+            for (int32 J=0; J<=Count; ++J)
+            {
+                const float U=float(J)/Count;
+                const float Wave=FMath::Sin(Phase*1.78f-2.8f*U+Sign*.32f);
+                const float Aft=-.71f*L-U*(1.29f+Body.Traits[0])*(1.f-.59f*Ground);
+                Fringe[J]={At(Aft,Sign*(.25f+.29f*U)+.17f*Wave*U,.14f+.17f*U*(Wave+Ground)),
+                           R*(.004f+.072f*(1-U)*(1-U)),Dye(Tint(Base,Pale,U),.73f,.72f)};
+                const float Span=(.53f+.33f*Body.Traits[1])*(1-.84f*Ground);
+                Antenna[J]={At(.75f*L+U*Span,Sign*(.22f+(.46f+.17f*Ground)*U+.12f*Wave*U),
+                                .29f+U*(.55f-.41f*Ground)+.08f*U*Wave+.14f*FMath::Sin(.5f*Tau*U)),
+                            R*(.025f-.016f*U),Tint(Base,Pale,U)};
+            }
+            Tendril(Skin,Antenna,Count+1,Detail==2?7:4);
+            Tendril(Glass,Fringe,Count+1,Detail==2?7:4);
+            Pearl(Antenna[Count].P,.042f-.019f*Ground,Dye(Signal,.9f,.35f+Strength*.6f));
+        }
+
+        void Organs(float Sign) const
+        {
+            // Luminous comb rows follow the living shell. Their travel
+            // phase follows breathing, their colour the real signal band.
+            const int32 N=Detail==2?29:9;
+            for (int32 Row=0; Row<(Detail==2?3:1); ++Row)
+            {
+                FJoint Filament[29];
+                for (int32 J=0; J<N; ++J)
+                {
+                    const float U=float(J)/(N-1);
+                    const float X=.46f-U*1.38f;
+                    const float Q=(1.f+.11f*X)*FMath::Sqrt(1.f-X*X)*.955f;
+                    const float Angle=-.38f+.34f*Row+.109f*FMath::Sin(U*Tau*1.6f+Row+Phase*.43f);
+                    const FVector P=At(X*L,Sign*W*Q*FMath::Cos(Angle),H*Q*FMath::Sin(Angle));
+                    const float Travelling=.5f+.5f*FMath::Sin(8.8f*U-Phase*2.41f+Row);
+                    const float Pulse=.18f+.8f*Travelling*Travelling;
+                    const FLinearColor Hue=Tint(Signal,Pale,.51f*U);
+                    Filament[J]={P,R*(.003f+.004f*Pulse),Dye(Hue,.8f,.14f+.51f*Pulse*Strength)};
+                    if (Detail==2 && (J%2==0))
+                        Pearl(P,.011f+.009f*Travelling,Dye(Hue,.87f,.85f*Pulse*Strength));
+                }
+                Tendril(Glow,Filament,N,3);
+            }
+            const FVector Core=At(.098f,Sign*W*.894f,.129f);
+            const float Pulse=.065f+.016f*FMath::Sin(Phase*2.2f)+.019f*Strength;
+            Oval(Glow,Core,Axes,FVector(1.17,.68,.90)*(R*Pulse),
+                 Dye(Base,.51f,.48f*Strength),Dye(Signal,.83f,.85f*Strength),Detail==2?16:7,Detail==2?9:4);
+            if (Detail==2)
+            {
+                for (int32 I=0; I<6; ++I)
+                {
+                    const float Phi=Tau*I/6.f+.22f*Phase;
+                    const FVector P=Core+Axes.Dir(.20f*FMath::Cos(Phi),-.025f*Sign,.148f*FMath::Sin(Phi))*R;
+                    const float Size=R*(.044f+.012f*FMath::Sin(Phi+Phase*1.3f));
+                    Oval(Glass,P,Axes,FVector(Size),Dye(Signal,.88f,.6f),Dye(Pale,.8f,.7f),10,6);
+                }
+            }
+        }
+
+        // Until the shelf appears, a Lume swims by contracting the lobes
+        // of a glassy bell. The lobe count, optical signature and beating
+        // rate come from this individual's inherited and learned state.
+        void Pelagic(float Mature) const
+        {
+            const float Water=1.f-Mature;
+            const float Flash=FMath::Clamp(Body.Flash,0.f,1.f);
+            const float Message=FMath::Abs(Body.Signal);
+            const float Charge=FMath::Sqrt(Flash);
+            const float Beat=Phase*(1.94f+.32f*Body.Traits[0]);
+            const float Pump=.5f+.5f*FMath::Sin(Beat);
+            const float Turn=Body.Motor[0];
+            const float Swum=float(Body.Velocity.Size()*.125*9.6);
+            const float Health=Ease(Body.Energy,4.f,90.f);
+            const int32 Lobes=Body.Pairs+2;
+            const float Clock=.071f*Phase+.087f*Body.Memory[2];
+            const float Length=FMath::Lerp(.948f+.15f*Body.Traits[0]+.032f*Pump,L,Mature);
+            const float Breadth=FMath::Lerp(.832f+.111f*Body.Traits[2]-.045f*Pump,W,Mature);
+            const float Depth=FMath::Lerp(.606f+.052f*Pump,H,Mature);
+            const FVector Size=FVector(Length,Breadth,Depth)*R;
+            const FLinearColor C=Body.Colour;
+            const FLinearColor Ink(C.R*C.R*C.R,C.G*C.G*C.G,C.B*C.B*C.B);
+            const FLinearColor Band=Body.Signal>0?FLinearColor(.055f,.82f,1.f):FLinearColor(.77f,.18f,1.f);
+            const FLinearColor Tissue=Tint(Ink,Band,.27f*Message);
+            const FLinearColor Frost=Tint(Tissue,FLinearColor(.68f,1.f,.98f),.46f);
+            const FLinearColor Sun=Tint(FLinearColor(1.f,.355f,.067f),FLinearColor(1.f,.835f,.377f),Pump);
+            const float GlowScale=Water*(.56f+.21f*Health+.23f*Strength);
+            // A meal or gift raises Flash. The first surge reaches the rim
+            // over the following decisions. Replaying this frame is stateless.
+            const auto Surge=[&](float U){
+                const float Ring=1.24f*(1.f-Flash);
+                return Charge*(1.f-Ease(FMath::Abs(U-Ring),0.f,.27f));
+            };
+            const float Radial=Water*(.088f+.064f*Body.Traits[1]+.015f*Pump);
+            const auto Edge=[&](float A){
+                return Radial*(.74f*FMath::Cos(Lobes*A-Clock+.27f*FMath::Sin(Beat))
+                    +.29f*FMath::Sin((Lobes+2)*A+Beat*.58f)+.11f*FMath::Cos(3.f*Lobes*A-.27f*Beat));
+            };
+            const auto Surface=[&](float A,float Z,float Scale){
+                float Sn,Cs; FMath::SinCos(&Sn,&Cs,A);
+                const float Lat=FMath::Sqrt(FMath::Max(0.f,1.f-Z*Z));
+                const float Width=Lat*(1.f+Edge(A)*Lat*Lat);
+                const float X=Width*Cs, Swell=1.f+.11f*X;
+                return At(Length*Scale*X,Breadth*Width*Sn*Swell*Scale,Depth*Z*Swell*Scale);
+            };
+
+            const float Heart=.132f+.031f*Pump+.061f*Charge;
+            const FVector Core=At(.048f*Water,.044f*Water*FMath::Sin(.77f*Phase),.024f*Water);
+            const FLinearColor ShellBase=Tint(Base,Signal,Strength*.28f);
+            const float Solid=Ease(Mature,.14f,.96f);
+            const FVector Nucleus=FVector(1.06,.92,.95)*(Heart*R);
+            Oval(Skin,Core,Axes,Nucleus+(Size*(Detail?.842f:.94f)-Nucleus)*Solid,
+                Tint(Dye(Tissue,.049f),Dye(Base,.28f),Mature),
+                Tint(Dye(Tissue,.53f),Dye(Tint(ShellBase,Pale,.36f),.68f+.19f*Health),Mature),
+                Detail==2?44:(Detail?17:7),Detail==2?23:(Detail?9:4),.11f*Mature);
+            const int32 Sides=Detail==2?104:(Detail?34:16);
+            const int32 Rows=Detail==2?36:(Detail?14:6);
+            const int32 Start=Glass.Points.Num();
+            const float Visible=Detail?1.f:Water;
+            Oval(Glass,Centre,Axes,Size,
+                Dye(Tint(Tissue,Base,Mature),.34f+.24f*Mature,Visible*(.33f+.29f*Mature)),
+                Dye(Tint(Tissue,Pale,Mature),.62f+.21f*Mature,Visible*(.43f+.33f*Mature)),Sides,Rows,.11f);
+            // Deform a real closed film, then recover surface derivatives
+            // so reflected light follows the moving contour at macro scale.
+            for(int32 I=0;I<Sides;++I)
+            {
+                const float A=Tau*I/Sides;
+                const float Flute=Edge(A);
+                for(int32 J=1;J<Rows;++J)
+                {
+                    const int32 AtVertex=Start+J*(Sides+1)+I;
+                    FVector& P=Glass.Points[AtVertex];
+                    const float Z=FMath::Sin((float(J)/Rows-.5f)*Tau*.5f);
+                    const float Wave=Flute*(1.f-Z*Z);
+                    const FVector D=P-Centre;
+                    P+=D*Wave-Axes.Z*((D|Axes.Z)*Wave);
+                    const float EdgeLight=Ease(FMath::Abs(Z),.68f,1.f);
+                    Glass.Colours[AtVertex].A*=1.f-Water*.43f*EdgeLight;
+                    if (I==0) Glass.Points[AtVertex+Sides]=P;
+                }
+            }
+            for(int32 J=1;J<Rows;++J)
+                for(int32 I=0;I<=Sides;++I)
+                {
+                    const int32 Row=Start+J*(Sides+1), K=Row+I;
+                    const FVector Across=(Glass.Points[Row+(I+1)%Sides]-Glass.Points[Row+(I+Sides-1)%Sides]).GetSafeNormal();
+                    const FVector Along=Glass.Points[K+Sides+1]-Glass.Points[K-Sides-1];
+                    Glass.Normals[K]=FVector::CrossProduct(Across,Along).GetSafeNormal();
+                    Glass.Tangents[K]=FProcMeshTangent(Across,false);
+                }
+
+            // The nucleus is nested inside moving, differently coloured
+            // membranes. Its warm centre expands while outer tissues flex.
+            Oval(Glow,Core,Axes,FVector(1.14,1.,1.08)*(R*Heart),
+                 Dye(Tissue,.51f,.36f*GlowScale),Dye(Frost,.77f,(.47f+.46f*Charge)*GlowScale),
+                 Detail==2?36:9,Detail==2?20:5);
+            if(Detail)
+            {
+                Oval(Glass,Core,Axes,FVector(1.19,1.,1.12)*(R*(.259f+.044f*Pump)),
+                    Dye(Tissue,.61f,.31f*Water),Dye(Frost,.63f,.42f*Water),Sides/2,Rows/2);
+                Pearl(Core+Axes.Dir(.03f,.023f,Heart)*R,.058f+.04f*Flash,Dye(Sun,.98f,GlowScale*.84f));
+            }
+            const int32 Count=Detail==2?96:(Detail?36:18);
+            FJoint Rim[97];
+            for(int32 I=0;I<=Count;++I)
+            {
+                const float A=Tau*I/Count;
+                const float Wave=.5f+.5f*FMath::Sin(A*Lobes+Beat*1.42f);
+                const float Z=.09f*FMath::Sin(Lobes*A-Beat*.37f);
+                const float Pulse=Surge(.93f);
+                Rim[I]={Surface(A,Z,.992f),R*(.008f+.007f*Wave+.01f*Pulse+(Detail?0.f:.018f)),
+                    Dye(Tint(Tissue,Frost,.15f+.51f*Wave+.3f*Pulse),.92f,GlowScale*(.21f+.34f*Wave+.37f*Pulse))};
+                // The ciliary fringe moves in a travelling wave. Each tuft
+                // sweeps backward with the actual turn command.
+                if(Detail==2 && I<Count)
+                {
+                    const float Reach=.043f+.061f*Wave+.031f*Body.Traits[1];
+                    const float Drift=.013f+.038f*Wave+.034f*Turn;
+                    const FVector End=Surface(A+Drift,Z+.032f+.12f*Wave,1.f+Reach);
+                    const FJoint Fringe[]={
+                        {Rim[I].P,.0067f*R,Dye(Frost,.68f,.35f*GlowScale)},
+                        {Surface(A+.27f*Drift,Z+.027f,1.f+.61f*Reach),.0049f*R,Dye(Tissue,.88f,.29f*GlowScale)},
+                        {End,.0015f*R,Dye(Frost,.63f,.05f*GlowScale)}};
+                    Tendril(Glow,Fringe,3,3);
+                }
+            }
+            Tendril(Glow,Rim,Count+1,Detail==2?5:3);
+            if(Detail)
+            {
+                const int32 Steps=Detail==2?16:8;
+                for(int32 K=0;K<Lobes*2;++K)
+                {
+                    const float RootAngle=K*.5f*Tau/Lobes+Clock/Lobes;
+                    const float Fold=.47f*Body.Memory[K%10];
+                    FJoint Vessel[17];
+                    for(int32 J=0;J<=Steps;++J)
+                    {
+                        const float T=float(J)/Steps;
+                        const float A=RootAngle+(1.f-T)*(.84f+.34f*FMath::Sin(T*5.41f-Phase+K)+Fold);
+                        const float Z=.16f+.37f*FMath::Sin(.5f*Tau*T)+.094f*FMath::Sin(T*6.7f+K+.54f*Phase);
+                        const float Pulse=Surge(T);
+                        const float Flick=.5f+.5f*FMath::Sin(9.1f*T-Beat+K);
+                        const FVector P=Surface(A,Z,.201f+.77f*T);
+                        Vessel[J]={P,R*(.012f-.009f*T+.009f*Pulse),
+                            Dye(Tint(Tissue,Frost,Flick*.55f+Pulse*.45f),.82f,
+                                GlowScale*(.11f+.14f*Flick+.53f*Pulse))};
+                        if(Detail==2 && (J+K)%4==0)
+                        {
+                            const float Cross=A+.135f*FMath::Cos(K*2.f);
+                            const FJoint Branch[]={
+                                {P,.0045f*R,Dye(Tissue,.74f,.21f*GlowScale)},
+                                {Surface(Cross,Z+.044f,.236f+.77f*T),.003f*R,Dye(Frost,.61f,.14f*GlowScale)},
+                                {Surface(Cross+.084f,Z+.16f,.29f+.68f*T),.0018f*R,Dye(Tissue,.71f,.035f*GlowScale)}};
+                            Tendril(Glow,Branch,3,3);
+                            Pearl(P,.008f+.011f*Flick,Dye(Frost,.83f,(.17f+.33f*Pulse)*GlowScale));
+                        }
+                    }
+                    Tendril(Glow,Vessel,Steps+1,Detail==2?4:3);
+                    const float Orb=.069f+.031f*FMath::Sin(.74f*Phase+K*1.77f);
+                    const FVector Pocket=Surface(RootAngle+.19f*FMath::Sin(Phase*.34f+K),
+                        .14f+.49f*FMath::Cos(1.52f*K+.41f*Phase),.47f+.145f*FMath::Sin(2.37f*K));
+                    Oval(Glass,Pocket,Axes,FVector(1.18,1.,.88)*(Orb*R),
+                        Dye(Tissue,.64f,.53f*Water),Dye(Frost,.81f,.62f*Water),
+                        Detail==2?12:7,Detail==2?7:4);
+                    Pearl(Pocket+Axes.Dir(.17f,.24f,.67f)*(Orb*R),.35f*Orb,
+                        Dye(K%3?Frost:Sun,.85f,GlowScale*(.32f+.55f*Surge(.55f))));
+                }
+            }
+
+            // At 8 Hz the solver logs the real path, including sudden turns.
+            // Fractional delay keeps these flexible ribbons continuous while
+            // the camera is tracking between samples.
+            const float Now=Frame.Time*8.f;
+            const float Fraction=Now-FMath::FloorToFloat(Now);
+            const int32 Filaments=Detail==2?5:(Detail?3:2);
+            for(int32 K=0;K<Filaments;++K)
+            {
+                const float Slot=2.f*K/(Filaments-1)-1.f;
+                const float Reach=1.62f+.95f*Body.Traits[0]-.53f*FMath::Abs(Slot);
+                const int32 Steps=Detail==2?24:(Detail?13:6);
+                FJoint Veil[25],Spark[25];
+                for(int32 J=0;J<=Steps;++J)
+                {
+                    const float U=float(J)/Steps;
+                    const float Delay=9.6f*U-Fraction;
+                    const int32 Index=FMath::FloorToInt(Delay);
+                    FVector History=FVector::ZeroVector;
+                    if(Index>=0 && Index+1<Body.TrailCount)
+                    {
+                        const FVector2D& Old=Body.Trail[Index];
+                        const FVector2D& Older=Body.Trail[Index+1];
+                        const float Sub=Delay-Index;
+                        const FVector Delta(Old.X+(Older.X-Old.X)*Sub-Body.Position.X,
+                                            Old.Y+(Older.Y-Old.Y)*Sub-Body.Position.Y,0.);
+                        History=(Delta+Forward*(Swum*U)).GetClampedToMaxSize(1.25*R);
+                    }
+                    const float Swing=FMath::Sin(8.61f*U-Beat*1.23f+2.14f*Slot);
+                    const float Swirl=FMath::Cos(5.31f*U-Beat*.89f+2.64f*Slot);
+                    const FVector P=At(-.61f*Length-Reach*U,.38f*Slot+(.49f*Slot-.26f*Turn)*U*U+.186f*Swing*U,
+                        -.047f+.14f*Slot+.16f*Swirl*U)+History*(.47f*U);
+                    const float Pulse=Surge(.4f+.6f*U);
+                    const float Sweep=.5f+.5f*FMath::Sin(14.6f*U-Beat*1.62f+K);
+                    const float Width=.004f+(.069f+.041f*FMath::Abs(Slot))*FMath::Square(1.f-U);
+                    Veil[J]={P,R*Width,Dye(Tissue,.7f,(.68f-.49f*U)*Water)};
+                    Spark[J]={P,R*((Detail?.009f:.017f)+.012f*(1.f-U)),Dye(Tint(Tissue,Frost,Sweep*.44f),.76f,
+                       GlowScale*(1.f-U)*(.18f+.36f*Sweep+.34f*Pulse))};
+                }
+                if(Detail)Tendril(Glass,Veil,Steps+1,Detail==2?7:5);
+                Tendril(Glow,Spark,Steps+1,Detail==2?5:3);
+            }
+        }
+
+        // Bud the appendages from their anatomical attachment points. The
+        // distal segments unfold with the rest of the chain. At full size
+        // the positions agree exactly with those of the shore renderer.
+        template<class FDraw>
+        void Bud(const FVector& Root, float Growth, FDraw&& DrawPart) const
+        {
+            if(Growth<.006f)return;
+            const int32 First[]={Skin.Points.Num(),Glass.Points.Num(),Glow.Points.Num(),Eye.Points.Num()};
+            DrawPart();
+            if(Growth>=1.f)return;
+            FLayer* Layers[]={&Skin,&Glass,&Glow,&Eye};
+            for(int32 I=0;I<4;++I)
+            {
+                FLayer& Layer=*Layers[I];
+                for(int32 J=First[I];J<Layer.Points.Num();++J)
+                {
+                    FVector& P=Layer.Points[J];
+                    P=Root+(P-Root)*Growth;
+                    if(I==1||I==2)Layer.Colours[J].A*=Growth;
+                }
+            }
+        }
+
+        void Metamorphosis(float Mature) const
+        {
+            Pelagic(Mature);
+            if(Mature<=0.f)return;
+            for(int32 Half=0;Half<2;++Half)
+            {
+                const float Sign=Half?1.f:-1.f;
+                Bud(At(.48f,Sign*.43f,.11f),Ease(Mature,.41f,.86f),[&](){Face(Sign);});
+                Bud(At(-.29f,Sign*.33f,.13f),Ease(Mature,.04f,.69f),[&](){
+                    for(int32 I=0;I<(Detail?3:1);++I)Fin(I,Sign);
+                });
+                if(Detail)
+                {
+                    Bud(At(.33f,Sign*.27f,.16f),Ease(Mature,.24f,.91f),[&](){Feelers(Sign);});
+                    Bud(At(0.,Sign*.34f,.035f),Ease(Mature,.19f,.91f),[&](){Organs(Sign);});
+                }
+                else Bud(At(.11f,Sign*.36f,.16f),Ease(Mature,.24f,.91f),[&](){
+                    Pearl(At(.11f,Sign*.88f*W,.28f),.122f,Dye(Signal,.8f,Strength));
+                });
+                for(int32 I=0;I<Body.Pairs;++I)
+                {
+                    const float Offset=float(I)/(Body.Pairs-1);
+                    Bud(At(.4f-.8f*Offset,Sign*.37f,-.09f),Ease(Mature,.48f+.13f*Offset,.935f+.057f*Offset),
+                        [&](){Leg(I,Half);});
+                }
+            }
+        }
+
+        void Emit() const
+        {
+            if(Frame.Level==256 && Frame.Time<179.f)
+            {
+                // All timings are derived from the world clock and inherited
+                // affinity. A rewind reconstructs the whole transition.
+                const float Delay=1.f-FMath::Clamp(Body.Traits[5],0.f,1.f);
+                const float Mature=Ease(Frame.Time,132.f+17.f*Delay,175.f+4.f*Delay);
+                if(Mature<1.f){Metamorphosis(Mature);return;}
+            }
+            const int32 Sides=Detail==2?62:(Detail?22:10), Rows=Detail==2?36:(Detail?13:6);
+            const FVector Shell=FVector(L,W,H)*R;
+            const float Health=Ease(Body.Energy,4.f,90.f);
+            const FLinearColor ShellBase=Tint(Base,Signal,Strength*.28f);
+            Oval(Skin,Centre,Axes,Shell*(Detail?.842f:.94f),Dye(Base,.28f),
+                 Dye(Tint(ShellBase,Pale,.36f),.68f+.19f*Health),Sides,Rows,.11f);
+            if (Detail)
+                Oval(Glass,Centre,Axes,Shell,Dye(Base,.58f,.62f),Dye(Pale,.83f,.76f),Sides,Rows,.11f);
+            for (int32 Half=0; Half<2; ++Half)
+            {
+                const float Sign=Half?1.f:-1.f;
+                Face(Sign);
+                for (int32 I=0; I<Body.Pairs; ++I) Leg(I,Half);
+                for (int32 I=0; I<(Detail?3:1); ++I) Fin(I,Sign);
+                if (Detail)
+                {
+                    Feelers(Sign);
+                    Organs(Sign);
+                }
+                else
+                {
+                    Pearl(At(.11f,Sign*.88f*W,.28f),.122f,Dye(Signal,.8f,Strength));
+                }
+            }
+        }
+    };
+}
+
+struct FLumeShoal::FBuffers
+{
+    LumeAnatomy::FLayer Skin, Glass, Glow, Eye;
+    TWeakObjectPtr<UPointLightComponent> BioLight;
+    TArray<FLumeBody> LastBodies;
+    FVector LastCamera=FVector::ZeroVector;
+    uint32 LastSeed=0;
+    int32 LastTick=INDEX_NONE,LastFocus=0,LastLevel=0;
+    float LastTime=0.f,LastDay=0.f;
+
+    // A world seed fixes its height field. The camera controls LOD and draw
+    // order, and interpolation can change poses within one simulation tick.
+    // Compare the saved presentation only when those cheap keys all match.
+    bool AlreadyDrawn(const FLumeFrame& F,const FVector& Camera)
+    {
+        if (LastTick==F.Tick && LastTime==F.Time && LastDay==F.Daylight &&
+            LastSeed==F.Seed && LastFocus==F.Focus && LastLevel==F.Level &&
+            LastCamera==Camera && LastBodies.Num()==F.Bodies.Num() &&
+            (F.Bodies.IsEmpty() || FMemory::Memcmp(LastBodies.GetData(),F.Bodies.GetData(),
+                                                   sizeof(FLumeBody)*F.Bodies.Num())==0))
+            return true;
+        LastTick=F.Tick; LastTime=F.Time; LastDay=F.Daylight;
+        LastSeed=F.Seed; LastFocus=F.Focus; LastLevel=F.Level;
+        LastCamera=Camera; LastBodies=F.Bodies;
+        return false;
+    }
+};
+
+void FLumeShoal::Init(AActor* Owner)
+{
+    if (Buffers.IsValid() || !IsValid(Owner) || !Owner->GetRootComponent()) return;
+    Buffers = MakeShared<FBuffers>();
+    Buffers->Skin.Init(Owner,TEXT("Skin"),0);
+    Buffers->Glass.Init(Owner,TEXT("Glass"),2);
+    Buffers->Glow.Init(Owner,TEXT("Glow"),3);
+    Buffers->Eye.Init(Owner,TEXT("Eye"),0);
+    // Only the observed animal carries a dynamic light. All other visible
+    // light comes from vertex emission in the four shared mesh batches.
+    UPointLightComponent* Light=NewObject<UPointLightComponent>(Owner);
+    Owner->AddInstanceComponent(Light);
+    Light->SetMobility(EComponentMobility::Movable);
+    Light->SetupAttachment(Owner->GetRootComponent());
+    Light->SetCastShadows(false);
+    Light->SetIntensityUnits(ELightUnits::Lumens);
+    Light->SetIntensity(0.f);
+    Light->RegisterComponent();
+    Buffers->BioLight=Light;
+}
+
+void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera)
+{
+    if (!Buffers.IsValid()) return;
+    FBuffers& B=*Buffers;
+    if (B.AlreadyDrawn(Frame,Camera)) return;
+    B.Skin.Reset(); B.Glass.Reset(); B.Glow.Reset(); B.Eye.Reset();
+    struct FEntry
+    {
+        const FLumeBody* Body;
+        double Distance;
+        int32 Detail;
+    };
+    TArray<FEntry,TInlineAllocator<256>> Entries;
+    for (const FLumeBody& Body : Frame.Bodies)
+    {
+        if (Body.Pairs<2 || Body.Pairs>4 || Body.Radius<=0.f) continue;
+        const double Relative=FVector::Dist(Camera,Body.Position)/Body.Radius;
+        Entries.Add(FEntry{&Body,Relative,0});
+    }
+    // Bound the cost of crowds. Allocate detail by angular size, draw
+    // translucent fins back to front, and keep the tracked Lume sharp.
+    Entries.Sort([](const FEntry& A,const FEntry& Z)
+    {
+        return A.Distance==Z.Distance ? A.Body->Id<Z.Body->Id : A.Distance<Z.Distance;
+    });
+    int32 Close=0, Mid=0;
+    for (FEntry& Item : Entries)
+    {
+        if (Item.Body->Id==Frame.Focus) Item.Detail=2;
+        else if (Item.Distance<14. && Close<1) { Item.Detail=2; ++Close; }
+        else if (Item.Distance<40. && Mid<8) { Item.Detail=1; ++Mid; }
+    }
+    Entries.Sort([](const FEntry& A,const FEntry& Z)
+    {
+        const double D0=A.Distance*A.Body->Radius, D1=Z.Distance*Z.Body->Radius;
+        return D0==D1 ? A.Body->Id<Z.Body->Id : D0>D1;
+    });
+    UPointLightComponent* Light=B.BioLight.Get();
+    bool bLit=false;
+    for (const FEntry& Item : Entries)
+    {
+        const LumeAnatomy::FShape Shape(*Item.Body,Frame,B.Skin,B.Glass,B.Glow,B.Eye,Item.Detail);
+        Shape.Emit();
+        if (Light && Item.Body->Id==Frame.Focus)
+        {
+            Light->SetWorldLocation(Shape.Centre+Shape.Axes.Z*(.35f*Shape.R));
+            Light->SetLightColor(Shape.Signal,false);
+            Light->SetSourceRadius(.51f*Shape.R);
+            Light->SetAttenuationRadius(4.5f*Shape.R);
+            Light->SetIntensity(Shape.Strength*(360.f-209.f*Frame.Daylight));
+            bLit=true;
+        }
+    }
+    if (Light && !bLit) Light->SetIntensity(0.f);
+    B.Skin.Upload(); B.Glass.Upload(); B.Glow.Upload(); B.Eye.Upload();
+}

@@ -1,0 +1,1 @@
+The editor launch action is interactive. Compile builds the C library and Unreal editor module. Prepare also generates the material and sound assets. Proof and Bench launch an offscreen window and wait for the game to exit. The native game runs independently of the editor after packaging.

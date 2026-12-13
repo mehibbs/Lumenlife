@@ -1,0 +1,95 @@
+[CmdletBinding()]
+param(
+ [ValidateSet('Compile','Assets','Prepare','Run','Proof','Bench','Tour','Package')][string]$Phase='Prepare',
+ [string]$Engine="C:\Program Files\Epic Games\UE_5.8",
+ [string]$Tag='local',
+ [int]$Width=2560,[int]$Height=1440,
+ [string]$EditorHost='',
+ [string]$Archive='',
+ [string[]]$Extra=@()
+)
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+$project=Join-Path $root 'Lumenlife.uproject'
+$editor=Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
+$builder=Join-Path $Engine 'Engine\Build\BatchFiles\Build.bat'
+if($Tag -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Choose a simple tag'}
+if(!(Test-Path -LiteralPath $editor)){throw "Unreal 5.8 editor was not found under $Engine"}
+$logs="$root\Saved\Checks\$Tag"
+New-Item -ItemType Directory -Force -Path $logs|Out-Null
+$env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
+$env:DOTNET_NOLOGO='1'
+$kits=Join-Path (Split-Path $root -Parent) 'NetFx\Kit'
+if((Test-Path -LiteralPath "$kits\HostWin64\Win64\Windows Kits\NETFXSDK\4.6.2\Include\um\mscoree.h") -and !$env:UE_SDKS_ROOT){$env:UE_SDKS_ROOT=$kits}
+$env:DOTNET_CLI_HOME="$root\Intermediate\DotNet"
+# Keep compiler locks and shader scratch in this build tree. Windows
+# batch scripts with delayed expansion strip exclamation marks in %TEMP%.
+$buildTemp="$root\Intermediate\BuildTemp"
+New-Item -ItemType Directory -Force -Path $buildTemp|Out-Null
+$env:TEMP=$buildTemp
+$env:TMP=$buildTemp
+[Environment]::SetEnvironmentVariable('UE-LocalDataCachePath',"$root\Intermediate\LocalCache",'Process')
+$common=@('-Unattended','-NoP4','-NoSplash','-NoSound','-NoLiveCoding','-NoCrashDialog','-ddc=InstalledNoZenLocalFallback','-NoScreenMessages','-NoLogTimes')
+$working=$root
+if($EditorHost){
+    $working=Split-Path $editor -Parent
+    $env:PATH="$working;$env:PATH"
+    $editor=(Resolve-Path -LiteralPath $EditorHost).Path
+    $common+=@('-BaseFromWorkingDir')
+}
+function Invoke-LumenEditor([string]$Name,[string[]]$Options) {
+    $log="$logs\$Name.log"
+    $arguments=@(('"'+$project+'"')) + $Options + $common + @(('-abslog="'+$log+'"')) + $Extra
+    $process=Start-Process -FilePath $editor -WorkingDirectory $working -ArgumentList $arguments -PassThru -WindowStyle Hidden
+    Write-Output "$Name PID $($process.Id)"
+    if(!$process.WaitForExit(1800000)){throw "$Name has run for 30 min. Inspect its log before continuing."}
+    if($process.ExitCode -ne 0 -or !(Test-Path $log)){
+        if(Test-Path $log){Get-Content -LiteralPath $log -Tail 27}
+        throw "$Name exit $($process.ExitCode)"
+    }
+    $report=Select-String -LiteralPath $log -CaseSensitive -Pattern 'LUMEN_|: Error:|Failed to compile Material|Fatal error:'
+    $report|ForEach-Object {$_.Line}
+    if($report|Where-Object {$_.Line -cmatch 'Failed to compile Material|Fatal error:|: Error:'}){throw "Errors in $Name. See $log"}
+}
+Push-Location $root
+try{
+  if($Phase -in 'Prepare','Compile'){
+    & "$PSScriptRoot\BuildCore.ps1"
+    & $builder LumenlifeEditor Win64 Development "-Project=$project" "-Log=$logs\UBT.log" -WaitMutex -NoHotReloadFromIDE "-UBARootDir=$root\Intermediate\UBA" "-UBAHost=127.0.0.1" -UBADisableRemote -MaxParallelActions=4
+    if($LASTEXITCODE -ne 0){throw 'Editor target failed to compile'}
+  }
+  if($Phase -in 'Prepare','Assets'){
+    foreach($part in @('Materials','Deep','Orbit','Sound')){
+        Invoke-LumenEditor $part @('-run=pythonscript',('-script="'+$root+'\Content\Python\BuildLume'+$part+'.py"'),'-AllowCommandletRendering')
+        if(!(Select-String -Path "$logs\$part.log" -Pattern "LUMEN_$($part.ToUpperInvariant())_OK" -Quiet)){throw "$part script did not finish"}
+    }
+  }
+  if($Phase -eq 'Run'){
+    Start-Process -FilePath "$Engine\Engine\Binaries\Win64\UnrealEditor.exe" -WorkingDirectory $root -ArgumentList @(('"'+$project+'"'),'-game','-windowed',"-ResX=$Width","-ResY=$Height",'-nosplash','-ddc=InstalledNoZenLocalFallback')
+  }
+  if($Phase -in 'Proof','Bench','Tour'){
+    $arg=if($Phase -eq 'Tour'){'-LumeTour'}else{"-Lume$Phase"}
+    $captureBegan=[DateTime]::UtcNow
+    Invoke-LumenEditor $Phase @('-game','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoVSync','-NoLoadingScreen',$arg)
+    if($Phase -eq 'Proof' -and $Extra -contains '-LumeBegin'){
+      $cohort=@(Get-ChildItem -LiteralPath "$root\Saved\Genesis" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
+      if($cohort.Count -lt 26 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_FIRST_COMPLETE' -Quiet)){throw 'Missing First Tide observations'}
+      $cohort|Copy-Item -Destination $logs -Force
+    }elseif($Phase -eq 'Proof'){
+      $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Study" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
+      if($frames.Count -lt 11 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_RESUME_OK' -Quiet) -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_PROOF_COMPLETE' -Quiet)){throw 'Missing study frames'}
+      $frames|Copy-Item -Destination $logs -Force
+    }
+    if($Phase -eq 'Bench'){
+      Copy-Item -LiteralPath "$root\Saved\Performance.csv","$root\Saved\Performance.txt" -Destination $logs -Force
+    }
+  }
+  if($Phase -eq 'Package'){
+    if(!$Archive){$Archive="$root\Saved\Package"}
+    $env:uebp_LogFolder="$logs\UAT"
+    $env:uebp_FinalLogFolder="$logs\UAT"
+    $env:uebp_EngineSavedFolder="$logs\Artifacts"
+    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
+    if($LASTEXITCODE){throw 'Unreal packaging failed'}
+  }
+}finally{Pop-Location}
