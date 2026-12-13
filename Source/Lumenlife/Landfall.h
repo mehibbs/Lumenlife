@@ -86,6 +86,8 @@ public:
     ELearnTopic LearnTopic=ELearnTopic::None;
     bool bLearnTry=false;
     bool Learning() const{return LearnTopic!=ELearnTopic::None;}
+    TSharedPtr<struct FPlaceView> Places;
+    bool Mapping() const{return Places.IsValid();}
     static FKey LearnKey(int32 Index);
     bool bJournal=false,bFamily=false,bWorks=false;
     double AgeFilm=-1.;
@@ -148,6 +150,10 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    bool bPlaceProof=false;
+    void PlaceInput(FKey Button);
+    void DevelopPlaces();
+    void PlaceTest();
     bool bLearnPaused=false,bLearnProof=false;
     void LearnInput(FKey Button);
     void LearnTest();

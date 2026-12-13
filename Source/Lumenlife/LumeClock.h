@@ -83,6 +83,7 @@ public:
         bool HasLink=false,HasUse=false;
     } Site;
     void ShowReel(double Tick);
+    TSharedPtr<struct FPlaceView> ReadPlaces() const;
     FLumeFrame Frame;
     FLifeLedger Ledger;
     void Reset(uint32 Seed,bool Wild=false,bool Social=false);

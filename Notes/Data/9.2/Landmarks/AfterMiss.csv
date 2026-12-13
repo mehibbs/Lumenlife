@@ -1,0 +1,7 @@
+task,arm,seeds,visits,escaped,back,alive,away,nearbySeconds,lateSeconds
+depleted,intact,26,48,48,12,48,35,4.772135,0.070313
+depleted,cleared,26,48,48,13,48,36,4.674479,0.0625
+depleted,rotated,26,48,48,12,48,35,4.734375,0.053385
+removed,intact,37,78,76,29,78,50,7.153846,0.741186
+removed,cleared,37,78,76,29,78,50,7.16266,0.746795
+removed,rotated,37,78,76,29,78,49,7.173878,0.749199
