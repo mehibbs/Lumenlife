@@ -59,7 +59,7 @@ static void Scree(const FLumeFrame& F,FPatch& M,bool Showcase)
     FRandomStream Rng(int32(F.Seed^0x665d259fu));
     // Scatter groups along a shared fault direction. Near-flat surfaces get
     // thin flakes, while the edges of steeper shelves expose thicker blocks.
-    for(int32 K=0;K<(Showcase?5200:3650);++K)
+    for(int32 K=0;K<(Showcase?6570:4480);++K)
     {
         const float X=Rng.FRandRange(155.f,FLumeFrame::Width-155.f);
         const float Y=Rng.FRandRange(155.f,FLumeFrame::Depth-155.f);
@@ -72,8 +72,8 @@ static void Scree(const FLumeFrame& F,FPatch& M,bool Showcase)
         const float Cliff=Fade(.06f,.42f,1.f-float(N.Z));
         const float Angle=-.46f+.94f*Fault+Rng.FRandRange(-.31f,.31f);
         const FVector Line=Azimuth(Angle), Across(-Line.Y,Line.X,0);
-        const float Scale=Rng.FRandRange(16.f,52.f)*(.84f+.29f*Cliff);
-        FLinearColor Tone=Mix(FLinearColor(.042f,.039f,.069f),FLinearColor(.142f,.126f,.161f),Rng.FRand());
+        const float Scale=Rng.FRandRange(17.f,58.f)*(.84f+.29f*Cliff);
+        FLinearColor Tone=Mix(FLinearColor(.052f,.046f,.069f),FLinearColor(.194f,.167f,.178f),Rng.FRand());
         if(F.bWild)Tone=Mix(Tone,FLinearColor(.27f,.108f,.071f),Dry*.69f);
         const int32 Chips=Rng.RandRange(2,5);
         for(int32 J=0;J<Chips;++J)
@@ -81,9 +81,9 @@ static void Scree(const FLumeFrame& F,FPatch& M,bool Showcase)
             const float Along=Rng.FRandRange(-1.48f,1.48f);
             const float Cross=Rng.FRandRange(-.68f,.68f);
             const FVector At=J?P+Scale*(Line*Along+Across*Cross):P;
-            const float Size=J?Scale*Rng.FRandRange(.13f,.47f):Scale;
+            const float Size=J?Scale*Rng.FRandRange(.18f,.54f):Scale;
             const float Rise=FMath::Min(4.7f+Cliff*4.9f,Size*(.122f+.105f*Cliff));
-            const float Tint=Rng.FRandRange(.62f,1.32f);
+            const float Tint=Rng.FRandRange(.82f,1.43f);
             Basalt(M,F,At,Azimuth(Angle+Rng.FRandRange(-.21f,.21f)),(K+J)%3,Size,Rise,Tone*Tint,Rng);
         }
     }
@@ -97,10 +97,10 @@ static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
     const int32 Count=Kind==0?9:Kind==1?7:5;
     const FVector Drift=Azimuth(Heading)*Rng.FRandRange(.07f,.29f);
     const FVector Out=(Ground*.68+Up*.32).GetSafeNormal();
-    const FLinearColor Base(.016f,.028f,.037f);
-    const FLinearColor Rim=Kind==0?Mix(FLinearColor(.041f,.164f,.19f),FLinearColor(.34f,.43f,.23f),Rng.FRand())
-         : Kind==1?Mix(FLinearColor(.052f,.226f,.245f),FLinearColor(.233f,.15f,.316f),Rng.FRand())
-                  :Mix(FLinearColor(.018f,.13f,.139f),FLinearColor(.058f,.355f,.283f),Rng.FRand());
+    const FLinearColor Base(.029f,.048f,.061f);
+    const FLinearColor Rim=Kind==0?Mix(FLinearColor(.084f,.295f,.248f),FLinearColor(.54f,.41f,.174f),Rng.FRand())
+         : Kind==1?Mix(FLinearColor(.063f,.337f,.286f),FLinearColor(.328f,.181f,.369f),Rng.FRand())
+                  :Mix(FLinearColor(.029f,.197f,.211f),FLinearColor(.162f,.439f,.313f),Rng.FRand());
     for(int32 K=0;K<Count;++K)
     {
         const float Bud=K/float(Count-1);
@@ -112,9 +112,9 @@ static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
         const float Creep=(Kind==1?.67f:.78f)*(1.f-.46f*Bud);
         const float Curl=Kind==0?.14f:Kind==1?.63f:.23f;
         const float Bend=Rng.FRandRange(-.23f,.23f);
-        const float Breadth=Kind==0?.184f:Kind==1?.125f:.245f;
+        const float Breadth=Kind==0?.206f:Kind==1?.153f:.251f;
         static constexpr float Widths[3][5]={{.16f,.67f,.96f,.86f,.13f},{.12f,.64f,.92f,.62f,.035f},{.35f,.79f,.88f,.54f,.19f}};
-        const FLinearColor Tip=Mix(Base,Rim,Rng.FRandRange(.55f,1.f));
+        const FLinearColor Tip=Mix(Base,Rim,Rng.FRandRange(.65f,1.f));
         for(int32 J=0;J<=4;++J)
         {
             const float T=J*.25f;
@@ -124,9 +124,9 @@ static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
             const FVector V=Forward*(.11f+2.f*Creep*T)+Out*(Rise+Curl*(1.f-2.f*T));
             const FVector N=FVector::CrossProduct(V,Side).GetSafeNormal();
             const FVector Edge=Side*Width+N*(Bend*Width*T);
-            const FLinearColor C=Mix(Base,Tip,.07f+.93f*T);
+            const FLinearColor C=Mix(Base,Tip,.16f+.84f*T);
             const int32 I=Leaves.V(P-Edge,(N-.39*Side).GetSafeNormal(),C,FVector2D(0,T));
-            Leaves.V(P+N*(Width*.38f),N,Mix(C,Rim,.18f*T),FVector2D(.5,T));
+            Leaves.V(P+N*(Width*.38f),N,Mix(C,Rim,.28f*T),FVector2D(.5,T));
             Leaves.V(P+Edge,(N+.39*Side).GetSafeNormal(),C,FVector2D(1,T));
             if(J){Leaves.ReverseStrip(I-3,3);Leaves.ReverseStrip(I-2,3);}
         }
@@ -149,7 +149,7 @@ static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
 static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps,bool Showcase)
 {
     FRandomStream Rng(static_cast<int32>(F.Seed^0x49de182eu));
-    for(int32 K=0;K<(Showcase?3550:2590);++K)
+    for(int32 K=0;K<(Showcase?4130:2900);++K)
     {
         const float X=Rng.FRandRange(130.f,FLumeFrame::Width-130.f);
         const float Y=Rng.FRandRange(130.f,FLumeFrame::Depth-130.f);
@@ -157,65 +157,62 @@ static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps,bool Showcase)
         const float Patch=Grain(X*.0027,Y*.0027);
         if(H<118.f||Patch<-.19f)continue;
         const float Dry=Fade(149.f,190.f,H);
-        const float Scale=Rng.FRandRange(29.f,83.f)*(1.f-.34f*Dry);
+        const float Scale=Rng.FRandRange(34.f,88.f)*(1.f-.23f*Dry);
         const bool Flower=Rng.FRand()<.13f*(1.f-Dry);
         const int32 Count=Patch>.21f?4:2;
         const int32 Form=Flower?1:Dry>.52f?0:Patch>.18f?2:1;
         const float Angle=Rng.FRand()*Tau;
         for(int32 J=0;J<Count;++J)
         {
-            const FVector Off=Azimuth(Angle+J*2.12f)*(Scale*.64f*FMath::Sqrt(float(J)));
+            const FVector Off=Azimuth(Angle+J*2.12f)*(Scale*.71f*FMath::Sqrt(float(J)));
             FVector Root=FVector(X,Y,0.)+Off;
             const FVector Ground=ShelfNormal(F,Root);
             if(Ground.Z<.59)continue;
             Root.Z=ShelfPoint(F,Root.X,Root.Y)-2.6;
-            const float Size=Scale/(1.f+.61f*J);
+            const float Size=Scale/(1.f+.39f*J);
             Rosette(Leaves,Lamps,Rng,Root,Ground,Size,Angle+J,J>1?2:Form,Flower&&J==0);
         }
     }
 }
 
-// Columns break up the abrupt transition from the open sea to distant
-// ridges. Their basalt joints have a common dip within each isolated stack.
-static void Stacks(FPatch& M)
+// Broken, low ledges sit in front of the more distant watershed. A tilted
+// shelf falls away at its seaward edge and breaks into small terraces.
+static void Ledge(FPatch& M,const FVector& Origin,const FVector& Along,
+                  float HalfLength,float Width,float Height)
+{
+    constexpr int32 Rows=13,Columns=23;
+    const FVector Across(-Along.Y,Along.X,0.);
+    for(int32 I=0;I<Columns;++I)
+    for(int32 J=0;J<Rows;++J)
+    {
+        const float U=2.f*I/(Columns-1.f)-1.f,V=2.f*J/(Rows-1.f)-1.f;
+        FVector P=Origin+Along*(U*HalfLength)+Across*(V*Width);
+        const float Fault=Grain(P.X*.00083,P.Y*.0013);
+        const float Break=Grain(P.X*.0034,P.Y*.0037);
+        const float Cut=FMath::Abs(Grain(P.X*.0016,P.Y*.0024));
+        const float Edge=U*U+V*V+.17f*Fault;
+        const float Mass=(1.f-Fade(.19f,.82f,Edge))*(.91f+.29f*Fault+.14f*Break-.24f*Cut-.27f*V);
+        const float Bench=Mass+.028f*FMath::Sin(Mass*22.f+U*3.f);
+        P.Z=Height*(Bench-.17f);
+        FLinearColor C=Mix(FLinearColor(.055f,.06f,.091f),FLinearColor(.187f,.218f,.257f),
+                           .36f+.28f*Mass+.23f*Fault+.22f*Break);
+        C.A=.07f;
+        const int32 Id=M.V(P,Up,C,FVector2D(U,V));
+        if(I&&J)M.ReverseStrip(Id-Rows-1,Rows);
+    }
+}
+
+static void Reefs(FPatch& M)
 {
     FRandomStream Rng(81048);
-    constexpr int32 Sides=9,Rows=6;
-    for(int32 I=0;I<74;++I)
+    for(int32 I=0;I<38;++I)
     {
-        const float Bearing=I*Tau/74.f+Rng.FRandRange(-.022f,.022f);
-        if(Bearing>.123f&&Bearing<.725f)continue; // keep the arch and sun path open
-        const FVector Radial=Azimuth(Bearing),Along=FVector::CrossProduct(Up,Radial);
-        const FVector P=Centre+Radial*Rng.FRandRange(16600.f,23400.f);
-        const float Size=Rng.FRandRange(360.f,1310.f);
-        const float Dip=Rng.FRandRange(-.52f,.52f),Strike=Rng.FRand()*Tau;
-        for(int32 J=0;J<8;++J)
-        {
-            const float R=Size*Rng.FRandRange(.22f,.58f);
-            const float U=(J-3.5f)*.43f;
-            const float H=Size*Rng.FRandRange(.58f,1.37f)*(1.f-.37f*FMath::Abs(U));
-            const FVector Foot=P+Along*(U*Size)+Radial*Rng.FRandRange(-R,R);
-            for(int32 K=0;K<Rows;++K)
-            {
-                static constexpr float Height[]={-.49f,.04f,.31f,.86f,1.f,1.06f};
-                static constexpr float Span[]={1.46f,1.19f,.94f,.80f,.54f,.021f};
-                for(int32 L=0;L<Sides;++L)
-                {
-                    const float A=Tau*(L%(Sides-1))/(Sides-1.f)+Strike;
-                    const FVector D=Azimuth(A);
-                    const float V=Grain(2.7*D.X+J,2.7*D.Y+I*.36);
-                    const float Offset=Grain(.003*Foot.X+D.X,.004*Foot.Y+D.Y+.28*K);
-                    const float T=Height[K];
-                    const float Top=T*(1.f+.24f*Offset+.14f*V+.13f*float(D.Y));
-                    const FVector Q=Foot+Along*(Dip*T*H)+D*(R*Span[K]*(1.f+.25f*V))+Up*(H*Top);
-                    FLinearColor C=Mix(FLinearColor(.034f,.034f,.063f),FLinearColor(.126f,.155f,.226f),.48f*T+.42f*V+.29f);
-                    C.A=.07f;
-                    const int32 Id=M.V(Q,Up,C,FVector2D(A,T));
-                    if(K&&L)M.Strip(Id-Sides-1,Sides);
-                }
-            }
-            const int32 Crown=M.P.Num()-Sides;
-            for(int32 L=1;L<Sides-2;++L)M.Face(Crown,Crown+L+1,Crown+L);
-        }
+        const float Bearing=Rng.FRand()*Tau;
+        if(Bearing>.115f&&Bearing<.764f)continue;
+        const FVector P=Centre+Azimuth(Bearing)*Rng.FRandRange(17700.f,24600.f);
+        const float Size=Rng.FRandRange(1240.f,3690.f);
+        const float Width=Size*Rng.FRandRange(.31f,.64f);
+        const float Height=Size*Rng.FRandRange(.096f,.269f);
+        Ledge(M,P,Azimuth(Bearing+1.57f+Rng.FRandRange(-.59f,.59f)),Size,Width,Height);
     }
 }

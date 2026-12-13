@@ -150,15 +150,15 @@ static void BuildBed(const FLumeFrame& F,FPatch& M)
         const float Mineral=Unit(.45f+V*.63f+.21f*FMath::Sin(Seam)+.07f*FMath::Sin(2.93f*Seam));
         FLinearColor C=Mix(FLinearColor(.031f,.028f,.058f),FLinearColor(.216f,.153f,.169f),Mineral);
         const float Lichen=Fade(.8f,1.f,static_cast<float>(N.Z))*Fade(.01f,.62f,.23f-V);
-        C=Mix(C,FLinearColor(.049f,.212f,.187f),Lichen*.76f);
+        C=Mix(C,FLinearColor(.064f,.182f,.157f),Lichen*.61f);
         if(F.bWild){
             // The dry crowns keep rusty, wind-scoured ridges above a
             // cooler band of green as the water exposes the shelf.
             const float High=Fade(15.f,52.f,H/8.7f+7.f*V);
             C=Mix(C,FLinearColor(.37f,.139f,.062f)*(.59f+.84f*Mineral),.83f*High);
-            C=Mix(C,FLinearColor(.045f,.24f,.159f),.52f*(1.f-High)*Lichen);
+            C=Mix(C,FLinearColor(.061f,.203f,.148f),.41f*(1.f-High)*Lichen);
         }
-        C.A=.26f+.39f*Lichen;
+        C.A=.26f+.35f*Lichen;
         const int32 Id=M.V(FVector(X,Y,H),N,C,FVector2D(X/320.f,Y/320.f));
         if(I&&J) M.Strip(Id-NX-1,NX);
     }
@@ -177,78 +177,87 @@ static void SeaArch(FPatch& M)
     {
         const float T=Tau*.5f*J/128.f;
         const float S=FMath::Sin(T), C=FMath::Cos(T);
-        const FVector Spine=Base-Side*(1620.*C+280.*S*S)+Up*(1710.*S)+Out*(355.*S*C);
+        const FVector Spine=Base-Side*(1810.*C+180.*S*S)+Up*((1670.+206.*C)*S)+Out*(317.*S*C);
         const FVector Crown=(Up*S-Side*C).GetSafeNormal();
-        const float Thickness=257.f+908.f*(1.f-Fade(.09f,1.05f,S))+.5f*(C+1.f)*189.f;
+        const float Thickness=292.f+885.f*(1.f-Fade(.14f,.98f,S))+.5f*(C+1.f)*112.f;
         for(int32 I=0;I<Around;++I)
         {
             const float B=Tau*I/(Around-1.f);
             const float U=FMath::Sin(B), V=FMath::Cos(B);
-            const float Fault=.19f*Grain(6.7*T+U,V*1.73)+.127f*Grain(T*17.+.7*V,U*3.)
-                +.065f*Grain(42.*T+2.3*U,7.6*V)+.043f*Grain(67.*T-V*5.,U*12.);
-            const FVector Pos=Spine+(Crown*(U*Thickness)+Out*(V*(Thickness+251.f)))*(1.f+Fault);
-            FLinearColor C0=Mix(FLinearColor(.027f,.021f,.051f),FLinearColor(.16f,.101f,.128f),
-                               .41f+.43f*U*S+Fault);
+            // Preserve the open slot underneath, spreading the upper strata
+            // into a projecting brow and sheared, asymmetric shoulders.
+            const float Roof=Fade(-.16f,.82f,U);
+            const float Shoulder=1.f+Roof*(.29f+.41f*Fade(-.52f,.61f,C));
+            const FVector Slab=Spine+Crown*(U*Thickness*Shoulder)+Out*(V*(Thickness+245.f));
+            const float Seam=Grain(Slab.X*.0011+Slab.Z*.0027,Slab.Y*.0019);
+            const float Fault=.105f*Seam+.067f*Grain(Slab.X*.0061,Slab.Y*.0042+Slab.Z*.0077);
+            const FVector Pos=Spine+(Slab-Spine)*(1.f+Fault)+Up*(28.f*Seam);
+            FLinearColor C0=Mix(FLinearColor(.036f,.038f,.067f),FLinearColor(.196f,.185f,.191f),
+                               .38f+.32f*U*S+.24f*Seam+.36f*Fault);
             C0.A=.07f;
             const int32 Id=M.V(Pos,Up,C0,FVector2D(T,B));
             if(I&&J)M.ReverseStrip(Id-Around-1,Around);
         }
     }
+    Ledge(M,Base-Side*2370.-Out*820.,Side,1920.f,1080.f,923.f);
+    Ledge(M,Base+Side*2970.-Out*290.,Side,2650.f,1500.f,719.f);
+    Ledge(M,Base+Side*3910.-Out*1190.,Side,2190.f,921.f,403.f);
 }
 
 static void Headlands(FPatch& M)
 {
-    // Follow each watershed from sea level up to a winding crest. The large
-    // forms are coherent across the entire slope. Only the last two octaves
-    // change quickly to model small gullies and fractures in the rock.
-    constexpr int32 NX=1651, Rows=21;
-    constexpr float Relief[]={.047f,.086f,.154f};
+    // A broad approach, folded shoulders and a few interrupted escarpments.
+    // Sampling continuous fields on the ground plane avoids stretching a
+    // single angular skyline sample all the way down a cliff face.
+    constexpr int32 NX=1591, Rows=25;
+    constexpr float Relief[]={.042f,.081f,.128f};
     constexpr float Radius[]={24500.f,39300.f,55600.f};
-    constexpr float Width[]={4140.f,5410.f,7750.f};
-    const FVector Sunrise=Azimuth(.268f);
+    constexpr float Width[]={6680.f,9490.f,12750.f};
+    const FVector Sunrise=Azimuth(.268f),Arch=Azimuth(.592f);
     for(int32 Layer=0;Layer<3;++Layer)
     for(int32 I=0;I<NX;++I)
     {
         const float A=Tau*I/(NX-1.f);
         const FVector D=Azimuth(A);
-        const float X=static_cast<float>(D.X),Y=static_cast<float>(D.Y);
-        auto Noise=[&](float Octave,float Offset){
+        const float X=float(D.X),Y=float(D.Y);
+        const auto Noise=[&](float Octave,float Offset){
             return Grain(X*Octave+Layer*18.2f+Offset,Y*Octave-Layer*4.6f-Offset*.37f);
         };
-        const float Valley=1.f-Fade(.965f,.998f,static_cast<float>(FVector::DotProduct(Sunrise,D)));
-        const float Planet=Fade(.948f,.989f,static_cast<float>(FVector::DotProduct(PlanetBearing,D)));
-        const float Gap=1.f-Fade(.968f,.996f,static_cast<float>(FVector::DotProduct(Azimuth(.592f),D)));
-        const float Shoulders=.62f+.64f*Noise(3.7f,6.1f)+.49f*Noise(8.6f,.8f)+.30f*Noise(16.3f,1.1f);
-        const float Crest=Unit(Shoulders+.071f+Layer*.043f)*(.15f+.85f*Valley)*(1.f-.57f*Planet);
-        const float Ramp=Layer==0?Gap:1.f;
-        const float Winding=Noise(4.1f,3.7f)+.48f*Noise(11.7f,9.1f);
-        const float Cliffs=Fade(-.2f,.56f,Noise(7.5f,9.5f));
-        const float Lean=Noise(14.4f,-6.9f);
-        const float Crag=Noise(115.1f,1.35f);
+        const float Valley=1.f-Fade(.959f,.999f,float(FVector::DotProduct(Sunrise,D)));
+        const float Planet=Fade(.948f,.989f,float(FVector::DotProduct(PlanetBearing,D)));
+        const float Gap=1.f-Fade(.952f,.996f,float(FVector::DotProduct(Arch,D)));
+        const float Shoulders=.65f+.48f*Noise(3.7f,6.1f)+.30f*Noise(8.6f,.8f)+.157f*Noise(16.3f,1.1f);
+        const float Crest=Unit(Shoulders+.055f*Layer)*(.14f+.86f*Valley)*(1.f-.57f*Planet);
+        const float Ramp=Layer==0?Gap:Layer==1?.44f+.56f*Gap:1.f;
+        const float Winding=.34f*Noise(4.1f,3.7f)+.107f*Noise(8.7f,9.1f);
+        const float Cliffs=Fade(-.2f,.56f,Noise(6.5f,9.5f));
+        const float Lean=Noise(5.4f,-6.9f);
         for(int32 J=0;J<Rows;++J)
         {
-            const float T=J/(Rows-1.f), V=2.f*T-1.f, Along=FMath::Abs(V);
-            const float Strata=1.f-FMath::Pow(Along,1.17f+.5f*Cliffs);
-            const float Fold=Grain(28.*X+Layer*1.6+V*Lean,28.*Y-1.6*V);
-            const float Channel=1.f-FMath::Abs(Grain(39.*X+Lean*V,39.*Y+.74*V+Layer));
-            const float Slab=Grain(153.*X+V,153.*Y+V*2.1+Layer);
-            const float Shoulder=.5f+.5f*Noise(17.f,1.8f);
-            const float Stratum=FMath::Sin(T*21.f+2.3f*Fold+2.8f*Lean);
-            const float Mass=.53f+.245f*Channel+.212f*Fold+.062f*Slab+.045f*Crag+.21f*Shoulder+.043f*Stratum;
-            const float Height=Radius[Layer]*Relief[Layer]*Ramp*Strata*Crest*Mass-(Layer?378.f:486.f);
-            const float Rad=Radius[Layer]+Width[Layer]*(Winding+V*(1.f-.59f*Cliffs)+.135f*Fold+.052f*Crag);
-            const float Mineral=.44f+.34f*Fold+.21f*Channel+.18f*Slab+.135f*Stratum;
-            FLinearColor Shade=Mix(FLinearColor(.029f,.036f,.054f),FLinearColor(.161f,.203f,.297f),
-                                   .32f*Layer+.28f*Mineral);
-            Shade=Mix(Shade,FLinearColor(.32f,.35f,.48f),Fade(.083f,.123f,Height/Radius[Layer])*.68f);
-            Shade=Mix(Shade,FLinearColor(.22f,.184f,.285f),.18f*Layer*(1.f-Fade(0.f,.075f,Height/Radius[Layer])));
+            const float T=J/(Rows-1.f), V=2.f*T-1.f;
+            const float Rad=Radius[Layer]+Width[Layer]*(V+Winding);
+            const float U=X*Rad/Radius[Layer],W=Y*Rad/Radius[Layer];
+            const float Fold=Grain(14.*U+.85*Lean,14.*W+Layer*2.9);
+            const float Groove=Grain(33.*U+1.1*Fold,33.*W+.58*Lean);
+            const float Slab=Grain(75.*U,75.*W+Layer*6.4);
+            const float Rill=Grain(147.*U+.55*Slab,147.*W);
+            const float Along=FMath::Abs(V+(.245f*Fold+.095f*Groove)*(1.f-V*V));
+            const float Strata=1.f-FMath::Pow(Along,1.14f+.83f*Cliffs);
+            const float Flank=Strata*(.959f+.248f*Fold+.151f*Groove+.092f*Slab+.041f*Rill);
+            const float Step=FMath::Sin(Flank*23.f+3.1f*Lean+1.6f*Groove);
+            const float Height=Radius[Layer]*Relief[Layer]*Ramp*Crest*Flank*(1.f+.036f*Step)-(Layer?306.f:245.f);
+            const float Mineral=.51f+.31f*Fold+.18f*Groove+.19f*Slab+.124f*Step;
+            FLinearColor Shade=Mix(FLinearColor(.039f,.047f,.069f),FLinearColor(.184f,.213f,.275f),
+                                   .27f*Layer+.34f*Mineral);
+            Shade=Mix(Shade,FLinearColor(.32f,.35f,.43f),Fade(.075f,.121f,Height/Radius[Layer])*.65f);
+            Shade=Mix(Shade,FLinearColor(.231f,.244f,.302f),.21f*Layer*(1.f-Fade(0.f,.072f,Height/Radius[Layer])));
             Shade.A=.07f;
             const int32 Id=M.V(Centre+D*Rad+Up*Height,Up,Shade,FVector2D(A*65.f,T*5.f));
             if(I&&J) M.Strip(Id-Rows-1,Rows);
         }
     }
     SeaArch(M);
-    Stacks(M);
+    Reefs(M);
     // Replace coarse radial normals by the true face gradients, retaining
     // smooth silhouettes and separate light/shadow on each distant flank.
     for(FVector& N:M.N) N=FVector::ZeroVector;
