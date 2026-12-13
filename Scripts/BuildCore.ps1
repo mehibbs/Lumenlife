@@ -44,6 +44,10 @@ try{
   if($LASTEXITCODE){throw "Life recorder test build failed"}
   & .\Intermediate\Native\Lives.exe
   if($LASTEXITCODE){throw "Life recorder regression"}
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\SocialMemory.obj /FeIntermediate\Native\SocialMemory.exe Tests\SocialMemory.c
+  if($LASTEXITCODE){throw "Social memory test build failed"}
+  & .\Intermediate\Native\SocialMemory.exe
+  if($LASTEXITCODE){throw "Social memory regression"}
   & "$bin\cl.exe" /nologo /std:c++17 /O2 /fp:strict /EHsc /MD /utf-8 /FoIntermediate\Native\Population.obj /FeIntermediate\Native\Population.exe Tests\Population.cpp /link Source\ThirdParty\Lumen\LumenCore.lib
   if($LASTEXITCODE){throw "Population test build failed"}
   & .\Intermediate\Native\Population.exe

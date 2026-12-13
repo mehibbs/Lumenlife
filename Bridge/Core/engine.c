@@ -130,7 +130,17 @@ typedef struct {
   LLBeat beats[LL_BEATS];
   TideFall fall[LL_REMAINS];
 } Tide;
-typedef struct {World state; byte terrain[GW*GH]; uint seed; int pioneer; int livingShore; Tide tide;} LLContext;
+// A wild 9.0 sea keeps the extra inputs and their readout alongside the
+// original animal. This leaves both historical state formats intact.
+typedef struct {
+  LLSocialMemory peers[LL_SOCIAL_SLOTS];
+  int decision,neighbour;
+  float input[LL_SOCIAL_INPUTS],drive[MOT];
+  float brain[MOT][LL_SOCIAL_INPUTS],base[MOT][LL_SOCIAL_INPUTS],elig[MOT][LL_SOCIAL_INPUTS];
+  float value[LL_SOCIAL_INPUTS],trace[LL_SOCIAL_INPUTS];
+} SocialBody;
+typedef struct {int enabled; SocialBody bodies[MAX];} SocialState;
+typedef struct {World state; byte terrain[GW*GH]; uint seed; int pioneer; int livingShore; Tide tide; SocialState social;} LLContext;
 static LLContext *activeContext;
 #define s (activeContext->state)
 #define topo (activeContext->terrain)
@@ -238,6 +248,9 @@ static void relate(Mote *a,Mote *b,float dv){
     if(old>-.66f && v->value<=-.66f)record(FEUD,a,b,0);
   }
 }
+#ifdef LL_DESKTOP
+#include "social.h"
+#endif
 #include "brain.h"
 static void materials_sense(Mote *a,float *f);
 #include "palm.h"
@@ -288,6 +301,7 @@ static void spawn(Mote *a,Mote *p,int clan){
   if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
 #ifdef LL_DESKTOP
   tide_birth(a,p);
+  if(activeContext->social.enabled)social_birth(a,p);
 #endif
   signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
   if(a->gen>s.record)s.record=a->gen;
@@ -399,7 +413,12 @@ static void move(Mote *a){
   }
 #endif
   a->alarm*=.972f;a->boost*=.965f;a->injury*=.89f;a->flash*=.88f;
-  if(!(s.tick%HZ))for(int i=0;i<EDGE;i++)a->ties[i].value*=.994f;
+  if(!(s.tick%HZ)){
+    for(int i=0;i<EDGE;i++)a->ties[i].value*=.994f;
+#ifdef LL_DESKTOP
+    if(activeContext->social.enabled)social_fade(social_body(a));
+#endif
+  }
 }
 static void meet(Mote *a,Mote *b){
   if(a->cool>s.tick||b->guard>s.tick||b->energy<=0)return;
@@ -421,6 +440,7 @@ static void meet(Mote *a,Mote *b){
     float credited=gain(a,q*conversion,3,b->id);
 #ifdef LL_DESKTOP
     tide_attack(a,b,credited);
+    if(activeContext->social.enabled)social_exchange(a,b,q,0);
 #endif
 #ifdef LL_LAB
     lab.taken+=q;
@@ -440,6 +460,7 @@ static void meet(Mote *a,Mote *b){
     b->flash=1;a->gifts++;s.gifts++;
 #ifdef LL_DESKTOP
     tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);
+    if(activeContext->social.enabled)social_exchange(a,b,q,1);
 #endif
     relate(a,b,.41f);relate(b,a,.48f);
     record(GIFT,a,b,(int)q);
@@ -498,8 +519,13 @@ static void contact(Mote *a){
 #ifdef LL_DESKTOP
         left=tide_nutrition(a,p,left);right=tide_nutrition(near,p,right);
 #endif
-        float value=gain(a,left,2,near->id);gain(near,right,2,a->id);
+        float value=gain(a,left,2,near->id);
+        float otherValue=gain(near,right,2,a->id);
 #ifdef LL_DESKTOP
+        if(activeContext->social.enabled){
+          social_meal(a,near,value);
+          social_meal(near,a,otherValue);
+        }
         tide_beat(LL_SHARE,a,near->id,p->x,p->y,value);
 #endif
         a->boost=near->boost=1;a->joins++;near->joins++;s.joins++;
@@ -558,6 +584,7 @@ static void step(void){
 #ifdef LL_DESKTOP
       tide_death(a);
       tide_remove(i,s.n-1);
+      if(activeContext->social.enabled)social_remove(i,s.n-1);
       if(!wild_sea())
 #endif
       if(a->energy>14)spawnLight(1,a->x,a->y);
@@ -623,7 +650,7 @@ API(valid) int valid(void){
   for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
 #ifdef LL_DESKTOP
-  if(!tide_valid())return 0;
+  if(!tide_valid()||!social_valid())return 0;
 #endif
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];
