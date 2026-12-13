@@ -148,6 +148,13 @@ static void BuildBed(const FLumeFrame& F,FPatch& M)
         FLinearColor C=Mix(FLinearColor(.049f,.035f,.112f),FLinearColor(.24f,.158f,.20f),Mineral);
         const float Lichen=Fade(.8f,1.f,static_cast<float>(N.Z))*Fade(.01f,.62f,.23f-V);
         C=Mix(C,FLinearColor(.064f,.25f,.226f),Lichen*.76f);
+        if(F.bWild){
+            // The dry crowns keep rusty, wind-scoured ridges above a
+            // cooler band of green as the water exposes the shelf.
+            const float High=Fade(15.f,52.f,H/8.7f+7.f*V);
+            C=Mix(C,FLinearColor(.34f,.157f,.084f)*(.63f+Mineral),.74f*High);
+            C=Mix(C,FLinearColor(.045f,.24f,.159f),.52f*(1.f-High)*Lichen);
+        }
         C.A=.26f+.39f*Lichen;
         const int32 Id=M.V(FVector(X,Y,H),N,C,FVector2D(X/320.f,Y/320.f));
         if(I&&J) M.Strip(Id-NX-1,NX);
@@ -207,8 +214,9 @@ static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps)
         const float Y=Rng.FRandRange(38.f,FLumeFrame::Depth-38.f);
         const float H=F.Elevation(X,Y);
         if(H<118.f||Grain(X*.0027,Y*.0027)<-.19f)continue;
-        const float Scale=Rng.FRandRange(25.f,98.f);
-        const bool bBlossom=Rng.FRand()<.19f;
+        const float Dry=F.bWild?Fade(150.f,194.f,H):0.f;
+        const float Scale=Rng.FRandRange(25.f,98.f)*(1.f-.55f*Dry);
+        const bool bBlossom=Rng.FRand()<.19f*(1.f-Dry);
         const int32 Count=bBlossom?3:2;
         const float Angle=Rng.FRand()*Tau;
         for(int32 J=0;J<Count;++J)
@@ -672,8 +680,10 @@ static void Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
         const float Breath=FMath::Sin(F.Time*1.7f+Phase);
         const FVector CentrePoint=Food.Position+Up*((bPearl?47.f:19.f)+4.7f*Breath);
         const FLinearColor C=bPearl?FLinearColor(.322f,.764f,1.f,.83f):
-                                        FLinearColor(.141f,.851f,.511f,.75f);
-        const float Size=(bPearl?11.5f:7.5f)*(1.f+.16f*Breath);
+            FLinearColor(1.f,.47f,.045f,.91f);
+        const bool Deep=F.bWild&&F.Elevation(Food.Position.X,Food.Position.Y)<F.Level-24;
+        const float Bloom=Deep?1.f+.52f*(1.f-F.Daylight):1.f;
+        const float Size=(bPearl?12.5f:10.f)*Bloom*(1.f+.16f*Breath);
         const float Attenuation=1.f-.81f*Fade(2950.f,10500.f,float((Camera-CentrePoint).Size()));
         for(int32 J=0;J<(bPearl?3:1);++J)
         {
@@ -759,6 +769,7 @@ struct FLumeCoastStage
     float LastTime=-1.f;
     FVector LastCamera=FVector::ZeroVector;
     uint32 Seed=0;
+    bool Wild=false;
 };
 
 void FLumeHabitat::Init(AActor* Owner)
@@ -875,8 +886,9 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     using namespace LumeCoast;
     if(!Stage||!Stage->Holder.IsValid()||F.Height.Num()!=181*118)return;
     FLumeCoastStage& S=*Stage;
-    if(S.LastTide==INDEX_NONE||S.Seed!=F.Seed)
+    if(S.LastTide==INDEX_NONE||S.Seed!=F.Seed||S.Wild!=F.bWild)
     {
+        S.Wild=F.bWild;
         S.Seed=F.Seed;
         S.LastTide=INDEX_NONE;
         S.LastTime=-1.f;

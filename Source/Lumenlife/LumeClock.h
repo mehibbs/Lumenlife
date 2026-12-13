@@ -26,6 +26,15 @@ struct FLessonClip
     const LL6Moment& Moment(int32 Side,int32 Tick) const{return Branches[Side].Path[Tick-Start];}
 };
 
+struct FSeaSave
+{
+    FString Leaf;
+    FDateTime When;
+    uint32 Seed=0;
+    int32 Tick=0,Focus=0;
+    bool bWild=false,bAuto=false;
+};
+
 // All mutation is single-threaded on the game clock. Bodies are interpolated
 // between neighbouring real ticks, including over wraps and slot compaction.
 class FLumeClock
@@ -54,6 +63,10 @@ class FLumeClock
     int32 LastTick=INDEX_NONE;
     bool bLastPreview=false;
     void Store();
+    // Indexed by unique id, immune to live slot compaction on death.
+    TMap<int32,FLumeBody> Portraits;
+    int32 ArchivedThrough=0;
+    void ArchiveFounders();
     FString SnapshotJson() const;
     const TArray<uint8>& Source() const {return bPreview?Preview:Active;}
     bool bPreview=false;
@@ -67,7 +80,8 @@ public:
     } Site;
     void ShowReel(double Tick);
     FLumeFrame Frame;
-    void Reset(uint32 Seed);
+    void Reset(uint32 Seed,bool Wild=false);
+    TArray<FLumeBody> Forebears(int32 Id) const;
     void Seek(double Tick);
     void Render(FLessonClip::FBranch* Footage=nullptr);
     void LeaveFootage();
@@ -77,6 +91,7 @@ public:
     int32 Oldest() const{return FMath::Max(Rewind[0].Tick,Present()-4800);}
     const LLPicture& Sample() const{return *Now;}
     uint32 StateHash() const{return ll_hash(Source().GetData());}
+    uint32 TideHash() const{return ll_tide_hash(Source().GetData());}
     const LLHistory& Record() const {return bPreview?*PastNotes:*LiveNotes;}
     const LLPerson* Person(int32 Id) const {
         const LLHistory& H=Record();
@@ -86,7 +101,9 @@ public:
     int32 Score() const;
     static constexpr int32 MaxReplayTicks=7*24*60*60*16;
     bool CanResume() const{return Frame.Tick<=MaxReplayTicks;}
-    FString Export() const;
+    FString Export(bool Auto=false) const;
+    TArray<FSeaSave> Library() const;
+    bool Restore(const FSeaSave& Save);
     bool ResumeLatest();
     TUniquePtr<FLessonClip> Review;
     bool StartReview(int32 Preferred=0,bool Local=false,int32 Offset=0);

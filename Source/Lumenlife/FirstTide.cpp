@@ -120,7 +120,7 @@ void ALumeStage::UpdateSeaSound(float Dt)
     using namespace FirstTide;
     const float T=Simulation.Frame.Time;
     const float Above=Ramp(T,157.f,180.f);
-    const bool HasCue=Film>=0. && Simulation.Frame.Seed==306 && Crossing->GetSound()!=nullptr;
+    const bool HasCue=Film>=0. && !Simulation.Frame.bWild && Simulation.Frame.Seed==306 && Crossing->GetSound()!=nullptr;
     const float Target=Above*(AgeFilm>=0.&&Weave->GetSound()?(.25f+.75f*Ramp(float(AgeFilm),22.f,24.f)):(HasCue?.25f:1.f));
     // Restore the sea over the last 1.9s of the crossing cue. Unscored
     // crossings keep the normal ambience. Mute never changes a playhead.
@@ -156,7 +156,10 @@ void ALumeStage::ObserveOcean(float Dt)
     if(Simulation.InPast()||bHiddenUI||bPanel||bJournal||bWorks||Shot>=2||Simulation.Frame.Time>205.f)return;
     const FLumeFrame& World=Simulation.Frame;
     const LLPicture& Sample=Simulation.Sample();
-    if(!(SeenEvents&64)&&World.Time>18.f&&World.Time<25.f&&Relative()){
+    if(World.bWild&&!(SeenEvents&64)&&World.Time>6.f){
+        SeenEvents|=64;
+        ShowDiscovery(TEXT("Watch where the light goes"),TEXT("A replays real encounters. F2 toggles event captions."));
+    }else if(!(SeenEvents&64)&&World.Time>18.f&&World.Time<25.f&&Relative()){
         SeenEvents|=64;
         const FLumeBody* Kin=Relative();
         const FString Name=LumeName(Kin->Id,World.Seed);

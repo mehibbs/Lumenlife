@@ -91,7 +91,8 @@ ALumeStage::ALumeStage()
     Shower=CreateDefaultSubobject<UAudioComponent>(TEXT("FirstSquall"));
     Prelude=CreateDefaultSubobject<UAudioComponent>(TEXT("TheFirstTide"));
     Undercurrent=CreateDefaultSubobject<UAudioComponent>(TEXT("Undercurrent"));
-    for(UAudioComponent* Comp:{Surf.Get(),Weave.Get(),Crossing.Get(),Shower.Get(),Prelude.Get(),Undercurrent.Get()})
+    Touch=CreateDefaultSubobject<UAudioComponent>(TEXT("Touch"));
+    for(UAudioComponent* Comp:{Surf.Get(),Weave.Get(),Crossing.Get(),Shower.Get(),Prelude.Get(),Undercurrent.Get(),Touch.Get()})
     {
         Comp->SetupAttachment(RootComponent);Comp->SetAutoActivate(false);
         Comp->bIsUISound=true;Comp->bAllowSpatialization=false;
@@ -103,6 +104,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     AddTickPrerequisiteActor(Controller);
     bWatch=FParse::Param(FCommandLine::Get(),TEXT("LumeWatch"));
     bProof=bWatch||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
+    bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
     bLiveTrial=bBench && FParse::Param(FCommandLine::Get(),TEXT("LumeLive"));
     bWalkthrough=FParse::Param(FCommandLine::Get(),TEXT("LumeTour"));
@@ -124,7 +126,14 @@ void ALumeStage::Enter(ALandfallController* Controller)
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Study"):TEXT("Reel")),true);
     if(bFirstQA&&(bProof||bWalkthrough))
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Genesis"):TEXT("Overture")),true);
-    if(bLessonQA){
+    uint32 Seed=FGuid::NewGuid().A;
+    const bool ExplicitSeed=FParse::Value(FCommandLine::Get(),TEXT("LumeSeed="),Seed);
+    if(bWildProof){
+        BeginWild(ExplicitSeed?Seed:709u);
+    }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeAtlas"))){
+        Visit(ExplicitSeed?Seed:709u,9600,false,true);
+        Shot=0;Act(EKeys::A);
+    }else if(bLessonQA){
         // Select the encounter from observed history. Both outcomes are
         // reconstructed below the observer with no changes to this world.
         Visit(306,7030,false);Choose(61);Shot=0;bPanel=true;Act(EKeys::Z);bPanel=false;
@@ -132,11 +141,15 @@ void ALumeStage::Enter(ALandfallController* Controller)
         if(bProof||bWalkthrough)IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Rise"):TEXT("CivReel")),true);
         Visit(306,8941,false);StartWeave(false);
     }else if(bLiveTrial){
-        Visit(306,9600,false);Shot=0;Rate=10.;bPanel=true;bAutoCamera=true;
+        const bool Classic=FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"));
+        Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic);
+        Shot=0;Rate=10.;bPanel=true;bAutoCamera=true;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace3")))Rate=3.;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace1")))Rate=1.;
-    }else if(bFirstQA||(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing")))){
+    }else if(bFirstQA||FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"))){
         BeginTide();
+    }else if(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing"))){
+        BeginWild(Seed);
     }else{
         Visit(306,3500,true);
         if(!bBench&&!bWalkthrough)PrimeLeft=56;
@@ -172,18 +185,21 @@ void ALumeStage::Choose(int32 Id)
     }
     bCut=true;
 }
-void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro)
+void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild)
 {
+    AutoSave();
+    AutoElapsed=0;SavedTick=0;HeardTick=AtTick;Welcome=0.f;
+    Touch->Stop();SoundLeft=0.f;
     if(Film>=0)LeaveFilm(false);
     AgeFilm=-1.;Weave->Stop();Featured=0;PrimeLeft=WarmFrames=0;
     bWorks=bJournal=bFamily=false;ExitWindow=0.f;Hits.Reset();LiveFocus=0;Idle=0.f;StoryDelay=0.f;StoryTick=-1;
     DisplayGain=1.f;bOpeningControls=false;bClosingMusic=false;
     Genesis=-1.;OceanWarm=0;SeenEvents=0;DiscoveryLeft=0.f;Prelude->Stop();
-    Simulation.Reset(Seed);Simulation.Seek(AtTick);Simulation.Render();
+    Simulation.Reset(Seed,bUseWild);Simulation.Seek(AtTick);Simulation.Render();
     WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
     Landing=Simulation.Frame.FirstLanding;Hero=Simulation.Frame.Pioneer;
     FlashTime=0;Rate=1;bFreeze=false;bAutoCamera=false;bHelp=false;bPanel=false;
-    if(Seed==306&&AtTick==3500){
+    if(!bUseWild&&Seed==306&&AtTick==3500){
         const uint32 Digest=Simulation.StateHash();
         UE_LOG(LogTemp,Display,TEXT("LUMEN_ORIGIN_CHECK %u"),Digest);
         ensureAlwaysMsgf(Digest==2260479629u,TEXT("5.0 opening diverged"));
@@ -227,6 +243,7 @@ void ALumeStage::LeaveFilm(bool bFinish)
 }
 void ALumeStage::Sound()
 {
+    Touch->SetVolumeMultiplier(bSilent?0.f:1.f);Touch->SetPaused(bFreeze);
     if(Weave){Weave->SetVolumeMultiplier(bSilent?0.f:1.f);Weave->SetPaused(bFreeze);}
     if(Shower){Shower->SetVolumeMultiplier(bCalm||bSilent?0.f:1.f);Shower->SetPaused(bFreeze);}
     if(Prelude){Prelude->SetVolumeMultiplier(bSilent?0.f:1.f);Prelude->SetPaused(bFreeze);}
@@ -239,6 +256,7 @@ void ALumeStage::Sound()
 void ALumeStage::Advance(float DeltaSeconds)
 {
     if(Simulation.Review)return;
+    if(Wild.Open){WildAdvance(DeltaSeconds);return;}
     if(bFreeze)return;
     if(AgeFilm>=0.){
         if(WarmFrames>0){
@@ -267,7 +285,7 @@ void ALumeStage::Advance(float DeltaSeconds)
     {
         if(WarmFrames>0){
             if(--WarmFrames==0&&!bBench&&!bProof){
-                if(Crossing->GetSound()&&Simulation.Frame.Seed==306)Crossing->Play();
+                if(Crossing->GetSound()&&!Simulation.Frame.bWild&&Simulation.Frame.Seed==306)Crossing->Play();
                 if(Shower->GetSound())Shower->Play();
             }
             return;
@@ -368,6 +386,8 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
     if(Simulation.Review){LessonInput(Button);return;}
+    if(!Wild.Open&&LibraryInput(Button))return;
+    if(WildInput(Button))return;
     if(Key(EKeys::Escape)){
         if(bHelp)bHelp=false;
         else if(AgeFilm>=0.)EndWeave();
@@ -377,7 +397,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         else if(bPanel||bJournal||bWorks){bWorks=bPanel=bJournal=bFamily=false;}
         else if(Shot==3){Shot=0;bCut=true;}
         else if(ExitWindow<=0.f){ExitWindow=3.8f;Note(TEXT("Esc again to quit    /    S to save first"));FlashTime=ExitWindow;}
-        else if(!GetWorld()->IsPlayInEditor()&&!bProof)FPlatformMisc::RequestExit(false);
+        else if(!GetWorld()->IsPlayInEditor()&&!bProof){AutoSave();FPlatformMisc::RequestExit(false);}
         return;
     }
     if(Key(EKeys::D)&&!bHelp){Visit(306,8941,false);bHiddenUI=false;StartWeave(false);return;}
@@ -412,16 +432,10 @@ void ALumeStage::Inputs(float DeltaSeconds)
         else Note(TEXT("Could not write the save file"));
     }
     if(Key(EKeys::L)){
-        if(Simulation.ResumeLatest()){
-            if(Film>=0)LeaveFilm(false);
-            Genesis=-1.;OceanWarm=0;DiscoveryLeft=0;Prelude->FadeOut(.5f,0.f);SeenEvents=127;
-            const FLumeFrame& Saved=Simulation.Frame;
-            Landing=Saved.FirstLanding;Hero=Saved.Pioneer;LiveFocus=0;Idle=0.f;StoryTick=Saved.Tick;StoryDelay=0.f;bFamily=false;
-            WorldLabel=Saved.Seed==306?TEXT("Opal Deep"):Saved.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Saved.Seed);
-            Shot=0;bAutoCamera=false;bHelp=false;bWorks=bJournal=bPanel=false;bHiddenUI=false;bFreeze=true;Rate=1;
-            Choose(Saved.Focus);Sound();
-            Note(TEXT("World restored    /    Space to continue"));
-        }else{
+        const TArray<FSeaSave> Before=Simulation.Library();
+        if(!Before.IsEmpty())AutoSave();
+        for(const FSeaSave& Item:Before)if(Simulation.Restore(Item)){Restored();return;}
+        {
             if(Film>=0)LeaveFilm(true);
             if(Genesis>=0.)EndTide(true);
             bHiddenUI=false;bHelp=false;
@@ -431,11 +445,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if(Key(EKeys::O)){Visit(306,3500,true);return;}
     if(Key(EKeys::K)){Visit(101,8480,false);return;}
-    if(Key(EKeys::N)){
-        Visit(FGuid::NewGuid().A,0,false);
-        Shot=0;bOpeningControls=true;Rate=3.;
-        Note(TEXT("New world   /   ")+WorldLabel);return;
-    }
+    if(Key(EKeys::N)){BeginWild(FGuid::NewGuid().A);return;}
     if(Film>=0.)return;
     if(Key(EKeys::Z)){
         const bool Local=Shot==3&&!bJournal;
@@ -618,6 +628,7 @@ void ALumeStage::Camera(float DeltaSeconds)
         const double Limit=Distance*(Shot==3?.052:.093);
         Aim+=Drift.GetClampedToMaxSize(Limit);
     }
+    if(Wild.Playback)WildCamera(Aim,Distance,Heading,Altitude,Fov,Shift);
     PreviousAim=Aim;
     const FVector Forward=FRotator(0.,Heading,0.).Vector();
     const double Reach=Distance*FMath::Cos(FMath::DegreesToRadians(Altitude));
@@ -666,7 +677,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     if(!Observer)return;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;
+    FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     if(!bProof&&!bBench&&!bWalkthrough)Inputs(Dt);
     else if(!PrimeLeft)TestFrame(Dt);
     Simulation.DevelopReview(Dt);
@@ -682,7 +693,14 @@ void ALumeStage::Tick(float DeltaSeconds)
     if(!bProof&&!bWalkthrough&&!bBench){
         if(Genesis<0.&&Film<0.&&AgeFilm<0.)Idle+=Dt;
         DisplayGain=FMath::Min(1.f,DisplayGain+Dt*.81f);
-        ObserveOcean(Dt);
+        if(!Wild.Open&&!bLibrary&&!Simulation.Review){
+            ObserveOcean(Dt);
+            if(!bFreeze&&!Simulation.InPast()&&Simulation.Frame.bWild&&Film<0.&&AgeFilm<0.){
+                AutoElapsed+=Dt;
+                if(AutoElapsed>=120.f){AutoSave();AutoElapsed=0.f;}
+            }
+        }
+        HearContact(Dt);
     }
     Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm);
     Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
@@ -707,6 +725,7 @@ void ALumeStage::Prime(int32 Index)
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bWildProof){WildTest();return;}
     if(bLessonQA&&bProof){LessonTest();return;}
     if(bCivQA&&!bBench){WeaveTest();return;}
     if(bWatch){WatchTest();return;}

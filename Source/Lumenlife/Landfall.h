@@ -9,6 +9,7 @@
 #include "LumeShoal.h"
 #include "LumeWorks.h"
 #include "InputCoreTypes.h"
+#include "Wildlife.h"
 #include "Landfall.generated.h"
 
 // Built from the same rectangles that actually drew this viewport.
@@ -59,6 +60,16 @@ public:
     void Enter(ALandfallController* Controller);
     virtual void Tick(float DeltaSeconds) override;
     FLumeClock Simulation;
+    FWildlife Wild;
+    bool WildInput(FKey Button);
+    void WildAdvance(float Dt);
+    void WildCamera(FVector& Aim,double& Distance,double& Heading,double& Altitude,double& Fov,double& Shift);
+    bool bLibrary=false,bSavedPause=false;
+    TArray<FSeaSave> Seas;
+    int32 SeaIndex=0;
+    FString SaveError;
+    static constexpr int32 SeaRows=5;
+    float Welcome=0.f;
     TArray<FObserverHit> Hits;
     bool bJournal=false,bFamily=false,bWorks=false;
     double AgeFilm=-1.;
@@ -143,7 +154,19 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     void Note(const FString& Value);
-    void Visit(uint32 Seed,int32 AtTick,bool bIntro);
+    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false);
+    void BeginWild(uint32 Seed);
+    void Restored();
+    bool LibraryInput(FKey Button);
+    float AutoElapsed=0.f;
+    int32 SavedTick=0;
+    void AutoSave();
+    bool bWildProof=false;
+    void WildTest();
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Touch;
+    int32 HeardTick=0;
+    float SoundLeft=0.f;
+    void HearContact(float Dt);
     void Replay(bool bFromViewer=false);
     void LeaveFilm(bool bFinish);
     void Inputs(float DeltaSeconds);

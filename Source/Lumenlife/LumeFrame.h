@@ -8,6 +8,9 @@ struct FLumeBody
 {
     int32 Id=0, Parent=0, Family=0, Generation=0, Pairs=2, Decisions=0;
     int32 Birth=0,Children=0,Meals=0,Gifts=0,Lessons=0;
+    float Fang=0,Plate=0,Veil=0,Burst=0,Rot=0,Juvenile=0;
+    int32 Raids=0,Pursuits=0,Scavenges=0;
+    float Gathered=0,Stolen=0,Recycled=0;
     FVector Position=FVector::ZeroVector; // foot anchor at surface height, excludes body lift
     FVector Velocity=FVector::ZeroVector;
     FLinearColor Colour=FLinearColor::White;
@@ -33,8 +36,24 @@ struct FLumeFood
     FVector Position=FVector::ZeroVector;
     int32 Type=1;
 };
+struct FLumeBeat
+{
+    int32 Tick=0,Kind=0,A=0,B=0;
+    FVector Position=FVector::ZeroVector;
+    float Value=0;
+};
+struct FLumeRemains
+{
+    int32 Id=0;
+    FVector Position=FVector::ZeroVector;
+    float Radius=0,Fresh=0;
+    FLinearColor Colour=FLinearColor::White;
+};
 struct FLumeFrame
 {
+    bool bWild=false;
+    TArray<FLumeBeat> Beats;
+    TArray<FLumeRemains> Remains;
     int32 Tick=0, FirstLanding=0, Pioneer=0, Focus=0, Level=256;
     uint32 Seed=306;
     float Time=0, Daylight=1; // simulation seconds, 0 to 1 sunlight
@@ -54,6 +73,11 @@ struct FLumeFrame
                            FMath::Lerp(float(Height[I+181]),float(Height[I+182]),U-Col),V-Row);
     }
     float Bed(double X,double Y) const{return 8.7f*(Elevation(X,Y)-Level);}
+    const TCHAR* HabitatAt(const FVector& P) const
+    {
+        const float Z=Elevation(P.X,P.Y)-Level;
+        return Z< -24.f?TEXT("Deep water"):Z<=8.f?TEXT("Shallows"):Z<=32.f?TEXT("Green coast"):TEXT("Dry uplands");
+    }
     float Surface(double X,double Y) const{return FMath::Max(0.f,Bed(X,Y));}
     const FLumeBody* Get(int32 Id) const
     {

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Windows,[string]$Baseline,[switch]$Bench,[string]$Tag='Packaged')
+param([string]$Windows,[string]$Baseline,[switch]$Bench,[string]$Tag='Packaged',[switch]$Wild)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if(!$Windows){$Windows="$root\Saved\Package\Windows"}
@@ -24,6 +24,12 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
     }else{
         $png=@($files | Where-Object Extension -eq '.png')
         $minimum=if($Case -eq 'Lesson'){10}elseif($Case -eq 'Watch'){26}else{14}
+        if($Case -eq 'Wild'){
+            $minimum=17
+            $record=$files | Where-Object Name -eq 'Verified.txt' | Select-Object -First 1
+            if(!$record -or !(Select-String -LiteralPath $record.FullName -Pattern $Marker -Quiet)){throw 'Wild proof did not finish'}
+            Get-Content -LiteralPath $record.FullName
+        }
         if($png.Count -lt $minimum){throw "Missing $Case captures"}
         if((Test-Path $log) -and !(Select-String -LiteralPath $log -Pattern $Marker -Quiet)){throw "$Case completion missing"}
         "PASS $Case  $($png.Count) frames, exit 0"
@@ -33,9 +39,11 @@ if($Bench){
     foreach($speed in 1,3,10){
         $flags=@('-LumeBench','-LumeLive',"-LumePace$speed")
         if($Baseline){Invoke-LumeCheck $Baseline "Five$speed" $flags 'timing'}
-        Invoke-LumeCheck $Windows "Six$speed" $flags 'timing'
+        if($Wild){Invoke-LumeCheck $Windows "Wild$speed" $flags 'timing'}
+        else{Invoke-LumeCheck $Windows "Six$speed" $flags 'timing'}
     }
 }else{
+    if($Wild){Invoke-LumeCheck $Windows Wild @('-LumeProof','-LumeWild') LUMEN_WILD_DONE}
     Invoke-LumeCheck $Windows Lesson @('-LumeProof','-LumeLesson') LUMEN_LESSON_DONE
     Invoke-LumeCheck $Windows Watch @('-LumeProof','-LumeWatch') LUMEN_WATCH_DONE
     Invoke-LumeCheck $Windows Civilisation @('-LumeProof','-LumeCiv') LUMEN_WEAVE_DONE

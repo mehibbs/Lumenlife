@@ -148,6 +148,8 @@ void ALandfallHUD::DrawHUD()
         return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
     };
 #include "LessonSheet.inl"
+#include "SeaLibrary.inl"
+#include "Wildlife.inl"
     if(A->Film<0&&A->Genesis<0&&A->AgeFilm<0.)
     {
         const float X0=28*K,Top=18*K,Dock=H-70*K;
@@ -162,7 +164,10 @@ void ALandfallHUD::DrawHUD()
         // Controls share geometry with their mouse targets. The centre
         // of the picture is left to the observed animal.
         Label(A->WorldLabel,X0,Top,27,White);
-        if(Sim.Sample().materials.firstSite)Label(TEXT("III    CIVILISATION"),X0,Top+59*K,14,Gold);
+        if(F.bWild&&Hero){
+            Fit(FString::Printf(TEXT("%s    /    %s"),F.HabitatAt(Hero->Position),F.Daylight<.35f?TEXT("Night"):TEXT("Daylight")),
+                X0,Top+59*K,15,280,Gold);
+        }else if(Sim.Sample().materials.firstSite)Label(TEXT("III    CIVILISATION"),X0,Top+59*K,14,Gold);
         Label(FString::Printf(TEXT("%d alive     /     Highest gen %d"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+34*K,17,Mint);
         const LLMaterials& Reeds=Sim.Sample().materials;
         const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
@@ -182,11 +187,19 @@ void ALandfallHUD::DrawHUD()
         }
         const float ScoreX=W-360*K;
         if(!Quiet){
-        Button(FString::Printf(TEXT("G   Journal    /    %d pts"),Sim.Score()),ScoreX,Top+5*K,225,EKeys::G,A->bJournal);
-        Button(TEXT("F1    Help"),W-130*K,Top+5*K,102,EKeys::F1,A->bHelp);
+        Button(TEXT("A   Atlas"),ScoreX-110*K,Top+5*K,104,EKeys::A,true);
+        Button(TEXT("G   Journal"),ScoreX,Top+5*K,110,EKeys::G,A->bJournal);
+        Button(TEXT("Home  Worlds"),ScoreX+115*K,Top+5*K,130,EKeys::Home);
+        Button(TEXT("F1   Help"),W-110*K,Top+5*K,82,EKeys::F1,A->bHelp);
         }else{
             Label(FString::Printf(TEXT("World score   %d      /      Best   %d"),Sim.Score(),Sim.Record().bestScore),W-X0,Top+5*K,19,White,1);
-            Label(TEXT("G    Journal    /    F    Family"),W-X0,Top+34*K,16,Mint,1);
+            Label(TEXT("A    Atlas    /    F    Family    /    Home    Worlds"),W-X0,Top+34*K,16,Mint,1);
+        }
+        if(A->Welcome>0.f&&!SidePanel&&!A->bHelp&&!Past){
+            const float Opacity=FMath::SmoothStep(0.f,1.f,A->Welcome);
+            const float LineY=H*.756f;
+            Label(TEXT("T H E    H U N G R Y    T I D E"),W*.5f,LineY,28,Alpha(White,Opacity),.5f);
+            Label(TEXT("Follow the light     /     A opens the wildlife atlas"),W*.5f,LineY+41*K,17,Alpha(Mint,Opacity),.5f);
         }
         if(A->Shot==2){
             for(const FLumeBody& B:F.Bodies){
@@ -452,9 +465,9 @@ void ALandfallHUD::DrawHUD()
             {TEXT("Space   /   1 2 3 4"),TEXT("Pause or play at ¼x, 1x, 3x or 10x")},
             {TEXT("Left   /   Right   /   End"),TEXT("Back or forward 10 seconds, or return to live")},
             {TEXT("R   /   U   /   Enter"),TEXT("Replay Landfall or Civilisation here, or skip a film")},
-            {TEXT("S   /   L"),TEXT("Save this moment or load the latest save")},
+            {TEXT("Home   /   S   /   L"),TEXT("Browse worlds, save now or load the latest save")},
             {TEXT("T   /   O   /   K   /   N"),TEXT("First Tide, Landfall, Sapphire or a fresh sea")},
-            {TEXT("D"),TEXT("Start a new Opal Deep at Civilisation")},
+            {TEXT("A   /   F2   /   D"),TEXT("Wildlife atlas, event captions or Civilisation film")},
             {TEXT("Esc"),TEXT("Close a panel or film. Press twice in play to quit.")}
         };
         for(int32 J=0;J<UE_ARRAY_COUNT(Guide);J++){

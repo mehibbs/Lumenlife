@@ -58,6 +58,7 @@ if(Sim.Review){
     Action(Split?TEXT("X   Hide comparison"):TEXT("X   Try without this lesson"),570,22,264,EKeys::X,Split);
     FString Event;
     if(Gain.kind==LL6_DRAIN)Event=Teacher+TEXT(" took energy from ")+LumeName(Gain.partner,F.Seed);
+    else if(Gain.kind==LL6_REMAINS)Event=Teacher+TEXT(" fed on remains");
     else if(Gain.kind==LL6_PAIR)Event=Teacher+TEXT(" ate with ")+LumeName(Gain.partner,F.Seed);
     else Event=Teacher+TEXT(" found food");
     TextAt(FString::Printf(TEXT("%s.  %d %s later, %s copied %s."),*Event,T0-Gain.tick,T0-Gain.tick==1?TEXT("tick"):TEXT("ticks"),*Pupil,*Teacher),28,96,21,796,White);
