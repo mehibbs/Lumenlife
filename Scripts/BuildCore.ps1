@@ -40,6 +40,16 @@ try{
   if($LASTEXITCODE){throw "Observer test build failed"}
   & .\Intermediate\Native\History.exe
   if($LASTEXITCODE){throw "Observer regression"}
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Lives.obj /FeIntermediate\Native\Lives.exe Tests\Lives.c
+  if($LASTEXITCODE){throw "Life recorder test build failed"}
+  & .\Intermediate\Native\Lives.exe
+  if($LASTEXITCODE){throw "Life recorder regression"}
+  if(Test-Path Tests\Population.cpp){
+   & "$bin\cl.exe" /nologo /std:c++17 /O2 /fp:strict /EHsc /MD /utf-8 /FoIntermediate\Native\Population.obj /FeIntermediate\Native\Population.exe Tests\Population.cpp /link Source\ThirdParty\Lumen\LumenCore.lib
+   if($LASTEXITCODE){throw "Population test build failed"}
+   & .\Intermediate\Native\Population.exe
+   if($LASTEXITCODE){throw "Population regression"}
+  }
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Materials.obj /FeIntermediate\Native\Materials.exe Tests\Materials.c
   if($LASTEXITCODE){throw "Materials test build failed"}
   & .\Intermediate\Native\Materials.exe 306 120

@@ -1,6 +1,6 @@
 // Observer only. The native integrator and random stream run unmodified.
 // Included once by LumenCore.c, after the simulation definitions.
-#include "../Source/ThirdParty/Lumen/LumeHistory.h"
+#include "../Source/ThirdParty/Lumen/LumeLives.h"
 
 _Static_assert(sizeof(LLHistory)<65536,"Keep observer checkpoints compact");
 #define LL_EVENT_CODE(name,n) _Static_assert(name==n && LL_##name==n,"Unexpected event ABI")
@@ -127,11 +127,67 @@ void ll_history_init(void *ctx,LLHistory *h){
     ll_record_score(w,h);
 }
 
-void ll_history_step(void *ctx,LLHistory *h,int ticks){
+// Reconcile only completed ticks with a membership change. New buds are
+// appended after their slot's turn in step(). Other deaths on that tick may
+// already have moved the newborn. Neither the event log nor a sampled frame
+// can be used to recover the full set of IDs.
+_Static_assert(MAX==LL_LIVES_SLOTS && G==6 && TIDE_GENES==5,"Unexpected life ABI");
+_Static_assert(TIDE_FANG==0 && TIDE_PLATE==1 && TIDE_VEIL==2 && TIDE_BURST==3 && TIDE_ROT==4,"Unexpected trait order");
+static int ll_lives_change(LLContext *ctx,LLLifeWatch *watch,LLLifeSink sink,void *user){
+    World *w=&ctx->state;
+    int added=w->serial-watch->serial;
+    if(added<0||added>w->n||w->n>MAX||w->serial-w->deaths!=w->n)return 0;
+    int slots[MAX]={0};
+    unsigned char retained[MAX]={0};
+    for(int i=0;i<w->n;i++){
+        int id=w->life[i].id;
+        if(id>watch->serial){
+            int index=id-watch->serial-1;
+            if(index>=added||slots[index])return 0;
+            slots[index]=i+1;
+        }else{
+            // Nearly all surviving IDs retain their slot.
+            int j=i;
+            if(j>=watch->count||watch->ids[j]!=id){
+                for(j=0;j<watch->count&&watch->ids[j]!=id;j++){}
+            }
+            if(j>=watch->count||retained[j])return 0;
+            retained[j]=1;
+        }
+    }
+    for(int j=0;j<watch->count;j++){
+        if(!retained[j]&&!sink(user,w->tick,watch->ids[j],NULL))return 0;
+    }
+    for(int j=0;j<added;j++){
+        if(!slots[j])return 0;
+        int i=slots[j]-1;
+        Mote *a=w->life+i;
+        LLEntry entry={a->parent,w->epoch,a->gen,a->birth,a->clan,legs(a),a->hue};
+        memcpy(entry.gene,a->gene,sizeof entry.gene);
+        memcpy(entry.wild,ctx->tide.bodies[i].genes,sizeof entry.wild);
+        if(!sink(user,w->tick,a->id,&entry))return 0;
+    }
+    watch->count=w->n;
+    watch->serial=w->serial;
+    for(int i=0;i<w->n;i++)watch->ids[i]=w->life[i].id;
+    return 1;
+}
+
+int ll_lives_init(void *ctx,LLHistory *h,LLLifeWatch *watch,LLLifeSink sink,void *user){
+    ll_history_init(ctx,h);
+    if(h->tick||!watch||!sink)return 0;
+    memset(watch,0,sizeof *watch);
+    return ll_lives_change((LLContext*)ctx,watch,sink,user);
+}
+
+int ll_lives_step(void *ctx,LLHistory *h,int ticks,LLLifeWatch *watch,LLLifeSink sink,void *user){
     const World *w=&((const LLContext*)ctx)->state;
+    int collecting=watch&&sink&&watch->serial==w->serial&&watch->count==w->n&&h->tick==w->tick;
     for(int i=0;i<ticks;i++){
         int mark=w->logN;
         ll_step(ctx,1);
+        if(collecting&&(w->serial!=h->serial||w->deaths!=h->deaths||w->epoch!=h->epoch))
+            collecting=ll_lives_change((LLContext*)ctx,watch,sink,user);
         if(w->epoch!=h->epoch)ll_observe_population(w,h);
         // The world log is a ring. Consume the tick immediately, in its
         // original order, including simultaneous gifts in both directions.
@@ -151,6 +207,11 @@ void ll_history_step(void *ctx,LLHistory *h,int ticks){
         if(w->serial!=h->serial || w->deaths!=h->deaths)ll_record_score(w,h);
         ll_observe_totals(w,h);
     }
+    return collecting;
+}
+
+void ll_history_step(void *ctx,LLHistory *h,int ticks){
+    ll_lives_step(ctx,h,ticks,NULL,NULL,NULL);
 }
 
 int ll_successor(const LLHistory *h,int id,int parent,int rootId,int *bond){
