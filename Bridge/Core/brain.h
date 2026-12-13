@@ -59,6 +59,9 @@ static Mote *sense(Mote *a,float *f){
     for(int i=bodyHead[cell];i>=0;i=bodyNext[i]){
       Mote *b=&s.life[i];if(b==a||b->energy<=0)continue;
       float d=d2(x,y,b->x,b->y);
+#ifdef LL_DESKTOP
+      if(wild_sea()&&!tide_visible(b,d,vision))continue;
+#endif
       if(d<near){near=d;other=b;}
       if(d<10000)crowd++;
       if(d<12544 && s.tick-b->birth>=maturity(b) && b->show>success &&
@@ -72,6 +75,13 @@ static Mote *sense(Mote *a,float *f){
     Light *p=&s.lights[idx[k]];
     receptor(f+2+3*k,p->x-x,p->y-y,vision,dx,dy);
   }
+#ifdef LL_DESKTOP
+  if(wild_sea()){
+    LLRemains *remains=tide_scent(a,closest[0]);
+    if(remains)receptor(f+2,remains->x-x,remains->y-y,vision,dx,dy);
+  }
+  tide_course(a,other);
+#endif
   a->light=idx[1];if(a->light>=0)a->lightBirth=s.lights[a->light].birth;
   if(other){
     receptor(f+8,other->x-x,other->y-y,vision,dx,dy);

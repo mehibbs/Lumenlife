@@ -6,7 +6,7 @@
 extern "C" {
 #endif
 enum { LL6_ABI=60001, LL6_KEEP=0, LL6_MOVEMENT=1, LL6_GRIP=2, LL6_BOTH=3,
-       LL6_SOLO=1, LL6_PAIR=2, LL6_DRAIN=3, LL6_PRE=32, LL6_POST=960 };
+       LL6_SOLO=1, LL6_PAIR=2, LL6_DRAIN=3, LL6_REMAINS=4, LL6_PRE=32, LL6_POST=960 };
 typedef struct {
     unsigned int version, bytes, contextBytes, trialBytes;
     int inputs, cells, mask, motors, handInputs, handOutputs, ticksPerSecond, decisionTicks;

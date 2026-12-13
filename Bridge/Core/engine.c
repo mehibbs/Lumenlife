@@ -113,7 +113,24 @@ typedef struct {
 #ifdef LL_DESKTOP
 // Each PIE session owns its simulation. All calls run on the game thread.
 // Temporary spatial grid heads and perception scratch space rebuild each tick.
-typedef struct {World state; byte terrain[GW*GH]; uint seed; int pioneer; int livingShore;} LLContext;
+// Sidecar keeps the historic World byte layout intact. Checkpoints copy
+// everything, including pursuit observations, reserves and food remains.
+enum {TIDE_FANG,TIDE_PLATE,TIDE_VEIL,TIDE_BURST,TIDE_ROT,TIDE_GENES};
+typedef struct {
+  float genes[TIDE_GENES],fatigue,effort;
+  int pursuits,scavenges,drainer;
+  float gathered,stolen,recycled;
+  int track,start,along;
+  float initialRange,lastRange;
+} TideBody;
+typedef struct { LLRemains body; int tick; float mass; } TideFall;
+typedef struct {
+  int wild,head,count,falls;
+  TideBody bodies[MAX];
+  LLBeat beats[LL_BEATS];
+  TideFall fall[LL_REMAINS];
+} Tide;
+typedef struct {World state; byte terrain[GW*GH]; uint seed; int pioneer; int livingShore; Tide tide;} LLContext;
 static LLContext *activeContext;
 #define s (activeContext->state)
 #define topo (activeContext->terrain)
@@ -182,6 +199,9 @@ static void senseGrid(void){
 }
 #include "habitat.h"
 #include "night.h"
+#ifdef LL_DESKTOP
+#include "wild.h"
+#endif
 #include "signals.h"
 #include "traces.h"
 static void spawnLight(int type,float x,float y){
@@ -266,6 +286,9 @@ static void spawn(Mote *a,Mote *p,int clan){
   a->ancestorClan=p?p->clan:clan;a->ancestorHue=p?p->hue:a->hue;
   a->groundBorn=a->walking=frontier()?(dryArea(a)>=.74f):land(a->x,a->y);a->stance=a->walking;
   if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
+#ifdef LL_DESKTOP
+  tide_birth(a,p);
+#endif
   signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
   if(a->gen>s.record)s.record=a->gen;
   a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
@@ -273,13 +296,17 @@ static void spawn(Mote *a,Mote *p,int clan){
   for(int j=0;j<PATH;j++){a->trail[j][0]=a->x;a->trail[j][1]=a->y;}
 }
 
-static void gain(Mote *a,float amount,int kind,int partnerId){
-  amount=mn(amount,122-a->energy);if(amount<=0)return;
+static float gain(Mote *a,float amount,int kind,int partnerId){
+  amount=mn(amount,122-a->energy);if(amount<=0)return 0;
   a->energy=mn(122,a->energy+amount);
   a->reward+=amount;a->flash=1;
   a->demo=s.tick+HZ*2;memcpy(a->shown,a->motor,sizeof a->shown);a->show=amount;
   if(s.materials.count)a->palm.shown[0]=a->grip;
 #ifdef LL_DESKTOP
+  TideBody *v=tide_body(a);
+  if(kind==LL6_DRAIN)v->stolen+=amount;
+  else if(kind==LL6_REMAINS)v->recycled+=amount;
+  else v->gathered+=amount;
   if(watch6){
     if(a->id==watch6->key.teacher){
       LL6Gain *g=&watch6->lastGain;
@@ -296,7 +323,26 @@ static void gain(Mote *a,float amount,int kind,int partnerId){
 #ifdef LL_LAB
   lab_gain(a,amount,kind);
 #endif
+  return amount;
 }
+#ifdef LL_DESKTOP
+static void tide_scavenge(Mote *a,float radius){
+  Tide *t=&activeContext->tide;
+  for(int i=0;i<t->falls;i++){
+    TideFall *fall=&t->fall[i];
+    LLRemains *r=&fall->body;
+    if(d2(a->x,a->y,r->x,r->y)>=sq(radius+.72f*r->radius))continue;
+    TideBody *v=tide_body(a);
+    float amount=gain(a,fall->mass*(.22f+.73f*v->genes[TIDE_ROT]),LL6_REMAINS,r->id);
+    if(amount<=0)return;
+    tide_beat(LL_SCAVENGE,a,r->id,r->x,r->y,amount);
+    v->scavenges++;
+    tide_return(fall,fall->mass-amount);
+    tide_clear(i);
+    return;
+  }
+}
+#endif
 #include "materials.h"
 static void move(Mote *a){
   if(a->think<=s.tick){
@@ -324,6 +370,9 @@ static void move(Mote *a){
   }
   float foot=a->gene[5],swift=a->gene[0],bulk=a->gene[2];
   float freeSpeed=(28+38*swift)*(1.08f-.19f*bulk)*pace;
+#ifdef LL_DESKTOP
+  if(wild_sea())freeSpeed*=tide_swim(a,pace);
+#endif
   float speed=locomotion(a,freeSpeed,on,support);
   if(s.materials.count)speed*=materials_drag(a);
   a->vx+=.31f*(cs(a->angle)*speed-a->vx);a->vy+=.31f*(sn(a->angle)*speed-a->vy);
@@ -335,6 +384,9 @@ static void move(Mote *a){
 #endif
   float cost=(.243f+.225f*swift*swift*pace*pace+.13f*bulk+.12f*a->gene[1]+.05f*a->gene[3]+
       (on?(frontier()?.094f:.33f)*(1-foot):.064f*foot)+(.094f*sq(a->motor[2])))/HZ;
+#ifdef LL_DESKTOP
+  if(wild_sea())cost+=tide_cost(a);
+#endif
   if(frontier())cost*=1-0.24f*a->stance;
   cost*=1-.68f*influenceAt(a->x,a->y,2);
   cost+=2.75f*influenceAt(a->x,a->y,3)/HZ;
@@ -355,10 +407,21 @@ static void meet(Mote *a,Mote *b){
   float q;
   if(tap>.28f){
     if(influenceAt(b->x,b->y,2)>.1f)return;
-    q=mn(b->energy,(2+9*tap)*(.93f+.48f*(a->gene[2]-b->gene[2])));
+    float draw=(2+9*tap)*(.93f+.48f*(a->gene[2]-b->gene[2]));
+    float conversion=.73f;
+#ifdef LL_DESKTOP
+    if(wild_sea()){
+      draw=tide_draw(a,b,draw);
+      conversion=tide_conversion(a);
+    }
+#endif
+    q=mn(b->energy,draw);
     if(q<.01f)return;
     b->energy-=q;b->reward-=q;b->alarm=1;b->injury=1;
-    gain(a,q*.73f,3,b->id);
+    float credited=gain(a,q*conversion,3,b->id);
+#ifdef LL_DESKTOP
+    tide_attack(a,b,credited);
+#endif
 #ifdef LL_LAB
     lab.taken+=q;
 #endif
@@ -375,6 +438,9 @@ static void meet(Mote *a,Mote *b){
 #endif
     a->cool=s.tick+HZ*5;b->guard=s.tick+HZ;
     b->flash=1;a->gifts++;s.gifts++;
+#ifdef LL_DESKTOP
+    tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);
+#endif
     relate(a,b,.41f);relate(b,a,.48f);
     record(GIFT,a,b,(int)q);
   }
@@ -419,14 +485,31 @@ static void contact(Mote *a){
 #ifdef LL_LAB
         if(lab.switching)nutrition=13;
 #endif
-        gain(a,nutrition,1,0);a->meals++;p->type=0;
+#ifdef LL_DESKTOP
+        nutrition=tide_nutrition(a,p,nutrition);
+#endif
+        float value=gain(a,nutrition,1,0);a->meals++;p->type=0;
+#ifdef LL_DESKTOP
+        tide_beat(LL_FEED,a,0,p->x,p->y,value);
+#endif
       }else if(p->type==2 && d<sq(radius+21) && (near=partner(a,p,near))){
-        habitat_used(p->x,p->y,2);gain(a,13,2,near->id);gain(near,13,2,a->id);
+        habitat_used(p->x,p->y,2);
+        float left=13,right=13;
+#ifdef LL_DESKTOP
+        left=tide_nutrition(a,p,left);right=tide_nutrition(near,p,right);
+#endif
+        float value=gain(a,left,2,near->id);gain(near,right,2,a->id);
+#ifdef LL_DESKTOP
+        tide_beat(LL_SHARE,a,near->id,p->x,p->y,value);
+#endif
         a->boost=near->boost=1;a->joins++;near->joins++;s.joins++;
         relate(a,near,.43f);relate(near,a,.43f);
         p->type=0;record(PAIR,a,near,13);
       }
     }
+#ifdef LL_DESKTOP
+  if(wild_sea())tide_scavenge(a,radius);
+#endif
 }
 
 static void populate(int count){
@@ -448,7 +531,12 @@ static void step(void){
     Light *p=&s.lights[i];
     if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;
   }
-  if(!(s.tick%HZ)){habitat_step();night_grow();}
+  if(!(s.tick%HZ)){
+    habitat_step();night_grow();
+#ifdef LL_DESKTOP
+    if(wild_sea())tide_decay();
+#endif
+  }
   senseGrid();
   for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
   traces_step();
@@ -467,6 +555,11 @@ static void step(void){
     Mote *a=&s.life[i];
     if(a->energy<=0 || s.tick-a->birth>=a->ageLimit){
       record(DIED,a,0,a->energy<=0?0:1);s.deaths++;
+#ifdef LL_DESKTOP
+      tide_death(a);
+      tide_remove(i,s.n-1);
+      if(!wild_sea())
+#endif
       if(a->energy>14)spawnLight(1,a->x,a->y);
       --s.n;
       if(i!=s.n)*a=s.life[s.n];
@@ -529,6 +622,9 @@ API(valid) int valid(void){
   if(!materials_valid()||!habitat_valid()||!traces_valid()||s.charges<0||s.charges>3||s.recharge<0||s.recharge>=28*HZ)return 0;
   for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
+#ifdef LL_DESKTOP
+  if(!tide_valid())return 0;
+#endif
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];
     if(!brain_valid(a)||!palm_valid(a))return 0;

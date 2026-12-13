@@ -22,12 +22,16 @@ _Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
 _Static_assert(sizeof(Mote)<11000,"5.0 per-body footprint");
 unsigned int ll_size(void){return (unsigned int)sizeof(LLContext);}
 unsigned int ll_state_size(void){return (unsigned int)sizeof(World);}
-void ll_init(void *ctx,unsigned int seed){
+static void ll_begin(void *ctx,unsigned int seed,int wild){
     activeContext=(LLContext*)ctx;
+    memset(&activeContext->tide,0,sizeof(Tide));
+    activeContext->tide.wild=wild;
     activeContext->seed=seed;activeContext->pioneer=0;activeContext->livingShore=0;
     unsigned int saved=ll_fp_begin();init(seed,30);ll_fp_end(saved);
 }
-void ll_init_shore(void *ctx,unsigned int seed){ll_init(ctx,seed);activeContext->livingShore=1;}
+void ll_init(void *ctx,unsigned int seed){ll_begin(ctx,seed,0);}
+void ll_init_shore(void *ctx,unsigned int seed){ll_begin(ctx,seed,0);activeContext->livingShore=1;}
+void ll_init_wild(void *ctx,unsigned int seed){ll_begin(ctx,seed,1);activeContext->livingShore=1;}
 void ll_step(void *ctx,int ticks){activeContext=(LLContext*)ctx;unsigned int saved=ll_fp_begin();advance(ticks);ll_fp_end(saved);}
 const LLMaterials *ll_materials(const void *ctx){return &((const LLContext*)ctx)->state.materials;}
 int ll_tick(const void *ctx){return ((const LLContext*)ctx)->state.tick;}
@@ -40,9 +44,20 @@ unsigned int ll_hash(const void *ctx){
     return h;
 }
 void ll_map(const void *ctx,unsigned char *height){memcpy(height,((const LLContext*)ctx)->terrain,GW*GH);}
+unsigned int ll_tide_hash(const void *ctx){
+    const Tide *t=&((const LLContext*)ctx)->tide;
+    if(!t->wild)return 0;
+    const byte *p=(const byte*)t; uint h=2166136261u;
+    for(usize i=0;i<sizeof(Tide);i++)h=(h^p[i])*16777619u;
+    return h;
+}
 void ll_view(void *ctx,LLPicture *out){
     activeContext=(LLContext*)ctx;
     out->materials=s.materials;
+    const Tide *t=&activeContext->tide;
+    out->wild=t->wild;out->numBeats=t->count;out->numRemains=t->falls;
+    for(int i=0;i<t->count;i++)out->beats[i]=t->beats[(t->head+LL_BEATS-t->count+i)%LL_BEATS];
+    for(int i=0;i<t->falls;i++)out->remains[i]=t->fall[i].body;
     out->tick=s.tick;out->count=s.n;out->firstLanding=s.firstLand;
     out->pioneer=activeContext->pioneer;out->seed=activeContext->seed;
     out->level=level();out->daylight=daylight();out->generation=s.record;
@@ -73,6 +88,12 @@ void ll_view(void *ctx,LLPicture *out){
         b->trailCount=a->trailN<12?a->trailN:12;
         for(int j=0;j<b->trailCount;j++)memcpy(b->trail[j],a->trail[(a->trailN-1-j)%PATH],2*sizeof(float));
         out->lineage[b->clan]++;
+        const TideBody *v=&t->bodies[i];
+        b->fang=v->genes[TIDE_FANG];b->plate=v->genes[TIDE_PLATE];
+        b->veil=v->genes[TIDE_VEIL];b->burst=v->genes[TIDE_BURST];b->rot=v->genes[TIDE_ROT];
+        b->juvenile=tide_juvenile(a);
+        b->raids=a->raids;b->pursuits=v->pursuits;b->scavenges=v->scavenges;
+        b->gathered=v->gathered;b->stolen=v->stolen;b->recycled=v->recycled;
     }
     out->numFood=0;
     for(int i=0;i<FOOD;i++)if(s.lights[i].type){

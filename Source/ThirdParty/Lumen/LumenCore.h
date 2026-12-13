@@ -12,7 +12,19 @@ typedef struct {
     int holding,handDecisions;
     float reach,power,originReach,originPower,grip,assist,handLearn,handInherited,handNow,handBirth;
     float gene[6],motor[4],memory[10],prob[4],prior[4],trail[12][2];
+    // The body and feeding ledger follow identity across slot compaction.
+    float fang,plate,veil,burst,rot,juvenile;
+    int raids,pursuits,scavenges;
+    float gathered,stolen,recycled;
 } LLActor;
+enum {
+    LL_FEED=1, LL_SHARE=2, LL_GIVE=3, LL_TAKE=4, LL_BUD=5, LL_LOSS=6, LL_SCAVENGE=7, LL_PURSUIT=8,
+    LL_BEATS=512, LL_REMAINS=128
+};
+// A acts on B. BUD uses child and parent, LOSS uses deceased and final
+// drainer (zero if none). Value is credited energy, or 1 for death by age.
+typedef struct { int tick,kind,a,b; float x,y,value; } LLBeat;
+typedef struct { int id,clan; float x,y,radius,hue,fresh; } LLRemains;
 typedef struct {float x,y; int kind;} LLMote;
 typedef struct {
     int tick, count, numFood, level, firstLanding, pioneer, generation, births, deaths, lessons, epoch, lineage[5];
@@ -21,11 +33,18 @@ typedef struct {
     LLActor actors[256];
     LLMote food[320];
     LLMaterials materials;
+    int wild,numBeats,numRemains;
+    LLBeat beats[LL_BEATS]; // oldest first, through and including this tick
+    LLRemains remains[LL_REMAINS];
 } LLPicture;
 unsigned int ll_size(void);
 unsigned int ll_state_size(void);
 void ll_init(void *ctx,unsigned int seed);
 void ll_init_shore(void *ctx,unsigned int seed);
+void ll_init_wild(void *ctx,unsigned int seed);
+// ll_hash/ll_bytes retain the classic state format. Wild resume must
+// also verify the tide hash after deterministic reconstruction.
+unsigned int ll_tide_hash(const void *ctx);
 void ll_step(void *ctx,int ticks);
 const LLMaterials *ll_materials(const void *ctx);
 int ll_tick(const void *ctx);
