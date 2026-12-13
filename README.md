@@ -252,7 +252,9 @@ The 9.0 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
 ```
 
-For a standalone build, run `./Scripts/Build.ps1 -Phase Package`. The output goes to `Saved/Package/Windows`. See [build, test and capture instructions](Notes/Build.md) for custom engine paths, benchmarks and cinematic capture.
+For a Windows release, run `./Scripts/Build.ps1 -Phase Release` in the primary checkout. This rebuilds the project, checks the Shipping executables and tests the opening through the launcher. Double-click [Play Lumenlife.cmd](Play%20Lumenlife.cmd) at the repository root to run the staged build. The complete Windows package is in `Saved/Package/Windows`.
+
+For a development build in a separate worktree, run `-Phase Compile` followed by `-Phase Package`. See [build, test and capture instructions](Notes/Build.md) for custom engine paths, benchmarks and cinematic capture.
 
 ### Follow a tick through the source
 
@@ -292,4 +294,5 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v8.1` | A Sea of Lives | Search the family tree, compare inherited traits and trace living populations through time. |
 | `v8.2` | The Sounding Sea | Hear live music, distinct animal encounters and changing water, or choose your own mix. |
 | `v8.3` | First Light | Fly from orbit to one living Lume and pause to see the neural decision that shaped its movement. |
+| `v8.3.1` | A Lesson | See how Lumes learn from experience and from each other. The release build checks the launcher and its game executable. |
 | `v9.0` | Second Nature | Watch Lumes learn from familiar neighbours, gifts, losses and shared meals in a Second Nature sea. |

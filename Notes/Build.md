@@ -18,18 +18,28 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ./Scripts/Build.ps1 -Phase Proof -Tag Explorer90 -Extra @('-LumeExplorer') -Width 1280 -Height 720
 ./Scripts/VerifyDawn.ps1 -Editor -Tag EditorDawn90
 ./Scripts/VerifyAudio.ps1 -Editor -Tag EditorAudio90
-./Scripts/Build.ps1 -Phase Package -Tag release90 -Archive "$PWD/Saved/SecondNature90"
-./Scripts/VerifySocial.ps1 -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Release90Memory
-./Scripts/VerifyDawn.ps1 -Social -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Release90SocialDawn
-./Scripts/VerifyDawn.ps1 -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Release90Dawn
-./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Release90Audio
-./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Release90UI
-./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Release90Proof
-./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Release90Bench
-./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Release90Mixer
+./Scripts/Build.ps1 -Phase Release -Tag release90 -Width 1920 -Height 1080
+./Scripts/VerifySocial.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release90Memory
+./Scripts/VerifyDawn.ps1 -Social -Windows "$PWD/Saved/Package/Windows" -Tag Release90SocialDawn
+./Scripts/VerifyDawn.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release90Dawn
+./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release90Audio
+./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/Package/Windows" -Tag Release90UI
+./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/Package/Windows" -Tag Release90Proof
+./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/Package/Windows" -Tag Release90Bench
+./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/Package/Windows" -Tag Release90Mixer
 ```
 
-The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/SecondNature90/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The default archive is `Saved/Package/Windows`. Use `-Archive` to choose a different destination. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+
+## Keep the primary checkout current
+
+For every Windows release, run `./Scripts/Build.ps1 -Phase Release` in the primary checkout with the source you intend to tag. A build in a linked worktree writes its binaries there even if you point `-Archive` at the primary checkout. After merging worktree changes, repeat the release build in the primary checkout before tagging or pushing. A branch build can use `-Phase Compile` followed by `-Phase Package` in its own directory.
+
+Release checks the project title, builds the native library and editor module, then packages the game. It compares the SHA-256 hash of `Binaries/Win64/Lumenlife-Win64-Shipping.exe` with the staged and archived game executables and checks for embedded checkout paths. It also runs the opening test through the staged launcher. The separate VerifyDawn command above runs the archived game directly.
+
+- **From the repository**, [Play Lumenlife.cmd](../Play%20Lumenlife.cmd) opens `Saved/StagedBuilds/Windows/Lumenlife.exe`. The stage is refreshed by packaging even with a custom archive path.
+- **From the Windows package**, `Lumenlife.exe` starts `Lumenlife/Binaries/Win64/Lumenlife-Win64-Shipping.exe`. The latter runs the simulation. Keep the whole package together so the game can load its cooked content and supporting libraries.
+- **For distribution**, archive the complete Windows package outside Git. The root build products, staged files and world saves stay local.
 
 ## Second Nature
 
@@ -39,7 +49,7 @@ Launch **Start Second Nature.cmd** or add `-LumeSocial` to a normal launch. The 
 - **Experiments.** Follow [Recognition](Recognition.md) for the matched learning task and natural re-encounters. The [paired ecological checks](Data/9.0/Field/README.md) include all 1,024 new pairs, the fixed cutoffs and the reason social memory is optional.
 - **Observer.** [VerifySocial.ps1](../Scripts/VerifySocial.ps1) routes pointer and keyboard events through Slate. It checks an earlier view before a drain, an expired record, enlarged panes, a dead animal and a new era. It requires 14 fresh images and two verified saves under an isolated user folder. Add `-Width 1280 -Height 720` to test a smaller display. With `-Editor` it runs on the compiled editor module.
 - **Time and saves.** Memory is read directly from the current context or reconstructed from a retained checkpoint no more than 159 ticks earlier. The save includes schema 90001, policy, the original world bytes, a tide checksum and a social checksum. Restore reruns from the seed under the recorded rules and verifies the reconstructed result before accepting the world. Keep earlier versions and their saves separate.
-- **Timings.** Run `./Scripts/BenchSocial.ps1 -Windows "$PWD/Saved/SecondNature90/Windows" -Baseline "$PWD/Saved/FirstLight83/Windows" -CheckNative -ReversePair -WatchLoad` on an idle machine. The 8.3 build has no quarter-speed benchmark flag, so that pair uses 9.0 with ordinary wild rules as the control. Leave out `-Baseline` to use ordinary 9.0 at every speed. Use a fresh tag for another run. `-WatchLoad` waits up to two minutes before each trial and samples for competing jobs once a second. `-ReversePair` switches which version runs first. `-Speeds 1,3` limits the run to those two settings. Add `-ReportOnly` to check existing records. With `-CheckNative`, run BuildCore with `-Test` first. Its standalone simulation advances each sea without rendering and supplies the expected world, tide and memory checksums.
+- **Timings.** Run `./Scripts/BenchSocial.ps1 -Windows "$PWD/Saved/Package/Windows" -Baseline "$PWD/Saved/FirstLight83/Windows" -CheckNative -ReversePair -WatchLoad` on an idle machine. The 8.3 build has no quarter-speed benchmark flag, so that pair uses 9.0 with ordinary wild rules as the control. Leave out `-Baseline` to use ordinary 9.0 at every speed. Use a fresh tag for another run. `-WatchLoad` waits up to two minutes before each trial and samples for competing jobs once a second. `-ReversePair` switches which version runs first. `-Speeds 1,3` limits the run to those two settings. Add `-ReportOnly` to check existing records. With `-CheckNative`, run BuildCore with `-Test` first. Its standalone simulation advances each sea without rendering and supplies the expected world, tide and memory checksums.
 
 ## First Light
 
@@ -111,8 +121,8 @@ The `Gallery` phase takes nine native-resolution stills and writes `Gallery.csv`
 Run this separately from compiling, capturing and other demanding work. Both directories should contain the corresponding Windows build. The previous release is the local timing reference.
 
 ```powershell
-./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/FirstLight83/Windows" -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Compare90
-./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/SecondNature90/Windows" -Tag Showcase90
+./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/FirstLight83/Windows" -Windows "$PWD/Saved/Package/Windows" -Tag Compare90
+./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/Package/Windows" -Tag Showcase90
 ```
 
 The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare90.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
@@ -141,7 +151,7 @@ The first command alternates which build goes first across three pairs per speed
 
 ## 9.0 verification
 
-The Windows builds use the verified 8.3 opening and its subsequent caption revision. The optional Second Nature rules leave historical seas available. At tick 9,600 the following checksums distinguish two versions of Sea 709.
+The Windows builds include the updated 8.3.1 captions. After integrating the launcher checks we repeated both sets of 32 opening views through the staged executable at 1280 × 720. Each retained the same decision, handoff and skip results as direct launch. The optional Second Nature rules leave historical seas available. At tick 9,600 the following checksums distinguish two versions of Sea 709.
 
 | Rules | World | Tide | Social |
 | --- | ---: | ---: | ---: |
@@ -172,6 +182,10 @@ The [isolated comparison](Data/9.0/Timing.csv) covers 16 offscreen Shipping runs
 Three of eight comparisons exceeded the 10% target. A single pair per cell gives a performance check on this machine. It cannot separate memory overhead from population, camera or hardware variation. Both social runs at 10× averaged over 60 frames per second (100.32 and 63.39). At the fixed 60 Hz benchmark step, 10× requires 160 simulation ticks per second. All 16 final states matched independent native runs, including the memory checksum and tick 11,760 at 10×.
 
 We waited for the other builds and renderers to finish before this comparison. The `otherJobs` column counts one-second samples with another compiler or renderer active. All 16 were clear. The [initial pass](Data/9.0/TimingShared.csv) overlapped other work and did not sample competing jobs. A [second pass](Data/9.0/TimingRepeat.csv) recorded overlap and was stopped after ten runs. We kept both sets separate from the table. All 26 earlier results agree with their isolated counterparts on simulation state and detail level.
+
+## 8.3.1 verification
+
+The primary build, staged copy and archived package produced identical Shipping executables. The staged launcher and the packaged executable each passed all 32 opening checks in Sea 709. The repository shortcut passed in Sea 70020. The Explorer test passed all 23 views. Starting the bare executable in the source checkout’s `Binaries/Win64` directory exited without producing the opening record. Use the root shortcut or a complete Windows package to play.
 
 ## 8.3 verification
 
