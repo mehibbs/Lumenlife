@@ -15,9 +15,9 @@ if(Elapsed>5.48f&&Elapsed<20.48f){
     struct FLine { float Start,End; const TCHAR* Words; };
     static constexpr FLine Lines[]={
         {5.48f,8.58f,TEXT("From here, the sea looks empty.")},
-        {8.58f,11.18f,TEXT("Thirty Lumes swim below.")},
-        {11.18f,14.08f,TEXT("The young learn by watching.")},
-        {14.08f,17.64f,TEXT("Can a lesson outlive its teacher?")},
+        {8.58f,10.94f,TEXT("Thirty Lumes swim below.")},
+        {10.94f,14.56f,TEXT("They learn from experience and from each other.")},
+        {14.56f,17.64f,TEXT("Can a lesson outlive its teacher?")},
         {17.99f,20.48f,TEXT("Your world begins.")}
     };
     const float Span=FadeAt(Elapsed,5.48f,6.24f,19.81f,20.48f);
