@@ -1,6 +1,6 @@
 # One short native fixture run. Build and proof files stay in this checkout.
 [CmdletBinding()]
-param()
+param([switch]$Teaching)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $out = New-Item -ItemType Directory -Force -Path "$root/Saved/Practice102G/$([guid]::NewGuid().ToString('N'))"
@@ -25,7 +25,9 @@ try {
     Write-Host "MSVC $ver, SDK $sdk. Proof in $($out.FullName)"
     & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FePractice.exe "$PSScriptRoot/Practice.c"
     if ($LASTEXITCODE) { throw 'Practice compilation failed' }
-    & ./Practice.exe | Tee-Object -FilePath Checks.log
+    $options = @()
+    if ($Teaching) { $options += 'teaching' }
+    & ./Practice.exe @options | Tee-Object -FilePath Checks.log
     if ($LASTEXITCODE) { throw 'Practice fixture failed' }
 } finally {
     Pop-Location

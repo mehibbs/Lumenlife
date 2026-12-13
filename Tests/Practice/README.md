@@ -1,0 +1,33 @@
+# Reed practice fixtures
+
+Run either check from the repository root with PowerShell 7 and the [native Windows tools](../../Notes/Build.md). Each invocation writes its own directory under `Saved/Practice102G` and prints the path.
+
+```powershell
+./Tests/Practice/Run.ps1
+./Tests/Practice/Run.ps1 -Teaching
+```
+
+These are constructed cases using the founder networks from seed 306. All start on flat shallow water with the same standardised reach, power, speed and size genes. The courses retain native differences in the other traits. Every solo start resets motion, energy, memory, prior reward, eligibility, fatigue and surroundings. Only weights carry over. Each course contains one fresh light and a free reed, except for an unrelated swim toward an edge with no food and a distant reed. The supply accumulator resets every tick. The learner receives ordinary nutrition and pays ordinary costs. Trail inputs are masked.
+
+## Practice
+
+First, a fixed straight movement checks what each layout allows. The log lists meal ticks for a loaded reed, the same motion with every displacement undone, and empty hands. Zero means no meal in 96 ticks. A plain run must reproduce the observed context byte for byte. The inward and outward layouts put a light just outside and just inside the straight swimmer's feeding path. The direct layout permits a cheaper meal with empty hands. A freely turning animal can have a different outcome.
+
+`Attempts.csv` records every free start of founder 1. Four alternating mirrored inward exposures precede the first test. Four outward exposures follow the first distraction. At each stage, independent scoring copies try all routes on both sides immediately, then again after six seconds of unrelated swimming. The additional rotated tests turn the frame 90° and change the reed angle from 75° to 80° relative to the approach. Each test disables all weight updates. The same draw block matches exploration across arms and mirrored starts.
+
+| Arm | History before scoring |
+| --- | --- |
+| practiced | Ordinary reinforcement throughout exposure. |
+| frozen | All three hand outputs keep their birth weights throughout exposure. The rest of the network learns along its own path. |
+| reset | Practiced brain with the hand reset to birth weights only for scoring. |
+| shuffled | Practiced brain with hand updates replayed on its actual eligibility traces. Rotate the 16 observed prediction errors by five decisions within each completed exposure. Replaying without the shift must reproduce the actual weights exactly. |
+
+Ticks count from one within each start. Zero denotes no observed hold, push or meal. `handGap` measures initial hand-to-shaft distance. `loadedTicks` includes the step on which a load was released. `reedTravel` and `reedRadians` sum absolute motion. A meal counts as paid if `absorbed` is positive. Compare `net` directly across arms. It already includes signal and movement costs, with grip and load effort included in movement. A meal before the first hold is possible. A sequence of pushes cannot establish the effect of a single push.
+
+## Teaching
+
+This check uses separate weights from practice. Three unrelated founders serve as teacher, middle pupil and final pupil. `Lessons.csv` keeps all scheduled opportunities, including absent gains and unaccepted offers. Each display comes from a real meal on a solo course. A fresh classroom contains a juvenile and only its assigned adult replaying that display. Acceptance uses native sensing and imitation. Each control replays the observed decisions on the same physical history and draws. A different founder supplies the earlier donor displays. Missing donor sequences withhold the corresponding comparison.
+
+`Transfer.csv` tests both pupils alone on mirrored inward starts immediately, after distraction and rotated after distraction. Compare kept imitation with omitted writes and donor actions. For the final pupil, `viaOmit` and `viaDonor` replace only what the middle pupil displayed, recomputing its action on the observed decision with the upstream lesson changed. Blocking copying must leave the pupil byte-identical when that action changes.
+
+These checks exercise physical opportunities, controls and observation. Repeated starts of one controller are related. A constructed sequence cannot establish how often teaching occurs in a wild sea.

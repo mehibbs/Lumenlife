@@ -8,10 +8,11 @@
 #include "../../Bridge/LumenCore.c"
 #include "Courses.h"
 
-_Static_assert(WINDOW+0==LL_SHORE_OUTCOME_TICKS&&CHOICES==16,"Check decision and feeding windows");
+_Static_assert(6*HZ==LL_SHORE_OUTCOME_TICKS&&CHOICES==16,"Check decision and feeding windows");
 static LLContext off,plain;
 static LLShoreTick counter;
 #include "History.h"
+#include "Teaching.h"
 
 // Fixed-input calibration only. Compare with the same loaded movement while
 // suppressing every displacement, and with legal empty-handed travel.
@@ -50,11 +51,16 @@ static void calibrate(Lane lane){
         routeName[lane.route],lane.side,lane.rotated,moves,onMeal,offMeal,freeMeal,held,s.life->energy);
     assert(!!onMeal==(lane.route!=OUTWARD)&&!!offMeal==(lane.route!=INWARD));
     assert(!!freeMeal==!!offMeal);
-    if(lane.route==DIRECT)assert(!moves&&held<s.life->energy);
+    if(lane.route==DIRECT)assert(!moves&&freeMeal<onMeal&&held<s.life->energy);
 }
-int main(void){
+int main(int argc,char **argv){
     setvbuf(stdout,NULL,_IONBF,0);
     prepare();
+    if(argc==2&&!strcmp(argv[1],"teaching")){
+        transmission();
+        return 0;
+    }
+    assert(argc==1);
     for(int r=INWARD;r<=DIRECT;r++)for(int side=-1;side<=1;side+=2)for(int rot=0;rot<2;rot++)
         calibrate((Lane){r,side,rot,0});
     puts("PASS matched hauls, empty hands and observation parity");
