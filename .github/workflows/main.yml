@@ -31,7 +31,7 @@ jobs:
       - name: Lint scripts and project data
         run: ./Scripts/Lint.ps1
       - name: Compile and test the native core and replay
-        run: ./Scripts/BuildCore.ps1 -Test
+        run: ./Scripts/BuildCore.ps1 -Test -CheckEndpoints
       - name: Verify encounter histories and recorded journeys
         run: |
           ./Tests/FamiliarFaces.ps1
