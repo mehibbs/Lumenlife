@@ -14,14 +14,14 @@ namespace
         return FPaths::Combine(FPaths::ProjectSavedDir(),
             (FParse::Param(FCommandLine::Get(),TEXT("LumeProof"))||FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof"))||
              FParse::Param(FCommandLine::Get(),TEXT("LumeDawnProof"))||FParse::Param(FCommandLine::Get(),TEXT("LumeWatch")))?
-            TEXT("ProofWorlds92"):TEXT("Worlds92"));
+            TEXT("ProofWorlds94"):TEXT("Worlds94"));
     }
     // Saves identify the milestone and the ecology. Resume verifies the full replay.
     const TCHAR* SavePrefix(bool Shore,bool Wild,bool Auto,bool Social)
     {
-        if(Wild&&Social)return Auto?TEXT("Lumenlife-92A-"):TEXT("Lumenlife-92W-");
-        if(Wild)return Auto?TEXT("Lumenlife-92H-"):TEXT("Lumenlife-92V-");
-        return Shore?TEXT("Lumenlife-92S-"):TEXT("Lumenlife-92R-");
+        if(Wild&&Social)return Auto?TEXT("Lumenlife-94A-"):TEXT("Lumenlife-94W-");
+        if(Wild)return Auto?TEXT("Lumenlife-94H-"):TEXT("Lumenlife-94V-");
+        return Shore?TEXT("Lumenlife-94S-"):TEXT("Lumenlife-94R-");
     }
     FString SaveLeaf(const TCHAR* Prefix,uint32 Seed,int32 Tick,int32 Focus,const FString& Nonce,const FString& Json)
     {
@@ -278,7 +278,7 @@ FString FLumeClock::SnapshotJson() const
     const FString Data=FBase64::Encode(ll_bytes(World),ll_state_size());
     const uint32 Check=StateHash();
     const FString Name=Frame.Seed==306?TEXT("Opal Deep"):Frame.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Frame.Seed);
-    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-9.2\",\"schema\":92001,\"shore\":%d,\"wild\":%d,\"tide\":%u,\"social\":%u,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"pins\":\"%s\",\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"origin\":\"%s\",\"checksum\":%u}"),
+    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-9.4\",\"schema\":94001,\"shore\":%d,\"wild\":%d,\"tide\":%u,\"social\":%u,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"pins\":\"%s\",\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"origin\":\"%s\",\"checksum\":%u}"),
         int32(bShore),int32(Frame.bWild),ll_tide_hash(World),SocialHash(),HasSocialMemory()?TEXT("second-nature-9"):TEXT("civilisation-5"),
         *PinList(),Frame.Seed,*Name,Frame.Tick,*Data,Check);
     return Json;
@@ -293,7 +293,7 @@ FString FLumeClock::Export(bool Auto) const
     Files.MakeDirectory(*Dir,true);
     const FString Nonce=FGuid::NewGuid().ToString().Left(8);
     const FString Leaf=CanResume()?SaveLeaf(SavePrefix(bShore,Frame.bWild,Auto,HasSocialMemory()),Frame.Seed,Frame.Tick,Frame.Focus,Nonce,Json):
-        FString::Printf(TEXT("Lumenlife-92Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
+        FString::Printf(TEXT("Lumenlife-94Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
     const FString File=FPaths::Combine(Dir,Leaf);
     // Only a complete write can become the latest save.
     const FString Temp=File+TEXT(".part");
@@ -317,7 +317,7 @@ TArray<FSeaSave> FLumeClock::Library() const
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
-    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-92*.lumen")),true,false);
+    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-94*.lumen")),true,false);
     TArray<FSeaSave> Result;
     for(const FString& Item:Leaves)
     {
@@ -373,7 +373,7 @@ bool FLumeClock::Restore(const FSeaSave& Save)
     Candidate.Reset(Seed,Save.bWild,Save.bSocial);
     if(Candidate.bShore!=bShore)return false;
     FString Left,Right,Pins;
-    if(!Json.StartsWith(TEXT("{\"format\":\"lumen-9.2\",\"schema\":92001,"))||
+    if(!Json.StartsWith(TEXT("{\"format\":\"lumen-9.4\",\"schema\":94001,"))||
        !Json.Split(TEXT("\"pins\":\""),&Left,&Right)||!Right.Split(TEXT("\""),&Pins,&Left)||
        !Candidate.RestorePins(Pins,Tick))return false;
     Candidate.Seek(Tick);

@@ -101,6 +101,14 @@ In [Familiar Faces](Adaptation.md), giving a Lume a second, shorter record impro
 
 The [shelter replay](ShelterTiming.md) traces all 1,024 earlier world pairs. The largest differences arose as guests benefited from more than one mover’s work in the same structure. The original uncertainty remains, so ordinary wild seas stay the default.
 
+## The Cost of Thought
+
+The [sibling and inheritance study](Cognition.md) compared eight ways of passing on motor, recurrent and hand weights at the same birth. More food in a short trial did not establish greater reproductive success. Two promising results changed direction on repeat. Both live ecologies keep their original inheritance rules and ten memory cells.
+
+## A Moment Ahead
+
+The [forecast experiment](Forecasts.md) records an estimate before the next movement, then reveals what happened six or 24 ticks later. Follow Bela through two decisions in the [research replay](../Tests/Forecasts/View.cjs). The predictor lost to a simple directional cue in the steering comparison, so it stays in the experiment.
+
 ## Earlier simulation studies
 
 The [historical studies](EarlierStudies.md) cover pursuit costs, inheritance, partner recognition, imitation, shelter use and feeding. Their reproduction guide uses the original simulation and identifies experiments that shared the same seas.

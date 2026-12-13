@@ -11,6 +11,7 @@
 #include "JournalWords.h"
 #include "HuntResults.h"
 #include "PlaceView.h"
+#include "SettingsMenu.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -72,6 +73,7 @@ void ALandfallHUD::DrawHUD()
         if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
         Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
     };
+#include "SettingsSheet.inl"
 #include "PlaceSheet.inl"
 #include "LearnSheet.inl"
     if(A->Genesis>=0.){
@@ -541,7 +543,7 @@ void ALandfallHUD::DrawHUD()
             {TEXT("Home   /   S   /   L"),TEXT("Browse worlds, save now or load the latest save")},
             {TEXT("T   /   O   /   K   /   N"),TEXT("First Tide, Landfall, Sapphire or a fresh sea")},
             {TEXT("A   /   F2   /   F3   /   F4"),TEXT("Atlas, captions, highlights or pursuit log")},
-            {TEXT("Esc"),TEXT("Close a panel or film. Press twice in play to quit.")}
+            {TEXT("Esc"),TEXT("Close a panel, skip a film or open settings and quit options")}
         };
         for(int32 J=0;J<UE_ARRAY_COUNT(Guide);J++){
             const float Row=Y+(76+34*J)*K;

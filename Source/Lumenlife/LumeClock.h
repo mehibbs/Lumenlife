@@ -7,6 +7,8 @@
 #include "LumeFaces.h"
 #include "LifeLedger.h"
 
+namespace LumeSiblings {struct FGroup;}
+
 struct FLessonClip
 {
     struct FBranch {
@@ -94,6 +96,7 @@ public:
     int32 Present() const{return ll_tick(Active.GetData());}
     int32 Oldest() const{return FMath::Max(Rewind[0].Tick,Present()-4800);}
     const LLPicture& Sample() const{return *Now;}
+    void ObserveSiblings(LumeSiblings::FGroup& Group) const;
     bool Mind(int32 Id,LLMind& Out) const{return ll_mind(Source().GetData(),Id,&Out)!=0;}
     bool HasSocialMemory() const{return ll_is_social(Source().GetData())!=0;}
     uint32 SocialHash() const{return ll_social_hash(Source().GetData());}

@@ -125,6 +125,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bLearnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeLearnProof"));
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
+    bDisplayProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDisplayProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
     bLiveTrial=bBench && FParse::Param(FCommandLine::Get(),TEXT("LumeLive"));
@@ -225,6 +226,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
     Shoal.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),QualityTier);
     Habitat.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads());
     Works.Draw(Simulation.Frame,Lens->GetComponentLocation(),QualityTier,Featured);
+    // A resize can synchronously draw the HUD. It needs the first complete frame.
+    if(bDisplayProof||(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof))LoadDisplay();
     UE_LOG(LogTemp,Display,TEXT("LUMEN_STAGE_READY seed=%u landing=%d hero=%d"),Simulation.Frame.Seed,Landing,Hero);
 }
 void ALumeStage::HuntStory()
@@ -462,6 +465,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(SettingsMenu){SettingsInput(Button);return;}
     if(Mapping()){PlaceInput(Button);return;}
     if(Learning()||Key(EKeys::F12)){LearnInput(Button);return;}
     if((bMixOpen||Key(EKeys::F9))&&MixInput(Button))return;
@@ -517,8 +521,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         else if(bHiddenUI)bHiddenUI=false;
         else if(bPanel||bJournal||bWorks){bWorks=bPanel=bJournal=bFamily=false;}
         else if(Shot==3){Shot=0;bCut=true;}
-        else if(ExitWindow<=0.f){ExitWindow=3.8f;Note(TEXT("Esc again to quit    /    S to save first"));FlashTime=ExitWindow;}
-        else if(!GetWorld()->IsPlayInEditor()&&!bProof){AutoSave();FPlatformMisc::RequestExit(false);}
+        else OpenSettings();
         return;
     }
     if(Key(EKeys::D)&&!bHelp){Visit(306,8941,false);bHiddenUI=false;StartWeave(false);return;}
@@ -837,7 +840,8 @@ void ALumeStage::Tick(float DeltaSeconds)
     bPhoto=false;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    const bool Reading=Learning()||Mapping();
+    const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid();
+    if(SettingsMenu)UpdateSettings();
     if(!Reading){
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     }
@@ -853,7 +857,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     else if(!PrimeLeft)TestFrame(Dt);
     // The replay clock runs independently of bFreeze. Hold it, the camera
     // and live time through the dismissal frame, including in fast forward.
-    if(Reading||Learning()||Mapping()){
+    if(Reading||Learning()||Mapping()||SettingsMenu){
         if(Mapping())DevelopPlaces();
         UpdateSeaSound(Dt);
         return;
@@ -973,6 +977,7 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bDisplayProof){DisplayTest();return;}
     if(bPlaceProof){PlaceTest();return;}
     if(bLearnProof){LearnTest();return;}
     if(bDawnProof){DawnTest();return;}

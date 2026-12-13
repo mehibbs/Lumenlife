@@ -2,10 +2,12 @@
 #include "ExplorerHost.h"
 #include "LifeQuery.h"
 #include "PopulationSeries.h"
+#include "SiblingComparison.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Layout/WidgetPath.h"
 #include "Input/HittestGrid.h"
 #include "Widgets/SWindow.h"
+#include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/SWidget.h"
 #include "HAL/FileManager.h"
@@ -93,6 +95,10 @@ void ALumeStage::ExplorerTest()
     const auto Original=[&]{
         return F.Tick==9600&&F.Seed==709&&Simulation.StateHash()==3312381551u&&Simulation.TideHash()==3506400662u;
     };
+    if(FParse::Param(FCommandLine::Get(),TEXT("LumeSiblingProof"))){
+        #include "SiblingProof.inl"
+        return;
+    }
     const auto Data=[&](int32 Root){
         LumePopulation::FSeries Series;
         Series.Build(M->Rows,M->State.Tick,Root,[&](const FLifeRow& R,int I){return M->Percent(R,I);});

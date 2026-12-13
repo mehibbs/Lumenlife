@@ -36,6 +36,7 @@ jobs:
         run: |
           ./Tests/FamiliarFaces.ps1
           ./Tests/Landmarks/Run.ps1 -Study Places
+          ./Tests/Cognition/Run.ps1 -Phase Siblings
       - name: Check learning and ecology
         run: |
           ./Scripts/Intelligence.ps1 -Test Probe
@@ -77,6 +78,8 @@ jobs:
           ./Scripts/VerifyDawn.ps1 -Social -Tag SocialDawn
           ./Scripts/VerifySocial.ps1 -Tag Memory
           ./Scripts/VerifyPlaces.ps1 -Tag Places
+          ./Scripts/VerifyDisplay.ps1
+          ./Scripts/VerifySiblings.ps1 -Tag Siblings
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light
       - name: Verify packaged audio
