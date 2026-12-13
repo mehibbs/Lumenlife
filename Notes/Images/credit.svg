@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="title desc">
+<title id="title">Which turn earned the reward?</title>
+<desc id="desc">A longer trace preserves more of an earlier action. Accuracy falls from 68.8% to 65.6% with two intervening decisions and rises from 54.0% to 57.5% with eight.</desc>
+<rect width="960" height="420" rx="18" fill="#0a1d30"/>
+<g font-family="Arial, Helvetica, sans-serif" stroke-linejoin="round">
+<text x="28" y="45" font-size="27" fill="#eef9ff" text-anchor="start" font-weight="700">Which turn earned the reward?</text>
+<path d="M28 69L932 69" fill="none" stroke="#314b61" stroke-width="1"/>
+<path d="M460 36h42" fill="none" stroke="#76eed0" stroke-width="3.5"/><circle cx="481" cy="36" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/><text x="514" y="42" font-size="19" fill="#eef9ff" text-anchor="start" font-weight="400">Usual trace (0.84)</text>
+<path d="M700 36h42" fill="none" stroke="#ffca87" stroke-width="3.5" stroke-dasharray="7 6"/><path d="M721 36m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/><text x="754" y="42" font-size="19" fill="#eef9ff" text-anchor="start" font-weight="400">Long trace (0.94)</text>
+<text x="28" y="101" font-size="20" fill="#eef9ff" text-anchor="start" font-weight="400">Contribution still in the trace</text>
+<text x="467" y="101" font-size="20" fill="#eef9ff" text-anchor="start" font-weight="400">Correct turns by reward delay</text>
+<path d="M441 88L441 365" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="73" y="335" font-size="16" fill="#bbd1e3" text-anchor="end" font-weight="400">0%</text>
+<path d="M88 329L392 329" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="73" y="286.5" font-size="16" fill="#bbd1e3" text-anchor="end" font-weight="400">25%</text>
+<path d="M88 280.5L392 280.5" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="73" y="238" font-size="16" fill="#bbd1e3" text-anchor="end" font-weight="400">50%</text>
+<path d="M88 232L392 232" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="73" y="189.5" font-size="16" fill="#bbd1e3" text-anchor="end" font-weight="400">75%</text>
+<path d="M88 183.5L392 183.5" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="73" y="141" font-size="16" fill="#bbd1e3" text-anchor="end" font-weight="400">100%</text>
+<path d="M88 135L392 135" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="88" y="354" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">0</text>
+<text x="164" y="354" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">4</text>
+<text x="240" y="354" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">8</text>
+<text x="316" y="354" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">12</text>
+<text x="392" y="354" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">16</text>
+<text x="241" y="385" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">Decisions since the action</text>
+<path d="M88 135L107 166L126 192.1L145 214L164 232.4L183 247.9L202 260.8L221 271.8L240 280.9L259 288.6L278 295.1L297 300.5L316 305.1L335 308.9L354 312.1L373 314.8L392 317.1" fill="none" stroke="#76eed0" stroke-width="3.5"/>
+<circle cx="164" cy="232.4" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<circle cx="240" cy="280.9" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<circle cx="316" cy="305.1" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<circle cx="392" cy="317.1" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<path d="M88 135L107 146.6L126 157.6L145 167.9L164 177.5L183 186.6L202 195.2L221 203.2L240 210.7L259 217.8L278 224.5L297 230.8L316 236.7L335 242.2L354 247.4L373 252.3L392 256.9" fill="none" stroke="#ffca87" stroke-width="3.5" stroke-dasharray="7 6"/>
+<path d="M164 177.5m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<path d="M240 210.7m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<path d="M316 236.7m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<path d="M392 256.9m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<path d="M600 135L600 329" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="600" y="354" font-size="16" fill="#bbd1e3" text-anchor="middle" font-weight="400">50%</text>
+<path d="M672.5 135L672.5 329" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="672.5" y="354" font-size="16" fill="#bbd1e3" text-anchor="middle" font-weight="400">55%</text>
+<path d="M745 135L745 329" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="745" y="354" font-size="16" fill="#bbd1e3" text-anchor="middle" font-weight="400">60%</text>
+<path d="M817.5 135L817.5 329" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="817.5" y="354" font-size="16" fill="#bbd1e3" text-anchor="middle" font-weight="400">65%</text>
+<path d="M890 135L890 329" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="890" y="354" font-size="16" fill="#bbd1e3" text-anchor="middle" font-weight="400">70%</text>
+<text x="699" y="385" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">Decisions 129–256  ·  64 seeds</text>
+<text x="468" y="172" font-size="17" fill="#bbd1e3" text-anchor="start" font-weight="400">2 moves</text>
+<path d="M872.9 166L826.2 166" fill="none" stroke="#bbd1e3" stroke-width="2"/>
+<circle cx="872.9" cy="166" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<text x="884.9" y="172" font-size="18" fill="#76eed0" text-anchor="start" font-weight="700">68.8%</text>
+<path d="M826.2 166m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<text x="814.2" y="172" font-size="18" fill="#ffca87" text-anchor="end" font-weight="700">65.6%</text>
+<text x="468" y="238" font-size="17" fill="#bbd1e3" text-anchor="start" font-weight="400">8 moves</text>
+<path d="M658.4 232L708.1 232" fill="none" stroke="#bbd1e3" stroke-width="2"/>
+<circle cx="658.4" cy="232" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<text x="646.4" y="238" font-size="18" fill="#76eed0" text-anchor="end" font-weight="700">54.0%</text>
+<path d="M708.1 232m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<text x="720.1" y="238" font-size="18" fill="#ffca87" text-anchor="start" font-weight="700">57.5%</text>
+<text x="468" y="304" font-size="17" fill="#bbd1e3" text-anchor="start" font-weight="400">16 moves</text>
+<path d="M622.7 298L655 298" fill="none" stroke="#bbd1e3" stroke-width="2"/>
+<circle cx="622.7" cy="298" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<text x="610.7" y="304" font-size="18" fill="#76eed0" text-anchor="end" font-weight="700">51.6%</text>
+<path d="M655 298m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<text x="667" y="304" font-size="18" fill="#ffca87" text-anchor="start" font-weight="700">53.8%</text>
+</g>
+</svg>
