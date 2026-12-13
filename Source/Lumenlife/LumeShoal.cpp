@@ -1,5 +1,6 @@
 #include "LumeShoal.h"
 #include "LumeFrame.h"
+#include "LumeRings.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "LumeMaterials.h"
@@ -11,7 +12,9 @@
 
 namespace LumeAnatomy
 {
-    constexpr float Tau = 6.28318530718f;
+    using LumeRings::Tau;
+    using LumeRings::FRingSample;
+    using LumeRings::UnitRing;
 
     float Ease(float Value, float Low = 0.f, float High = 1.f)
     {
@@ -28,35 +31,6 @@ namespace LumeAnatomy
     {
         return FLinearColor(FMath::Min(C.R*Gain,1.f), FMath::Min(C.G*Gain,1.f),
                             FMath::Min(C.B*Gain,1.f), Alpha);
-    }
-
-    // Every sweep of a given resolution uses exactly the same U values.
-    // Keep the seam sample at U=1, including its original sine rounding.
-    struct FRingSample
-    {
-        float U,S,C;
-        FRingSample(int32 I,int32 Sides):U(float(I)/Sides)
-        {
-            FMath::SinCos(&S,&C,Tau*U);
-        }
-    };
-
-    static const FRingSample* UnitRing(int32 Sides)
-    {
-        constexpr int32 Limit=104; // highest current mantle resolution
-        struct FTable
-        {
-            TArray<FRingSample> Rings[Limit+1];
-            FTable()
-            {
-                for(int32 N=1;N<=Limit;++N){
-                    Rings[N].Reserve(N+1);
-                    for(int32 I=0;I<=N;++I)Rings[N].Emplace(I,N);
-                }
-            }
-        };
-        static const FTable Table;
-        return Sides<=Limit?Table.Rings[Sides].GetData():nullptr;
     }
 
     // A stream of grids determines every triangle. Compare its descriptors
@@ -217,7 +191,7 @@ namespace LumeAnatomy
     // normals like positions. Eye lacquer depends on a unit, smooth normal.
     void Oval(FLayer& Layer, const FVector& Centre, const FAxes& Axes, const FVector& Radius,
               FLinearColor Bottom, FLinearColor Top, int32 Sides, int32 Stacks, float Pear=0.f,
-              float Cheeks=0.f, float Part=0.f, float Wetness=0.f)
+              float Cheeks=0.f, float Part=0.f, float Wetness=0.f, bool bDeformFilm=false)
     {
         const int32 Start=Layer.Points.Num();
         const FRingSample* Samples=UnitRing(Sides);
@@ -230,6 +204,10 @@ namespace LumeAnatomy
             // Pigment is denser near the equator of the bell. The underside
             // of a wading foot stays wet as the pad pulls free of the water.
             const float Thickness=Part==3.f ? Wetness*(1.f-.47f*Ease(V)) : Width;
+            // The moving film replaces its interior normals and tangents
+            // after deformation. Only its poles use the analytic frame.
+            const bool bFrame=!bDeformFilm||J==0||J==Stacks;
+            const bool bReuseTangent=J>0&&Pear==0.f&&Cheeks==0.f;
             for (int32 I=0; I<=Sides; ++I)
             {
                 const auto [U,S,C]=Samples?Samples[I]:FRingSample(I,Sides);
@@ -248,8 +226,14 @@ namespace LumeAnatomy
                 }
                 const float Front=1.f+X*Slope, SideRate=Pear+Swell*Slope;
                 const FVector Offset=Axes.Dir(X*Radius.X,Y*Radius.Y*Swell,Z*Radius.Z*Swell)*Fill;
-                const FVector Normal=Axes.Dir((X-SideRate*(1-X*X)/Swell)/(Radius.X*Front),Y/(Radius.Y*Swell),Z/(Radius.Z*Swell)).GetSafeNormal();
-                const FVector Tangent=Axes.Dir(-S*Radius.X*Front,(C*Swell-S*Y*SideRate)*Radius.Y,-S*Z*SideRate*Radius.Z).GetSafeNormal();
+                FVector Normal=FVector::ZeroVector, Tangent=FVector::ZeroVector;
+                if(bFrame)
+                {
+                    Normal=Axes.Dir((X-SideRate*(1-X*X)/Swell)/(Radius.X*Front),Y/(Radius.Y*Swell),Z/(Radius.Z*Swell)).GetSafeNormal();
+                    // An unshaped ellipsoid has the same azimuthal tangent at every latitude.
+                    Tangent=bReuseTangent?Layer.Tangents[Start+I].TangentX:
+                        Axes.Dir(-S*Radius.X*Front,(C*Swell-S*Y*SideRate)*Radius.Y,-S*Z*SideRate*Radius.Z).GetSafeNormal();
+                }
                 FLinearColor Pigment=Diffuse;
                 if (Pear>0.f)
                 {
@@ -1000,22 +984,22 @@ namespace LumeAnatomy
             const float Visible=(Detail?1.f:Water)*(1.f-.46f*Plume);
             Oval(Glass,Centre,Axes,Size,
                 Dye(Tint(Tissue,Base,Mature),.34f+.24f*Mature,Visible*(.33f+.29f*Mature)),
-                Dye(Tint(Tissue,Pale,Mature),.62f+.21f*Mature,Visible*(.43f+.33f*Mature)),Sides,Rows,.11f,0.f,2.f+Mature);
+                Dye(Tint(Tissue,Pale,Mature),.62f+.21f*Mature,Visible*(.43f+.33f*Mature)),Sides,Rows,.11f,0.f,2.f+Mature,0.f,true);
             // Deform a real closed film, then recover surface derivatives
             // so reflected light follows the moving contour at macro scale.
-            for(int32 I=0;I<Sides;++I)
+            TArray<float,TInlineAllocator<104>> Flutes;
+            for(int32 I=0;I<Sides;++I)Flutes.Add(Edge(Tau*I/Sides));
+            for(int32 J=1;J<Rows;++J)
             {
-                const float A=Tau*I/Sides;
-                const float Flute=Edge(A);
-                for(int32 J=1;J<Rows;++J)
+                const float Z=FMath::Sin((float(J)/Rows-.5f)*Tau*.5f);
+                const float EdgeLight=Ease(FMath::Abs(Z),.68f,1.f);
+                for(int32 I=0;I<Sides;++I)
                 {
                     const int32 AtVertex=Start+J*(Sides+1)+I;
                     FVector& P=Glass.Points[AtVertex];
-                    const float Z=FMath::Sin((float(J)/Rows-.5f)*Tau*.5f);
-                    const float Wave=Flute*(1.f-Z*Z);
+                    const float Wave=Flutes[I]*(1.f-Z*Z);
                     const FVector D=P-Centre;
                     P+=D*Wave-Axes.Z*((D|Axes.Z)*Wave);
-                    const float EdgeLight=Ease(FMath::Abs(Z),.68f,1.f);
                     Glass.Colours[AtVertex].A*=1.f-Water*.43f*EdgeLight;
                     Glass.Tissue[AtVertex].Y=FMath::Clamp(.54f-2.3f*Wave+.42f*(1.f-EdgeLight),.14f,1.f);
                     if (I==0)

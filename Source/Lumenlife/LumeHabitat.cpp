@@ -341,8 +341,9 @@ constexpr FWave Swell[]={
 struct FWavePoint
 {
     float S[4],C[4];
-    float Depth=0, Strength=0;
+    float Depth=0, Strength=0, Scale=0;
     FLinearColor Shade;
+    FColor Packed;
 };
 
 struct FSurface
@@ -352,6 +353,7 @@ struct FSurface
     static constexpr int32 Edge=18,NX=181+Edge*2,NY=118+Edge*2;
     FPatch M;
     TArray<FWavePoint> Wave;
+    TArray<FColor> Colours;
     float S[4]={},C[4]={};
     static float Local(int32 I,int32 Count)
     {
@@ -363,6 +365,7 @@ struct FSurface
     void Init(const FLumeFrame& F)
     {
         M.Reset();Wave.SetNum(NX*NY);
+        Colours.SetNumUninitialized(NX*NY);
         for(int32 J=0;J<NY;++J)
         for(int32 I=0;I<NX;++I)
         {
@@ -388,6 +391,8 @@ struct FSurface
             const float T=Q.Strength*FMath::Exp(-Thickness*.0067f);
             Q.Shade=Mix(FLinearColor(.007f,.026f,.089f),FLinearColor(.028f,.257f,.276f),T);
             Q.Shade=Mix(Q.Shade,FLinearColor(.165f,.421f,.356f),T*T*T*.69f);
+            Q.Packed=Q.Shade.ToFColor(false);
+            Q.Scale=Q.Strength*(.36f+.64f*Fade(0.f,17.f,Level-Q.Depth));
         }
     }
     // Sample the two triangles from M.Strip exactly, including local
@@ -418,10 +423,8 @@ struct FSurface
                 DX+=W.KX*D;
                 DY+=W.KY*D;
             }
-            const float Scale=Q.Strength*(.36f+.64f*Fade(0.f,17.f,F.Level-Q.Depth));
-            M.P[I].Z=H*Scale;
-            M.N[I]=FVector(-DX*Scale,-DY*Scale,1.);
-            M.Colours[I]=Q.Shade;
+            M.P[I].Z=H*Q.Scale;
+            M.N[I]=FVector(-DX*Q.Scale,-DY*Q.Scale,1.);
             M.UV[I].Y=0.;
         }
         // Bounded work per swimmer, including local bioluminescent lighting.
@@ -457,6 +460,9 @@ struct FSurface
                 M.P[At].Z+=Height*Sin;
                 M.N[At].X-=Slope*(A/R+.53f*Drive*Course.X);
                 M.N[At].Y-=Slope*(D/R+.53f*Drive*Course.Y);
+                // Accumulate overlapping wakes in linear colour. The rest of
+                // the surface can reuse the bytes packed at the last tide.
+                if(M.UV[At].Y==0.)M.Colours[At]=Wave[At].Shade;
                 M.UV[At].Y=FMath::Max(M.UV[At].Y,double(Amount*(.12f+Wing*.88f)));
                 M.Colours[At]+=B.Colour*(Amount*.039f*(1.f+B.Flash));
                 M.Colours[At].A=1.f;
@@ -467,11 +473,15 @@ struct FSurface
             // The signed, moving water column drives foam, independently of
             // the animated light that a swimmer contributes to the vertex.
             const FWavePoint& Q=Wave[I];
+            Colours[I]=M.UV[I].Y>0.?M.Colours[I].ToFColor(false):Q.Packed;
             M.UV[I].X=8.7f*(F.Level-Q.Depth)+M.P[I].Z+1300.f*(1.f-Q.Strength);
             M.N[I].Normalize();
             M.Tangents[I]=FProcMeshTangent(FVector(M.N[I].Z,0,-M.N[I].X).GetSafeNormal(),false);
         }
-        M.Publish(Mesh,true);
+        if(Mesh->GetNumSections()>0)
+            Mesh->UpdateMeshSection(0,M.P,M.N,M.UV,Colours,M.Tangents);
+        else
+            Mesh->CreateMeshSection(0,M.P,M.Tri,M.N,M.UV,Colours,M.Tangents,false);
     }
 };
 
