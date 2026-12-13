@@ -45,6 +45,8 @@ jobs:
           ./Scripts/Wild.ps1 -CheckOnly
           ./Scripts/Hunt.ps1 -CheckOnly
           ./Scripts/Study.ps1 -CheckOnly
+      - name: Check archived performance measurements
+        run: node Tests/Performance97/Check.cjs
       - name: Verify research figures
         run: node Scripts/ResearchFigures.cjs
       - name: Compare effects with the shipped masters

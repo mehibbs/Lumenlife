@@ -95,6 +95,8 @@ Across 32 matched seeds the longer trace helped when a rich food patch suddenly 
 
 **Forecasts.** In 13 similar situations, a Lume had made contact with a neighbour every time. On the next pass the model predicted another encounter and got it wrong. Overall, a simple distance check beat the predictor. [Try the forecast before revealing the outcome.](Notes/Forecasts.md)
 
+**How fast can a busy sea run?** At 10×, the live clock kept up with 160 simulation ticks per second in four short tests. In the busy Second Nature test at 10×, advancing the sea took 0.76 ms of a 15.02 ms game-thread frame. The [performance review](Notes/Performance97.md) shows where the time went and why we kept the existing renderer.
+
 The research archive also covers [how quickly memories change](Notes/Adaptation.md), [finding the way back](Notes/Landmarks.md), [what siblings inherit](Notes/Cognition.md) and [earlier studies of social behaviour](Notes/EarlierStudies.md).
 
 </details>
@@ -325,5 +327,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v9.4` | The Cost of Thought | Compare siblings’ inherited tendencies and the decisions and lessons recorded in their lifetimes. |
 | `v9.5` | A Light Between Us | Replay three turns with and without one neighbour’s light. |
 | `v9.6` | The First Neighbours | Follow the history of a shelter site through changes of material and visitors. |
+| `v9.7` | [Performance review](Notes/Performance97.md) | Measurements and tests for the 9.6 game. The Windows build and saved worlds stay at 9.6. |
 
 </details>

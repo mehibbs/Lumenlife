@@ -163,6 +163,10 @@ The first command alternates which build goes first across three pairs per speed
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
 
+## 9.7 performance review
+
+The v9.7 tag adds [measurements and reproduction instructions](Performance97.md) for the verified v9.6 Windows build. The game, package and save schema are unchanged. Run `node Tests/Performance97/Check.cjs` to check the archived results without Unreal. Run fresh benchmarks in isolation using a separate output folder.
+
 ## 9.6 verification
 
 Run `./Tests/Continuity9/Run.ps1 -Phase Timeline` to check location histories and repair attribution. Use `./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows` for the packaged view. The [continuity study](Continuity9.md) explains how to check attributions against the independent census.
