@@ -165,6 +165,10 @@ The first command alternates which build goes first across three pairs per speed
 
 ## 9.0 verification
 
+The combined Windows release passed the six interactive lessons in both ordinary and Second Nature seas. The packaged checks at 1920 × 1080 captured 22 views per mode. Opening a diagram held the world, tide, memory and replay position steady. In a Second Nature sea the inspector offered both F10 and F12, and the diagram intercepted F10 while open.
+
+The primary build, stage and archive had identical Shipping executable hashes. The staged launcher passed the ordinary opening. The archived game passed both openings, 14 social views, two save restores, 23 explorer views and 149 gameplay captures. The final mixer check verified all 29 sound assets, mute, pause, replays, both crossings and the return to live play.
+
 The Windows builds include the updated 8.3.1 captions. After integrating the launcher checks we repeated both sets of 32 opening views through the staged executable at 1280 × 720. Each retained the same decision, handoff and skip results as direct launch. The optional Second Nature rules leave historical seas available. At tick 9,600 the following checksums distinguish two versions of Sea 709.
 
 | Rules | World | Tide | Social |
@@ -184,7 +188,7 @@ The [native timings](Data/9.0/Field/Timing.csv) use eight passes per condition, 
 
 ### Frame times
 
-The [isolated comparison](Data/9.0/Timing.csv) covers 16 offscreen Shipping runs at 1920 × 1080 with automatic quality and sound disabled. Each run starts at tick 9,600, warms up for 90 frames and measures 720 intervals. The quiet and busy seeds were selected for comparable populations in the archived data. The animals and camera can still follow different paths. The control is 8.3 at 1×, 3× and 10×, and ordinary 9.0 at ¼×. The table gives the 95th percentile in milliseconds. Lower values mean faster frames.
+The [isolated comparison](Data/9.0/Timing.csv) covers 16 offscreen Shipping runs at 1920 × 1080 with automatic quality and sound disabled. These measurements preceded integration of the lesson interface. The combined native build reproduced all 16 end states. Each run starts at tick 9,600, warms up for 90 frames and measures 720 intervals. The quiet and busy seeds were selected for comparable populations in the archived data. The animals and camera can still follow different paths. The control is 8.3 at 1×, 3× and 10×, and ordinary 9.0 at ¼×. The table gives the 95th percentile in milliseconds. Lower values mean faster frames.
 
 | Speed | Sea 91932 ordinary | Second Nature | Change | Sea 91638 ordinary | Second Nature | Change |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
