@@ -1,4 +1,33 @@
-# Lumenlife 8.0 · Living Light
+# Lumenlife 8.1 · A Sea of Lives
+
+## Explore the records
+
+Click **Explore** in the upper left of the live display or press **F5**. The sea pauses while you look around. The first card belongs to the Lume you were following. **F6** opens Population instead. The quick family summary stays on **F**, the journal on **G** and the jump to a living parent or child on **J**.
+
+Start with **Explore Willa.cmd** or `-LumeFamily`. Willa #83 is a sixth-generation descendant of Cyra. At tick 9,600, Willa is alive and her parent Lyra is dead. Willa’s three children and one grandchild are all alive.
+
+1. **Find a family.** Select a relative to centre the tree. The ancestor list reaches back to the founder. Use the list view for a linear reading order. Each Lume has one parent or entered as a founder. Colour can change within a line.
+2. **Narrow the list.** Choose **Alive**, open **Filters** and set the minimum Armour to 90 and Veil to 80. Apply both. You’ll find Willa, Lana and Penn. Suki stays on the branch to show the connection. Clear the filters to restore the full list.
+3. **Compare.** Select a trait for its meaning. Gold shows the comparison value, initially the parent’s. The difference is in percentage points. Track a second Lume to make another comparison. In Filters, **Tracked only** brings back your marked lives, including those that later died. Marks clear when you load or restart.
+4. **Go back to the shore.** Select a highlight or open the available encounters. Escape returns from a clip. **Follow** commits your choice of a living animal. **Close** restores the original view and pause state. **Back** retraces your choices within the explorer.
+
+Press **/** to search. A name can belong to more than one Lume. Try **Tara** in Sea 71044. Enter **#539** to find the one who chased Eos. Names and numbers identify animals within the current sea. In the atlas or pursuit list, select a row and use **F5** for the first participant or **F7** for the second when present.
+
+### Read the population
+
+**Population** shows the whole sea through the selected moment. Directory filters stay on the Family tab. Choose a founder for a gold comparison line. **Exact changes** lists the ticks with entries or deaths. Both can happen at the same tick even when the total stays level.
+
+The bars count living Lumes by displayed trait percentage. Choose a bar to see its members. At ten minutes in Sea 709, the 90–100% Armour group includes Fia, who belongs to another line. **Back** takes you to the chart. In classic worlds the five traits are speed, senses, size, learning and imitation.
+
+Founders count as arrivals separately from births. A founder may already be several seconds old when it joins. After an extinction the count stays at zero for three simulated seconds before new founders enter. The old families remain searchable.
+
+### Time, controls and size
+
+Drag the lower slider, use the step buttons or type a tick and press Enter. There are 16 ticks per simulated second. The explorer hides later births and deaths. **Latest** returns to the moment you opened the explorer, even when you opened it from a replay.
+
+The list remembers lives across the entire run. **View in sea** revisits a recorded moment on pause within the rolling five-minute rewind. **Last moment** selects the tick before a death when available. The atlas keeps up to 512 encounters. In a busy world a life can still be on record after its highlights expire. For earlier moments, visit the sea first to inspect the encounters available there. **End** during play returns to live time.
+
+Use Tab or Shift+Tab to move focus, Enter or Space to activate a button, and arrows between relatives. On the graph, Left and Right move between population changes and Enter selects one. **Size** cycles through 100%, 150% and 200% for the explorer’s reading area. **F1** opens explorer help and the reduced motion setting. Escape cancels an edit or backs out one step. **F5** closes the explorer.
 
 ## Take a photograph
 
@@ -65,7 +94,7 @@ The atlas draws from the latest 512 encounters within the five-minute rewind win
 
 ### Worlds and saves
 
-**Home** opens the browser. Click a save or use Up, Down and Enter. **N** starts a fresh wild sea. **R inside the browser** restarts the current seed under wild rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under the two ecologies.
+**Home** opens the browser. Select a row by clicking or using Up and Down, then choose **Load** or press Enter. If you have unsaved progress, the browser offers to save the current moment, continue without saving or cancel. **N** starts a fresh wild sea. **R inside the browser** restarts the current seed under wild rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under the two ecologies.
 
 Wild seas keep the last four automatic saves across all wild worlds. They are taken every two minutes of active play and on some transitions, such as opening the browser or starting a new sea, once ten simulated seconds have passed since the last automatic save. **S** keeps a separate permanent copy. Use it for a world you care about and before leaving a classic world. **L** tries recent saves, newest first. The browser loads the exact row selected. Both reopen paused.
 
@@ -165,12 +194,13 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | J | Visit a living parent or offspring |
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
 | K, N | Visit classic Sapphire at 08:50, or seed a new wild sea at 1× |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 8.0 save on pause |
+| F5, F6 | Explore the family tree, open population history |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 8.1 save on pause |
 | M, F1 | Toggle audio, show the controls |
 | Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds8`. Leave each filename intact. Loading reconstructs the world from its seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Versions 7.0 and 7.1 retain their own `Worlds7` and `Worlds71` folders. Keep earlier builds to read their saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds81`. Leave each filename intact. Loading reconstructs the world and its family record from the seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Version 8.0 retains its own `Worlds8` folder. Keep earlier builds to read their saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

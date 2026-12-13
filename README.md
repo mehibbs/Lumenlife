@@ -1,4 +1,20 @@
-# Lumenlife 8.0 · Living Light
+# Lumenlife 8.1 · A Sea of Lives
+
+**Willa had three children. Which two grew heavier armour than their parent?**
+
+Open **Explore Willa.cmd** in the Windows build or launch with `-LumeFamily`. Sea 709 opens ten minutes into its history. Willa has 91% armour. Select Suki, Lana and Penn to compare their inherited traits. Choose **Follow** to see one of them swim, or select a birth to watch it happen.
+
+![Willa between her parent Lyra and her children Suki, Lana and Penn in Sea 709.](Notes/Images/Lumenlife-81-Family.png)
+
+Press **F5** while watching any sea. Find a Lume by name or number, explore a family that has died out, or filter several generations by the traits they inherited. **Track** keeps an animal on your list until you load or restart a world.
+
+Press **F6** to explore the whole population. At ten minutes in Sea 709, five of the original thirty families still have living members. Cyra’s line accounts for 18 of the 38 survivors. Select another founder to see when its numbers rose or fell. Choose a bar to meet the Lumes it counts.
+
+![The population of Sea 709 with Cyra’s family overlaid in gold and a distribution of armour among living Lumes.](Notes/Images/Lumenlife-81-Population.png)
+
+[Explore the records](Notes/Guide.md) · [How to build and test](Notes/Build.md) · [Release history](#release-history)
+
+## Living Light
 
 **A bead of light slips through a swimmer’s bell. On the shore, the same animal folds its fins and puts weight on its toes.**
 
@@ -44,6 +60,8 @@ For a quick tour, open **Explore the Tide.cmd** or launch with `-LumeAtlas`. In 
 
 | Key | While observing |
 | --- | --- |
+| **F5** | Open the family tree and directory. Press **/** to search for a name or number. |
+| **F6** | Inspect population changes, compare founder lines and choose a trait range. |
 | **A** | Replay an encounter, compare inherited traits or see where a Lume got its energy. |
 | **F4** | Open the pursuit log. Inside it, E cycles through the study and F4 switches to the atlas. |
 | **F3** | Watch a short sequence of highlights from this world. |
@@ -53,7 +71,7 @@ For a quick tour, open **Explore the Tide.cmd** or launch with `-LumeAtlas`. In 
 | **N** | Begin another wild sea. |
 | **T** | Watch the classic Opal Deep opening. |
 
-**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds8`. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds81`. Use the build that made each earlier save.
 
 [Player guide](Notes/Guide.md) · [Wild shore rules and survey](Notes/Tide.md) · [Build and test](Notes/Build.md)
 
@@ -205,7 +223,7 @@ The full run writes `Saved/Study5/Study5.csv` and compares it with the committed
 
 ### Play in Unreal Engine
 
-The 8.0 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 8.1 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -220,6 +238,7 @@ For a standalone build, run `./Scripts/Build.ps1 -Phase Package`. The output goe
 | --- | --- |
 | Life | [`engine.c`](Bridge/Core/engine.c) advances movement, feeding, social contact, births and deaths. |
 | Observation | [`History.inc`](Bridge/History.inc) records events alongside simulation checkpoints. [`LumenCore.h`](Source/ThirdParty/Lumen/LumenCore.h) exposes the native interface. |
+| Genealogy | [`LifeLedger.cpp`](Source/Lumenlife/LifeLedger.cpp) remembers each entry and death. [`LifeQuery.cpp`](Source/Lumenlife/LifeQuery.cpp) and [`PopulationSeries.h`](Source/Lumenlife/PopulationSeries.h) calculate relatives and counts through the chosen tick. |
 | Time | [`LumeClock.cpp`](Source/Lumenlife/LumeClock.cpp) drives live time and replay. [`SiteMemory.cpp`](Source/Lumenlife/SiteMemory.cpp) keeps the first shelter available beyond the ordinary five-minute window. |
 | Presentation | [`Landfall.cpp`](Source/Lumenlife/Landfall.cpp) controls the camera. [`LumeShoal.cpp`](Source/Lumenlife/LumeShoal.cpp) draws the creatures. [`LumeHabitat.cpp`](Source/Lumenlife/LumeHabitat.cpp) builds the coast. |
 
@@ -243,3 +262,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v7.0` | The Hungry Tide | Watch inherited bodies change, follow predation and scavenging, and replay a wild world's highlights. |
 | `v7.1` | The Long Watch | See both sides of a pursuit and compare learning, two-way drains and family histories across generations. |
 | `v8.0` | Living Light | Watch a tide-lit bell and a wet shoreline, follow both sides of an exchange, and photograph a life in the wild. |
+| `v8.1` | A Sea of Lives | Search the family tree, compare inherited traits and trace living populations through time. |
