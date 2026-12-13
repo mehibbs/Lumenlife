@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([string]$Windows,[string]$Baseline,[switch]$Bench,[string]$Tag='Packaged',[switch]$Wild,
-    [switch]$Light,[switch]$ReversePair,[switch]$Showcase,[int]$Width=1920,[int]$Height=1080)
+    [switch]$Light,[switch]$Explorer,[switch]$ReversePair,[switch]$Showcase,[int]$Width=1920,[int]$Height=1080)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 if(!$Windows){$Windows="$root\Saved\Package\Windows"}
@@ -27,6 +27,11 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
         $png=@($files | Where-Object Extension -eq '.png')
         $minimum=if($Case -eq 'Lesson'){10}elseif($Case -eq 'Watch'){32}elseif($Case -eq 'Civilisation'){22}elseif($Case -eq 'Opening'){26}else{15}
         if($Case -eq 'Watch' -and !($png | Where-Object Name -like 'LivingLight*.png')){throw 'Missing F8 photograph'}
+        if($Case -eq 'Explorer'){
+            $record=$files | Where-Object { $_.Name -eq 'Verified.txt' -and $_.Directory.Name -eq 'Explorer' } | Select-Object -First 1
+            if(!$record){throw 'Missing Explorer verification record'}
+            & "$PSScriptRoot/CheckExplorer.ps1" -Folder $record.DirectoryName -Since $start -Width $Width -Height $Height
+        }
         if($Case -eq 'Wild'){
             $minimum=23
             $record=$files | Where-Object Name -eq 'Verified.txt' | Select-Object -First 1
@@ -47,6 +52,8 @@ if($Bench){
         else{Invoke-LumeCheck $Windows "Six$speed" $flags 'timing'}
         if($Baseline -and $ReversePair){Invoke-LumeCheck $Baseline "Five$speed" $flags 'timing'}
     }
+}elseif($Explorer){
+    Invoke-LumeCheck $Windows Explorer @('-LumeProof','-LumeExplorer') LUMEN_EXPLORER_DONE
 }else{
     if($Light){
         Invoke-LumeCheck $Windows Crossing @('-LumeProof') LUMEN_PROOF_COMPLETE

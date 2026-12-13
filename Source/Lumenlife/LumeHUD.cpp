@@ -18,7 +18,7 @@ void ALandfallHUD::DrawHUD()
     ALumeStage* A=PC?PC->Stage.Get():nullptr;
     if(!A||!Canvas||!GEngine)return;
     A->Hits.Reset();
-    if(A->bHiddenUI||A->bPhoto||A->bGallery)return;
+    if(A->bHiddenUI||A->bPhoto||A->bGallery||A->Exploring())return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float K=FMath::Max(.20f,FMath::Min(W/1440.f,H/810.f));
     const FLinearColor White(.93f,.968f,1.f),Gray(.56f,.685f,.78f),Mint(.34f,.95f,.84f),Gold(1.f,.76f,.43f),Navy(.003f,.008f,.021f,.86f);
@@ -194,7 +194,9 @@ void ALandfallHUD::DrawHUD()
             Fit(FString::Printf(TEXT("%s    /    %s"),F.HabitatAt(Hero->Position),F.Daylight<.35f?TEXT("Night"):TEXT("Daylight")),
                 X0,Top+56*K,15,280,Gold);
         }else if(Sim.Sample().materials.firstSite)Label(TEXT("III    CIVILISATION"),X0,Top+56*K,14,Gold);
-        Fit(FString::Printf(TEXT("%d alive     /     Highest gen %d"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+31*K,17,293,Mint);
+        const bool OverLives=Target(X0,Top+28*K,300,27,EKeys::F5);
+        if(OverLives)Box(X0,Top+28*K,300,27,Petrol);
+        Fit(FString::Printf(TEXT("%d alive   /   Gen %d   /   F5   Explore"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+31*K,17,300,OverLives?White:Mint);
         const LLMaterials& Reeds=Sim.Sample().materials;
         const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
         const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!SidePanel&&!A->bHelp;
@@ -314,7 +316,9 @@ void ALandfallHUD::DrawHUD()
             Fit(Delta<.01f?FString(TEXT("Responses are close to inherited values.")):
                 FString::Printf(TEXT("%s has shifted most since birth."),Labels[Changed]),PX+21*K,PY+536*K,17,332,White);
             Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
-            Button(TEXT("Z    Look back at a lesson"),PX+21*K,PY+592*K,332,EKeys::Z);
+            Target(PX+20*K,PY+12*K,262,42,EKeys::F5);
+            Button(TEXT("F5   Family tree"),PX+21*K,PY+592*K,162,EKeys::F5,true);
+            Button(TEXT("Z   Replay lesson"),PX+190*K,PY+592*K,163,EKeys::Z);
         }
 #include "FieldNotes.inl"
         const LLHistory& Hist=Sim.Record();
@@ -430,7 +434,8 @@ void ALandfallHUD::DrawHUD()
                 Rule(550);
                 Fit(LumeBook::Next(Hist),PX+21*K,PY+562*K,17,331,Gold);
             }
-            Button(TEXT("Z    Replay a lesson"),PX+21*K,PY+592*K,332,EKeys::Z);
+            Button(Family?TEXT("F5   Open tree"):TEXT("F6   Population"),PX+21*K,PY+592*K,162,Family?EKeys::F5:EKeys::F6,true);
+            Button(TEXT("Z   Replay lesson"),PX+190*K,PY+592*K,163,EKeys::Z);
         }
         if(Quiet&&A->Shot!=3){
             const float End=W-28*K;
@@ -487,6 +492,8 @@ void ALandfallHUD::DrawHUD()
         Target(X,Y,700,638,EKeys::AnyKey);
         Box(X,Y,700,638,Panel);Box(X,Y,700,2,Mint);
         Label(TEXT("Observe a world"),X+32*K,Y+21*K,32,White);
+        Button(TEXT("F5   Explore"),X+308*K,Y+20*K,125,EKeys::F5,true);
+        Button(TEXT("F6   Population"),X+442*K,Y+20*K,140,EKeys::F6);
         Button(TEXT("Close"),X+590*K,Y+20*K,82,EKeys::F1);
         struct FGuideRow {const TCHAR* Keys;const TCHAR* Action;};
         const FGuideRow Guide[]={

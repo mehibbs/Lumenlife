@@ -153,7 +153,7 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
             Bar(X+Menu*K,Y+3*K,487);
             Tool(TEXT("H   Hide"),Menu,3,95,EKeys::H);
             Tool(TEXT("R   Again"),Menu+95,3,107,EKeys::R);
-            Tool(Atlas.Hunts?TEXT("Esc   Log"):TEXT("Esc   Atlas"),Menu+202,3,114,EKeys::Escape);
+            Tool(A->IsLifeClip()?TEXT("Esc   Tree"):Atlas.Hunts?TEXT("Esc   Log"):TEXT("Esc   Atlas"),Menu+202,3,114,EKeys::Escape);
             Tool(TEXT("End   Back to live"),Menu+316,3,171,EKeys::End);
 
             // Keep both labels on the outside. For a small bud, shorten
@@ -247,7 +247,9 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
             Action(TEXT("PgUp"),309,604,88,EKeys::PageUp);
             TextAt(FString::Printf(TEXT("%d  /  %d"),Page+1,Pages),450,613,17,87,Gray,.5f);
             Action(TEXT("PgDn"),504,604,112,EKeys::PageDown);
-            TextAt(TEXT("Up and down to select    /    1–6 to play"),29,662,17,587,Gray);
+            const auto& Current=Atlas.Choices[Atlas.Index];
+            Action(FString::Printf(TEXT("F5   Tree   /   %s #%d"),*LumeName(Current.A,F.Seed),Current.A),29,654,275,EKeys::F5);
+            if(Current.B)Action(FString::Printf(TEXT("F7   Tree   /   %s #%d"),*LumeName(Current.B,F.Seed),Current.B),315,654,301,EKeys::F7);
         }
         if(!Hero){
             TextAt(TEXT("Waiting for a living subject"),959,349,25,530,Gray,.5f);

@@ -24,6 +24,7 @@ class UAudioComponent;
 class ALumeStage;
 class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
+struct FLifeSession;
 
 UCLASS()
 class ALandfallMode : public AGameModeBase
@@ -59,6 +60,9 @@ public:
     ALumeStage();
     void Enter(ALandfallController* Controller);
     virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    bool Exploring() const{return Explorer.IsValid()&&!bExplorerClip;}
+    bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
     FWildlife Wild;
     bool WildInput(FKey Button);
@@ -69,6 +73,8 @@ public:
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;
+    FKey ReplaceAction;
+    int32 LastKeep=-1;
     static constexpr int32 SeaRows=5;
     float Welcome=0.f;
     TArray<FObserverHit> Hits;
@@ -124,6 +130,17 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    TSharedPtr<FLifeSession> Explorer;
+    FGuid TrackedRun;
+    TSet<int32> TrackedLives;
+    int32 ExplorerZoom=0;
+    bool bReducedMotion=false,bExplorerClip=false,bExplorerProof=false;
+    bool bOpenFamily=false,bRefreshSea=false;
+    void OpenExplorer(int32 SubjectId,bool Population);
+    void UpdateExplorer();
+    void RestoreExplorer();
+    void CloseExplorer(bool Teardown=false);
+    void ExplorerTest();
     UPROPERTY(Transient) TObjectPtr<UCameraComponent> Lens;
     UPROPERTY(Transient) TObjectPtr<ALandfallController> Observer;
     int32 WeaveShot=-1,BeforeWeave=0;

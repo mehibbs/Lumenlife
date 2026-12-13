@@ -41,7 +41,11 @@ if(Total){
     Action(TEXT("PgUp"),319,606,80,EKeys::PageUp);
     TextAt(FString::Printf(TEXT("%d / %d"),Page+1,Pages),460,615,17,100,Gray,.5f);
     Action(TEXT("PgDn"),518,606,85,EKeys::PageDown);
-    TextAt(TEXT("Up and down to select    /    1–6 to play a single event"),29,662,17,572,Gray);
+    if(!Atlas.Findings){
+        const auto& Current=Atlas.Choices[Atlas.Index];
+        Action(FString::Printf(TEXT("F5   Tree   /   %s #%d"),*LumeName(Current.A,F.Seed),Current.A),29,654,276,EKeys::F5);
+        Action(FString::Printf(TEXT("F7   Tree   /   %s #%d"),*LumeName(Current.B,F.Seed),Current.B),315,654,288,EKeys::F7);
+    }else TextAt(TEXT("Up and down to select    /    1–6 to play a single event"),29,662,17,572,Gray);
 }
 if(Atlas.Findings==3){
     TextAt(TEXT("48 PAIRED SEAS     /     A CLOSER LOOK AT CONTACT"),670,123,16,590,Mint);

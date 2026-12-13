@@ -80,6 +80,10 @@ try{
       }
       & "$PSScriptRoot\CheckGallery.ps1" -Gallery $index.DirectoryName -Width $Width -Height $Height
       Get-ChildItem -LiteralPath $index.DirectoryName -File | Copy-Item -Destination $logs -Force
+    }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeExplorer'){
+      $folder=Join-Path $root 'Saved/Explorer'
+      & "$PSScriptRoot/CheckExplorer.ps1" -Folder $folder -Since $captureBegan -Width $Width -Height $Height
+      Get-ChildItem -LiteralPath $folder -File | Where-Object {$_.LastWriteTimeUtc -ge $captureBegan} | Copy-Item -Destination $logs -Force
     }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeWild'){
       $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Wild" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
       if($frames.Count -lt 23 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WILD_DONE' -Quiet)){throw 'Missing wild observations'}
@@ -120,7 +124,7 @@ try{
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
     & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
-    foreach($shortcut in 'Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
+    foreach($shortcut in 'Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
     }
   }

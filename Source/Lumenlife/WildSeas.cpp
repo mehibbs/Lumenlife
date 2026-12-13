@@ -20,6 +20,7 @@ void ALumeStage::Restored()
     Genesis=-1.;OceanWarm=0;DiscoveryLeft=0;Prelude->Stop();SeenEvents=127;
     Touch->Stop();SoundLeft=0;Welcome=0;AutoElapsed=0;
     const FLumeFrame& Saved=Simulation.Frame;
+    LastKeep=Saved.Tick;
     SavedTick=HeardTick=Saved.Tick;
     Landing=Saved.FirstLanding;Hero=Saved.Pioneer;LiveFocus=0;Idle=0.f;StoryTick=Saved.Tick;StoryDelay=0.f;
     WorldLabel=Saved.Seed==306?TEXT("Opal Deep"):Saved.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Saved.Seed);
@@ -42,29 +43,58 @@ bool ALumeStage::LibraryInput(FKey Button)
     if(!bLibrary){
         if(!Key(EKeys::Home)||Genesis>=0.||Film>=0.||AgeFilm>=0.||bHelp)return false;
         AutoSave();
-        Seas=Simulation.Library();SeaIndex=0;SaveError.Reset();
+        Seas=Simulation.Library();SeaIndex=0;SaveError.Reset();ReplaceAction=EKeys::Invalid;
         bLibrary=true;bSavedPause=bFreeze;bFreeze=true;bHiddenUI=false;ExitWindow=0;
         DisplayGain=1;Welcome=0;Sound();
         return true;
     }
-    if(Key(EKeys::Home)||Key(EKeys::Escape)){
-        bLibrary=false;bFreeze=bSavedPause;Sound();
-    }else if(Key(EKeys::N)||Key(EKeys::T)||Key(EKeys::R)||Key(EKeys::D)){
-        bLibrary=false;bFreeze=false;
-        if(Key(EKeys::T))BeginTide();
-        else if(Key(EKeys::D)){Visit(306,8941,false);StartWeave(false);}
-        else BeginWild(Key(EKeys::R)?Simulation.Frame.Seed:FGuid::NewGuid().A);
-    }else if(!Seas.IsEmpty()){
-        const bool Up=Key(EKeys::Up)||Key(EKeys::MouseScrollUp);
-        const bool Down=Key(EKeys::Down)||Key(EKeys::MouseScrollDown);
-        if(Up||Down)SeaIndex=(SeaIndex+Seas.Num()+(Up?-1:1))%Seas.Num();
-        int32 Selected=Key(EKeys::Enter)?SeaIndex:INDEX_NONE;
-        for(int32 Row=0;Row<SeaRows;Row++)
-            if(Key(FWildlife::RowKey(Row)))Selected=SeaIndex/SeaRows*SeaRows+Row;
-        if(Seas.IsValidIndex(Selected)){
-            if(Simulation.Restore(Seas[Selected]))Restored();
-            else SaveError=TEXT("This save failed verification. The current world is safe.");
+    FKey Next;
+    if(ReplaceAction.IsValid()){
+        if(Key(EKeys::Escape)||Key(EKeys::Home)){
+            ReplaceAction=EKeys::Invalid;SaveError.Reset();
+            return true;
         }
+        if(!Key(EKeys::S)&&!Key(EKeys::Enter))return true;
+        if(Key(EKeys::S)){
+            if(Simulation.Export().IsEmpty()){
+                SaveError=TEXT("Save failed. Your current sea is still open.");
+                return true;
+            }
+            if(Simulation.CanResume()&&!Simulation.InPast())LastKeep=Simulation.Frame.Tick;
+        }
+        Next=ReplaceAction;ReplaceAction=EKeys::Invalid;
+    }else if(Key(EKeys::Home)||Key(EKeys::Escape)){
+        bLibrary=false;bFreeze=bSavedPause;Sound();
+        return true;
+    }else{
+        if(Key(EKeys::N))Next=EKeys::N;
+        if(Key(EKeys::T))Next=EKeys::T;
+        if(Key(EKeys::R))Next=EKeys::R;
+        if(Key(EKeys::D))Next=EKeys::D;
+        if(!Seas.IsEmpty()){
+            const bool Up=Key(EKeys::Up)||Key(EKeys::MouseScrollUp);
+            const bool Down=Key(EKeys::Down)||Key(EKeys::MouseScrollDown);
+            if(Up||Down)SeaIndex=(SeaIndex+Seas.Num()+(Up?-1:1))%Seas.Num();
+            for(int32 Row=0;Row<SeaRows;Row++){
+                const int32 Index=SeaIndex/SeaRows*SeaRows+Row;
+                if(Key(FWildlife::RowKey(Row))&&Seas.IsValidIndex(Index))SeaIndex=Index;
+            }
+            if(Key(EKeys::Enter))Next=EKeys::Enter;
+        }
+        if(!Next.IsValid())return true;
+        if(Simulation.Present()>0&&LastKeep!=Simulation.Present()){
+            ReplaceAction=Next;SaveError.Reset();
+            return true;
+        }
+    }
+    if(Next==EKeys::Enter){
+        if(Seas.IsValidIndex(SeaIndex)&&Simulation.Restore(Seas[SeaIndex]))Restored();
+        else SaveError=TEXT("This save failed verification. The current world is safe.");
+    }else{
+        bLibrary=false;bFreeze=false;
+        if(Next==EKeys::T)BeginTide();
+        else if(Next==EKeys::D){Visit(306,8941,false);StartWeave(false);}
+        else BeginWild(Next==EKeys::R?Simulation.Frame.Seed:FGuid::NewGuid().A);
     }
     return true;
 }

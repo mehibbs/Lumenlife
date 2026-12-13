@@ -150,7 +150,13 @@ void ALumeStage::Enter(ALandfallController* Controller)
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Genesis"):TEXT("Overture")),true);
     uint32 Seed=FGuid::NewGuid().A;
     const bool ExplicitSeed=FParse::Value(FCommandLine::Get(),TEXT("LumeSeed="),Seed);
-    if(bGallery){
+    bExplorerProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeExplorer"));
+    bOpenFamily=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
+    if(bExplorerProof||bOpenFamily){
+        Visit(ExplicitSeed?Seed:709u,9600,false,true);
+        if(Simulation.Frame.Get(83))Choose(83);
+        Shot=0;
+    }else if(bGallery){
         BeginWild(709u);
         bHiddenUI=true;
     }else if(bWildProof){
@@ -226,6 +232,8 @@ void ALumeStage::Choose(int32 Id)
 }
 void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild)
 {
+    if(Explorer)CloseExplorer();
+    LastKeep=-1;
     AutoSave();
     AutoElapsed=0;SavedTick=0;HeardTick=AtTick;Welcome=0.f;
     Touch->Stop();SoundLeft=0.f;
@@ -410,6 +418,7 @@ void ALumeStage::Act(FKey Button)
 }
 void ALumeStage::Inputs(float DeltaSeconds)
 {
+    if(Exploring())return;
     ALandfallController* PC=Observer;
     FKey Button=VirtualButton;
     float SeenX=0,SeenY=0;
@@ -436,6 +445,21 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if(Simulation.Review){LessonInput(Button);return;}
     if(!Wild.Open&&LibraryInput(Button))return;
+    if(bExplorerClip&&(Key(EKeys::Escape)||Key(EKeys::A)||Key(EKeys::End))){
+        RestoreExplorer();
+        if(Key(EKeys::End)){CloseExplorer();if(Wild.Open)WildInput(EKeys::End);else SeekForViewer(Simulation.Present(),true);}
+        return;
+    }
+    if(Genesis<0.&&Film<0.&&AgeFilm<0.&&!PrimeLeft&&!Wild.Playback&&(!Wild.Open||!Wild.Findings)&&
+        (Key(EKeys::F5)||Key(EKeys::F6)||(Wild.Open&&Key(EKeys::F7)))){
+        int32 Id=Simulation.Frame.Focus;
+        if(Wild.Open&&Wild.Choices.IsValidIndex(Wild.Index)&&!Key(EKeys::F6)){
+            const auto& Event=Wild.Choices[Wild.Index];
+            Id=Key(EKeys::F7)&&Event.B?Event.B:Event.A;
+        }
+        OpenExplorer(Id,Key(EKeys::F6));
+        return;
+    }
     if(WildInput(Button))return;
     if(Key(EKeys::Escape)){
         if(bHelp)bHelp=false;
@@ -476,6 +500,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::S)){
         ExitWindow=0.f;
         const FString File=Simulation.Export();
+        if(!File.IsEmpty()&&Simulation.CanResume()&&!Simulation.InPast())LastKeep=Simulation.Frame.Tick;
         if(!File.IsEmpty()){Note(Simulation.CanResume()?FString(TEXT("World saved    /    L to return here")):
             FString(TEXT("Over seven simulated days    /    Snapshot export only")));UE_LOG(LogTemp,Display,TEXT("LUMEN_EXPORT %s"),*File);}
         else Note(TEXT("Could not write the save file"));
@@ -765,19 +790,31 @@ void ALumeStage::Tick(float DeltaSeconds)
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
     FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
-    if(!bProof&&!bBench&&!bWalkthrough)Inputs(Dt);
+    const bool MenuFrame=Exploring();
+    if(MenuFrame)UpdateExplorer();
+    if(bOpenFamily){bOpenFamily=false;OpenExplorer(Simulation.Frame.Focus,false);}
+    if(!bProof&&!bBench&&!bWalkthrough){
+        if(!MenuFrame&&!Exploring())Inputs(Dt);
+    }
     else if(!PrimeLeft)TestFrame(Dt);
+    if(Exploring()&&!bRefreshSea){
+        ApplyQuality();
+        return;
+    }
+    const bool QuietReturn=MenuFrame||bRefreshSea;
+    bRefreshSea=false;
     Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
         if(bProof&&PrimeLeft==27)
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Study/title.png"))),false,false);
         Prime(56-PrimeLeft);
         --PrimeLeft;
-    }else if(!bProof&&!bWalkthrough&&!bBench)Advance(Dt);
-    ApplyQuality();Camera(Dt);
+    }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn)Advance(Dt);
+    ApplyQuality();
+    if(!Exploring())Camera(QuietReturn?0.f:Dt);
     const FVector Eye=Lens->GetComponentLocation();
     UpdateSeaSound(Dt);
-    if(!bProof&&!bWalkthrough&&!bBench){
+    if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn){
         if(Genesis<0.&&Film<0.&&AgeFilm<0.)Idle+=Dt;
         DisplayGain=FMath::Min(1.f,DisplayGain+Dt*.81f);
         if(!Wild.Open&&!bLibrary&&!Simulation.Review){
@@ -874,6 +911,7 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}
     if(bWildProof){WildTest();return;}
     if(bLessonQA&&bProof){LessonTest();return;}
