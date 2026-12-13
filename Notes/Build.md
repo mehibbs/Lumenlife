@@ -29,6 +29,19 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 
 The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/FirstLight83/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
 
+## Learn more
+
+After compiling the development branch, run the interactive diagram checks with sound disabled.
+
+```powershell
+./Scripts/Build.ps1 -Phase Proof -Tag Learn720 -Extra @('-LumeLearnProof') -Width 1280 -Height 720
+./Scripts/Build.ps1 -Phase Proof -Tag LearnWide -Extra @('-LumeLearnProof') -Width 2560 -Height 1080
+```
+
+[LearnProof.cpp](../Source/Lumenlife/LearnProof.cpp) uses the HUD's hit rectangles and the stage's key handler. It checks opening, switching topics, undoing an experiment, closing and returning to a paused decision, fast live play, rewind, the atlas, research and a playing lesson. The proof compares the world and tide hashes, the focused Lume and the cursor. The lesson replay has its own playback clock.
+
+[CheckLearn.ps1](../Scripts/CheckLearn.ps1) requires 22 fresh captures, checks the dimensions, compares the diagram region of each experiment before and after and rejects world saves. Inspect the pictures under `Saved/Checks/<tag>/Learn-<run>/Saved/Learn`. The [lesson guide](Learn.md) links the examples to their data and references.
+
 ## First Light
 
 Normal launch enters a wild sea from orbit. **Meet Brin.cmd** supplies `-LumeSeed=709`. To go straight to tick zero, add `-LumeSkipIntro`. Use `-LumeBegin` for the classic Sorrel and Vali sequence.
