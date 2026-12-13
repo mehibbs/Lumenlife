@@ -7,6 +7,7 @@
 #include "LifeQuery.h"
 #include "LifeStyle.h"
 #include "SLumeFamilyArt.h"
+#include "SLumeSiblings.h"
 #include "LumenCore.h"
 #include "Wildlife.h"
 #include "Framework/Application/SlateApplication.h"
@@ -135,10 +136,21 @@ namespace LumeFamily
         TSharedPtr<SFamilySearch> Search;
         TSharedPtr<SBox> Directory,Branch,Card;
         TSharedPtr<SBox> CompactBody;
-        TSharedPtr<SWidget> Centre,TrackButton,SocialButton;
+        TSharedPtr<SWidget> Centre,TrackButton,SocialButton,SiblingButton;
         TSharedPtr<SWidget> CardFocus() const
         {
+            if(Model->State.FocusRegion==5&&SiblingButton)return SiblingButton;
             return Model->State.FocusRegion==4&&SocialButton?SocialButton:TrackButton;
+        }
+        void CompareSiblings()
+        {
+            auto& State=Model->State;
+            if(!Model->Find(State.Selected)||State.bSiblings||Editing||ShowingPath)return;
+            if(HasFocus(SiblingButton))State.FocusRegion=5;
+            Model->Push();
+            State.bSiblings=true;
+            State.ComparisonPage=0;
+            Model->Refresh();
         }
         void SocialMemory()
         {
@@ -191,6 +203,10 @@ namespace LumeFamily
                     [Key(TEXT("Branch"),[this]{SwitchPane(0);},Pane==0,TEXT("LifeBranchTab"))]
                     + SHorizontalBox::Slot().AutoWidth()
                     [Key(TEXT("Life card"),[this]{SwitchPane(2);},Pane==2,TEXT("LifeCardTab"))]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(5,0,0,0)
+                    [SNew(SBox).Visibility(Pane==0&&Model->Find(State.Selected)?EVisibility::Visible:EVisibility::Collapsed)
+                        .IsEnabled_Lambda([this]{return !Editing&&!ShowingPath;})
+                        [Key(TEXT("Siblings   S"),[this]{CompareSiblings();},false,TEXT("LifeBranchSiblings"))]]
                     + SHorizontalBox::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0,0,8,0)
                     [Text(Model->Find(State.Selected)?Model->Label(State.Selected):TEXT("All Lumes"),14,Mint,true)]
                 ]
@@ -291,6 +307,10 @@ namespace LumeFamily
             }
             if(Code==EKeys::M&&SocialButton&&!ShowingPath){
                 SocialMemory();
+                return true;
+            }
+            if(Code==EKeys::S&&SiblingButton&&!ShowingPath){
+                CompareSiblings();
                 return true;
             }
             const auto Focus=FSlateApplication::Get().GetKeyboardFocusedWidget();
@@ -763,9 +783,13 @@ namespace LumeFamily
                 Model->State.FocusRegion=3;
                 Model->Refresh();
             },Tracked,TEXT("LifeTrack"));
+            const FString Title=Model->Label(Id);
+            SiblingButton=Key(TEXT("Siblings   S"),[this]{CompareSiblings();},false,TEXT("LifeSiblings"));
             List->AddSlot().AutoHeight()
             [SNew(SHorizontalBox)
-                + SHorizontalBox::Slot().VAlign(VAlign_Center)[Text(Model->Label(Id),20,White,true)]
+                + SHorizontalBox::Slot().VAlign(VAlign_Center)[Text(Title,Title.Len()>13?15:19,White,true)]
+                + SHorizontalBox::Slot().AutoWidth().Padding(0,0,6,0)
+                    [SNew(SBox).IsEnabled_Lambda([this]{return !Editing&&!ShowingPath;})[SiblingButton.ToSharedRef()]]
                 + SHorizontalBox::Slot().AutoWidth()[TrackButton.ToSharedRef()]];
             List->AddSlot().AutoHeight().Padding(0,3,0,9)
                 [Text(FString::Printf(TEXT("%s     /     Gen %d     /     Era %d"),R->Death?TEXT("Dead"):TEXT("Alive"),R->Gen,R->Era),14,R->Death?Muted:Mint)];
@@ -882,5 +906,6 @@ namespace LumeFamily
 
 TSharedRef<SWidget> BuildLumeFamily(TSharedRef<FLifeExplorer> Model)
 {
+    if(Model->State.bSiblings)return BuildLumeSiblings(Model);
     return SNew(LumeFamily::SFamilySheet,Model);
 }

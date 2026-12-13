@@ -1,6 +1,6 @@
 # Single native worker. All instrumentation and trajectories stay under Saved.
 [CmdletBinding()]
-param([ValidateSet('Birth','Capacity','Family','Repeat','Report')][string]$Phase='Birth',
+param([ValidateSet('Birth','Capacity','Family','Repeat','Report','Siblings')][string]$Phase='Birth',
       [switch]$Smoke,[switch]$Check)
 $ErrorActionPreference='Stop'
 if($Check -and ($Smoke -or $Phase -ne 'Report')){throw 'Use -Check with a full Report'}
@@ -41,6 +41,16 @@ try {
     $env:INCLUDE="$vc\include;$kits\Include\$sdk\ucrt;$kits\Include\$sdk\shared;$kits\Include\$sdk\um"
     $env:LIB="$vc\lib\x64;$kits\Lib\$sdk\ucrt\x64;$kits\Lib\$sdk\um\x64"
     Write-Host "MSVC $ver, Windows SDK $sdk"
+    if($Phase -eq 'Siblings'){
+        $compiler="$vc\bin\Hostx64\x64\cl.exe"
+        & $compiler /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoSiblingCore.obj "$root/Bridge/LumenCore.c"
+        if($LASTEXITCODE){throw 'Core compilation failed'}
+        & $compiler /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 "/I$root/Source/ThirdParty/Lumen" /FoSiblings.obj /FeSiblings.exe "$PSScriptRoot/Siblings.cpp" SiblingCore.obj
+        if($LASTEXITCODE){throw 'Sibling test compilation failed'}
+        & ./Siblings.exe "$root/Notes/Data/9.4/Cognition/Family.csv"
+        if($LASTEXITCODE){throw 'Sibling projection failed'}
+        return
+    }
     $programs=if($Phase -eq 'Repeat'){'Birth','Capacity'}else{$Phase}
     foreach($name in $programs){
         & node "$PSScriptRoot/Prepare.cjs" $root $dir $name

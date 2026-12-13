@@ -124,6 +124,12 @@ Two observations prompted [additional runs](Data/9.4/Cognition/Repeat.csv) on th
 
 ## What Family can show
 
+**Try the comparison.** Open Family with **F5**, select a Lume and choose **Siblings** on its life card, or press **S** on the branch. The selected Lume stays in the first column. Left and Right page through the other children of that parent in birth order. Directory filters stay in place and do not hide relatives. At double size each page pairs the selected Lume with one sibling. Use Page Up and Page Down to scroll.
+
+The time controls move the family record. A later birth stays out of sight until it happens. Stepping back before the selected Lume joined returns to the tree. **Esc** goes back one step and **F5** closes Family. Opening the comparison makes no change to the sea.
+
+**Explore Willa** opens the ordinary version of Sea 709. Select child #104 to compare the three siblings below. Move the cursor to tick 8,923. The second child's count is zero and the third child has yet to appear. One tick earlier only #104 is present.
+
 The [family fixtures](Data/9.4/Cognition/Family.csv) come from the unmodified 9.0 core. At tick 9,600 in ordinary Sea 709, three living children of #83 share a founding line with 18 living members. Their parent has made 515 decisions. Their grandparent #62 died at tick 8,735. Founder #1 has no living line left.
 
 | Sibling | Birth tick | Base learning rate | Chance to copy when eligible | Decisions | Lessons |
@@ -134,11 +140,21 @@ The [family fixtures](Data/9.4/Cognition/Family.csv) come from the unmodified 9.
 
 The ledger retains the genes. The base actor step is 0.014 + 0.054 × the learning gene. The probability of accepting an eligible demonstration while young is 0.12 + 0.64 × the imitation gene. Lessons count recorded copying events. These siblings differ in age and encounters. None of those numbers grades learning success.
 
-The live view supplies decisions, lessons and the summed absolute hand-weight contribution after clipping. The native research readout also records summed motor and recurrent contributions before clipping. The motor total excludes the extra social columns. These quantities have different scales. Missing live values stay blank after death, as do preferences before a first decision.
+**Last turn** shows the latest turn preference followed by the actual command after exploration and any adjustment near materials. The two numbers can differ. A Lume with zero decisions has no turn yet. A dash means an observation is unavailable. The ledger keeps traits and births after a death or outside the rewind window. It does not retain the last decision or count of copied lessons for a dead Lume.
+
+The research files also record the summed absolute hand-weight contribution after clipping and motor and recurrent contributions before clipping. The motor total excludes the extra social columns. These quantities have different scales and are left out of the sibling comparison.
 
 In the [preference check](../Tests/Cognition/Recall.h), hold current senses and post-update weights fixed and recompute the turn preference with incoming recurrent values zeroed. In ordinary Sea 709, clearing just the incoming tenth value reversed the sign at 1,510 of 44,997 observed decisions through tick 9,600. In Second Nature the count was 1,029 of 39,335. Only decisions still observable at the end of their tick count. For #115 at tick 9,597 the preference was −0.0049 and became +0.0055 on that calculation. This tiny change precedes exploration and hand adjustments. A change of sign establishes sensitivity, with no guarantee of a changed movement or a benefit.
 
 The [15 cursors](Data/9.4/Cognition/Views.csv) include the death of #41 and admission of #57 on tick 4,549 in ordinary 709, and the empty interval from 7,882 through 7,929 in 70020. Founder #54 enters the second era at 7,930 with a biological birth tick of 7,576. Each fixture is keyed by run, rules, seed, era, serial and visible tick. The observer rechecks earlier prefixes after later events and compares each final context to a clean replay. These fixtures support a descriptive sibling comparison independently of any change to the simulation.
+
+### Checking the observer
+
+The [comparison](../Source/Lumenlife/SiblingComparison.h) reads only rows visible in the current run. It groups siblings by a nonzero parent in one era. Founders have no recorded parent. At the entry tick it uses the existing picture. At an earlier available tick the [observer](../Source/Lumenlife/SiblingComparison.cpp) takes one copy of a checkpoint and advances at most 159 ticks for the whole family. Paging and zooming reuse that result. No extra field is stored per life or added to a save.
+
+Run `./Tests/Cognition/Run.ps1 -Phase Siblings` for the [standalone test](../Tests/Cognition/Siblings.cpp). It checks 42 fixture records against exact pictures, including ticks kept only in the test archive, plus classic Sea 306, stream mismatches and continuation. With the 9.1 core, grouping 150,000 synthetic rows took 0.54 ms at p95 over 100 samples. Copying a checkpoint, advancing 159 ticks and reading the group took 11.75 ms in ordinary Sea 709 and 10.29 ms in Second Nature at p95 over 20 samples each. Every copy matched the original at tick 9,600 after one more step. These are shared-machine timings without rendering.
+
+With a compiled editor module, run `./Scripts/VerifySiblings.ps1 -Editor -Width 1280 -Height 720`. For a packaged game use `./Scripts/VerifySiblings.ps1 -Windows <package folder>`. The [offscreen test](../Source/Lumenlife/SiblingProof.inl) uses the actual recording limit, pointer and keyboard controls, all three sizes, opening from rewind, two ecologies, the sound cursor and an isolated save directory. Audio output is disabled.
 
 ## Reproduce
 
