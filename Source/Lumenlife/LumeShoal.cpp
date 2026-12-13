@@ -29,8 +29,64 @@ namespace LumeAnatomy
                             FMath::Min(C.B*Gain,1.f), Alpha);
     }
 
-    // Keep the four geometry streams resident. Index reuse is exact, even
-    // when two different combinations of legs/fins have equal vertex counts.
+    // Every sweep of a given resolution uses exactly the same U values.
+    // Keep the seam sample at U=1, including its original sine rounding.
+    struct FRingSample
+    {
+        float U,S,C;
+        FRingSample(int32 I,int32 Sides):U(float(I)/Sides)
+        {
+            FMath::SinCos(&S,&C,Tau*U);
+        }
+    };
+
+    static const FRingSample* UnitRing(int32 Sides)
+    {
+        constexpr int32 Limit=104; // highest current mantle resolution
+        struct FTable
+        {
+            TArray<FRingSample> Rings[Limit+1];
+            FTable()
+            {
+                for(int32 N=1;N<=Limit;++N){
+                    Rings[N].Reserve(N+1);
+                    for(int32 I=0;I<=N;++I)Rings[N].Emplace(I,N);
+                }
+            }
+        };
+        static const FTable Table;
+        return Sides<=Limit?Table.Rings[Sides].GetData():nullptr;
+    }
+
+    // A stream of grids determines every triangle. Compare its descriptors
+    // before expanding the triangles, including each mesh's offset and poles.
+    struct FGrid
+    {
+        int32 Start,Sides,Rows;
+        bool bPoles;
+
+        bool operator==(const FGrid& Other) const
+        {
+            return Start==Other.Start && Sides==Other.Sides && Rows==Other.Rows && bPoles==Other.bPoles;
+        }
+        int32 Count() const {return 6*Sides*(Rows-int32(bPoles));}
+        int32* Write(int32* Out) const
+        {
+            for(int32 J=0;J<Rows;++J){
+                for(int32 I=0;I<Sides;++I){
+                    const int32 A=Start+J*(Sides+1)+I,B=A+Sides+1;
+                    if(!bPoles||J>0){
+                        *Out++=A;*Out++=B;*Out++=A+1;
+                    }
+                    if(!bPoles||J+1<Rows){
+                        *Out++=A+1;*Out++=B;*Out++=B+1;
+                    }
+                }
+            }
+            return Out;
+        }
+    };
+
     struct FLayer
     {
         TWeakObjectPtr<UProceduralMeshComponent> Mesh;
@@ -38,7 +94,8 @@ namespace LumeAnatomy
         TArray<FVector2D> UV;
         TArray<FProcMeshTangent> Tangents;
         TArray<FLinearColor> Colours;
-        TArray<int32> Indices, Uploaded;
+        TArray<int32> Indices;
+        TArray<FGrid> Grids, Uploaded;
         int32 PriorCount = 0;
 
         void Init(AActor* Owner, const TCHAR* Material, int32 Order)
@@ -58,7 +115,7 @@ namespace LumeAnatomy
         void Reset()
         {
             Points.Reset(); Normals.Reset(); UV.Reset();
-            Tangents.Reset(); Colours.Reset(); Indices.Reset();
+            Tangents.Reset(); Colours.Reset(); Grids.Reset();
         }
         void Push(const FVector& P, const FVector& N, const FVector& T,
                   const FLinearColor& Colour, float U, float V)
@@ -71,23 +128,7 @@ namespace LumeAnatomy
         // Unreal faces are clockwise when seen from outside.
         void Grid(int32 Start, int32 Sides, int32 Rows, bool bPoles=false)
         {
-            for (int32 J=0; J<Rows; ++J)
-            {
-                for (int32 I=0; I<Sides; ++I)
-                {
-                    const int32 A=Start+J*(Sides+1)+I, B=A+Sides+1;
-                    // A latitude pole is a fan. Its sister triangle would
-                    // collapse because two vertices share the same position.
-                    if (!bPoles || J>0)
-                    {
-                        Indices.Add(A); Indices.Add(B); Indices.Add(A+1);
-                    }
-                    if (!bPoles || J+1<Rows)
-                    {
-                        Indices.Add(A+1); Indices.Add(B); Indices.Add(B+1);
-                    }
-                }
-            }
+            Grids.Add(FGrid{Start,Sides,Rows,bPoles});
         }
         void Upload()
         {
@@ -99,10 +140,16 @@ namespace LumeAnatomy
                 if (PriorCount) Component->ClearMeshSection(0);
                 Uploaded.Reset();
             }
-            else if (PriorCount!=Points.Num() || Uploaded!=Indices)
+            else if (PriorCount!=Points.Num() || Uploaded!=Grids)
             {
+                int32 Count=0;
+                for(const FGrid& G:Grids)Count+=G.Count();
+                Indices.SetNumUninitialized(Count,EAllowShrinking::No);
+                int32* Out=Indices.GetData();
+                for(const FGrid& G:Grids)Out=G.Write(Out);
+                check(Out==Indices.GetData()+Count);
                 Component->CreateMeshSection_LinearColor(0,Points,Indices,Normals,UV,Empty,Empty,Empty,Colours,Tangents,false,false);
-                Uploaded = Indices;
+                Swap(Uploaded,Grids);
             }
             else
             {
@@ -124,6 +171,7 @@ namespace LumeAnatomy
     void Tendril(FLayer& Layer, const FJoint* Joints, int32 Count, int32 Sides)
     {
         const int32 Start=Layer.Points.Num();
+        const FRingSample* Samples=UnitRing(Sides);
         FVector Axis=FVector::UpVector;
         for (int32 J=0; J<Count; ++J)
         {
@@ -143,8 +191,7 @@ namespace LumeAnatomy
             const double Scale=1./FMath::Sqrt(1.+Slope*Slope);
             for (int32 I=0; I<=Sides; ++I)
             {
-                const float U=float(I)/Sides;
-                float S,C; FMath::SinCos(&S,&C,Tau*U);
+                const auto [U,S,C]=Samples?Samples[I]:FRingSample(I,Sides);
                 const FVector D=Axis*C+Across*S;
                 Layer.Push(Joints[J].P+D*Joints[J].Radius, (D-Along*Slope)*Scale,
                            Across*C-Axis*S, Joints[J].Colour, U, float(J)/(Count-1));
@@ -166,6 +213,7 @@ namespace LumeAnatomy
               float Cheeks=0.f)
     {
         const int32 Start=Layer.Points.Num();
+        const FRingSample* Samples=UnitRing(Sides);
         for (int32 J=0; J<=Stacks; ++J)
         {
             const float V=float(J)/Stacks;
@@ -174,8 +222,7 @@ namespace LumeAnatomy
             const FLinearColor Diffuse=Tint(Bottom,Top,Ease(V));
             for (int32 I=0; I<=Sides; ++I)
             {
-                const float U=float(I)/Sides;
-                float S,C; FMath::SinCos(&S,&C,Tau*U);
+                const auto [U,S,C]=Samples?Samples[I]:FRingSample(I,Sides);
                 const float X=C*Width, Y=S*Width;
                 const float Swell=1.f+Pear*X;
                 // The mantle fills out under the face as the eyes emerge.
@@ -485,6 +532,7 @@ namespace LumeAnatomy
             }
             const int32 Sides=Detail==2?80:18;
             const int32 Start=Eye.Points.Num();
+            const FRingSample* RingSamples=UnitRing(Sides);
             const float Pupil=.515f+.148f*(1.f-Frame.Daylight)+.032f*FMath::Abs(Body.Signal);
             // Curved iris annulus. Camera-facing iridescence is supplied by
             // the eye material, fine striae and limbal band by vertex pigment.
@@ -495,8 +543,7 @@ namespace LumeAnatomy
                 const float Bulge=Dome*FMath::Sqrt(1-Q*Q);
                 for (int32 I=0; I<=Sides; ++I)
                 {
-                    const float U=float(I)/Sides;
-                    float S,C; FMath::SinCos(&S,&C,Tau*U);
+                    const auto [U,S,C]=RingSamples?RingSamples[I]:FRingSample(I,Sides);
                     const FVector P=Gaze+Lens.Dir(Bulge+.012f,Q*C,.84f*Q*S*Open)*Aperture;
                     const FVector N=Lens.Dir(Bulge/(Dome*Dome),Q*C,Q*S/(.84f*Open)).GetSafeNormal();
                     const FVector T=Lens.Dir(0.f,-S,.84f*Open*C).GetSafeNormal();
