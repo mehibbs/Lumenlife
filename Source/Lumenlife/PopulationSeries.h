@@ -29,6 +29,24 @@ namespace LumePopulation
         static constexpr int Low(int Bin) {return Bin*10;}
         static constexpr int High(int Bin) {return Bin==9?100:Bin*10+9;}
 
+        // Unit-aware intervals keep adjacent labels distinct without
+        // stretching the final, potentially partial, interval to a grid line.
+        int PopulationStep() const
+        {
+            for(int Step:{1,2,5,10,20,25,50})if(Peak<=5*Step)return Step;
+            return 100; // 256 live slots
+        }
+        int TimeStep(int Intervals) const
+        {
+            Intervals=std::clamp(Intervals,1,12);
+            for(int Seconds:{1,2,5,10,15,20,30,60,90,120,180,300,600,900,1200,1800,
+                3600,7200,10800,21600,43200})
+                if(int64_t(Seconds)*16*Intervals>=Through)return Seconds*16;
+            constexpr int64_t Day=86400*16;
+            const int64_t Days=(Through+Day*Intervals-1)/(Day*Intervals);
+            return Days*Day>Through?Through:int(Days*Day);
+        }
+
         // The input is in serial order, which is also admission order. Only
         // exits need sorting. Group both directions before reading a peak.
         template<class Records,class Percentage>

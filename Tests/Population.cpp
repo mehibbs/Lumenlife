@@ -89,6 +89,7 @@ namespace
             assert(Data.At(4549).Births==1 && Data.At(4549).Deaths==1 && Data.At(4549).Alive==15);
             assert(Data.Bins[1][9]==4 && Data.Alive==38 && Data.LivingLines==5 && Data.At(End).InLine==18);
             assert(Data.Peak==41 && Data.PeakTick==8933);
+            assert(Data.PopulationStep()==10 && Data.TimeStep(10)==960);
         }
         if(Seed==70020)
         {
@@ -131,5 +132,12 @@ int main()
     Replay(71044,true,40789,5,3294524006u,2207751145u);
     Replay(306,false,11520,28,1634034152u,0);
     Stress(8193);Stress(150000);Stress(1000000);
+    FSeries Axis;
+    Axis.Through=0;
+    assert(Axis.TimeStep(10)>0 && Axis.PopulationStep()>0);
+    Axis.Through=7*24*3600*16;
+    assert(Axis.TimeStep(10)==86400*16);
+    Axis.Through=2000000000;
+    assert(Axis.TimeStep(1)==Axis.Through && int64_t(Axis.TimeStep(10))*10>=Axis.Through);
     std::puts("PASS population and founder totals at every tick, peak, extinction, trait filters, history cutoffs and million-row chart");
 }
