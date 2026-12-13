@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="960" height="420" role="img" aria-labelledby="title desc">
+<title id="title">Zora’s two paths</title>
+<desc id="desc">At twelve seconds Zora has absorbed 45 food energy with the lesson and 30 without. At one minute both have 90.</desc>
+<rect width="960" height="420" rx="18" fill="#0a1d30"/>
+<g font-family="Arial, Helvetica, sans-serif" stroke-linejoin="round">
+<text x="28" y="45" font-size="27" fill="#eef9ff" text-anchor="start" font-weight="700">Zora’s two paths</text>
+<path d="M28 69L932 69" fill="none" stroke="#314b61" stroke-width="1"/>
+<path d="M510 36h42" fill="none" stroke="#76eed0" stroke-width="3.5"/><circle cx="531" cy="36" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/><text x="564" y="42" font-size="19" fill="#eef9ff" text-anchor="start" font-weight="400">Copied Hal</text>
+<path d="M706 36h42" fill="none" stroke="#ffca87" stroke-width="3.5" stroke-dasharray="7 6"/><path d="M727 36m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/><text x="760" y="42" font-size="19" fill="#eef9ff" text-anchor="start" font-weight="400">Lesson omitted</text>
+<text x="28" y="101" font-size="20" fill="#eef9ff" text-anchor="start" font-weight="400">Route in the first 12 s</text>
+<text x="344" y="101" font-size="20" fill="#eef9ff" text-anchor="start" font-weight="400">Food energy absorbed in the first minute</text>
+<path d="M290 88L290 365" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="346" y="343" font-size="17" fill="#bbd1e3" text-anchor="end" font-weight="400">0</text>
+<path d="M362 337L914 337" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="346" y="308.5" font-size="17" fill="#bbd1e3" text-anchor="end" font-weight="400">15</text>
+<path d="M362 302.5L914 302.5" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="346" y="274" font-size="17" fill="#bbd1e3" text-anchor="end" font-weight="400">30</text>
+<path d="M362 268L914 268" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="346" y="239.5" font-size="17" fill="#bbd1e3" text-anchor="end" font-weight="400">45</text>
+<path d="M362 233.5L914 233.5" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="346" y="205" font-size="17" fill="#bbd1e3" text-anchor="end" font-weight="400">60</text>
+<path d="M362 199L914 199" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="346" y="170.5" font-size="17" fill="#bbd1e3" text-anchor="end" font-weight="400">75</text>
+<path d="M362 164.5L914 164.5" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="346" y="136.00000000000003" font-size="17" fill="#bbd1e3" text-anchor="end" font-weight="400">90</text>
+<path d="M362 130.00000000000003L914 130.00000000000003" fill="none" stroke="#314b61" stroke-width="1"/>
+<text x="362" y="365" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">0 s</text>
+<text x="472.4" y="365" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">12 s</text>
+<text x="582.8" y="365" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">24 s</text>
+<text x="693.2" y="365" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">36 s</text>
+<text x="803.6" y="365" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">48 s</text>
+<text x="914" y="365" font-size="17" fill="#bbd1e3" text-anchor="middle" font-weight="400">60 s</text>
+<path d="M472.4 124L472.4 343" fill="none" stroke="#7997a7" stroke-width="1"/>
+<path d="M549.45 124L549.45 343" fill="none" stroke="#bbd1e3" stroke-width="1.5"/>
+<text x="559.45" y="309" font-size="17" fill="#bbd1e3" text-anchor="start" font-weight="400">Birth</text>
+<text x="559.45" y="330" font-size="17" fill="#bbd1e3" text-anchor="start" font-weight="400">20.375 s</text>
+<path d="M195.7 339.5L195.4 337.5L195.3 335.6L195.3 333.8L195.7 332.2L196.2 330.7L196.4 328.8L196.7 326.8L197.3 325.0L197.6 323.0L197.8 320.8L198.1 318.6L198.6 316.4L199.1 314.3L199.3 311.9L199.4 309.5L199.6 307.0L199.7 304.6L199.8 302.1L199.8 299.7L199.9 297.2L199.9 294.8L200.0 292.3L200.1 289.9L200.1 287.5L200.2 285.2L200.3 282.8L200.4 280.5L200.5 278.2L200.6 276.0L200.7 273.8L200.8 271.6L200.9 269.5L201.0 267.4L201.0 265.3L201.1 263.2L201.0 261.1L201.0 258.9L200.9 256.7L200.8 254.5L200.6 252.3L200.4 250.0L200.1 247.7L199.9 245.4L199.7 243.1L199.5 240.7L199.4 238.4L199.4 236.0L199.3 233.7L199.3 231.4L199.2 229.1L199.1 226.9L198.9 224.6L198.6 222.4L198.3 220.1L198.0 217.9L197.6 215.6L197.3 213.3L196.9 211.1L196.5 208.8L196.0 206.6L195.5 204.3L195.1 202.1L194.5 199.8L194.0 197.6L193.3 195.3L192.7 193.2L192.0 191.1L191.4 189.0L190.6 187.0L189.8 185.0L189.0 183.1L188.2 181.1L187.3 179.2L186.4 177.4L185.4 175.6L184.5 173.9L183.4 172.1L182.4 170.5L181.3 168.8L180.1 167.1L178.9 165.5L177.7 163.9L176.4 162.4L175.1 160.9L173.7 159.4L172.4 158.0L171.0 156.6L169.6 155.3L168.2 154.0L166.8 152.8L165.4 151.6L163.9 150.4L162.5 149.3L161.0 148.2L159.5 147.2L158.0 146.1L156.5 145.1L154.8 144.1L153.1 143.2L151.4 142.2L149.6 141.3L147.9 140.4L146.1 139.5L144.2 138.7L142.3 137.9L140.4 137.0L138.5 136.3L136.6 135.5L134.7 134.8L132.8 134.2L130.9 133.6L129.0 133.0L127.1 132.4L125.2 131.9L123.2 131.5L121.2 131.0L119.2 130.7L117.2 130.4L115.1 130.2L113.1 130.0L111.0 129.9L108.9 129.8L106.9 129.7L104.7 129.6L102.7 129.6L100.6 129.5L98.5 129.6L96.6 129.7L94.6 129.8L92.6 130.1L90.7 130.3L88.8 130.7L87.0 131.1L85.2 131.6L83.5 132.1L81.9 132.7L80.4 133.3L78.9 134.0L77.5 134.8L76.1 135.6L74.8 136.4L73.5 137.3L72.3 138.3L71.2 139.3L70.1 140.4L69.0 141.5L68.0 142.7L67.1 143.9L66.2 145.3L65.4 146.6L64.6 148.0L63.9 149.5L63.2 151.0L62.7 152.6L62.1 154.4L61.6 156.2L61.2 158.1L60.9 160.0L60.7 162.0L60.5 163.9L60.4 166.0L60.4 167.9L60.5 169.9L60.7 171.9L60.9 173.7L61.3 175.7L61.7 177.6L62.3 179.4L63.0 181.4L63.7 183.3L64.6 185.2L65.6 187.1L66.7 188.9L67.8 190.7L69.0 192.4L70.3 194.0L71.7 195.6L73.1 197.1L74.5 198.5L76.1 199.9L77.6 201.2L79.2 202.4L80.9 203.7L82.5 204.9L84.2 206.1L85.9 207.2L87.6 208.3L89.4 209.3L91.1 210.3L92.9 211.2L94.8 212.0L96.7 212.8" fill="none" stroke="#76eed0" stroke-width="3.5"/>
+<circle cx="96.7" cy="212.8" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<path d="M362 337H422.38V302.5H422.95V268H441.35V233.5H481.6V199H497.13V164.5H788.08V130.00000000000003H914" fill="none" stroke="#76eed0" stroke-width="3.5"/>
+<circle cx="472.4" cy="233.5" r="6" fill="#76eed0" stroke="#0a1d30" stroke-width="2"/>
+<path d="M195.7 339.5L195.4 337.5L195.3 335.6L195.3 333.8L195.8 332.2L196.3 330.7L196.5 328.8L196.8 326.8L197.4 325.0L197.7 322.9L198.0 320.7L198.2 318.6L198.8 316.4L199.2 314.2L199.5 311.8L199.7 309.4L199.8 306.9L200.0 304.5L200.1 302.0L200.2 299.6L200.3 297.1L200.4 294.7L200.5 292.2L200.7 289.8L200.8 287.4L201.0 285.1L201.2 282.7L201.3 280.5L201.5 278.1L201.7 275.9L201.9 273.7L202.1 271.6L202.2 269.4L202.4 267.3L202.5 265.2L202.6 263.1L202.7 261.0L202.7 258.8L202.7 256.7L202.7 254.4L202.6 252.2L202.5 249.9L202.3 247.6L202.2 245.3L202.1 243.0L202.0 240.6L202.0 238.3L202.0 235.9L202.1 233.6L202.2 231.3L202.2 228.9L202.2 226.7L202.1 224.4L202.0 222.2L201.8 219.8L201.6 217.6L201.3 215.3L201.1 213.1L200.8 210.8L200.5 208.5L200.2 206.3L199.9 204.0L199.5 201.8L199.1 199.5L198.7 197.3L198.2 195.0L197.7 192.8L197.2 190.7L196.6 188.6L196.0 186.5L195.4 184.4L194.7 182.5L194.0 180.4L193.2 178.5L192.4 176.5L191.5 174.6L190.6 172.7L189.7 170.8L188.7 169.0L187.7 167.1L186.7 165.3L185.6 163.5L184.5 161.8L183.4 160.1L182.2 158.4L181.0 156.8L179.9 155.2L178.6 153.6L177.4 152.1L176.1 150.6L174.8 149.1L173.5 147.7L172.2 146.3L170.9 145.1L169.6 143.9L168.3 142.7L167.0 141.6L165.6 140.4L164.1 139.2L162.6 138.1L161.0 137.0L159.3 135.9L157.7 134.8L155.9 133.8L154.2 132.7L152.4 131.7L150.6 130.7L148.8 129.8L146.9 128.9L145.1 128.0L143.3 127.2L141.4 126.4L139.6 125.7L137.7 124.9L135.8 124.2L133.9 123.6L131.9 123.0L130.0 122.5L128.0 122.1L126.1 121.7L124.3 121.4L122.6 121.2L120.9 121.0L119.3 120.8L117.8 120.7L116.2 120.5L114.7 120.5L113.3 120.4L111.9 120.4L110.4 120.5L109.1 120.5L107.7 120.7L106.3 120.9L104.9 121.1L103.6 121.4L102.2 121.8L100.9 122.2L99.5 122.7L98.2 123.3L96.9 123.9L95.6 124.6L94.3 125.3L93.1 126.1L91.9 127.0L90.6 128.0L89.5 129.1L88.3 130.2L87.1 131.5L86.0 132.7L85.0 134.0L84.0 135.5L83.1 136.9L82.2 138.3L81.4 139.8L80.6 141.4L80.0 142.9L79.3 144.5L78.8 146.3L78.3 148.0L77.9 149.9L77.5 151.9L77.3 153.8L77.2 155.8L77.1 157.8L77.2 159.8L77.4 161.9L77.6 163.8L78.0 165.8L78.5 167.8L79.1 169.8L79.8 171.8L80.7 173.7L81.6 175.6L82.7 177.5L83.8 179.3L85.0 181.0L86.3 182.7L87.7 184.2L89.2 185.7L90.7 187.1L92.3 188.5L93.9 189.8L95.6 191.1L97.3 192.3L99.1 193.5L100.8 194.6L102.7 195.7L104.5 196.7L106.3 197.6L108.2 198.4L110.1 199.2L112.0 199.9L114.0 200.5" fill="none" stroke="#ffca87" stroke-width="3.5" stroke-dasharray="7 6"/>
+<path d="M114.0 200.5m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<path d="M362 337H424.68V302.5H449.98V268H494.82V233.5H650.65V199H804.17V164.5H858.22V130.00000000000003H914" fill="none" stroke="#ffca87" stroke-width="3.5" stroke-dasharray="7 6"/>
+<path d="M472.4 268m0 -7l7 7 -7 7 -7 -7Z" fill="#ffca87" stroke="#0a1d30" stroke-width="2"/>
+<text x="182" y="352" font-size="17" fill="#eef9ff" text-anchor="end" font-weight="400">Start</text>
+<text x="42" y="222" font-size="17" fill="#eef9ff" text-anchor="start" font-weight="400">12 s</text>
+<text x="28" y="398" font-size="18" fill="#bbd1e3" text-anchor="start" font-weight="400">Each step is one meal. A birth on the recorded path changes the random draws after 20.375 s.</text>
+</g>
+</svg>
