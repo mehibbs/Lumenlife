@@ -12,6 +12,42 @@
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Text/STextBlock.h"
 
+const LLFacePair* FLifeExplorer::HistoryFor(int32 Id) const
+{
+    if(!Social||!Faces||Faces->tick!=State.Tick||Faces->id!=State.Selected||
+       Faces->seed!=Seed||Faces->epoch!=Social->epoch||Faces->count!=Social->count)return nullptr;
+    for(int I=0;I<Faces->count;++I)if(Faces->peers[I].id==Id)return &Faces->peers[I];
+    return nullptr;
+}
+
+bool FLifeExplorer::SocialKey(FKey Key)
+{
+    if(!Social||!Social->count)return false;
+    if(Key==EKeys::H){Send(ELifeAction::History);return true;}
+    if(!bHistory||!Faces)return false;
+    if(Key==EKeys::V){
+        const auto* Pair=HistoryFor(SocialPeer);
+        if(Pair&&Pair->reverse.id){
+            bReverse=!bReverse;
+            Refresh();
+        }
+        return true;
+    }
+    if(Key!=EKeys::Left&&Key!=EKeys::Right&&Key!=EKeys::R)return false;
+    if(Key==EKeys::R)bRepeated=!bRepeated;
+    TArray<int32,TInlineAllocator<LL_SOCIAL_SLOTS>> Ids;
+    for(int I=0;I<Faces->count;I++){
+        const LLFacePair& Pair=Faces->peers[I];
+        if(!bRepeated||Pair.returns[0])Ids.Add(Pair.id);
+    }
+    const int32 At=Ids.IndexOfByKey(SocialPeer);
+    const int32 Delta=Key==EKeys::R?0:Key==EKeys::Left?-1:1;
+    SocialPeer=Ids.IsEmpty()?0:Ids[At==INDEX_NONE?0:(At+Delta+Ids.Num())%Ids.Num()];
+    bReverse=false;
+    Refresh();
+    return true;
+}
+
 namespace LumeSocial
 {
     using namespace LifeStyle;
@@ -116,16 +152,26 @@ namespace LumeSocial
     {
         const auto& V=*M->Social;
         const auto List=SNew(SVerticalBox);
+        int32 Matching=0;
+        if(M->bRepeated){
+            for(int I=0;I<V.count;I++){
+                const auto* Pair=M->HistoryFor(V.peers[I].id);
+                Matching+=Pair&&Pair->returns[0]>0;
+            }
+        }
         List->AddSlot().AutoHeight().Padding(0,0,0,12)
             [SNew(SHorizontalBox)
-                +SHorizontalBox::Slot()[Text(TEXT("Remembered"),19,White,true)]
+                +SHorizontalBox::Slot()[Text(M->bRepeated?TEXT("Seen again"):TEXT("Remembered"),19,White,true)]
                 +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-                    [Text(FString::Printf(TEXT("%d / %d"),V.count,int32(LL_SOCIAL_SLOTS)),14,Mint,true)]];
+                    [Text(M->bRepeated?FString::Printf(TEXT("%d / %d"),Matching,V.count):
+                        FString::Printf(TEXT("%d / %d"),V.count,int32(LL_SOCIAL_SLOTS)),14,Mint,true)]];
         if(!V.count){
             List->AddSlot().AutoHeight()[Note(TEXT("No neighbours in memory at this tick."))];
         }
         for(int I=0;I<V.count;++I){
             const auto& R=V.peers[I];
+            const auto* Pair=M->bHistory?M->HistoryFor(R.id):nullptr;
+            if(M->bRepeated&&(!Pair||!Pair->returns[0]))continue;
             const auto& Peer=*M->Find(R.id);
             const bool Selected=Peer.Id==M->SocialPeer;
             const auto Choose=SNew(SButton)
@@ -134,6 +180,7 @@ namespace LumeSocial
                 .OnClicked_Lambda([M,Id=Peer.Id]{
                     M->SocialPeer=Id;
                     M->SocialPane=1;
+                    M->bReverse=false;
                     M->Refresh();
                     return FReply::Handled();
                 })
@@ -146,19 +193,21 @@ namespace LumeSocial
                         +SVerticalBox::Slot().AutoHeight().Padding(0,3,0,0)
                             [Text(Peer.Death?TEXT("Dead"):TEXT("Alive"),13,Muted)]
                         +SVerticalBox::Slot().AutoHeight()
-                            [Text(R.lastSeen?TEXT("Nearest   ")+Since(V.tick,R.lastSeen):FString(TEXT("Never nearest")),13,Muted)]]];
+                            [Text(Pair?FString::Printf(TEXT("Seen again    %d"),Pair->returns[0]):
+                                R.lastSeen?TEXT("Nearest   ")+Since(V.tick,R.lastSeen):FString(TEXT("Never nearest")),13,
+                                Pair&&Pair->returns[0]?Mint:Muted)]]];
             List->AddSlot().AutoHeight().Padding(0,3)[Choose];
             if(Selected)M->PreferredFocus=Choose;
         }
-        List->AddSlot().AutoHeight().Padding(0,15,0,0)
-            [Note(TEXT("A Lume remembers up to five others. Traces fade with time. A new encounter can replace the weakest record."))];
+        if(!M->bRepeated||Matching)List->AddSlot().AutoHeight().Padding(0,15,0,0)
+            [Note(M->bHistory?TEXT("Use Left and Right to change neighbours. The history can include events from before a memory was replaced."):
+                TEXT("A Lume remembers up to five others. Traces fade with time. A new encounter can replace the weakest record."))];
         return List;
     }
 
-    static FControl Encounters(FModel M,const LLSocialMemory* R)
+    static FControl Encounters(FModel M,const LLSocialView& V,const LLSocialMemory* R)
     {
         if(!R)return Note(TEXT("The first sighting or contact can start a record here."));
-        const auto& V=*M->Social;
         auto List=SNew(SVerticalBox);
         List->AddSlot().AutoHeight()[Text(TEXT("Memory of ")+M->Label(R->id),19,White,true)];
         List->AddSlot().AutoHeight().Padding(0,7,0,9)
@@ -199,9 +248,8 @@ namespace LumeSocial
         return Value==0?TEXT("0"):FString::Printf(TEXT("%+.4g"),Value);
     }
 
-    static FControl Decision(FModel M)
+    static FControl Decision(FModel M,const LLSocialView& V)
     {
-        const auto& V=*M->Social;
         const auto List=SNew(SVerticalBox);
         List->AddSlot().AutoHeight()
             [SNew(SHorizontalBox)
@@ -252,14 +300,14 @@ namespace LumeSocial
         return List;
     }
 
-    static FControl Sheet(FModel M,FControl Contents,FLinearColor Colour)
+    static FControl Sheet(FModel M,FControl Contents,FLinearColor Colour,bool ScrollKeys=false)
     {
         const auto Scroll=SNew(SScrollBox)
             .AnimateWheelScrolling(!M->bReduced)
             .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
             .ScrollBarThickness(FVector2f(8,8))
             +SScrollBox::Slot().Padding(0,0,8,0)[Contents];
-        if(M->Zoom){
+        if(M->Zoom||ScrollKeys){
             M->HandleKey=[Weak=TWeakPtr<SScrollBox>(Scroll)](FKey Key){
                 if(Key!=EKeys::PageUp&&Key!=EKeys::PageDown)return false;
                 const auto Pane=Weak.Pin();
@@ -269,8 +317,10 @@ namespace LumeSocial
                 return true;
             };
         }
-        return Box(Scroll,Colour,FMargin(19,19,10,14));
+        return Box(Scroll,Colour,ScrollKeys?FMargin(19,8,10,6):FMargin(19,19,10,14));
     }
+
+    #include "FaceHistory.inl"
 
     static FControl Social(FModel M)
     {
@@ -296,14 +346,22 @@ namespace LumeSocial
             if(!Known(R.id,R.first)||R.first>V.tick||R.lastSeen>V.tick||R.lastContact>V.tick)return Unavailable();
             if(!Selected||R.id==(M->SocialPeer?M->SocialPeer:V.neighbour))Selected=&R;
         }
-        M->SocialPeer=Selected?Selected->id:0;
+        M->SocialPeer=Selected&&!(M->bRepeated&&!M->SocialPeer)?Selected->id:0;
         const FLinearColor Deep(.004f,.015f,.028f,.88f);
         const FLinearColor Water(.008f,.029f,.045f,.91f);
+        if(M->bHistory){
+            if(!M->Faces||!M->HistoryFor(V.peers[0].id))return Unavailable();
+            const auto History=FaceHistory(M);
+            if(M->Zoom)return History;
+            return SNew(SHorizontalBox)
+                +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(355)[Sheet(M,Remembered(M),Water)]]
+                +SHorizontalBox::Slot().Padding(4,0,0,0)[History];
+        }
         if(!M->Zoom){
             return SNew(SHorizontalBox)
                 +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(355)[Sheet(M,Remembered(M),Water)]]
-                +SHorizontalBox::Slot().Padding(4,0)[Sheet(M,Encounters(M,Selected),Deep)]
-                +SHorizontalBox::Slot()[Sheet(M,Decision(M),Water)];
+                +SHorizontalBox::Slot().Padding(4,0)[Sheet(M,Encounters(M,V,Selected),Deep)]
+                +SHorizontalBox::Slot()[Sheet(M,Decision(M,V),Water)];
         }
 
         const int32 Pane=FMath::Clamp(M->SocialPane,0,2);
@@ -317,7 +375,7 @@ namespace LumeSocial
             Tabs->AddSlot().Padding(2,0)[Tab];
             if(Pane==I)M->PreferredFocus=Tab;
         }
-        const FControl Content=Pane==0?Remembered(M):Pane==1?Encounters(M,Selected):Decision(M);
+        const FControl Content=Pane==0?Remembered(M):Pane==1?Encounters(M,V,Selected):Decision(M,V);
         return SNew(SVerticalBox)
             +SVerticalBox::Slot().AutoHeight()[Tabs]
             +SVerticalBox::Slot().Padding(0,4)[Sheet(M,Content,Deep)];

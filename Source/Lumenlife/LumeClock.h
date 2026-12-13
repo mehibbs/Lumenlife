@@ -4,7 +4,7 @@
 #include "LumenCore.h"
 #include "LumeHistory.h"
 #include "LumeInquiry.h"
-#include "LumeSocial.h"
+#include "LumeFaces.h"
 #include "LifeLedger.h"
 
 struct FLessonClip
@@ -98,6 +98,7 @@ public:
     bool HasSocialMemory() const{return ll_is_social(Source().GetData())!=0;}
     uint32 SocialHash() const{return ll_social_hash(Source().GetData());}
     bool Remember(int32 Id,int32 Tick,LLSocialView& View) const;
+    bool Encounters(const LLSocialView& View,LLFaceHistory& Out) const;
     uint32 StateHash() const{return ll_hash(Source().GetData());}
     uint32 TideHash() const{return ll_tide_hash(Source().GetData());}
     const LLHistory& Record() const {return bPreview?*PastNotes:*LiveNotes;}

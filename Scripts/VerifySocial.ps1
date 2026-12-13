@@ -33,21 +33,31 @@ if(Test-Path -LiteralPath "$report\Failure.txt"){throw (Get-Content -Raw -Litera
 if($p.ExitCode -ne 0){throw "Social memory check exited $($p.ExitCode)"}
 $record=Get-Item -LiteralPath "$report\Verified.txt"
 $line=Get-Content -Raw -LiteralPath $record.FullName
-if($record.LastWriteTimeUtc -lt $start -or $line -cne 'LUMEN_SOCIAL_DONE seed=709 tick=9600 world=2582052840 tide=2560111041 memory=1353585997 frames=14'){
+if($record.LastWriteTimeUtc -lt $start -or $line -cne 'LUMEN_SOCIAL_DONE seed=709 tick=9600 world=2582052840 tide=2560111041 memory=1353585997 frames=27'){
     throw "Incomplete memory proof in $report"
 }
 $line
 $saves=@(Get-ChildItem -LiteralPath $dest -File -Recurse -Filter '*.lumen')
 if($saves.Count -ne 2){throw 'Expected a live and a rewind save'}
 foreach($save in $saves){
-    if($save.Directory.Name -cne 'ProofWorlds90' -or $save.Name -notlike 'Lumenlife-90W-709-9600-*'){throw 'Unexpected save location or identity'}
+    if($save.Directory.Name -cne 'ProofWorlds91' -or $save.Name -notlike 'Lumenlife-91W-709-9600-*'){throw 'Unexpected save location or identity'}
     $json=Get-Content -Raw -LiteralPath $save.FullName | ConvertFrom-Json
-    if($json.format -ne 'lumen-9.0' -or $json.schema -ne 90001 -or $json.policy -ne 'second-nature-9' -or
+    if($json.format -ne 'lumen-9.1' -or $json.schema -ne 91001 -or $json.policy -ne 'second-nature-9' -or
        $json.social -ne 1353585997 -or $json.checksum -ne 2582052840 -or $json.tide -ne 2560111041){throw 'Unexpected checkpoint state'}
 }
 Add-Type -AssemblyName System.Drawing
 $frames=@(Get-ChildItem -LiteralPath $report -Filter '*.png' -File)
-if($frames.Count -ne 14){throw 'Missing memory views'}
+$expected=@('inspect','otis','peer','large','neighbours','encounters','decision','family','founder',
+    'before','past','expired','worlds','dead','history','earlier','reverse','filter','medium','large-history',
+    'large-reverse','before-drain','apart','none','no-record','meal','dead-peer')
+if($frames.Count -ne $expected.Count){throw 'Missing memory views'}
+$seen=@{}
+for($i=0;$i -lt $expected.Count;$i++){
+    $name='{0:00}-{1}.png' -f ($i+1),$expected[$i]
+    $hash=(Get-FileHash -LiteralPath "$report\$name" -Algorithm SHA256).Hash
+    if($seen.ContainsKey($hash)){throw "Duplicate views $name and $($seen[$hash])"}
+    $seen[$hash]=$name
+}
 foreach($file in $frames){
     if($file.LastWriteTimeUtc -lt $start){throw "Stale image $($file.Name)"}
     $image=[System.Drawing.Bitmap]::new($file.FullName)
@@ -60,4 +70,4 @@ foreach($file in $frames){
         if($range -lt 40){throw "No visible content in $($file.Name)"}
     }finally{$image.Dispose()}
 }
-"PASS 14 views at $Width x $Height, social learning, navigation, two saves, extinction and exact continuation in $report"
+"PASS $($frames.Count) views at $Width x $Height, both perspectives, navigation, two saves, extinction and exact continuation in $report"
