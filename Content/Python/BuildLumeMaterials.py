@@ -43,6 +43,7 @@ class Surface:
                 "Dye": ("VertexColor", {}),
                 "Rim": ("Fresnel", dict(exponent=2.15, base_reflect_fraction=0.0)),
                 "SurfaceUV": ("TextureCoordinate", {}),
+                "TissueUV": ("TextureCoordinate", dict(coordinate_index=1)),
                 "Site": ("WorldPosition", {}),
                 "ViewRay": ("CameraVectorWS", {}),
                 "Viewport": ("ScreenPosition", {}),
@@ -353,12 +354,12 @@ PRESETS = (
 )
 
 
-def build():
+def build(presets=PRESETS):
     tools = ue.AssetToolsHelpers.get_asset_tools()
     if not ASSETS.does_directory_exist(FOLDER):
         ASSETS.make_directory(FOLDER)
     made = 0
-    for key, shade, blend, build_graph in PRESETS:
+    for key, shade, blend, build_graph in presets:
         name = "M_" + key
         path = FOLDER + "/" + name
         if ASSETS.does_asset_exist(path):
@@ -372,8 +373,13 @@ def build():
             raise RuntimeError("Unable to create " + path)
         material.set_editor_property("two_sided", True)
         material.set_editor_property("blend_mode", getattr(ue.BlendMode, blend))
-        material.set_editor_property("shading_model", getattr(ue.MaterialShadingModel, shade))
+        # Single Layer Water validates its custom output on every graph edit.
+        # Wire the full volume before enabling that model.
+        if shade != "MSM_SINGLE_LAYER_WATER":
+            material.set_editor_property("shading_model", getattr(ue.MaterialShadingModel, shade))
         build_graph(Surface(material))
+        if shade == "MSM_SINGLE_LAYER_WATER":
+            material.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
         # 5.8 returns an array of compiler diagnostics. Some preceding versions
         # return None on success. Fail an unattended build on reported errors.
         problems = LIB.recompile_material(material)
@@ -383,7 +389,7 @@ def build():
             raise RuntimeError("Failed to save " + path)
         made += 1
         ue.log("Saved " + path)
-    ue.log("LUMEN_MATERIALS_OK %d created, %d retained" % (made, len(PRESETS) - made))
+    ue.log("LUMEN_MATERIALS_OK %d built, %d retained" % (made, len(presets) - made))
 
 
 if __name__ == "__main__":

@@ -77,11 +77,13 @@ ALumeStage::ALumeStage()
     P.bOverride_AutoExposureMethod=true;P.AutoExposureMethod=AEM_Manual;
     P.bOverride_AutoExposureApplyPhysicalCameraExposure=true;P.AutoExposureApplyPhysicalCameraExposure=false;
     P.bOverride_AutoExposureBias=true;P.AutoExposureBias=-.8f;
-    P.bOverride_BloomIntensity=true;P.BloomIntensity=.315f;
-    P.bOverride_BloomThreshold=true;P.BloomThreshold=1.06f;
-    P.bOverride_VignetteIntensity=true;P.VignetteIntensity=.20f;
+    P.bOverride_BloomIntensity=true;P.BloomIntensity=.248f;
+    P.bOverride_BloomThreshold=true;P.BloomThreshold=1.15f;
+    P.bOverride_VignetteIntensity=true;P.VignetteIntensity=.16f;
     P.bOverride_LensFlareIntensity=true;P.LensFlareIntensity=0.f;
-    P.bOverride_ColorSaturation=true;P.ColorSaturation=FVector4(1.015,1.02,1.025,1.03);
+    P.bOverride_ColorSaturation=true;P.ColorSaturation=FVector4(1.012,1.005,.99,1.);
+    P.bOverride_FilmShoulder=true;P.FilmShoulder=.295f;
+    P.bOverride_ColorContrast=true;P.ColorContrast=FVector4(1.,1.,1.,1.028);
     P.bOverride_DepthOfFieldFocalDistance=true;
     P.bOverride_DepthOfFieldFstop=true;P.DepthOfFieldFstop=3.2f;
     P.bOverride_DepthOfFieldSensorWidth=true;P.DepthOfFieldSensorWidth=36.f;
@@ -111,6 +113,26 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bCivQA=FParse::Param(FCommandLine::Get(),TEXT("LumeCiv"));
     bLessonQA=FParse::Param(FCommandLine::Get(),TEXT("LumeLesson"));
     bFirstQA=bWatch||FParse::Param(FCommandLine::Get(),TEXT("LumeBegin"));
+    bGallery=FParse::Param(FCommandLine::Get(),TEXT("LumeCapture"));
+    bShowcase=bGallery||FParse::Param(FCommandLine::Get(),TEXT("LumeShowcase"));
+    if(bGallery){
+        bProof=true;
+        bBench=bWalkthrough=bWatch=bWildProof=bFirstQA=bLessonQA=bCivQA=false;
+        GalleryDir=FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),
+            TEXT("Gallery"),FDateTime::Now().ToString(TEXT("%Y%m%d-%H%M%S"))+TEXT("-")+FGuid::NewGuid().ToString().Left(6)));
+        IFileManager::Get().MakeDirectory(*GalleryDir,true);
+        GalleryData=TEXT("frame,seed,tick,cursor,focus,world,tide,x,y,z,pitch,yaw,fov,width,height,scale\n");
+    }
+    if(bShowcase){
+        // More light samples on the shelf, smoother penumbrae on the toes.
+        const auto Set=[](const TCHAR* Name,int Value){
+            if(IConsoleVariable* C=IConsoleManager::Get().FindConsoleVariable(Name))C->Set(Value,ECVF_SetByCode);
+        };
+        Set(TEXT("r.Lumen.ScreenProbeGather.DownsampleFactor"),16);
+        Set(TEXT("r.Lumen.ScreenProbeGather.RadianceCache.ProbeResolution"),32);
+        Set(TEXT("r.Shadow.Virtual.SMRT.RayCountDirectional"),bGallery?10:6);
+        if(bGallery)Set(TEXT("r.Lumen.Reflections.DownsampleFactor"),1);
+    }
     bNative=FParse::Param(FCommandLine::Get(),TEXT("LumeNative"));
     bCalm=FParse::Param(FCommandLine::Get(),TEXT("LumeCalm"));
     Habitat.Init(this);Shoal.Init(this);Works.Init(this);BuildOpening();
@@ -128,7 +150,10 @@ void ALumeStage::Enter(ALandfallController* Controller)
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Genesis"):TEXT("Overture")),true);
     uint32 Seed=FGuid::NewGuid().A;
     const bool ExplicitSeed=FParse::Value(FCommandLine::Get(),TEXT("LumeSeed="),Seed);
-    if(bWildProof){
+    if(bGallery){
+        BeginWild(709u);
+        bHiddenUI=true;
+    }else if(bWildProof){
         BeginWild(ExplicitSeed?Seed:709u);
     }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeHunt"))){
         HuntStory();
@@ -161,8 +186,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
         if(!bBench&&!bWalkthrough)PrimeLeft=56;
     }
     ApplyQuality();Camera(.016f);
-    Habitat.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),Film,bCalm);
     Shoal.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),QualityTier);
+    Habitat.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads());
     Works.Draw(Simulation.Frame,Lens->GetComponentLocation(),QualityTier,Featured);
     UE_LOG(LogTemp,Display,TEXT("LUMEN_STAGE_READY seed=%u landing=%d hero=%d"),Simulation.Frame.Seed,Landing,Hero);
 }
@@ -399,6 +424,11 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Key(EKeys::F8)&&!FScreenshotRequest::IsScreenshotRequested()&&!bProof){
+        bPhoto=true;
+        FScreenshotRequest::RequestScreenshot(TEXT("LivingLight"),false,true);
+        return;
+    }
     if(Simulation.Review){LessonInput(Button);return;}
     if(!Wild.Open&&LibraryInput(Button))return;
     if(WildInput(Button))return;
@@ -698,12 +728,14 @@ void ALumeStage::ApplyQuality()
         if(Screen->GetInt()!=Scale)Screen->Set(Scale,ECVF_SetByCode);
         RenderScale=Screen->GetInt();
     }
-    UE_LOG(LogTemp,Display,TEXT("LUMEN_QUALITY tier=%d percentage=%d"),QualityTier,RenderScale);
+    UE_LOG(LogTemp,Display,TEXT("LUMEN_QUALITY tier=%d percentage=%d profile=%s"),QualityTier,RenderScale,
+        bGallery?TEXT("Capture"):bShowcase?TEXT("Showcase"):TEXT("Auto"));
 }
 void ALumeStage::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
     if(!Observer)return;
+    bPhoto=false;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
     FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
@@ -731,8 +763,8 @@ void ALumeStage::Tick(float DeltaSeconds)
         }
         HearContact(Dt);
     }
-    Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm);
     Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
+    Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads());
     Works.Draw(Simulation.Frame,Eye,QualityTier,Featured,Wild.Playback?&Wild.Choices[Wild.Index]:nullptr);
 }
 
@@ -751,9 +783,72 @@ void ALumeStage::Prime(int32 Index)
         bCut=true;
     }
 }
+// A silent contact sheet made by the same stage, lens and replay controls
+// as play. Do not read a player's saves or post-process the screenshots.
+void ALumeStage::GalleryFrame()
+{
+    if(FScreenshotRequest::IsScreenshotRequested())return;
+    static const TCHAR* Names[]={TEXT("Bell"),TEXT("Reef"),TEXT("Uplands"),TEXT("Birth"),
+        TEXT("Pursuit"),TEXT("Contact"),TEXT("Rain"),TEXT("Arch"),TEXT("Shore")};
+    auto Fail=[&](){
+        UE_LOG(LogTemp,Error,TEXT("LUMEN_GALLERY_FAILED %d"),Capture);
+        FPlatformMisc::RequestExitWithStatus(false,8);
+    };
+    if(Capture==UE_ARRAY_COUNT(Names)){
+        if(!FFileHelper::SaveStringToFile(GalleryData,*FPaths::Combine(GalleryDir,TEXT("Gallery.csv")),
+            FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){Fail();return;}
+        UE_LOG(LogTemp,Display,TEXT("LUMEN_GALLERY_DONE %d"),Capture);
+        FPlatformMisc::RequestExit(false);
+        return;
+    }
+    FLumeFrame& F=Simulation.Frame;
+    if(Draws==1){
+        if(Capture==1||Capture==2){
+            Simulation.Seek(Capture==1?1600:9600);Simulation.Render();
+            const FLumeBody* Best=nullptr;
+            for(const auto& B:F.Bodies)if(!Best||B.Pursuits>Best->Pursuits||
+                (B.Pursuits==Best->Pursuits&&B.Generation>Best->Generation))Best=&B;
+            if(!Best){Fail();return;}
+            Choose(Best->Id);Pitch=Capture==1?60.:28.;Zoom=8.5;
+            Landing=F.FirstLanding;Hero=F.Pioneer;
+        }else if(Capture==3||Capture==4){
+            if(Wild.Playback)Act(EKeys::Escape);
+            if(!Wild.Open)Act(EKeys::A);
+            const int32 Kind=Capture==3?LL_BUD:LL_PURSUIT;
+            const int32 Index=Wild.Choices.IndexOfByPredicate([Kind](const FLumeBeat& B){return B.Kind==Kind;});
+            if(Index==INDEX_NONE){Fail();return;}
+            StartClip(Index);
+            Act(EKeys::One);
+            for(int32 Step=0;Step<5;++Step)Act(EKeys::Right);
+        }else if(Capture>=5){
+            if(Capture==5){
+                Act(EKeys::Escape);Act(EKeys::Escape);
+                if(Simulation.StateHash()!=3312381551u||Simulation.TideHash()!=3506400662u){Fail();return;}
+                Visit(306,3500,true);
+            }
+            static constexpr double Times[]={6.9,10.56,13.75,18.8};
+            Film=Times[Capture-5];
+            Simulation.Seek(Landfall::TimeAt(Landing,Film));Simulation.Render();
+            F.Focus=Hero;
+        }
+        bCut=true;bAutoCamera=false;bHiddenUI=true;
+    }
+    if(Draws<(Capture==0?84:36))return;
+    const auto Eye=Lens->GetComponentLocation();
+    const auto Angles=Lens->GetComponentRotation();
+    int32 W=0,H=0;Observer->GetViewportSize(W,H);
+    GalleryData+=FString::Printf(TEXT("%s,%u,%d,%.5f,%d,%u,%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%d\n"),
+        Names[Capture],F.Seed,F.Tick,Simulation.Cursor(),F.Focus,Simulation.StateHash(),Simulation.TideHash(),
+        Eye.X,Eye.Y,Eye.Z,Angles.Pitch,Angles.Yaw,Lens->FieldOfView,W,H,RenderScale);
+    const FString Leaf=FString::Printf(TEXT("%02d-%s.png"),Capture,Names[Capture]);
+    FScreenshotRequest::RequestScreenshot(FPaths::Combine(GalleryDir,Leaf),false,false);
+    ++Capture;Draws=0;
+}
+
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bGallery){GalleryFrame();return;}
     if(bWildProof){WildTest();return;}
     if(bLessonQA&&bProof){LessonTest();return;}
     if(bCivQA&&!bBench){WeaveTest();return;}
@@ -790,6 +885,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
             Result+=FString::Printf(TEXT(" | %s | population %d..%d | tick %d | state %u"),
                 bCivQA?TEXT("civilisation"):bFirstQA?TEXT("first tide"):bLiveTrial?(Rate==10.?TEXT("live 10x"):Rate==3.?TEXT("live 3x"):TEXT("live 1x")):TEXT("crossing"),Fewest,Most,Simulation.Frame.Tick,Simulation.StateHash());
             Result+=FString::Printf(TEXT(" | quality %d%% tier %d"),RenderScale,QualityTier);
+            Result+=FString::Printf(TEXT(" | tide %u profile %s"),Simulation.TideHash(),bShowcase?TEXT("showcase"):TEXT("auto"));
             UE_LOG(LogTemp,Display,TEXT("%s"),*Result);
             FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.csv")));
             FFileHelper::SaveStringToFile(Result,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.txt")));

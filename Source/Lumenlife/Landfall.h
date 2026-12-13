@@ -107,6 +107,11 @@ public:
     float Fps=0.f;
     int32 QualityTier=-1,RenderScale=100;
     bool bNative=false;
+    bool bShowcase=false,bGallery=false;
+    bool bPhoto=false;
+    void GalleryFrame();
+    FString GalleryDir;
+    FString GalleryData;
     void ApplyQuality();
     bool bCalm=false,bFreeze=false,bPanel=false,bHiddenUI=false,bSilent=false,bAutoCamera=false,bHelp=false;
     int32 Shot=0;

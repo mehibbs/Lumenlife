@@ -5,9 +5,12 @@
 #include "Materials/Material.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/PackageName.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "UObject/UObjectGlobals.h"
 
-// Matching assets are generated once by Content/Python/BuildLumeMaterials.py.
+// Living Light uses its own generated assets so a rebuild cannot silently
+// pick up one of the archived graphs. Orbit and Planet retain the originals.
 // Access on the game thread when binding a new mesh or creating its MID.
 // Mesh material slots hold the live UObject references. The lookup cache is weak.
 namespace ULumeMaterials
@@ -24,7 +27,9 @@ namespace ULumeMaterials
             }
         }
 
-        const FString Leaf = FString(TEXT("M_")) + Key.ToString();
+        FString Leaf = FString(TEXT("M_")) + Key.ToString();
+        if(Key==TEXT("Water")&&FParse::Param(FCommandLine::Get(),TEXT("LumeLagoon")))Leaf=TEXT("M_Lagoon");
+        if(Key!=TEXT("Orbit")&&Key!=TEXT("Planet")&&Key!=TEXT("Deep"))Leaf+=TEXT("8");
         const FString Package = FString(TEXT("/Game/Lumen/")) + Leaf;
         UMaterialInterface* Result = nullptr;
         if (FPackageName::DoesPackageExist(Package, nullptr, false))
@@ -34,7 +39,7 @@ namespace ULumeMaterials
         }
         if (!Result)
         {
-            UE_LOG(LogTemp, Warning, TEXT("Lumenlife missing %s. Run BuildLumeMaterials.py before play or cooking."), *Package);
+            UE_LOG(LogTemp, Error, TEXT("Lumenlife missing %s. Run the Assets phase before play or cooking."), *Package);
 #if WITH_EDITOR
             // Retain per-animal, shore and plant colours in a first-run editor
             // preview if the material generation commandlet has not run yet.

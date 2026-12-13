@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [ValidateSet('Compile','Assets','Prepare','Run','Proof','Bench','Tour','Package')][string]$Phase='Prepare',
+ [ValidateSet('Compile','Assets','Light','Prepare','Run','Proof','Bench','Tour','Package')][string]$Phase='Prepare',
  [string]$Engine="C:\Program Files\Epic Games\UE_5.8",
  [string]$Tag='local',
  [int]$Width=2560,[int]$Height=1440,
@@ -58,8 +58,9 @@ try{
     & $builder LumenlifeEditor Win64 Development "-Project=$project" "-Log=$logs\UBT.log" -WaitMutex -NoHotReloadFromIDE -NoUBTMakefiles "-UBARootDir=$root\Intermediate\UBA" "-UBAHost=127.0.0.1" -UBADisableRemote -MaxParallelActions=4
     if($LASTEXITCODE -ne 0){throw 'Editor target failed to compile'}
   }
-  if($Phase -in 'Prepare','Assets'){
-    foreach($part in @('Materials','Deep','Orbit','Sound','Optics')){
+  if($Phase -in 'Prepare','Assets','Light'){
+    $parts=if($Phase -eq 'Light'){'Light'}else{@('Materials','Deep','Orbit','Sound','Optics','Light')}
+    foreach($part in $parts){
         Invoke-LumenEditor $part @('-run=pythonscript',('-script="'+$root+'\Content\Python\BuildLume'+$part+'.py"'),'-AllowCommandletRendering')
         if(!(Select-String -Path "$logs\$part.log" -Pattern "LUMEN_$($part.ToUpperInvariant())_OK" -Quiet)){throw "$part script did not finish"}
     }
@@ -107,7 +108,7 @@ try{
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
     & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
-    foreach($shortcut in 'Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd'){
+    foreach($shortcut in 'Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
     }
   }
