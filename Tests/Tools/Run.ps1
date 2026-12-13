@@ -22,6 +22,10 @@ try {
     if($LASTEXITCODE){throw 'Geometry compilation failed'}
     & ./Geometry.exe
     if($LASTEXITCODE){throw 'Geometry fixture failed'}
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FePractice.exe "$PSScriptRoot/Practice.c"
+    if($LASTEXITCODE){throw 'Practice compilation failed'}
+    & ./Practice.exe
+    if($LASTEXITCODE){throw 'Practice fixture failed'}
 }finally{
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
