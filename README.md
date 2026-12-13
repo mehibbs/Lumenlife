@@ -12,6 +12,12 @@ In the Second Nature version of Sea 709, Bela gives Otis energy and also takes s
 
 *Hal comes ashore in Opal Deep. A little over two and a half minutes later, a young Lume called Zora will copy him.*
 
+## Familiar Faces
+
+Open **Meet Otis.cmd**, select Bela and press **H**. Otis went more than six seconds without seeing Bela as his nearest neighbour four times. Only twice did he see her again after the two swam more than 300 units apart. Press **R** to find neighbours he saw again after such a separation, or **V** to read Bela’s side of the encounter.
+
+[Follow the pair through time](Notes/FamiliarFaces.md) · [How quickly can a Lume revise what it learned?](Notes/Adaptation.md)
+
 ## Second Nature
 
 **Start Second Nature.cmd** opens a fresh sea with social memory. In the game press **Home**, then **B** to start one. Each sea keeps its rules when you save or restart it.
@@ -146,7 +152,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 
 ## Watch a world
 
-**Lumenlife 9.0 · Second Nature** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
+**Lumenlife 9.1 · Familiar Faces** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
 
 ![Brin swimming between sensory inputs and motor outputs, with ten memory cells lit around the bell.](Notes/Images/Lumenlife-83-Brin.png)
 
@@ -190,7 +196,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 | **U** | Replay the first shared shelter. |
 | **F8** | Take a clean photograph, even during a replay. |
 
-**S keeps a permanent save.** Wild play keeps four autosaves per rule set in `Worlds90`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play keeps four autosaves per rule set in `Worlds91`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 For a particular sea, launch with `-LumeSeed=709`. **Showcase.cmd** opens a 2560 × 1440 window with denser shore plants and finer wakes. **Capture the tide in 4K.cmd** renders nine silent views. **W** switches off the storm in the classic crossing.
 
@@ -247,7 +253,7 @@ Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` 
 
 ### Play in Unreal Engine
 
-The 9.0 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 9.1 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -298,3 +304,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v8.3` | First Light | Fly from orbit to one living Lume and pause to see the neural decision that shaped its movement. |
 | `v8.3.1` | A Lesson | See how Lumes learn from experience and from each other. The release build checks the launcher and its game executable. |
 | `v9.0` | Second Nature | Watch Lumes learn from familiar neighbours, gifts, losses and shared meals in a Second Nature sea. |
+| `v9.1` | Familiar Faces | Trace real separations, returns, meals and transfers from both animals’ perspectives. |

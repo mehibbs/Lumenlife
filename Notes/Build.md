@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 9.0
+# Build, test and capture Lumenlife 9.1
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -45,11 +45,11 @@ Release checks the project title, builds the native library and editor module, t
 
 Launch **Start Second Nature.cmd** or add `-LumeSocial` to a normal launch. The **B** option in the Home menu also starts a new social world. Use **Meet Otis.cmd** or `-LumeOtis` to open the memory display in Sea 709 at tick 1,744. The ordinary wild controls and original showcases retain their existing rules.
 
-- **Simulation.** The 9.0 client allocates `ll_size()` bytes for each world. `ll_init_social` starts a fresh social ecology. The ordinary `ll_init_wild` continues to reproduce the historical surveys. Social records travel with living animals when slots are compacted. The extra state takes 164,868 bytes per full context. [SocialMemory.c](../Tests/SocialMemory.c) checks fading, independent directions, eviction, transfers, inheritance, slot reuse, extinction, new founders, byte-identical histories and isolation during observation.
+- **Simulation.** The 9.1 client allocates `ll_size()` bytes for each world. `ll_init_social` starts a fresh social ecology. The ordinary `ll_init_wild` continues to reproduce the historical surveys. Social records travel with living animals when slots are compacted. The extra state takes 164,868 bytes per full context. [SocialMemory.c](../Tests/SocialMemory.c) checks fading, independent directions, eviction, transfers, inheritance, slot reuse, extinction, new founders, byte-identical histories and isolation during observation.
 - **Experiments.** Follow [Recognition](Recognition.md) for the matched learning task and natural re-encounters. The [paired ecological checks](Data/9.0/Field/README.md) include all 1,024 new pairs, the fixed cutoffs and the reason social memory is optional.
-- **Observer.** [VerifySocial.ps1](../Scripts/VerifySocial.ps1) routes pointer and keyboard events through Slate. It checks an earlier view before a drain, an expired record, enlarged panes, a dead animal and a new era. It requires 14 fresh images and two verified saves under an isolated user folder. Add `-Width 1280 -Height 720` to test a smaller display. With `-Editor` it runs on the compiled editor module.
-- **Time and saves.** Memory is read directly from the current context or reconstructed from a retained checkpoint no more than 159 ticks earlier. The save includes schema 90001, policy, the original world bytes, a tide checksum and a social checksum. Restore reruns from the seed under the recorded rules and verifies the reconstructed result before accepting the world. Keep earlier versions and their saves separate.
-- **Timings.** Run `./Scripts/BenchSocial.ps1 -Windows "$PWD/Saved/Package/Windows" -Baseline "$PWD/Saved/FirstLight83/Windows" -CheckNative -ReversePair -WatchLoad` on an idle machine. The 8.3 build has no quarter-speed benchmark flag, so that pair uses 9.0 with ordinary wild rules as the control. Leave out `-Baseline` to use ordinary 9.0 at every speed. Use a fresh tag for another run. `-WatchLoad` waits up to two minutes before each trial and samples for competing jobs once a second. `-ReversePair` switches which version runs first. `-Speeds 1,3` limits the run to those two settings. Add `-ReportOnly` to check existing records. With `-CheckNative`, run BuildCore with `-Test` first. Its standalone simulation advances each sea without rendering and supplies the expected world, tide and memory checksums.
+- **Observer.** [VerifySocial.ps1](../Scripts/VerifySocial.ps1) routes pointer and keyboard events through Slate. It checks an earlier view before a drain, an expired record, enlarged panes, a dead animal and a new era. It checks [encounter history](FamiliarFaces.md) from both perspectives and requires 27 distinct fresh images and two verified saves under an isolated user folder. Add `-Width 1280 -Height 720` to test a smaller display. With `-Editor` it runs on the compiled editor module.
+- **Time and saves.** Memory is read directly from the current context or reconstructed from a retained checkpoint no more than 159 ticks earlier. The save includes schema 91001, policy, the original world bytes, a tide checksum and a social checksum. Restore reruns from the seed under the recorded rules and verifies the reconstructed result before accepting the world. Keep earlier versions and their saves separate.
+- **Timings.** Run `./Scripts/BenchSocial.ps1 -Windows "$PWD/Saved/Package/Windows" -Baseline "$PWD/Saved/FirstLight83/Windows" -CheckNative -ReversePair -WatchLoad` on an idle machine. The 8.3 build has no quarter-speed benchmark flag, so that pair uses the current build with ordinary wild rules as the control. Leave out `-Baseline` to use the current ordinary rules at every speed. Use a fresh tag for another run. `-WatchLoad` waits up to two minutes before each trial and samples for competing jobs once a second. `-ReversePair` switches which version runs first. `-Speeds 1,3` limits the run to those two settings. Add `-ReportOnly` to check existing records. With `-CheckNative`, run BuildCore with `-Test` first. Its standalone simulation advances each sea without rendering and supplies the expected world, tide and memory checksums.
 
 ## Learn more
 
@@ -108,7 +108,7 @@ To regenerate a master, run the corresponding renderer without `--check`. Back u
 
 ## A Sea of Lives
 
-Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 9.0 saves live under `Worlds90`. Proofs use `ProofWorlds90` and never need an earlier save directory.
+Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 9.1 saves live under `Worlds91`. Proofs use `ProofWorlds91` and never need an earlier save directory.
 
 `BuildCore.ps1 -Test` includes two relevant native checks. **Lives** compares the observer against direct scans of four seas, with batched stepping, a one-tick life, slot reuse, a rejected callback and over a million generated IDs. Run `./Intermediate/Native/Lives.exe 7` separately to follow wild seed 72001 for seven simulated days. **Population** checks the step graph, first peak, line totals, trait bins and exact changes, including population changes that cancel on the same tick.
 
@@ -146,7 +146,7 @@ The first command alternates which build goes first across three pairs per speed
 - **The Long Watch** uses PowerShell 7, Node.js and the same MSVC and SDK tools as the core. The [full study](LongWatch.md#repeat-the-experiment) generates the data for the in-game pages under `Saved/Hunt`. The game builds directly from the archived `Source/Lumenlife/HuntResults.h`. The native test replays wild seed 306 with probes and checks both hashes.
 
 - **Wild shores** use `ll_init_wild`. Run `./Scripts/Wild.ps1 -CheckOnly` for the short mechanism and replay checks. The full command above produces `Saved/Wild/Wild-70001-64-12.csv`. Compare its lines to [the 64 archived results](Data/7.0/Wild.csv). See [simulation rules](Tide.md).
-- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds90` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
+- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds91` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
 - **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. `-LumeHunt` opens Tara's pursuit log at tick 40,789. No network connection is needed.
 
 - **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks.
@@ -162,6 +162,10 @@ The first command alternates which build goes first across three pairs per speed
 - **Bench** uses a 90-frame warmup and 720 timed frames. Add `-Extra @('-LumeLive')` for a busy 10× run with a moving camera and live brain panel. Results measure the time between game ticks including waiting for rendering. They do not isolate GPU execution. For the packaged game use `-LumeBench -RenderOffscreen -NoVSync -NoSound -windowed -ForceRes -ResX=1920 -ResY=1080` with a distinct `-UserDir` for each test. The full profile uses 100% resolution with TSR. Automatic 3× and 10× play request 87% and 75% respectively. Use `-LumeNative` to force the full profile, `-LumeFullGeometry` to include remote off-camera geometry or `-LumeCalm` to disable weather. Combine `-LumeLive` with `-LumePace1` or `-LumePace3` for slower comparison runs.
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
+
+## 9.1 verification
+
+Run `./Tests/FamiliarFaces.ps1` for the bounded encounter replay, including a one-sided return, simultaneous transfers and extinction. Run `./Tests/Adaptation/Run.ps1 -Smoke -Check` for the controlled switches and one development sea. See the [adaptation study](Adaptation.md) for the full comparison.
 
 ## 9.0 verification
 
@@ -340,6 +344,8 @@ See Bridge/Audio/README.md, Weave.md and FirstTide.md for the public-domain edit
 ## GitHub Actions on main
 
 [Windows build](../.github/workflows/main.yml) runs on pushes to main only. The hosted Windows job checks script and project syntax, builds the native library and runs the core, replay, probe, wild, hunt, study, research figure and audio checks. To repeat the syntax checks locally, run `./Scripts/Lint.ps1` with PowerShell 7, Python 3 and Node.js on PATH. The other commands are in the workflow. Long studies and performance benchmarks stay manual.
+
+Use Node.js 24.24.0 on Windows x64 for the byte-for-byte [score check](../Bridge/Audio/Score.md). The hosted job pins this version because numerical differences between runtimes can change individual audio samples.
 
 ### Enable Windows Shipping
 

@@ -120,7 +120,16 @@ void ALumeStage::SocialTest()
     case 32:
         if(!M||!M->Social||M->Social->tick!=9600||M->Entry!=9600)return Fail(TEXT("past ceiling"));
         Picture(TEXT("11-past"));break;
-    case 33: Key(EKeys::Escape);break;
+    case 33:
+        Key(EKeys::H);UpdateExplorer();
+        if(!M||!M->Faces||M->Faces->first!=7681||M->Faces->tick!=9600||
+           Simulation.Present()!=11520||F.Tick!=9600)return Fail(TEXT("history above rewind cursor"));
+        for(int I=0;I<M->Faces->count;I++){
+            const auto& Pair=M->Faces->peers[I];
+            if(Pair.reverse.tick>9600)return Fail(TEXT("future reverse memory"));
+            for(int J=0;J<Pair.count;J++)if(Pair.rows[J].through>9600)return Fail(TEXT("future encounter"));
+        }
+        Key(EKeys::Escape);break;
     case 34:
         if(!M)return Fail(TEXT("past return"));
         M->At(1744);break;
@@ -168,7 +177,7 @@ void ALumeStage::SocialTest()
         if(!M||!M->Social||M->Social->count||!M->Find(1)||!M->Find(1)->Death)return Fail(TEXT("dead memory"));
         Picture(TEXT("14-dead"));break;
     case 45: Key(EKeys::F5);break;
-    default:{
+    case 46:{
         Simulation.Seek(6321);Simulation.Render();
         if(Explorer||F.Bodies.Num()!=30||Simulation.Record().epoch!=2)return Fail(TEXT("new founders"));
         for(const auto& Body:F.Bodies){
@@ -176,7 +185,119 @@ void ALumeStage::SocialTest()
             if(!Simulation.Remember(Body.Id,6321,V)||V.epoch!=2)return Fail(TEXT("new identity"));
             for(int32 I=0;I<V.count;I++)if(!F.Get(V.peers[I].id))return Fail(TEXT("old record crossed eras"));
         }
-        const FString Report=TEXT("LUMEN_SOCIAL_DONE seed=709 tick=9600 world=2582052840 tide=2560111041 memory=1353585997 frames=14");
+        LLSocialView V{};
+        LLFaceHistory New{};
+        if(!Simulation.Remember(F.Bodies[0].Id,6321,V)||!Simulation.Encounters(V,New)||New.epoch!=2||New.first!=6321)
+            return Fail(TEXT("second era history"));
+        for(int I=0;I<New.count;I++)for(int J=0;J<New.peers[I].count;J++)
+            if(New.peers[I].rows[J].tick<6321)return Fail(TEXT("prior era encounter"));
+        Visit(709,1744,false,true,true);
+        Simulation.Seek(1744.625);Simulation.Render();Choose(1);Shot=0;Rate=3.;
+        Act(EKeys::F10);break;
+    }
+    case 47: Click(TEXT("SocialHistory"));break;
+    case 48:{
+        if(!M||!M->bHistory||!M->Faces||!Otis()||M->Faces->tick!=1744||M->Faces->first!=1||
+           M->State.Selected!=1||M->SocialPeer!=2)return Fail(TEXT("opened encounter history"));
+        const auto* Pair=M->HistoryFor(2);
+        if(!Pair||Pair->reverse.id!=2||Pair->returns[0]!=2||Pair->returns[1]!=2||Pair->count!=18||
+           Pair->rows[8].first[0]!=1312||Pair->rows[8].first[1]!=1304)return Fail(TEXT("directional sightings"));
+        Picture(TEXT("15-history"));break;
+    }
+    case 49: Key(EKeys::PageDown);break;
+    case 50: Picture(TEXT("16-earlier"));break;
+    case 51: Click(TEXT("FaceReverse"));break;
+    case 52:
+        if(!M||!M->bReverse||M->SocialPeer!=2||M->Social->id!=1||!Otis())return Fail(TEXT("reverse memory"));
+        Picture(TEXT("17-reverse"));break;
+    case 53: Key(EKeys::V);break;
+    case 54: Click(TEXT("FaceFilter"));break;
+    case 55:
+        if(!M||M->bReverse||!M->bRepeated||Locate(Explorer->Window.ToSharedRef(),TEXT("SocialPeer3")))
+            return Fail(TEXT("repeated filter"));
+        Key(EKeys::Right);break;
+    case 56:{
+        const auto* Pair=M?M->HistoryFor(30):nullptr;
+        if(!Pair||M->SocialPeer!=30||Pair->returns[0]!=1||Pair->returns[1])return Fail(TEXT("one-sided sighting"));
+        Picture(TEXT("18-filter"));break;
+    }
+    case 57: Click(TEXT("LifeSize"));break;
+    case 58: Picture(TEXT("19-medium"));break;
+    case 59: Click(TEXT("FacePrevious"));break;
+    case 60: Click(TEXT("LifeSize"));break;
+    case 61:
+        if(!M||M->Zoom!=2||M->SocialPeer!=2||!M->bRepeated)return Fail(TEXT("large history"));
+        Picture(TEXT("20-large-history"));break;
+    case 62: Key(EKeys::V);break;
+    case 63: Key(EKeys::PageDown);break;
+    case 64: Picture(TEXT("21-large-reverse"));break;
+    case 65: Click(TEXT("LifeSize"));break;
+    case 66: Key(EKeys::H);break;
+    case 67:
+        if(!M||M->bHistory||M->bReverse||M->bRepeated||M->SocialPeer!=2)return Fail(TEXT("original memory"));
+        Key(EKeys::Escape);break;
+    case 68: if(!M||M->Faces)return Fail(TEXT("history lifetime"));M->At(1726);break;
+    case 69: Key(EKeys::M);break;
+    case 70: Key(EKeys::H);break;
+    case 71:{
+        const auto* Pair=M?M->HistoryFor(2):nullptr;
+        if(!Pair||Pair->reverse.tick!=1726||!Pair->count||Pair->rows[Pair->count-1].through!=1726)
+            return Fail(TEXT("history through selection"));
+        Picture(TEXT("22-before-drain"));break;
+    }
+    case 72: Key(EKeys::Escape);break;
+    case 73: if(!M)return Fail(TEXT("past family"));M->At(395);break;
+    case 74: Key(EKeys::M);break;
+    case 75: Key(EKeys::H);break;
+    case 76: Click(TEXT("SocialPeer1"));break;
+    case 77:{
+        const auto* Pair=M?M->HistoryFor(2):nullptr;
+        if(!Pair||M->SocialPeer!=2||Pair->count!=2||Pair->rows[1].kind!=LL_FACE_APART||
+           Pair->rows[1].through!=395||Pair->returns[0]||Pair->returns[1])return Fail(TEXT("no future return"));
+        Picture(TEXT("23-apart"));break;
+    }
+    case 78: Key(EKeys::F12);Key(EKeys::F10);break;
+    case 79:
+        if(!M||!M->bHistory||Learning()||!Otis()||F.Focus!=1||Simulation.Cursor()!=1744.625||
+           HeardTick!=1744||ContactWait!=0.f||DuckLeft!=0.f)return Fail(TEXT("inspection or sound cursor moved"));
+        Key(EKeys::F5);break;
+    case 80:
+        if(M||bFreeze||!Otis()||Rate!=3.||F.Focus!=1||Simulation.Cursor()!=1744.625)
+            return Fail(TEXT("live return after history"));
+        Simulation.Seek(9600);Simulation.Render();Choose(91);Act(EKeys::F10);break;
+    case 81: Key(EKeys::H);break;
+    case 82: Key(EKeys::R);break;
+    case 83:
+        if(!M||!M->bRepeated||M->SocialPeer)return Fail(TEXT("empty filter"));
+        Picture(TEXT("24-none"));break;
+    case 84: Key(EKeys::R);break;
+    case 85: Click(TEXT("SocialPeer3"));break;
+    case 86: Click(TEXT("FaceReverse"));break;
+    case 87:
+        if(!M||!M->bReverse||M->SocialPeer!=83)return Fail(TEXT("missing reciprocal record"));
+        Picture(TEXT("25-no-record"));break;
+    case 88: Key(EKeys::F5);break;
+    case 89: Choose(92);Act(EKeys::F10);break;
+    case 90: Key(EKeys::H);break;
+    case 91: Click(TEXT("SocialPeer0"));break;
+    case 92:{
+        const auto* Pair=M?M->HistoryFor(88):nullptr;
+        if(!Pair||M->SocialPeer!=88)return Fail(TEXT("shared meal selection"));
+        bool Found=false;
+        for(int I=0;I<Pair->count;I++)Found|=Pair->rows[I].kind==LL_FACE_MEAL;
+        if(!Found)return Fail(TEXT("shared meal missing"));
+        Picture(TEXT("26-meal"));break;
+    }
+    case 93: Click(TEXT("SocialPeer4"));break;
+    case 94:
+        if(!M||M->SocialPeer!=65||!M->Find(65)->Death||Locate(Explorer->Window.ToSharedRef(),TEXT("FaceReverse")))
+            return Fail(TEXT("dead peer offered current memory"));
+        Picture(TEXT("27-dead-peer"));break;
+    case 95: Key(EKeys::F5);break;
+    default:{
+        if(Explorer||Simulation.StateHash()!=2582052840u||Simulation.TideHash()!=2560111041u||
+           Simulation.SocialHash()!=1353585997u)return Fail(TEXT("continuation after histories"));
+        const FString Report=TEXT("LUMEN_SOCIAL_DONE seed=709 tick=9600 world=2582052840 tide=2560111041 memory=1353585997 frames=27");
         FFileHelper::SaveStringToFile(Report,*(Dir/TEXT("Verified.txt")));
         UE_LOG(LogTemp,Display,TEXT("%s"),*Report);
         FPlatformMisc::RequestExit(false);

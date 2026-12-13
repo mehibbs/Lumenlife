@@ -95,6 +95,12 @@ The switch gain was 8.55%. The new setting stayed in the lab. There is also unce
 
 [Paired analysis](../Tests/Paired.cjs) · [Intervals and sign counts](Data/6.0/Intervals.csv) · [Other controller and social experiments](Intelligence6.md#evidence-and-release-decision)
 
+## Revising a social memory
+
+In [Familiar Faces](Adaptation.md), giving a Lume a second, shorter record improved accuracy over the first 32 choices after a switch by 1.94 percentage points. The interval from 1.42 to 2.50 points fell below the three-point threshold. The shipped learner keeps its existing traces. The [encounter history](FamiliarFaces.md) reconstructs observed events separately from the animal’s own memory.
+
+The [shelter replay](ShelterTiming.md) traces all 1,024 earlier world pairs. The largest differences arose as guests benefited from more than one mover’s work in the same structure. The original uncertainty remains, so ordinary wild seas stay the default.
+
 ## Earlier simulation studies
 
 The [historical studies](EarlierStudies.md) cover pursuit costs, inheritance, partner recognition, imitation, shelter use and feeding. Their reproduction guide uses the original simulation and identifies experiments that shared the same seas.

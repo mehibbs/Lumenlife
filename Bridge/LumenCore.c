@@ -17,7 +17,12 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #define LL_DESKTOP 1
 #include "../Source/ThirdParty/Lumen/LumeInquiry.h"
 #include "../Source/ThirdParty/Lumen/LumeSocial.h"
+#include "../Source/ThirdParty/Lumen/LumeFaces.h"
 static LL6Trial *watch6;
+// Set only while advancing a private observer copy. No observer pointers
+// or encounter records are stored in a world or any rewind checkpoint.
+static LLFaceHistory *watchFaces;
+static void ll_face_event(int kind,int actor,int peer,float one,float two);
 #include "Core/engine.c"
 _Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
 _Static_assert(sizeof(Mote)<11000,"5.0 per-body footprint");
@@ -157,3 +162,4 @@ void ll_view(void *ctx,LLPicture *out){
 
 #include "History.inc"
 #include "Inquiry.inc"
+#include "Faces.inc"

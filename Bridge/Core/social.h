@@ -48,6 +48,7 @@ static void social_sense(Mote *a,Mote *other){
   SocialBody *b=social_body(a);
   b->decision=s.tick;b->neighbour=other?other->id:0;
   if(!other){memset(b->input,0,sizeof b->input);return;}
+  if(watchFaces)ll_face_event(LL_FACE_NEAREST,a->id,other->id,0,0);
   LLSocialMemory *m=social_recall(a,other->id);
   memcpy(b->input,m->trace,sizeof b->input);
   // Count only occasions on which this was the animal's nearest visible

@@ -14,6 +14,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The checked-in PCM masters depend on the numerical runtime.
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.24.0'
       - name: Lint GitHub Actions workflows
         run: |
           $zip = Join-Path $env:RUNNER_TEMP actionlint.zip
@@ -34,13 +38,14 @@ jobs:
           ./Scripts/Wild.ps1 -CheckOnly
           ./Scripts/Hunt.ps1 -CheckOnly
           ./Scripts/Study.ps1 -CheckOnly
-      - name: Verify research figures and audio masters
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          node Scripts/ResearchFigures.cjs
-          node Bridge/Audio/render-life.cjs --check
-          node Bridge/Audio/render-score.cjs --check
-          node Tests/Audio.cjs --self-test
+      - name: Verify research figures
+        run: node Scripts/ResearchFigures.cjs
+      - name: Compare effects with the shipped masters
+        run: node Bridge/Audio/render-life.cjs --check
+      - name: Compare score with the shipped masters
+        run: node Bridge/Audio/render-score.cjs --check
+      - name: Test the mixer verifier
+        run: node Tests/Audio.cjs --self-test
 
   shipping:
     needs: checks

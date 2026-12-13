@@ -102,15 +102,30 @@ void ALumeStage::UpdateExplorer()
     switch(Action){
     case ELifeAction::Back:
         if(S.bHelp)S.bHelp=false;
-        else if(M.Social)M.Social.Reset();
+        else if(M.Social){M.Social.Reset();M.Faces.Reset();}
         else if(M.Stack.Num())M.State=M.Stack.Pop(EAllowShrinking::No);
         else {CloseExplorer();return;}
         break;
     case ELifeAction::Social:{
         if(!M.bSocial||Value!=M.State.Selected||M.State.Tick>M.Entry||!M.Find(Value))return;
         M.Social=MakeShared<LLSocialView>();
+        M.Faces.Reset();
+        M.bHistory=M.bRepeated=M.bReverse=false;
         M.SocialPeer=M.SocialPane=0;
         Simulation.Remember(Value,M.State.Tick,*M.Social);
+        break;
+    }
+    case ELifeAction::History:{
+        // This session is bound to the current ledger run. Request the
+        // bounded replay once, only when the reader opens the history.
+        if(S.bHelp||!M.Social||M.Social->id!=M.State.Selected||M.State.Tick>M.Entry||
+            M.Social->tick!=M.State.Tick||!M.Social->count)return;
+        M.bHistory=!M.bHistory;
+        M.bRepeated=M.bReverse=false;
+        if(M.bHistory&&!M.Faces){
+            auto Report=MakeShared<LLFaceHistory>();
+            if(Simulation.Encounters(*M.Social,*Report))M.Faces=Report;
+        }
         break;
     }
     case ELifeAction::Help:S.bHelp=!S.bHelp;break;
