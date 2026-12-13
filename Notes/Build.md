@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 8.0
+# Build, test and capture Lumenlife 8.1
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -14,13 +14,25 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
 ./Scripts/Build.ps1 -Phase Proof -Tag wild -Extra @('-LumeWild') -Width 1440 -Height 810
 ./Scripts/Build.ps1 -Phase Proof -Tag lesson -Extra @('-LumeLesson') -Width 1440 -Height 810
-./Scripts/Build.ps1 -Phase Gallery -Tag gallery8 -Width 3840 -Height 2160
-./Scripts/Build.ps1 -Phase Package -Tag release8 -Archive "$PWD/Saved/LivingLight8"
-./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/LivingLight8/Windows" -Tag Release8Proof
-./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/LivingLight8/Windows" -Tag Release8Bench
+./Scripts/Build.ps1 -Phase Gallery -Tag gallery81 -Width 3840 -Height 2160
+./Scripts/Build.ps1 -Phase Proof -Tag Explorer81 -Extra @('-LumeExplorer') -Width 1280 -Height 720
+./Scripts/Build.ps1 -Phase Package -Tag release81 -Archive "$PWD/Saved/ASeaOfLives81"
+./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Release81UI
+./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Release81Proof
+./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Release81Bench
 ```
 
-The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/LivingLight8/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/ASeaOfLives81/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+
+## A Sea of Lives
+
+Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 8.1 saves live under `Worlds81`. Proofs use `ProofWorlds81` and never need an earlier save directory.
+
+`BuildCore.ps1 -Test` includes two relevant native checks. **Lives** compares the observer against direct scans of four seas, with batched stepping, a one-tick life, slot reuse, a rejected callback and over a million generated IDs. Run `./Intermediate/Native/Lives.exe 7` separately to follow wild seed 72001 for seven simulated days. **Population** checks the step graph, first peak, line totals, trait bins and exact changes, including population changes that cancel on the same tick.
+
+`Verify6.ps1 -Explorer` exercises routed Slate keyboard and pointer events with the normal game clock and a separate proof world. It checks the family filters, tracking, population drill-down, clip return, saving a past moment, restoring, editing text and closing enlarged panes. The script requires a fresh completion record and 23 distinct, correctly sized captures. The Slate views also pass a navigation strip and text check. Repeat with `-Width 3440 -Height 1440` or another size and a new tag. For a visual review, look under `Saved/Checks/<tag>/Explorer/Saved/Explorer`.
+
+To profile a long history, add `-Measure` to the Shipping explorer command or add `'-LumeMeasure'` to the editor proof's Extra array. The test constructs 50 synthetic lines of 3,000 generations each outside the simulation. It times one first opening, then 20 repetitions of opening, filtering, changing page and building the population display. `Menu.csv` records CPU time through Slate's first paint. These measurements include building the controls and exclude GPU presentation and physical input latency.
 
 ## Living Light
 
@@ -41,18 +53,18 @@ The `Gallery` phase takes nine native-resolution stills and writes `Gallery.csv`
 Run this separately from compiling, capturing and other demanding work. Both directories should contain the corresponding Windows build. The previous release is the local timing reference.
 
 ```powershell
-./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/LongWatch71/Windows" -Windows "$PWD/Saved/LivingLight8/Windows" -Tag Compare8
-./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/LivingLight8/Windows" -Tag Showcase8
+./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/LivingLight8/Windows" -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Compare81
+./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Showcase81
 ```
 
-The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare8.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. The 7.1 timing report lacks this last field. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
+The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare81.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
 
 ## Checks
 
 - **The Long Watch** uses PowerShell 7, Node.js and the same MSVC and SDK tools as the core. The [full study](LongWatch.md#repeat-the-experiment) generates the data for the in-game pages under `Saved/Hunt`. The game builds directly from the archived `Source/Lumenlife/HuntResults.h`. The native test replays wild seed 306 with probes and checks both hashes.
 
 - **Wild shores** use `ll_init_wild`. Run `./Scripts/Wild.ps1 -CheckOnly` for the short mechanism and replay checks. The full command above produces `Saved/Wild/Wild-70001-64-12.csv`. Compare its lines to [the 64 archived results](Data/7.0/Wild.csv). See [simulation rules](Tide.md).
-- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds8` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
+- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds81` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
 - **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. `-LumeHunt` opens Tara's pursuit log at tick 40,789. No network connection is needed.
 
 - **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks.
@@ -68,6 +80,44 @@ The first command alternates which build goes first across three pairs per speed
 - **Bench** uses a 90-frame warmup and 720 timed frames. Add `-Extra @('-LumeLive')` for a busy 10× run with a moving camera and live brain panel. Results measure the time between game ticks including waiting for rendering. They do not isolate GPU execution. For the packaged game use `-LumeBench -RenderOffscreen -NoVSync -NoSound -windowed -ForceRes -ResX=1920 -ResY=1080` with a distinct `-UserDir` for each test. The full profile uses 100% resolution with TSR. Automatic 3× and 10× play request 87% and 75% respectively. Use `-LumeNative` to force the full profile, `-LumeFullGeometry` to include remote off-camera geometry or `-LumeCalm` to disable weather. Combine `-LumeLive` with `-LumePace1` or `-LumePace3` for slower comparison runs.
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
+
+## 8.1 verification
+
+The 1920 × 1080 Shipping run produced 166 checked images. The 143 earlier views matched the 8.0 capture list, including the clean photograph. The nine native 4K gallery views also matched the [8.0 reference](Data/8.0/Gallery.csv) on subject, time, camera and both simulation checksums.
+
+The packaged explorer passed 23 views apiece at 1280 × 720, 1920 × 1080, 2560 × 1440 and 3440 × 1440. The proof uses the Slate hit grid to click the actual controls. It types a search containing gameplay keys, filters by Armour and Veil, follows Penn, returns from a clip, checks the enlarged layouts and backs out to a hidden HUD. The world and ecology checksums remain `3312381551` and `3506400662` at tick 9,600 in Sea 709.
+
+| World | Tick | Check |
+| --- | ---: | --- |
+| Wild 709 | 9,600 | 121 lives, 38 alive, 5 surviving founder lines. One birth and one death at tick 4,549 leave the count at 15. |
+| Wild 70020 | 11,520 | Nobody alive from 7,882 through 7,929. The next 30 founders appear at 7,930 regardless of their age. |
+| Wild 71044 | 40,789 | Both Taras remain searchable. The pursuit log opens on #539 and returns to the selected encounter. |
+| Classic 306 | 11,520 | Hal #48 descends from Ada #28 and died at tick 6,178. The card uses classic traits. |
+
+The seven-day native observer run for seed 72001 reached 9,676,800 ticks and 145,203 lives. At the end, 44 were alive and the two checksums were `3244984091` and `40668061`. This checks the forward record. Packaged save and restore tests used shorter histories, including a save from the past.
+
+### Menu timing
+
+The [packaged timing sample](Data/8.1/Menu.csv) used 150,000 synthetic lives at 1920 × 1080. The rows themselves occupy 12.59 MiB at 88 bytes each. This excludes allocator overhead, indexes, controls and other engine memory. The first opening took 27.85 ms. The table gives the 95th percentile of 20 further samples per operation. Each measurement ends when Slate finishes drawing the controls on the CPU.
+
+| Open the family view | Apply filters | Change results page | Build the population view |
+| ---: | ---: | ---: | ---: |
+| 11.49 ms | 10.81 ms | 9.55 ms | 11.04 ms |
+
+### Live play
+
+The [18 timed runs](Data/8.1/Timing.csv) compare the two Windows Shipping builds in Sea 709 at 1920 × 1080 with the explorer closed. Each row shows the median of three runs, the range of their mean frame rates and the total number of frames exceeding 33.333 ms across all 2,160 intervals. The earlier build ran first in pairs 1 and 3, second in pair 2.
+
+| Speed | Build | Mean fps | Range of means | p50 ms | p95 ms | p99 ms | Slow frames |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1× | 8.0 | 69.18 | 60.59–69.45 | 14.05 | 21.34 | 25.89 | 6 |
+| 1× | 8.1 | 68.55 | 67.94–68.89 | 14.21 | 21.23 | 26.01 | 0 |
+| 3× | 8.0 | 76.15 | 73.44–78.12 | 12.50 | 20.29 | 22.65 | 0 |
+| 3× | 8.1 | 74.14 | 74.09–78.10 | 12.73 | 20.19 | 21.97 | 0 |
+| 10× | 8.0 | 94.64 | 89.96–95.53 | 9.54 | 16.85 | 19.77 | 0 |
+| 10× | 8.1 | 92.56 | 90.43–95.42 | 9.92 | 17.02 | 20.07 | 0 |
+
+At 1×, 3× and 10× the change in median p95 frame time was -0.52%, -0.49% and +1.01%, respectively. Lower frame times are better. Within each speed the two versions matched on final tick, population range, detail tier, render scale and both checksums. These timings describe one machine and scene.
 
 ## 8.0 verification
 
