@@ -1,4 +1,25 @@
-# Lumenlife 7.0 · The Hungry Tide
+# Lumenlife 7.1 · The Long Watch
+
+## Watch the pursuer become the target
+
+Open **Watch Tara and Eos.cmd**, or start with `-LumeHunt`. Give the game a moment to reconstruct the first 42 minutes of Sea 71044. It opens paused on Tara's recent pursuits. The newest one is first. Gold marks a pair that switched roles.
+
+Press **F3** to watch the earlier pursuit first. Tara catches up with Eos and absorbs 15.18 energy. Eos takes energy from Tara on the same tick. The next clip shows Eos closing the gap. Less than seven simulated seconds separate the two contacts. The arrows in the log show what each pursuer absorbed during its own pursuit. A simultaneous loss can leave that Lume worse off.
+
+![Tara and Eos appear twice in the log with the arrows pointing in opposite directions.](Images/Lumenlife-71-Reversal.png)
+
+**F4** opens the pursuit log in your own world. A row needs a sustained approach to a moving neighbour followed by a drain that gave the pursuer energy. Brief contact alone doesn't qualify. The log uses the atlas history, so the absence of a reverse pursuit only describes the available window.
+
+| In the pursuit log | Action |
+| --- | --- |
+| Tab | Show the followed Lume's pursuits on either side of the exchange, or return to everyone. |
+| Up, Down, PgUp, PgDn | Choose an event. The counts on the right describe the filtered list. |
+| Enter, click, 1–6 | Play just one encounter. Press 1 during the clip to stop at contact. |
+| F3 | Play the closest reverse pursuit and the selected one in time order. Without a reverse, watch up to five highlights. |
+| E | Cycle through learning, generations, two-way drains and the selected encounter. |
+| F4, Esc, End | Switch to the wildlife atlas, back up one step, or return to live play. |
+
+The [study pages](LongWatch.md) use archived results from 48 paired seas. They stay the same in every world and work even before your first pursuit.
 
 ## Watch a new sea
 
@@ -129,12 +150,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | J | Visit a living parent or offspring |
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
 | K, N | Visit classic Sapphire at 08:50, or seed a new wild sea at 1× |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 7.0 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 7.1 save on pause |
 | M, F1 | Toggle audio, show the controls |
 | Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds7`. Leave each filename intact. Loading reconstructs the world from its seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Keep earlier builds to read their saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds71`. Leave each filename intact. Loading reconstructs the world from its seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Version 7.0 keeps its own `Worlds7` folder. Keep earlier builds to read their saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

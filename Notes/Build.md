@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 7.0
+# Build, test and capture Lumenlife 7.1
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -9,22 +9,25 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ```powershell
 ./Scripts/BuildCore.ps1 -Test
 ./Scripts/Wild.ps1 -Count 64
+./Scripts/Hunt.ps1 -CheckOnly
 ./Scripts/Build.ps1 -Phase Compile
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
 ./Scripts/Build.ps1 -Phase Proof -Tag wild -Extra @('-LumeWild') -Width 1440 -Height 810
 ./Scripts/Build.ps1 -Phase Proof -Tag lesson -Extra @('-LumeLesson') -Width 1440 -Height 810
-./Scripts/Build.ps1 -Phase Package -Tag release7 -Archive "$PWD/Saved/Package7"
-./Scripts/Verify6.ps1 -Wild -Windows "$PWD/Saved/Package7/Windows" -Tag Release7
-./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/Package7/Windows" -Tag Release7
+./Scripts/Build.ps1 -Phase Package -Tag release71 -Archive "$PWD/Saved/LongWatch71"
+./Scripts/Verify6.ps1 -Wild -Windows "$PWD/Saved/LongWatch71/Windows" -Tag Release71Proof
+./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/LongWatch71/Windows" -Tag Release71Bench
 ```
 
-The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/Package7/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/LongWatch71/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
 
 ## Checks
 
+- **The Long Watch** uses PowerShell 7, Node.js and the same MSVC and SDK tools as the core. The [full study](LongWatch.md#repeat-the-experiment) generates the data for the in-game pages under `Saved/Hunt`. The game builds directly from the archived `Source/Lumenlife/HuntResults.h`. The native test replays wild seed 306 with probes and checks both hashes.
+
 - **Wild shores** use `ll_init_wild`. Run `./Scripts/Wild.ps1 -CheckOnly` for the short mechanism and replay checks. The full command above produces `Saved/Wild/Wild-70001-64-12.csv`. Compare its lines to [the 64 archived results](Data/7.0/Wild.csv). See [simulation rules](Tide.md).
-- **Wild proof** starts with a fresh Sea 709 and advances to real encounters. It captures 17 views and verifies the atlas, single-tick controls, highlights, time limits, four automatic saves, restoration and a same-seed restart. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds7` directory. Use the supplied seed for the proof because arbitrary worlds may lack some encounters or a living family. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene now uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
-- **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. No network connection is needed.
+- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds71` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
+- **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. `-LumeHunt` opens Tara's pursuit log at tick 40,789. No network connection is needed.
 
 - **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks.
 
@@ -39,6 +42,18 @@ The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Eng
 - **Bench** uses a 90-frame warmup and 720 timed frames. Add `-Extra @('-LumeLive')` for a busy 10× run with a moving camera and live brain panel. Results measure the time between game ticks including waiting for rendering. They do not isolate GPU execution. For the packaged game use `-LumeBench -RenderOffscreen -NoVSync -NoSound -windowed -ForceRes -ResX=1920 -ResY=1080` with a distinct `-UserDir` for each test. The full profile uses 100% resolution with TSR. Automatic 3× and 10× play request 87% and 75% respectively. Use `-LumeNative` to force the full profile, `-LumeFullGeometry` to include remote off-camera geometry or `-LumeCalm` to disable weather. Combine `-LumeLive` with `-LumePace1` or `-LumePace3` for slower comparison runs.
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
+
+## 7.1 verification
+
+The release build passed the 23 wild, 10 lesson, 31 watch and 22 Civilisation captures at 1920 × 1080 with isolated saves and sound off. Sea 709 at tick 9,600 returned world hash `3312381551` and ecology hash `3506400662`. The earlier 64 wild survey rows and 343 shelter-study rows matched their archives.
+
+These local Shipping measurements come from a standalone pass after other build and capture work finished. Each speed used 720 timed frames. Frame times include rendering waits. Concurrent runs on the same machine were slower.
+
+| Live speed | Mean fps | 95th percentile frame time | Final state hash |
+| --- | ---: | ---: | ---: |
+| 1× | 68.46 | 21.35 ms | 3914248159 |
+| 3× | 77.83 | 19.55 ms | 4007204271 |
+| 10× | 93.66 | 16.82 ms | 177130387 |
 
 ## Layout
 

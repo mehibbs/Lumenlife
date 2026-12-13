@@ -1,4 +1,16 @@
-# Lumenlife 7.0 · The Hungry Tide
+# Lumenlife 7.1 · The Long Watch
+
+**Tara chased Eos. Just 6.75 seconds later, Eos chased Tara. At both contacts, each took energy from the other.**
+
+Open **Watch Tara and Eos.cmd** in the Windows build or launch with `-LumeHunt`. Press **F3** to watch both encounters in order. When the log returns, press **E** to explore the evidence. From any wild sea, **F4** opens the pursuit log and **Tab** filters it to the Lume you're following.
+
+![Tara caught Eos. The second caption shows that Eos also took energy at the same moment.](Notes/Images/Lumenlife-71-Tara.png)
+
+Across **576 simulated hours**, worlds with learning enabled had more pursuits. Targets often took energy back. The same adults showed no consistent hunting advantage over their own starting weights. Some families repeated a pattern for a few generations. Even after 700 generations the longer runs showed little evidence of stable hunter and prey populations under the main criteria.
+
+[Read the results and replay the study](Notes/LongWatch.md) · [Player guide](Notes/Guide.md) · [Build and test](Notes/Build.md)
+
+## The Hungry Tide
 
 **Watch a family grow. Follow the light from a meal into a newborn, or see who takes it away.**
 
@@ -13,6 +25,7 @@ For a quick tour, open **Explore the Tide.cmd** or launch with `-LumeAtlas`. In 
 | Key | While observing |
 | --- | --- |
 | **A** | Replay an encounter, compare inherited traits or see where a Lume got its energy. |
+| **F4** | Open the pursuit log. Inside it, E cycles through the study and F4 switches to the atlas. |
 | **F3** | Watch a short sequence of highlights from this world. |
 | **F2** | Toggle captions for the followed animal. |
 | **Home** | Browse saved worlds, try a fresh sea or restart this seed. |
@@ -20,7 +33,7 @@ For a quick tour, open **Explore the Tide.cmd** or launch with `-LumeAtlas`. In 
 | **N** | Begin another wild sea. |
 | **T** | Watch the classic Opal Deep opening. |
 
-**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds7`. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds71`. Use the build that made each earlier save.
 
 [Player guide](Notes/Guide.md) · [Wild shore rules and survey](Notes/Tide.md) · [Build and test](Notes/Build.md)
 
@@ -208,3 +221,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v5.0` | Civilisation | Lumes inherit reach and strength, drag materials and leave behind structures that can help another generation. |
 | `v6.0` | What Zora kept | Replay a lesson twice, omit the imitation update in one world and compare the paths, meals and descendants that follow. |
 | `v7.0` | The Hungry Tide | Watch inherited bodies change, follow predation and scavenging, and replay a wild world's highlights. |
+| `v7.1` | The Long Watch | See both sides of a pursuit and compare learning, two-way drains and family histories across generations. |
