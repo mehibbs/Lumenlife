@@ -1,7 +1,7 @@
 # Ordinary native reader. Fixtures do not advance a sea.
 [CmdletBinding()]
 param(
-    [ValidateSet('Fixtures','Pilot')][string]$Phase='Fixtures',
+    [ValidateSet('Fixtures','Pilot','Report')][string]$Phase='Fixtures',
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag='Pilot'
 )
 $ErrorActionPreference='Stop'
@@ -29,6 +29,8 @@ try {
         & ./Reader.exe $Phase
         if($LASTEXITCODE){throw 'Reader failed'}
     }
+    & node "$PSScriptRoot/Report.cjs" $Phase
+    if($LASTEXITCODE){throw 'Census check failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
