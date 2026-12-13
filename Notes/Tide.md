@@ -52,3 +52,17 @@ All 64 worlds recorded at least one pursuit. In 62, at least one living animal w
 The classic World layout and the controller are preserved. A separate block in the native context holds the wild physiology, remains and encounter history. Every checkpoint copies that block. Wild saves include its checksum and reconstruct it from the seed. A comparison must check both the World hash and the tide hash. The atlas reads at most 512 events at the viewed tick, and the family diagrams use immutable traits captured every ten seconds. Portraits are bounded to the most recent 8,192 identities. A Lume must live at least 23 seconds to reproduce.
 
 The curated atlas at seed 709 is a convenience for inspection. It is outside the survey and is never selected for ordinary starts unless explicitly requested.
+
+## Windows checks
+
+The native regression suite and 48-world gathering survey passed. All 343 classic study rows matched the archive. The Windows Shipping checks completed 17 wild captures, 10 lesson captures, 31 hands-off and control captures and 22 shelter captures. The wild replay returned to World hash `3312381551` and tide hash `3506400662` at tick 9,600. The gameplay checks ran offscreen with sound disabled.
+
+The [timing records](Data/7.0/Timing.csv) compare the same scene before and after caching ring coordinates and reusing identical triangle layouts. Each pass includes 90 warmup frames and 720 measured frames per speed, on Windows 11 with a Ryzen 7 7735HS and RTX 4070 Laptop GPU. Both reference runs preceded both final runs. The table gives the mean of the two reported values per build. The late column in the CSV counts frames exceeding 33.333 ms.
+
+| Speed at 1920 × 1080 | Reference FPS | Final FPS | Reference p95 ms | Final p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1× | 64.17 | 69.16 | 23.52 | 20.78 |
+| 3× | 73.16 | 78.76 | 20.54 | 19.18 |
+| 10× | 89.02 | 93.32 | 17.62 | 16.87 |
+
+The state hash, final tick, population range and quality tier agreed at each speed. Faster modes render at 87% and 75% per axis. Each benchmark advances the same number of frames at a fixed time increment, so the three speeds cover different spans of life. These are local measurements for one seed. They do not guarantee a minimum frame rate.
