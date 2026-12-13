@@ -381,6 +381,19 @@ struct FSurface
             Q.Shade=Mix(Q.Shade,FLinearColor(.165f,.421f,.356f),T*T*T*.69f);
         }
     }
+    // Sample the two triangles from M.Strip exactly, including local
+    // swimmer displacement. Used after the water has reached its datum.
+    float At(double X,double Y) const
+    {
+        const double U=FMath::Clamp(X*.01,-6.,186.);
+        const double V=FMath::Clamp(Y*.01,-6.,123.);
+        const int32 I=FMath::FloorToInt(U),J=FMath::FloorToInt(V);
+        const double A=U-I,B=V-J;
+        const int32 Id=(J+Edge)*NX+I+Edge;
+        const double East=M.P[Id+1].Z,North=M.P[Id+NX].Z;
+        return float(A+B<1.? (1.-A-B)*M.P[Id].Z+A*East+B*North :
+            (A+B-1.)*M.P[Id+NX+1].Z+(1.-B)*East+(1.-A)*North);
+    }
     void Draw(UProceduralMeshComponent* Mesh,const FLumeFrame& F)
     {
         for(int32 K=0;K<4;++K) FMath::SinCos(&S[K],&C[K],Swell[K].Speed*F.Time);
@@ -400,6 +413,7 @@ struct FSurface
             M.P[I].Z=H*Scale;
             M.N[I]=FVector(-DX*Scale,-DY*Scale,1.);
             M.Colours[I]=Q.Shade;
+            M.UV[I].Y=0.;
         }
         // Bounded work per swimmer, including local bioluminescent lighting.
         for(const FLumeBody& B:F.Bodies)
@@ -409,7 +423,9 @@ struct FSurface
             const int32 CX=Edge+FMath::Clamp(FMath::RoundToInt(.01f*X),0,180);
             const int32 CY=Edge+FMath::Clamp(FMath::RoundToInt(.01f*Y),0,117);
             const float Wet=1.f-B.Ground;
-            const float Reach=2.7f*B.Radius+109.f;
+            const FVector Course=B.Velocity.GetSafeNormal();
+            const float Drive=Fade(27.f,530.f,float(B.Velocity.Size()));
+            const float Reach=3.33f*B.Radius+93.f;
             const int32 Half=FMath::Min(Edge-1,FMath::CeilToInt(Reach*.01f));
             for(int32 J=CY-Half;J<=CY+Half;++J)
             for(int32 I=CX-Half;I<=CX+Half;++I)
@@ -419,11 +435,21 @@ struct FSurface
                 const float R=FMath::Sqrt(A*A+D*D+1.f);
                 if(R>=Reach)continue;
                 const float Amount=Wet*(1.f-Fade(.22f,1.f,R/Reach));
-                const float Phase=R*.025f-F.Time*3.78f+1.73f*B.Id;
-                const float Slope=.079f*FMath::Cos(Phase)*Amount/R;
-                M.P[At].Z+=3.17f*Amount*FMath::Sin(Phase);
-                M.N[At].X-=Slope*A; M.N[At].Y-=Slope*D;
-                M.Colours[At]+=B.Colour*(Amount*.052f*(1.f+B.Flash));
+                const float Aft=-float(A*Course.X+D*Course.Y);
+                const float Across=float(D*Course.X-A*Course.Y);
+                const float Offset=FMath::Abs(Across)-(.62f*B.Radius+.37f*Aft);
+                const float Wing=Drive*Fade(-.61f,.44f,Aft/B.Radius)
+                    *(1.f-Fade(0.f,.59f*B.Radius+39.f,FMath::Abs(Offset)));
+                const float Phase=(R-.53f*Drive*Aft)*.025f-F.Time*3.78f+1.73f*B.Id;
+                float Sin,Cos;
+                FMath::SinCos(&Sin,&Cos,Phase);
+                const float Height=Amount*(2.03f+Wing*3.61f);
+                const float Slope=.025f*Cos*Height;
+                M.P[At].Z+=Height*Sin;
+                M.N[At].X-=Slope*(A/R+.53f*Drive*Course.X);
+                M.N[At].Y-=Slope*(D/R+.53f*Drive*Course.Y);
+                M.UV[At].Y=FMath::Max(M.UV[At].Y,double(Amount*(.12f+Wing*.88f)));
+                M.Colours[At]+=B.Colour*(Amount*.039f*(1.f+B.Flash));
                 M.Colours[At].A=1.f;
             }
         }
@@ -440,6 +466,8 @@ struct FSurface
     }
 };
 
+
+#include "CoastWater.inl"
 
 static void Starfield(FPatch& M)
 {
@@ -542,7 +570,8 @@ static void Discharge(FPatch& M,FRandomStream& Bits,const FVector& Eye,FVector P
     }
 }
 
-static void Weather(FPatch& M,const FSquall& S,const FLumeFrame& F,const FVector& Eye,const FVector& Look)
+static void Weather(FPatch& M,const FSquall& S,const FLumeFrame& F,const FVector& Eye,const FVector& Look,
+                    const FSurface& Sea)
 {
     M.Reset();
     const float T=S.Clock;
@@ -561,8 +590,8 @@ static void Weather(FPatch& M,const FSquall& S,const FLumeFrame& F,const FVector
         const float R=float((P-Eye).Size());
         if(R<220.f||FVector::DotProduct(P-Eye,Look)<.68*R||P.Z<=F.Surface(P.X,P.Y)+26.f)continue;
         const float A=Fade(220.f,610.f,R)*(1.f-Fade(1460.f,2070.f,float(Q.GetAbsMax())));
-        const float Size=FMath::Clamp(.00091f*R,.67f,2.47f);
-        const float Bright=(.066f+.11f*(Speed-.69f)+S.Light*.069f)*A*S.Rain;
+        const float Size=FMath::Clamp(.00071f*R,.54f,1.96f);
+        const float Bright=(.043f+.115f*(Speed-.69f)+S.Light*.053f)*A*S.Rain;
         Filament(M,P,P+DriftAxis*(Speed*.016),Eye,Size,FLinearColor(.47f,.69f,.98f,Bright));
     }
     // Little rings on the surface around the subject. Centres are fixed to
@@ -574,11 +603,17 @@ static void Weather(FPatch& M,const FSquall& S,const FLumeFrame& F,const FVector
             float U=FMath::Frac(T*1.49f+R.FRand());
             const float PX=(X+R.FRand())*225.f,PY=(Y+R.FRand())*225.f;
             if(F.Bed(PX,PY)>-33.f)continue;
-            const FVector C(PX,PY,13.f);
-            const float Alpha=.062f*S.Rain*FMath::Sin(3.14159f*U)*(1.f-Fade(820.f,1270.f,float((C-Body->Position).Size())));
-            const float Radius=4.f+U*24.f;
-            for(int32 J=0;J<12;J++)Filament(M,C+Azimuth(Tau*J/12.f)*Radius,
-                C+Azimuth(Tau*(J+1)/12.f)*Radius,Eye,1.47f,FLinearColor(.37f,.78f,1.f,Alpha*(.64f+.36f*FMath::Cos(Tau*J/6.f+U))));
+            const FVector C(PX,PY,0.);
+            const float Alpha=.056f*S.Rain*FMath::Sin(3.14159f*U)*(1.f-Fade(820.f,1270.f,float((C-Body->Position).Size())));
+            if(Alpha<.002f)continue;
+            const float Radius=3.f+U*24.f;
+            FVector Prev;
+            for(int32 J=0;J<=12;J++){
+                FVector Next=C+Azimuth(Tau*J/12.f)*Radius;
+                Next.Z=Sea.At(Next.X,Next.Y)+.52f;
+                if(J)Filament(M,Prev,Next,Eye,1.19f,FLinearColor(.42f,.74f,1.f,Alpha*(.64f+.36f*FMath::Cos(Tau*J/6.f+U))));
+                Prev=Next;
+            }
         }
     }
     if(S.Light>.01f){
@@ -589,7 +624,7 @@ static void Weather(FPatch& M,const FSquall& S,const FLumeFrame& F,const FVector
         const FVector Top=Foot+Up*6350.-Azimuth(.706f+Tau*.25f)*1090.;
         const float Pulse=Fade(10.40f,10.55f,T)*(1.f-Fade(10.60f,11.06f,T));
         if(Pulse>.005f){
-            Discharge(M,Arc,Eye,Top,Foot,48,29.3f,Pulse,true);
+            Discharge(M,Arc,Eye,Top,Foot,48,21.2f,Pulse,true);
             // Broken highlights run along the wind-driven waves towards
             // the lens. Land occludes the reflective patch like any mesh.
             const FVector Across=Azimuth(.706f+Tau*.25f);
@@ -652,21 +687,40 @@ static void Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
     }
     // Silt rises from the exposed shoals. All positions are functions of
     // seed and simulation time, including when scrubbing back to the tide.
+    const float WaterColumn=1.f-Fade(153.f,175.f,F.Time);
+    if(WaterColumn>0.f)
+    {
+        // A small drifting volume in front of the far water sheet creates
+        // parallax on the descent. Its seam fades before the next wrap.
+        FRandomStream Silt(int32(F.Seed^0xac48d3efu));
+        auto Fold=[](double X){return X-2800.*FMath::FloorToDouble(X/2800.+.5);};
+        for(int32 K=0;K<620;++K)
+        {
+            const float T=F.Time*Silt.FRandRange(.43f,1.13f);
+            const float X=Silt.FRand()*2800.f,Y=Silt.FRand()*2800.f;
+            const float Z=Silt.FRandRange(-422.f,712.f);
+            const FVector D(Fold(X+8.f*T-Camera.X),Fold(Y-5.f*T-Camera.Y),Z-Camera.Z);
+            const float Range=float(D.Size());
+            const float A=WaterColumn*.21f*Fade(80.f,293.f,Range)*(1.f-Fade(930.f,1390.f,Range));
+            const float Size=Silt.FRandRange(.28f,1.56f);
+            const FVector P=Camera+D+Up*(17.f*FMath::Sin(T*.47f+K));
+            M.Spore(P,FVector::RightVector,FVector(.53,0.,1.)*Size*1.51,Size,FLinearColor(.34f,.671f,.76f,A));
+        }
+    }
     FRandomStream RNG(static_cast<int32>(F.Seed^0x76ac8143u));
     for(int32 I=0;I<1064;++I)
     {
         const float A=RNG.FRand()*Tau;
         const float X=RNG.FRand()*FLumeFrame::Width,Y=RNG.FRand()*FLumeFrame::Depth;
         const float Phase=FMath::Frac(RNG.FRand()+(.018f+.022f*RNG.FRand())*F.Time);
-        const float Size=RNG.FRandRange(.96f,4.68f);
+        const float Size=RNG.FRandRange(.61f,2.96f);
         const float Distance=FMath::Abs(X-static_cast<float>(Camera.X))+FMath::Abs(Y-static_cast<float>(Camera.Y));
         // Keep the number of spores stable as the camera moves so this
         // remains a vertex-buffer update rather than a topology change.
-        const float WaterColumn=1.f-Fade(153.f,175.f,F.Time);
         if(F.Bed(X,Y)<-182.f && WaterColumn<=0.f) continue;
         const float Height=F.Surface(X,Y)+23.f+360.f*Phase-342.f*WaterColumn;
         const FVector P=FVector(X,Y,Height)+Azimuth(A+F.Time*.29f)*64.f;
-        const float Alpha=FMath::Sin(Phase*Tau*.5f)*(.085f+.26f*Fade(2.f,4.f,Size))*
+        const float Alpha=FMath::Sin(Phase*Tau*.5f)*(.047f+.16f*Fade(1.f,3.f,Size))*
                           (1.f-Fade(5000.f,8300.f,Distance))*(F.Bed(X,Y)<-182.f?WaterColumn:1.f);
         M.Spore(P,FVector::ForwardVector,Up*Size*1.3f,Size,FLinearColor(.29f,.785f,.92f,Alpha));
     }
@@ -682,11 +736,16 @@ struct FLumeCoastStage
     UProceduralMeshComponent* Sea=nullptr;
     UProceduralMeshComponent* Floor=nullptr;
     UMaterialInstanceDynamic* Deep=nullptr;
+    UMaterialInstanceDynamic* Basalt=nullptr;
     float LastDepth=-1;
     UProceduralMeshComponent* Garden=nullptr;
     UProceduralMeshComponent* Lamps=nullptr;
     UProceduralMeshComponent* Particles=nullptr;
     UProceduralMeshComponent* Rain=nullptr;
+    UProceduralMeshComponent* Wake=nullptr;
+    LumeCoast::FPatch Fringe;
+    int32 WakeCount=-1;
+    int32 LastFocus=INDEX_NONE;
     LumeCoast::FPatch Drops;
     float Storm=-1,Light=-1,CloudTime=-1;
     int32 DropCount=-1;
@@ -726,7 +785,7 @@ void FLumeHabitat::Init(AActor* Owner)
     S.Key->SetRelativeRotation(FRotator(-8.,-163.,0.));
     S.Key->SetAtmosphereSunLight(true);
     S.Key->SetAtmosphereSunLightIndex(0);
-    S.Key->SetLightSourceAngle(2.15f);
+    S.Key->SetLightSourceAngle(1.64f);
     S.Key->SetDynamicShadowDistanceMovableLight(21800.f);
     S.Key->SetVolumetricScatteringIntensity(1.14f);
     S.Key->SetIntensity(9.5f);
@@ -735,8 +794,8 @@ void FLumeHabitat::Init(AActor* Owner)
     S.Fill=Part<UDirectionalLightComponent>(Owner,TEXT("CoastPlanetshine"));
     S.Fill->SetAtmosphereSunLight(false);
     S.Fill->SetCastShadows(false);
-    S.Fill->SetRelativeRotation(FRotator(-46.,-29.,0.));
-    S.Fill->SetLightColor(FLinearColor(.265f,.50f,1.f));
+    S.Fill->SetRelativeRotation(FRotator(-50.,-31.,0.));
+    S.Fill->SetLightColor(FLinearColor(.343f,.559f,1.f));
     S.Fill->SetIntensity(1.32f);
     S.Fill->RegisterComponent();
     // The second atmospheric light keeps the sea and the dark side of the
@@ -758,17 +817,17 @@ void FLumeHabitat::Init(AActor* Owner)
     Air->SetMultiScatteringFactor(1.35f);
     Air->RegisterComponent();
     S.Mist=Part<UExponentialHeightFogComponent>(Owner,TEXT("CoastMist"));
-    S.Mist->SetFogHeightFalloff(.185f);
+    S.Mist->SetFogHeightFalloff(.325f);
     S.Mist->SetFogDensity(.023f);
-    S.Mist->SetFogMaxOpacity(.72f);
-    S.Mist->SetStartDistance(1100.f);
+    S.Mist->SetFogMaxOpacity(.78f);
+    S.Mist->SetStartDistance(1480.f);
     S.Mist->SetFogCutoffDistance(92000.f);
     S.Mist->SetDirectionalInscatteringExponent(10.f);
     S.Mist->SetDirectionalInscatteringStartDistance(1900.f);
     S.Mist->SetVolumetricFog(true);
     S.Mist->SetVolumetricFogDistance(16384.f);
-    S.Mist->SetVolumetricFogScatteringDistribution(.68f);
-    S.Mist->SetVolumetricFogExtinctionScale(.79f);
+    S.Mist->SetVolumetricFogScatteringDistribution(.61f);
+    S.Mist->SetVolumetricFogExtinctionScale(.86f);
     S.Mist->RegisterComponent();
 
     S.Sky=Part<USkyLightComponent>(Owner,TEXT("CoastSkylight"));
@@ -780,7 +839,7 @@ void FLumeHabitat::Init(AActor* Owner)
     S.SubjectLight->SetCastShadows(false);
     S.SubjectLight->SetUseInverseSquaredFalloff(false);
     S.SubjectLight->SetSourceRadius(48.f);
-    S.SubjectLight->SetLightFalloffExponent(2.6f);
+    S.SubjectLight->SetLightFalloffExponent(2.26f);
     S.SubjectLight->SetIntensity(0.f);
     S.SubjectLight->RegisterComponent();
 
@@ -793,11 +852,14 @@ void FLumeHabitat::Init(AActor* Owner)
         Plain.V(Centre+FVector(80000.*X,80000.*Y,-485.),Up,FLinearColor::White);
     Plain.Strip(0,2);Plain.Publish(S.Floor);
     S.Rock=Geometry(Owner,TEXT("IntertidalStone"),TEXT("Stone"),true);
+    S.Basalt=S.Rock->CreateDynamicMaterialInstance(0);
     S.Garden=Geometry(Owner,TEXT("TidalGarden"),TEXT("Bloom"),true);
     S.Lamps=Geometry(Owner,TEXT("LuminousPollen"),TEXT("Glow"),false);
     S.Sea=Geometry(Owner,TEXT("LiquidMirror"),TEXT("Water"),false);
     S.Waves=S.Sea->CreateDynamicMaterialInstance(0);
     S.Particles=Geometry(Owner,TEXT("LivingTide"),TEXT("Glow"),false);
+    S.Wake=Geometry(Owner,TEXT("BreakingWake"),TEXT("Glow"),false);
+    S.Wake->SetTranslucentSortPriority(1);
     S.Rain=Geometry(Owner,TEXT("FirstRain"),TEXT("Glow"),false);
     S.Rain->SetTranslucentSortPriority(5);
     S.Rain->SetVisibility(false);
@@ -805,6 +867,7 @@ void FLumeHabitat::Init(AActor* Owner)
     S.Stars=Geometry(Owner,TEXT("DistantSky"),TEXT("Glow"),false);
 
     UProceduralMeshComponent* Range=Geometry(Owner,TEXT("OuterHeadlands"),TEXT("Stone"),false);
+    if(S.Basalt)Range->SetMaterial(0,S.Basalt);
     FPatch M;
     Headlands(M); M.Publish(Range);
     M.Reset(); Giant(M); M.Publish(S.Planet);
@@ -824,7 +887,8 @@ void FLumeHabitat::Init(AActor* Owner)
     M.Publish(S.Clouds);
 }
 
-void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector& Look,double Film,bool bCalm)
+void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector& Look,double Film,bool bCalm,
+                        TConstArrayView<FVector4> Pads)
 {
     using namespace LumeCoast;
     if(!Stage||!Stage->Holder.IsValid()||F.Height.Num()!=181*118)return;
@@ -836,6 +900,7 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
         S.LastTide=INDEX_NONE;
         S.LastTime=-1.f;
         S.LastParticles=INDEX_NONE;
+        S.LastDay=-1.f;
         FPatch Soil,Plants,Lanterns;
         BuildBed(F,Soil);
         Scree(F,Soil,S.Showcase);
@@ -847,33 +912,9 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     const float Depth=1.f-Fade(156.f,180.f,F.Time);
     const FSquall Gale(F,Film,bCalm);
     const bool WeatherChange=Gale.Rain!=S.Storm||Gale.Light!=S.Light;
-    const bool bWet=Gale.Rain>.001f;
-    if(bWet!=S.Rain->IsVisible()) S.Rain->SetVisibility(bWet);
-    if(bWet&&(S.CloudTime!=Gale.Clock||WeatherChange||!S.LastCamera.Equals(Camera,.01))){
-        Weather(S.Drops,Gale,F,Camera,Look);
-        // Each streak uses six vertices and identical indices in one batch.
-        S.Drops.Publish(S.Rain,S.DropCount==S.Drops.P.Num());
-        S.DropCount=S.Drops.P.Num();
-    }
-    if(WeatherChange&&S.Vapour){
-        S.Vapour->SetScalarParameterValue(FName(TEXT("Squall")),Gale.Rain);
-        S.Vapour->SetScalarParameterValue(FName(TEXT("Corona")),Gale.Light);
-    }
-    S.Storm=Gale.Rain;S.Light=Gale.Light;S.CloudTime=Gale.Clock;
-    if(Depth!=S.LastDepth){
-        const bool Under=Depth>0.f;
-        S.Rock->SetVisibility(!Under); S.Garden->SetVisibility(!Under);S.Lamps->SetVisibility(!Under);
-        S.Floor->SetVisibility(F.Time<172.f);
-        S.Sea->SetVisibility(F.Time>=155.f);
-        S.Sea->SetRelativeLocation(Up*(-600.*(1.-Fade(172.f,180.f,F.Time))));
-        S.Mist->SetFogDensity(.023f-.020f*Depth);
-        S.LastDepth=Depth;
-    }
-    // The surface is a full screen of refracted light until the surfacing
-    // move begins. Re-enable its geometry before the two layers dissolve.
-    if(F.Time>=155.f && !S.Sea->IsVisible())S.Sea->SetVisibility(true);
-    if(F.Time<155.f && S.Sea->IsVisible())S.Sea->SetVisibility(false);
     const bool bTide=S.LastTide!=F.Level;
+    const bool bAdvance=bTide||S.LastTime!=F.Time;
+    const bool bRefocus=S.LastFocus!=F.Focus;
     if(bTide)
     {
         const FVector TideOffset=Up*((136.f-F.Level)*8.7f);
@@ -883,26 +924,86 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
         S.Ocean.Colour(F.Level);
         S.LastTide=F.Level;
     }
-    if(WeatherChange||S.LastDay<0.f||FMath::Abs(S.LastDay-F.Daylight)>.001f || (Depth>0.f&&Depth<1.f)||bTide)
+    if(bAdvance&&F.Time>=155.f)S.Ocean.Draw(S.Sea,F);
+    if(bAdvance||bRefocus)
     {
-        const float D=Unit((F.Daylight-.115f)/.885f);
-        S.Key->SetRelativeRotation(FRotator(6.f-14.f*D,-163.,0.));
-        S.Key->SetIntensity((.25f+8.20f*D)*(1.f-.87f*Depth)*(1.f-.91f*Gale.Rain));
-        S.Moon->SetIntensity(2.58f*(1.f-Fade(.035f,.78f,D)));
-        S.Key->SetLightColor(Mix(FLinearColor(.19f,.34f,1.f),FLinearColor(1.f,.765f,.61f),D));
-        S.Fill->SetIntensity(1.96f+.25f*D-.94f*Depth+.86f*Gale.Rain+2.9f*Gale.Light);
-        S.Mist->SetFogDensity(.023f-.020f*Depth+.023f*Gale.Rain);
-        S.Sky->SetIntensity((1.31f-1.04f*Depth)*(1.f-.60f*Gale.Rain));
-        S.Mist->SetFogInscatteringColor(Mix(FLinearColor(.043f,.139f,.26f),FLinearColor(.197f,.235f,.39f),D));
-        S.Mist->SetDirectionalInscatteringColor(Mix(FLinearColor(.07f,.105f,.196f),FLinearColor(.57f,.273f,.138f),D*(1.f-.93f*Gale.Rain)));
+        const FLumeBody* Swimmer=F.Get(F.Focus);
+        if(Swimmer&&F.Time>=180.f)Swash(S.Fringe,S.Ocean,F,*Swimmer,Pads,S.Showcase);
+        else S.Fringe.Reset();
+        if(!S.Fringe.P.IsEmpty()||S.WakeCount>0)
+            S.Fringe.Publish(S.Wake,S.WakeCount==S.Fringe.P.Num());
+        S.WakeCount=S.Fringe.P.Num();
+        S.LastFocus=F.Focus;
+    }
+    const bool bWet=Gale.Rain>.001f;
+    if(bWet!=S.Rain->IsVisible()) S.Rain->SetVisibility(bWet);
+    if(bWet&&(bAdvance||bRefocus||S.CloudTime!=Gale.Clock||WeatherChange||!S.LastCamera.Equals(Camera,.01))){
+        Weather(S.Drops,Gale,F,Camera,Look,S.Ocean);
+        // Each streak uses six vertices and identical indices in one batch.
+        S.Drops.Publish(S.Rain,S.DropCount==S.Drops.P.Num());
+        S.DropCount=S.Drops.P.Num();
+    }
+    // One visual clock for the moving wet band, clouds, sea and water column.
+    const float Sun=Unit((F.Daylight-.115f)/.885f);
+    static const FName LightName(TEXT("SkyPower")), TimeName(TEXT("LumeTime")), RainName(TEXT("Squall"));
+    for(UMaterialInstanceDynamic* Surface:{S.Deep,S.Waves,S.Basalt,S.Vapour})
+    {
+        if(!Surface)continue;
+        if(WeatherChange)Surface->SetScalarParameterValue(RainName,Gale.Rain);
+        if(bAdvance){
+            Surface->SetScalarParameterValue(LightName,Sun);
+            Surface->SetScalarParameterValue(TimeName,F.Time);
+        }
+    }
+    if(WeatherChange&&S.Vapour){
+        S.Vapour->SetScalarParameterValue(FName(TEXT("Corona")),Gale.Light);
+    }
+    S.Storm=Gale.Rain;S.Light=Gale.Light;S.CloudTime=Gale.Clock;
+    const bool bDepthChange=Depth!=S.LastDepth;
+    if(bDepthChange){
+        const bool Under=Depth>0.f;
+        S.Rock->SetVisibility(!Under); S.Garden->SetVisibility(!Under);S.Lamps->SetVisibility(!Under);
+        S.Floor->SetVisibility(F.Time<172.f);
+        S.Sea->SetVisibility(F.Time>=155.f);
+        S.Sea->SetRelativeLocation(Up*(-600.*(1.-Fade(172.f,180.f,F.Time))));
+        S.LastDepth=Depth;
+    }
+    // The surface is a full screen of refracted light until the surfacing
+    // move begins. Re-enable its geometry before the two layers dissolve.
+    if(F.Time>=155.f && !S.Sea->IsVisible())S.Sea->SetVisibility(true);
+    if(F.Time<155.f && S.Sea->IsVisible())S.Sea->SetVisibility(false);
+    if(WeatherChange||bDepthChange||S.LastDay!=F.Daylight||bTide)
+    {
+        // A warm grazing key catches plate rims and stone. The diffuse sky
+        // stays cool, even when a break in the storm reveals the sun.
+        S.Key->SetRelativeRotation(FRotator(6.f-14.f*Sun,-163.,0.));
+        S.Key->SetIntensity((.21f+11.2f*Sun)*(1.f-.89f*Depth)*(1.f-.73f*Gale.Rain));
+        S.Moon->SetIntensity(2.37f*(1.f-Fade(.035f,.78f,Sun)));
+        S.Key->SetLightColor(Mix(FLinearColor(.19f,.34f,1.f),FLinearColor(1.f,.739f,.54f),Sun));
+        S.Fill->SetIntensity(1.39f+.37f*Sun-.61f*Depth+.61f*Gale.Rain+2.13f*Gale.Light);
+        S.Mist->SetFogDensity(.026f-.023f*Depth+.020f*Gale.Rain);
+        S.Sky->SetIntensity((1.18f-.91f*Depth)*(1.f-.39f*Gale.Rain));
+        S.Mist->SetFogInscatteringColor(Mix(FLinearColor(.039f,.122f,.229f),FLinearColor(.195f,.249f,.341f),Sun));
+        S.Mist->SetDirectionalInscatteringColor(Mix(FLinearColor(.084f,.143f,.226f),FLinearColor(.64f,.358f,.191f),Sun*(1.f-.71f*Gale.Rain)));
         S.LastDay=F.Daylight;
     }
     if(const FLumeBody* Lume=F.Get(F.Focus))
     {
-        S.SubjectLight->SetRelativeLocation(Lume->Position+Up*(Lume->Radius*(.56f+.48f*Lume->Ground)));
-        S.SubjectLight->SetLightColor(Lume->Colour);
-        S.SubjectLight->SetAttenuationRadius(Lume->Radius*3.65f);
-        S.SubjectLight->SetIntensity(.78f+Lume->Flash*.97f+.57f*FMath::Abs(Lume->Signal));
+        // A fresh bud borrows the existing spill light for the duration
+        // of the membrane opening. Both parent and bud use the same anchor.
+        const FLumeBody* Bud=Lume->Parent?Lume:nullptr;
+        if(!Bud||F.Tick-Bud->Birth>=18){
+            for(const FLumeBody& Child:F.Bodies)
+                if(Child.Parent==Lume->Id&&F.Tick-Child.Birth<18){Bud=&Child;break;}
+        }
+        const float Age=Bud?F.Time-Bud->Birth/16.f:2.f;
+        const float Pulse=Fade(0.f,.12f,Age)*(1.f-Fade(.46f,1.08f,Age));
+        const FVector Anchor=Lume->Position+Up*(Lume->Radius*(.47f+.39f*Lume->Ground));
+        const FVector Source=Pulse>0.f?FMath::Lerp(Anchor,Bud->Position+Up*(.62f*Bud->Radius),double(Pulse)):Anchor;
+        S.SubjectLight->SetRelativeLocation(Source);
+        S.SubjectLight->SetLightColor(Mix(Lume->Colour,FLinearColor(1.f,.195f,.439f),Pulse),false);
+        S.SubjectLight->SetAttenuationRadius(Lume->Radius*(2.41f-.41f*Pulse));
+        S.SubjectLight->SetIntensity(.29f+Lume->Flash*.62f+.22f*FMath::Abs(Lume->Signal)+1.51f*Pulse);
     }
     else S.SubjectLight->SetIntensity(0.f);
 
@@ -911,19 +1012,9 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     S.Stars->SetRelativeLocation(Camera);
     S.Clouds->SetRelativeLocation(Camera);
     if(S.Clouds->IsVisible()!=(F.Time>=154.f))S.Clouds->SetVisibility(F.Time>=154.f);
-    if(S.Vapour&&F.Time>=154.f&&F.Time!=S.LastTime){
-        S.Vapour->SetScalarParameterValue(FName(TEXT("SkyPower")),Unit((F.Daylight-.115f)/.885f));
-        S.Vapour->SetScalarParameterValue(FName(TEXT("LumeTime")),F.Time);
-    }
-    if(!bTide&&S.LastTime==F.Time&&S.LastCamera.Equals(Camera,.01)) return;
+    if(!bAdvance&&S.LastCamera.Equals(Camera,.01))return;
     S.LastCamera=Camera;
-    if(bTide||S.LastTime!=F.Time)
-    {
-        if(S.Waves) S.Waves->SetScalarParameterValue(FName(TEXT("LumeTime")),F.Time);
-        if(F.Time<172.f&&S.Deep)S.Deep->SetScalarParameterValue(FName(TEXT("LumeTime")),F.Time);
-        if(F.Time>=155.f)S.Ocean.Draw(S.Sea,F);
-        S.LastTime=F.Time;
-    }
+    S.LastTime=F.Time;
     // A birth or loss of a nutrient can change topology. Position-only
     // changes take the cheaper update path.
     Drift(S.Floating,F,Camera);
