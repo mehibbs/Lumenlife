@@ -25,7 +25,7 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
         $png=@($files | Where-Object Extension -eq '.png')
         $minimum=if($Case -eq 'Lesson'){10}elseif($Case -eq 'Watch'){26}else{14}
         if($Case -eq 'Wild'){
-            $minimum=17
+            $minimum=23
             $record=$files | Where-Object Name -eq 'Verified.txt' | Select-Object -First 1
             if(!$record -or !(Select-String -LiteralPath $record.FullName -Pattern $Marker -Quiet)){throw 'Wild proof did not finish'}
             Get-Content -LiteralPath $record.FullName

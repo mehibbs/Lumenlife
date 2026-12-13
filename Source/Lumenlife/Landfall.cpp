@@ -130,6 +130,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const bool ExplicitSeed=FParse::Value(FCommandLine::Get(),TEXT("LumeSeed="),Seed);
     if(bWildProof){
         BeginWild(ExplicitSeed?Seed:709u);
+    }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeHunt"))){
+        HuntStory();
     }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeAtlas"))){
         Visit(ExplicitSeed?Seed:709u,9600,false,true);
         const FLumeBody* Pick=nullptr;
@@ -163,6 +165,14 @@ void ALumeStage::Enter(ALandfallController* Controller)
     Shoal.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),QualityTier);
     Works.Draw(Simulation.Frame,Lens->GetComponentLocation(),QualityTier,Featured);
     UE_LOG(LogTemp,Display,TEXT("LUMEN_STAGE_READY seed=%u landing=%d hero=%d"),Simulation.Frame.Seed,Landing,Hero);
+}
+void ALumeStage::HuntStory()
+{
+    // Replay an observed world from genesis, choosing a subject only after
+    // the two events have already occurred. No scripted steering or roles.
+    Visit(71044,40789,false,true);
+    if(Simulation.Frame.Get(539))Choose(539);
+    Shot=0;Act(EKeys::F4);Act(EKeys::Tab);
 }
 void ALumeStage::Note(const FString& Value){Flash=Value;FlashTime=4.;}
 FString ALumeStage::Subject() const

@@ -20,7 +20,8 @@ void ALumeStage::WildTest()
     };
     const TCHAR* Names[]={TEXT("start"),TEXT("reef"),TEXT("night"),TEXT("coast"),TEXT("atlas"),
         TEXT("meal"),TEXT("pearl"),TEXT("gift"),TEXT("drain"),TEXT("bud"),TEXT("loss"),
-        TEXT("remains"),TEXT("pursuit"),TEXT("approach"),TEXT("worlds"),TEXT("restored"),TEXT("help")};
+        TEXT("remains"),TEXT("pursuit"),TEXT("approach"),TEXT("worlds"),TEXT("restored"),TEXT("help"),
+        TEXT("reverse"),TEXT("study"),TEXT("roles"),TEXT("two-way"),TEXT("tara"),TEXT("eos")};
     static uint32 Original=0,Ecology=0;
     static int32 FocusId=0;
     if(Draws==1){
@@ -79,10 +80,34 @@ void ALumeStage::WildTest()
                 Simulation.TideHash()==Ecology&&!Simulation.Forebears(FocusId).IsEmpty(),TEXT("verified restore")))return;
         }else if(Capture==16){
             Act(EKeys::F1);
-        }else{
+        }else if(Capture==17){
             Act(EKeys::F1);Act(EKeys::Home);Act(EKeys::R);
             Simulation.Seek(9600);Simulation.Render();
             if(!Test(Simulation.StateHash()==Original&&Simulation.TideHash()==Ecology,TEXT("same seed restart")))return;
+            HuntStory();
+            if(!Test(Wild.Hunts&&Wild.Personal&&Wild.Choices.Num()>=2&&Wild.Choices[0].A==556&&
+                Wild.Choices[0].Tick==40749&&Wild.Reversal(0)==1&&Wild.Choices[1].Tick==40641&&
+                Wild.Choices[1].A==539&&FWildlife::ReturnDrain(F,Wild.Choices[0])&&
+                FWildlife::ReturnDrain(F,Wild.Choices[1]),TEXT("Tara and Eos")))return;
+        }else if(Capture>=18&&Capture<=20){
+            Act(EKeys::E);
+            if(!Test(Wild.Findings==Capture-17,TEXT("research tab")))return;
+        }else if(Capture==21||Capture==22){
+            if(Capture==21){
+                Act(EKeys::E);
+                if(!Test(Wild.Findings==0,TEXT("research cycle")))return;
+            }
+            Act(EKeys::F3);Act(EKeys::One);
+            if(!Test(Wild.Playback&&Wild.Highlights.Num()==2&&F.Tick==(Capture==21?40641:40749),TEXT("chronological reversal")))return;
+            for(int32 J=0;J<4;J++)Act(EKeys::Right);
+        }else{
+            Act(EKeys::Escape);Act(EKeys::F4);
+            if(!Test(!Wild.Hunts&&Wild.Open&&F.Focus==539&&F.Tick==40789,TEXT("return from pursuit log")))return;
+            Act(EKeys::End);Act(EKeys::Left);Act(EKeys::F4);
+            for(const auto& Beat:Wild.Choices)if(!Test(Beat.Tick<=F.Tick&&Beat.Kind==LL_PURSUIT&&Beat.Value>0,TEXT("historical pursuit list")))return;
+            Act(EKeys::End);
+            Visit(709,9600,false,true);
+            if(!Test(Simulation.StateHash()==Original&&Simulation.TideHash()==Ecology,TEXT("study leaves simulation unchanged")))return;
             const FString Report=FString::Printf(TEXT("LUMEN_WILD_DONE seed=%u world=%u tide=%u frames=%d"),F.Seed,Original,Ecology,Capture);
             FFileHelper::SaveStringToFile(Report,*FPaths::Combine(Dir,TEXT("Verified.txt")));
             UE_LOG(LogTemp,Display,TEXT("%s"),*Report);

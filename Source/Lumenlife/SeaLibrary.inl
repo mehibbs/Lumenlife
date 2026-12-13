@@ -4,7 +4,7 @@ if(A->bLibrary){
     Target(0,0,W/K,H/K,EKeys::Home);
     Target(X,Y,808,630,EKeys::AnyKey);
     Box(X,Y,808,630,Panel);Box(X,Y,808,2,Mint);
-    Label(TEXT("THE HUNGRY TIDE     /     7.0"),X+32*K,Y+24*K,15,Mint);
+    Label(TEXT("THE LONG WATCH     /     7.1"),X+32*K,Y+24*K,15,Mint);
     Label(TEXT("Your worlds"),X+32*K,Y+51*K,36,White);
     Button(TEXT("Close"),X+686*K,Y+27*K,90,EKeys::Home);
     Button(TEXT("N    New wild sea"),X+32*K,Y+112*K,187,EKeys::N,true);

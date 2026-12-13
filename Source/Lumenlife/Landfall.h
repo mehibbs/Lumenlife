@@ -157,6 +157,7 @@ private:
     void Note(const FString& Value);
     void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false);
     void BeginWild(uint32 Seed);
+    void HuntStory();
     void Restored();
     bool LibraryInput(FKey Button);
     float AutoElapsed=0.f;

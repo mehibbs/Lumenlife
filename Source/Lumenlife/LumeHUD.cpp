@@ -9,6 +9,7 @@
 #include "WeaveType.h"
 #include "LumeNames.h"
 #include "JournalWords.h"
+#include "HuntResults.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -198,8 +199,8 @@ void ALandfallHUD::DrawHUD()
         if(A->Welcome>0.f&&!SidePanel&&!A->bHelp&&!Past){
             const float Opacity=FMath::SmoothStep(0.f,1.f,A->Welcome);
             const float LineY=H*.756f;
-            Label(TEXT("T H E    H U N G R Y    T I D E"),W*.5f,LineY,28,Alpha(White,Opacity),.5f);
-            Label(TEXT("Follow the light     /     A opens the wildlife atlas"),W*.5f,LineY+41*K,17,Alpha(Mint,Opacity),.5f);
+            Label(TEXT("T H E    L O N G    W A T C H"),W*.5f,LineY,28,Alpha(White,Opacity),.5f);
+            Label(TEXT("A    Wildlife atlas     /     F4    Pursuits and research"),W*.5f,LineY+41*K,17,Alpha(Mint,Opacity),.5f);
         }
         if(A->Shot==2){
             for(const FLumeBody& B:F.Bodies){
@@ -467,7 +468,7 @@ void ALandfallHUD::DrawHUD()
             {TEXT("R   /   U   /   Enter"),TEXT("Replay Landfall or Civilisation here, or skip a film")},
             {TEXT("Home   /   S   /   L"),TEXT("Browse worlds, save now or load the latest save")},
             {TEXT("T   /   O   /   K   /   N"),TEXT("First Tide, Landfall, Sapphire or a fresh sea")},
-            {TEXT("A   /   F2   /   F3   /   D"),TEXT("Atlas, captions, highlights or Civilisation film")},
+            {TEXT("A   /   F2   /   F3   /   F4"),TEXT("Atlas, captions, highlights or pursuit log")},
             {TEXT("Esc"),TEXT("Close a panel or film. Press twice in play to quit.")}
         };
         for(int32 J=0;J<UE_ARRAY_COUNT(Guide);J++){

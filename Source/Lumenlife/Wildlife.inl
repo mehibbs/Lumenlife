@@ -65,7 +65,7 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
             if(!Before)TextAt(Gain(Beat),578,39,20,152,Hue);
             Action(TEXT("H    Hide"),741,22,95,EKeys::H);
             Action(TEXT("R    Again"),842,22,112,EKeys::R);
-            Action(TEXT("Esc    Atlas"),960,22,122,EKeys::Escape);
+            Action(Atlas.Hunts?TEXT("Esc    Log"):TEXT("Esc    Atlas"),960,22,122,EKeys::Escape);
             Action(TEXT("End    Back to live"),1088,22,190,EKeys::End);
             const float Length=FMath::Max(1,Atlas.Stop-Atlas.Start);
             const float Progress=FMath::Clamp(float(Sim.Cursor()-Atlas.Start)/Length,0.f,1.f);
@@ -100,8 +100,13 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
                 Fill(PinX-4,PinY-4,8,8,Navy);
                 Fill(PinX-2,PinY-2,4,4,Accent);
             }
-            // An exchange shortly after birth is a separate observation.
-            for(int32 I=F.Beats.Num()-1;I>=0;--I){
+            // A target can drain the pursuer on the very same tick.
+            const FLumeBeat* Return=FWildlife::ReturnDrain(F,Beat);
+            if(Return&&F.Tick-Beat.Tick<=17){
+                Fill(356,600,588,39,Panel);
+                TextAt(FString::Printf(TEXT("Same moment    /    %s also took energy    +%.1f"),
+                    *LumeName(Beat.B,F.Seed),Return->Value),650,607,20,557,Coral,.5f);
+            }else for(int32 I=F.Beats.Num()-1;I>=0;--I){
                 const FLumeBeat& Other=F.Beats[I];
                 if(Other.Tick<F.Tick-17)break;
                 if(Other.Tick>F.Tick)continue;
@@ -123,7 +128,12 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
         Fill(0,0,1300,2,Mint);
         TextAt(A->WorldLabel.ToUpper()+TEXT("     /     ")+Clock(F.Tick/16)+(Sim.InPast()?TEXT("     /     REWIND"):TEXT("     /     PAUSED")),
             29,20,16,475,Mint);
+        if(Atlas.Hunts){
+#include "PursuitLog.inl"
+            return;
+        }
         TextAt(TEXT("Wildlife atlas"),27,42,37,391,White);
+        Action(TEXT("F4    Pursuit log"),409,29,183,EKeys::F4);
         if(Atlas.Choices.Num())Action(TEXT("F3    Play highlights"),604,29,208,EKeys::F3,true);
         Action(Atlas.Captions?TEXT("F2    Captions on"):TEXT("F2    Captions off"),822,29,193,EKeys::F2,Atlas.Captions);
         Action(TEXT("Esc    Return"),1024,29,153,EKeys::Escape);

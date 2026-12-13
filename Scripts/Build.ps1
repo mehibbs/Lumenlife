@@ -73,7 +73,7 @@ try{
     Invoke-LumenEditor $Phase @('-game','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoVSync','-NoLoadingScreen',$arg)
     if($Phase -eq 'Proof' -and $Extra -contains '-LumeWild'){
       $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Wild" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
-      if($frames.Count -lt 17 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WILD_DONE' -Quiet)){throw 'Missing wild observations'}
+      if($frames.Count -lt 23 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WILD_DONE' -Quiet)){throw 'Missing wild observations'}
       $frames|Copy-Item -Destination $logs -Force
     }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeLesson'){
       $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Lessons" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
@@ -107,7 +107,7 @@ try{
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
     & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
-    foreach($shortcut in 'Explore the Tide.cmd','Watch Zora.cmd'){
+    foreach($shortcut in 'Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
     }
   }
