@@ -1,6 +1,20 @@
-# Lumenlife 8.2 · The Sounding Sea
+# Lumenlife 8.3 · First Light
 
-[Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+[Watch a decision](#watch-a-decision) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## Watch a decision
+
+![The Lumenlife title and creator credit above the ocean at sunrise.](Images/Lumenlife-83-Orbit.png)
+
+Start **Lumenlife.exe** for a fresh wild sea or open **Meet Brin.cmd** for Sea 709. Watch the light split into two paths beneath the opening questions. When “Your world begins” fades, the camera descends from orbit to a swimmer. The animal you meet is already responding to its surroundings.
+
+- **Follow the light.** The 32 points on the left represent the network's inputs, including a constant. Ten larger lights flank the swimmer, one for each memory cell. Smaller lights show what the cells held at the last decision. Four lights on the right show how the animal turns, propels itself, exchanges energy and signals.
+- **Watch for the return pulse.** Warm light runs back through selected connections. A brighter pulse reflects a larger prediction error. This compares the previous forecast with the reward received plus a discounted estimate of what comes next.
+- **Press Space while the network is visible.** Read the swimmer's decision number, the tick when it made that choice and the prediction error. Press Space to resume. **H** hides or restores the overlays.
+
+**Enter** or **Escape** skips to the same point you would reach by watching all 39 seconds. Press **I** once play begins to compare inherited and current responses. For a direct start at tick zero, launch with `-LumeSkipIntro` or press **N** for a new sea. The family, atlas, pursuit, lesson and sound shortcuts still open directly.
+
+[See how the network learns](../README.md#inside-a-lume)
 
 ## Explore the records
 
@@ -122,9 +136,9 @@ Press **Z** after the opening to review recent lessons. In the inspector or fami
 
 Mint shows the observed path. Gold shows a simulation on a copy. The two trails use the same scale. Blue marks the teacher. Each panel tracks the pupil's food, movement, gifts and later lessons since the decision. The numbers below remain on that decision. Birth and current preference use the same incoming sensations and memory. Random exploration acts before the response is bounded. A frond can change the final turn and pace. The last column shows the actual control on the copy.
 
-## Start from orbit
+## Classic opening
 
-Press **T** or launch with `-LumeBegin`. Give the first 24 seconds room to play. The camera dives from orbit into classic Opal Deep and finds Sorrel Tide. When the title fades, the animal you see is already making its own decisions.
+Press **T** or launch with `-LumeBegin` to watch the same descent in classic Opal Deep. You’ll see Sorrel Tide feed and Vali appear alongside the parent. Save first if you want to return to your current sea.
 
 There is a single branching lightning strike during the first crossing. **W** switches the storm and thunder off. For clear skies from launch, use `-LumeCalm`. Weather is presentation only.
 
@@ -195,14 +209,14 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | B, X | Open Field notes or follow a current carrier |
 | J | Visit a living parent or offspring |
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
-| K, N | Visit classic Sapphire at 08:50, or seed a new wild sea at 1× |
+| K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 8.2 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 8.3 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds82`. Leave each filename intact. Loading reconstructs the world and its family record from the seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Versions 8.0 and 8.1 retain their own `Worlds8` and `Worlds81` folders. Keep earlier builds to read their saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds83`. Leave each filename intact. Loading reconstructs the world and its family record from the seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Version 8.2 keeps its saves in `Worlds82`. Keep earlier builds to read their saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 
@@ -232,6 +246,8 @@ In a wild sea, [Debussy, Grieg and Dvořák](../Bridge/Audio/Score.md) join Sati
 
 The camera picks up the followed animal. An older shell being scavenged sounds different from a shared meal. A birth has a soft two-part release. At high speeds the loudest moments have room to finish and some smaller contacts are skipped. Near the waterline the low current gives way to close foam. Soft rain can arrive before the first crossing. The new [sound bank](../Bridge/Audio/LifeSounds.md) includes two versions of every kind of encounter.
 
-The First Tide carries over the 3.0 performances of Satie’s *Gymnopédie No. 1* (1888), Bach’s *Prelude in C major* (Kroll, 1866) and Beethoven’s *Piano Sonata No. 14* (Cappi, 1802). This three-minute sequence follows real time. It fades if the crossing arrives early. The underwater ambience gives way to surf as the water recedes.
+The opening starts with 15 seconds of low water sounds. The wild descent then uses the first 24 seconds of the existing [First Tide recording](../Bridge/Audio/FirstTide.md). Satie accompanies the plunge. The cue fades at the handoff, leaving a few seconds of water before the first live selection.
+
+In Opal Deep, The First Tide carries over the 3.0 performances of Satie’s *Gymnopédie No. 1* (1888), Bach’s *Prelude in C major* (Kroll, 1866) and Beethoven’s *Piano Sonata No. 14* (Cappi, 1802). This three-minute sequence follows real time. It fades if the crossing arrives early. The underwater ambience gives way to surf as the water recedes.
 
 Opal Deep’s Landfall uses the earlier adaptation of Debussy’s *Clair de lune* (Fromont, 1905). Its wet footstep is timed for Hal. The wild crossing uses a separate ascent from Debussy’s *The Sunken Cathedral* without Hal’s footstep. Weather works independently. The rain track is generated from unpitched noise. A distant roll follows the lightning. Civilisation reprises the Beethoven performance with new friction, fibre and wind effects. The source archive includes audio credits in Bridge/Audio/FirstTide.md, Bridge/Audio/Weave.md and Bridge/Audio/README.md.

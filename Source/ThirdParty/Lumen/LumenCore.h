@@ -17,6 +17,14 @@ typedef struct {
     int raids,pursuits,scavenges;
     float gathered,stolen,recycled;
 } LLActor;
+// Extra data for one animal's most recent decision. LLActor already
+// carries its resulting memory and four motor commands.
+typedef struct {
+    int tick;
+    float inputs[32], previous[10];
+    float hidden[10][42], motorWeights[4][10];
+    float error, change;
+} LLMind;
 enum {
     LL_FEED=1, LL_SHARE=2, LL_GIVE=3, LL_TAKE=4, LL_BUD=5, LL_LOSS=6, LL_SCAVENGE=7, LL_PURSUIT=8,
     LL_BEATS=512, LL_REMAINS=128
@@ -51,6 +59,7 @@ int ll_tick(const void *ctx);
 int ll_nudge(void *ctx,int kind,float x,float y);
 int ll_valid(void *ctx);
 void ll_view(void *ctx,LLPicture *out);
+int ll_mind(const void *ctx,int id,LLMind *out);
 void ll_map(const void *ctx,unsigned char *height);
 unsigned int ll_hash(const void *ctx);
 const unsigned char *ll_bytes(const void *ctx);

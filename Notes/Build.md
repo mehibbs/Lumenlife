@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 8.2
+# Build, test and capture Lumenlife 8.3
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -14,18 +14,37 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
 ./Scripts/Build.ps1 -Phase Proof -Tag wild -Extra @('-LumeWild') -Width 1440 -Height 810
 ./Scripts/Build.ps1 -Phase Proof -Tag lesson -Extra @('-LumeLesson') -Width 1440 -Height 810
-./Scripts/Build.ps1 -Phase Gallery -Tag gallery82 -Width 3840 -Height 2160
-./Scripts/Build.ps1 -Phase Proof -Tag Explorer82 -Extra @('-LumeExplorer') -Width 1280 -Height 720
-./Scripts/VerifyAudio.ps1 -Editor -Tag EditorAudio82
-./Scripts/Build.ps1 -Phase Package -Tag release82 -Archive "$PWD/Saved/SoundingSea82"
-./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82Audio
-./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82UI
-./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82Proof
-./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82Bench
-./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82Mixer
+./Scripts/Build.ps1 -Phase Gallery -Tag gallery83 -Width 3840 -Height 2160
+./Scripts/Build.ps1 -Phase Proof -Tag Explorer83 -Extra @('-LumeExplorer') -Width 1280 -Height 720
+./Scripts/VerifyDawn.ps1 -Editor -Tag EditorDawn83
+./Scripts/VerifyAudio.ps1 -Editor -Tag EditorAudio83
+./Scripts/Build.ps1 -Phase Package -Tag release83 -Archive "$PWD/Saved/FirstLight83"
+./Scripts/VerifyDawn.ps1 -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Dawn
+./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Audio
+./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83UI
+./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Proof
+./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Bench
+./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Mixer
 ```
 
-The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/SoundingSea82/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/FirstLight83/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+
+## First Light
+
+Normal launch enters a wild sea from orbit. **Meet Brin.cmd** supplies `-LumeSeed=709`. To go straight to tick zero, add `-LumeSkipIntro`. Use `-LumeBegin` for the classic Sorrel and Vali sequence.
+
+[VerifyDawn.ps1](../Scripts/VerifyDawn.ps1) checks one isolated game run. It compares the title, all five lines in orbit, the plunge and both neural views with the same moments hidden by H. It also checks the paused view, then crosses the end of the film on a deliberately long frame. Both Enter from orbit and Escape from a paused decision must reproduce the same focus and both world hashes through tick 301. The default sea has an independent reference at tick 277. Try `-Seed 71044 -Width 2560 -Height 1080` to follow a different animal. Images and the verification record go under `Saved/Checks/<tag>/Dawn-<run>/Saved/Dawn`.
+
+The in-game [visualisation](../Source/Lumenlife/FirstMind.inl) displays a selection of actual connections. Pulse timing illustrates a decision over six ticks. Inputs, memory, motor commands, weights, prediction error and the size of the recurrent update come from the same animal. The native [Origins test](../Tests/Origins.c) checks the decision snapshot against the controller and verifies that reading it leaves both hashes intact.
+
+To capture the wild opening, run these commands after Compile. The capture writes 1,230 frames at 30 fps under `Saved/Overture`. The wild preview ends at 39 seconds and fades the existing First Tide and underwater recordings just before the live mixer takes over. The classic tour shares this output folder. Keep earlier takes elsewhere.
+
+```powershell
+./Scripts/Build.ps1 -Phase Tour -Tag FirstLight -Width 1920 -Height 1080 -Extra @('-LumeWild','-LumeSeed=709')
+./Scripts/EncodeOpening.ps1 -Wild -Encoder 'ffmpeg'
+```
+
+For a fragmented MP4 written from the encoder’s standard output, add `-Stream` with PowerShell 7.4 or later.
 
 ## The Sounding Sea
 
@@ -45,15 +64,15 @@ To regenerate a master, run the corresponding renderer without `--check`. Back u
 
 ### Check real output
 
-[VerifyAudio](../Scripts/VerifyAudio.ps1) launches the standalone game with the audio mixer active. Allow about two minutes of playback plus startup. The test registers a listener on the game’s main output submix and mutes hardware playback. It uses an isolated user folder, ignores saved audio preferences and makes no world saves. No system or microphone recording is involved. The visual checks in Verify6 continue to run with sound disabled. Add `-Audio` to a live benchmark to include mixing with muted output.
+[VerifyAudio](../Scripts/VerifyAudio.ps1) launches the standalone game with the audio mixer active. Allow about three and a half minutes of playback plus startup. The test registers a listener on the game’s main output submix and mutes hardware playback. It uses an isolated user folder, ignores saved audio preferences and makes no world saves. No system or microphone recording is involved. The visual checks in Verify6 continue to run with sound disabled. Add `-Audio` to a live benchmark to include mixing with muted output.
 
 - **Sequence.** The native test runs 64 half-hour sessions with the real selector. It verifies gaps, no repeated choice until all five have played, no immediate repeat across cycles, and interruption by a film. The test also pauses the selector and requests a different piece. These are accelerated decisions without waveform playback.
-- **Mixer.** The standalone run opens F9, samples the live music, pauses, tests mute while changing speed, advances through the other four pieces and drops each group to zero. Three held seeks must stay silent. Moving through the recorded ticks must produce a birth and two exchanges, with the original world and tide hashes on return. The wild crossing plays to completion. A replay isolates the short score before testing an early exit. Classic 306 checks the descent, Hal’s crossing and the first shared shelter.
+- **Mixer.** The standalone run opens F9, samples the live music, pauses, tests mute while changing speed, advances through the other four pieces and drops each group to zero. Three held seeks must stay silent. Moving through the recorded ticks must produce a birth and two exchanges, with the original world and tide hashes on return. The wild crossing plays to completion. A replay isolates the short score before testing an early exit. Classic 306 checks the descent, Hal’s crossing and the first shared shelter. A final visit to Sea 709 checks the isolated opening music, silence during a paused decision, the gap before the live cue and an early skip.
 - **Evidence.** Under `Saved/Checks/<tag>/Audio-<run>/Saved/AudioProof`, inspect `Mix.png`, `Mix.wav`, `Sections.csv`, `Assets.csv`, `Levels.csv` and `Verified.txt`. Replay the independent checks with `node Tests/Audio.cjs <folder>`. The script requires a fresh record, matching channel counts, durations and loop flags, audible contacts after a mono fold, quiet windows and at least 3 dB of sample headroom. These readings apply to the captured submix before speaker processing.
 
 ## A Sea of Lives
 
-Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 8.2 saves live under `Worlds82`. Proofs use `ProofWorlds82` and never need an earlier save directory.
+Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 8.3 saves live under `Worlds83`. Proofs use `ProofWorlds83` and never need an earlier save directory.
 
 `BuildCore.ps1 -Test` includes two relevant native checks. **Lives** compares the observer against direct scans of four seas, with batched stepping, a one-tick life, slot reuse, a rejected callback and over a million generated IDs. Run `./Intermediate/Native/Lives.exe 7` separately to follow wild seed 72001 for seven simulated days. **Population** checks the step graph, first peak, line totals, trait bins and exact changes, including population changes that cancel on the same tick.
 
@@ -80,23 +99,23 @@ The `Gallery` phase takes nine native-resolution stills and writes `Gallery.csv`
 Run this separately from compiling, capturing and other demanding work. Both directories should contain the corresponding Windows build. The previous release is the local timing reference.
 
 ```powershell
-./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/ASeaOfLives81/Windows" -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Compare82
-./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Showcase82
+./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/SoundingSea82/Windows" -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Compare83
+./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Showcase83
 ```
 
-The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare82.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
+The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare83.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
 
 ## Checks
 
 - **The Long Watch** uses PowerShell 7, Node.js and the same MSVC and SDK tools as the core. The [full study](LongWatch.md#repeat-the-experiment) generates the data for the in-game pages under `Saved/Hunt`. The game builds directly from the archived `Source/Lumenlife/HuntResults.h`. The native test replays wild seed 306 with probes and checks both hashes.
 
 - **Wild shores** use `ll_init_wild`. Run `./Scripts/Wild.ps1 -CheckOnly` for the short mechanism and replay checks. The full command above produces `Saved/Wild/Wild-70001-64-12.csv`. Compare its lines to [the 64 archived results](Data/7.0/Wild.csv). See [simulation rules](Tide.md).
-- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds82` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
+- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds83` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
 - **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. `-LumeHunt` opens Tara's pursuit log at tick 40,789. No network connection is needed.
 
 - **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks.
 
-- **Classic opening** starts with T during play or with `-LumeBegin` on launch. Ordinary launch starts a fresh wild sea. The benchmark and capture switches default to Landfall for comparison with prior builds. Add `-LumeBegin` to test the first act. For instance, `./Scripts/Build.ps1 -Phase Proof -Tag first -Extra @('-LumeBegin')` captures 26 observations from orbit through the first crossing. `-Phase Tour -Extra @('-LumeBegin')` writes 780 game frames to Saved/Overture, including two seconds after the title. Encode them with Scripts/EncodeOpening.ps1 and a local FFmpeg executable. The packaged build accepts the same `-LumeBegin` flag alongside `-LumeProof`, `-LumeBench` or `-LumeTour`.
+- **Classic opening** starts with T during play or with `-LumeBegin` on launch. Ordinary launch starts a fresh wild sea. The benchmark and capture switches default to Landfall for comparison with prior builds. Add `-LumeBegin` to test the first act. For instance, `./Scripts/Build.ps1 -Phase Proof -Tag first -Extra @('-LumeBegin')` captures 32 observations from orbit through the first crossing. `-Phase Tour -Extra @('-LumeBegin')` writes 1,230 game frames to Saved/Overture, including two seconds after the handoff. Encode them with Scripts/EncodeOpening.ps1 and a local FFmpeg executable. The packaged build accepts the same `-LumeBegin` flag alongside `-LumeProof`, `-LumeBench` or `-LumeTour`.
 
 - **Core** runs the C engine at 16 Hz with a strict floating point environment, independently of the host rendering thread. Origins checks the first two meals, birth, mutual exchange, handoff and landing directly against simulation events. The Coast test checks seed 306 at the original landing, across the first step and after 10 minutes. It verifies deterministic continuation after copying a complete simulation.
 - **Civilisation** uses `./Scripts/Build.ps1 -Phase Proof -Tag site -Extra @('-LumeCiv')`. A save and load, a pinned replay beyond five minutes, named carrier and guest, the keyboard shortcuts, field notes and title all have checks. Use `-Phase Tour -Extra @('-LumeCiv')` to write 720 game frames under Saved/CivReel. Scripts/EncodeWeave.ps1 takes a local FFmpeg executable. The shipping executable accepts the same -LumeCiv flag alongside -LumeBench, -LumeTour or -LumeProof. With no diagnostic flags, -LumeCiv starts the film directly.
@@ -107,6 +126,14 @@ The first command alternates which build goes first across three pairs per speed
 - **Bench** uses a 90-frame warmup and 720 timed frames. Add `-Extra @('-LumeLive')` for a busy 10× run with a moving camera and live brain panel. Results measure the time between game ticks including waiting for rendering. They do not isolate GPU execution. For the packaged game use `-LumeBench -RenderOffscreen -NoVSync -NoSound -windowed -ForceRes -ResX=1920 -ResY=1080` with a distinct `-UserDir` for each test. The full profile uses 100% resolution with TSR. Automatic 3× and 10× play request 87% and 75% respectively. Use `-LumeNative` to force the full profile, `-LumeFullGeometry` to include remote off-camera geometry or `-LumeCalm` to disable weather. Combine `-LumeLive` with `-LumePace1` or `-LumePace3` for slower comparison runs.
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
+
+## 8.3 verification
+
+The Windows build passed the opening tests at four resolutions, with 32 views captured per run. Seas 709 (1920 × 1080 and 3840 × 2160), 70020 (1280 × 720) and 71044 (2560 × 1080) all showed the five lines before the dive. The plunge remained clear of text. Watching to the end, pressing Enter in orbit and pressing Escape during a paused decision produced identical world and tide hashes within each sea at ticks 277 and 301.
+
+In Sea 709, Brin made decision 36 at tick 214. At the end of the opening, Brin had made 46 decisions and the hashes were `15181611` and `2013595611`. The nine 4K gallery scenes matched the [reference camera and simulation records](Data/8.0/Gallery.csv).
+
+The [game audio capture](Data/8.3/FirstLight.csv) lasted 201.408 seconds and peaked at −11.45 dBFS. The test isolated the low water sounds in orbit on a second playthrough. With only music enabled, the samples before the descent, while inspecting a decision, in the gap before live music and after an early skip all peaked below −90 dBFS.
 
 ## 8.2 verification
 

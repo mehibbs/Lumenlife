@@ -59,21 +59,25 @@ void ALumeStage::BuildOpening()
 void ALumeStage::UpdateOpeningView(float Fov)
 {
     if(!Orbit)return;
-    const bool Show=Genesis>=0.&&Genesis<10.;
+    const double T=TideTime();
+    const bool Show=Genesis>=0.&&T<10.;
     if(Orbit->IsVisible()!=Show)Orbit->SetVisibility(Show);
     if(!Show)return;
     const double Width=28.*FMath::Tan(FMath::DegreesToRadians(double(Fov)*.5));
     Orbit->SetRelativeScale3D(FVector(1.,Width,Width));
-    if(OrbitalLight)OrbitalLight->SetScalarParameterValue(TEXT("LumeTime"),float(Genesis));
+    // Approach at a quarter of the descent speed in high orbit. Accelerate
+    // continuously back to real time before the sun breaks the horizon.
+    const double LensTime=T<2.?T+.75*(3.-T):T<4.?T+.1875*(4.-T)*(4.-T):T;
+    if(OrbitalLight)OrbitalLight->SetScalarParameterValue(TEXT("LumeTime"),float(LensTime));
 }
 
-void ALumeStage::BeginTide()
+void ALumeStage::BeginTide(bool bUseWild,uint32 Seed)
 {
-    Visit(306,0,false);
+    Visit(Seed,0,false,bUseWild);
     Shot=0;bHiddenUI=false;Hints=0.;Genesis=0.;PrimeLeft=0;
-    Choose(6);
-    // The founder, including its hidden activations, belongs to the same
-    // simulation that the player can inspect when the lens stops moving.
+    // Visit has already chosen the wild founder. Only the classic Opal
+    // Deep story needs Sorrel, the parent in the first observed birth.
+    if(!bUseWild)Choose(6);
     SampleTide(0.);
     OceanWarm=bProof||bWalkthrough||bBench?0:18;
     Sound();bCut=true;
@@ -82,25 +86,43 @@ void ALumeStage::BeginTide()
 void ALumeStage::SampleTide(double ScreenTime)
 {
     Genesis=ScreenTime;
-    Simulation.Seek(FirstTide::WorldTick(ScreenTime));
+    if(TideTime()<0.)return;
+    Simulation.Seek(FirstTide::WorldTick(TideTime()));
     Simulation.Render();
-    Simulation.Frame.Focus=6;
+    FLumeFrame& F=Simulation.Frame;
+    if(!F.Get(F.Focus)){
+        // Use the oldest surviving ID so a skip and a full descent agree
+        // even if the original swimmer or a successor dies on the way.
+        F.Focus=0;
+        for(const FLumeBody& Body:F.Bodies)
+            if(!F.Focus||Body.Id<F.Focus)F.Focus=Body.Id;
+        bCut=true;
+    }
 }
 void ALumeStage::EndTide(bool bSkip)
 {
-    SampleTide(24.);
+    SampleTide(OpeningLength);
     Genesis=-1.;OceanWarm=0;
-    Shot=0;Pitch=68.;Yaw=18.;Zoom=24.;Hints=9.;
-    if(const FLumeBody* Body=Simulation.Frame.Get(6)){
+    const FLumeFrame& F=Simulation.Frame;
+    Shot=0;Pitch=68.;Yaw=18.;Zoom=F.bWild?12.:24.;Hints=9.;
+    if(const FLumeBody* Body=F.Get(F.Focus)){
         PreviousAim=Body->Position+FVector::UpVector*(Body->Radius*.42f);
-        if(const FLumeBody* Kin=Relative();Kin && Kin->Parent==Body->Id)PreviousAim+=(Kin->Position-Body->Position)*.46;
+        if(const FLumeBody* Kin=Relative();!F.bWild&&Kin&&Kin->Parent==Body->Id)PreviousAim+=(Kin->Position-Body->Position)*.46;
     }
     if(bSkip){
         bCut=true;bFreeze=false;
-        if(Prelude->GetSound())Prelude->Play(24.f);
+        if(!F.bWild&&Prelude->GetSound())Prelude->Play(24.f);
         Sound();
     }
-    Idle=0.f;bOpeningControls=true;DisplayGain=bSkip?1.f:0.f;
+    if(F.bWild){
+        // Release the film before the live selector starts. Do not play
+        // old contacts when the viewer jumps directly to the swimmer.
+        if(Prelude->IsPlaying())Prelude->FadeOut(.35f,0.f);
+        Sequence.Reset(F.Seed);
+        ClearContacts(F.Tick);
+        bAutoCamera=true;
+    }
+    Idle=0.f;bOpeningControls=!F.bWild;DisplayGain=bSkip?1.f:0.f;
     UE_LOG(LogTemp,Display,TEXT("LUMEN_TIDE_HANDOFF tick=%d focus=%d state=%u"),Simulation.Frame.Tick,Simulation.Frame.Focus,Simulation.StateHash());
 }
 
@@ -166,13 +188,13 @@ void ALumeStage::OpeningTest()
 {
     if(bWalkthrough){
         if(Draws<48||FScreenshotRequest::IsScreenshotRequested())return;
-        if(Capture>=780){FPlatformMisc::RequestExit(false);return;}
+        if(Capture>=int32((OpeningLength+2.)*30.)){FPlatformMisc::RequestExit(false);return;}
         const double T=Capture/30.;
-        if(T<24.)SampleTide(T);
+        if(T<OpeningLength)SampleTide(T);
         else{
             if(Genesis>=0.)EndTide(false);
-            Simulation.Seek(FirstTide::WorldTick(T));Simulation.Render();
-            DisplayGain=FMath::Clamp(float(T-24.)*.81f,0.f,1.f);
+            Simulation.Seek(FirstTide::WorldTick(T-OrbitLead));Simulation.Render();
+            DisplayGain=FMath::Clamp(float(T-OpeningLength)*.81f,0.f,1.f);
             Hints=8.;if((Draws%2)==0)ObserveOcean(1.f/30.f);
         }
         if(Draws%2==0){
@@ -181,7 +203,8 @@ void ALumeStage::OpeningTest()
         }
         return;
     }
-    static constexpr double At[]={0.,2.7,4.82,6.4,7.23,8.3,9.52,10.4,12.75,14.8,16.35,18.5,18.96,20.8,22.1,23.7,24.,25.5,32.,69.,126.,157.,172.,181.,215.,225.45};
+    static constexpr double At[]={0.,2.7,4.82,6.65,9.6,12.75,16.1,18.95,19.82,21.4,22.23,23.3,24.52,25.4,
+        27.75,29.8,31.35,33.5,33.96,35.8,37.1,38.7,39.,40.5,47.,84.,141.,172.,187.,196.,230.,240.45};
     if(Capture>=UE_ARRAY_COUNT(At)){
         if(Draws>10&&!FScreenshotRequest::IsScreenshotRequested()){
             UE_LOG(LogTemp,Display,TEXT("LUMEN_FIRST_COMPLETE"));FPlatformMisc::RequestExit(false);
@@ -190,15 +213,15 @@ void ALumeStage::OpeningTest()
     }
     if(Draws==1){
         const double When=At[Capture];
-        if(When<24.)SampleTide(When);
+        if(When<OpeningLength)SampleTide(When);
         else{
             if(Genesis>=0.)EndTide(false);
-            if(When>24.){
-                Simulation.Seek(FirstTide::WorldTick(When));Simulation.Render();
+            if(When>OpeningLength){
+                Simulation.Seek(FirstTide::WorldTick(When-OrbitLead));Simulation.Render();
                 Advance(.001f);DisplayGain=1.f;Hints=0.;DiscoveryLeft=0.f;ObserveOcean(.05f);
                 if(DiscoveryLeft>0.f)DiscoveryLeft=5.;
             }
-            if(When>=225.45 && (Landing!=3500 || Hero!=48)){
+            if(When-OrbitLead>=225.45 && (Landing!=3500 || Hero!=48)){
                 UE_LOG(LogTemp,Error,TEXT("Unexpected crossing after the First Tide"));
             }
         }

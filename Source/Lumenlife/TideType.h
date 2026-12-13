@@ -394,8 +394,8 @@ namespace TideType
     {
         static const float Stops[]={0.f,15.f,43.f,57.f,83.f,100.f};
         static const FLinearColor Ramp[]={
-            {.24f,.50f,.65f}, {.92f,1.f,.99f}, {.98f,.91f,.74f},
-            {.48f,.72f,.81f}, {.81f,.98f,1.f}, {.16f,.54f,.62f}
+            {1.f,.77f,.47f}, {1.f,.98f,.86f}, {.71f,.94f,1.f},
+            {.19f,.52f,.68f}, {.78f,1.f,.98f}, {.14f,.71f,.81f}
         };
         int32 J=0;
         while(J<4 && Y>Stops[J+1])++J;
@@ -403,52 +403,99 @@ namespace TideType
     }
 }
 
-inline void DrawLumeWordmark(UCanvas* Canvas,float CentreX,float CentreY,float TotalWidth,float Alpha,float T)
+inline void DrawLumeWordmark(UCanvas* Canvas,float CentreX,float CentreY,float TotalWidth,float Alpha,float T,
+                             float Filter=0.f)
 {
     if(!Canvas||Alpha<.001f||TotalWidth<1.f)return;
     constexpr int32 Order[]={0,1,2,3,4,0,5,6,3};
-    const float Track=22.f+11.f*FMath::SmoothStep(10.5f,16.94f,T);
-    const float Width=581.f+Track*8.f;
+    const float Track=21.f+13.f*FMath::SmoothStep(0.f,5.65f,T);
+    // Measure to the split in the I. This is where first light appears.
+    float Width=0.f,Source=0.f;
+    for(int32 I=0;I<9;++I){
+        const float Size=TideType::Letters[Order[I]].Width;
+        if(I==6)Source=Width+Size*.5f;
+        Width+=Size+(I<8?Track:0.f);
+    }
     const float Scale=TotalWidth/Width;
-    const float Sweep=Width*(1.24f*FMath::SmoothStep(11.14f,15.85f,T)-.12f);
+    const float Sweep=Width*(1.24f*FMath::SmoothStep(1.36f,4.98f,T)-.12f);
+    const float Dawn=FMath::Exp(-FMath::Square((T-4.82f)*4.4f));
 
     // Explicit translucent blending keeps the whole mark on the same fade.
     FCanvasTriangleItem Item(FVector2D::ZeroVector,FVector2D::ZeroVector,FVector2D::ZeroVector,GWhiteTexture);
     Item.BlendMode=SE_BLEND_Translucent;
     auto& Batch=Item.TriangleList;
-    Batch.Reset(1200);
+    Batch.Reset(3000);
     const auto Triangle=[&](FVector2D A,FVector2D B,FVector2D C,FLinearColor CA,FLinearColor CB,FLinearColor CC)
     {
         FCanvasUVTri& Tri=Batch.AddDefaulted_GetRef();
         Tri.V0_Pos=A;Tri.V1_Pos=B;Tri.V2_Pos=C;
+        Tri.V0_UV=Tri.V1_UV=Tri.V2_UV=FVector2D::ZeroVector;
         Tri.V0_Color=CA;Tri.V1_Color=CB;Tri.V2_Color=CC;
     };
-    const auto RingLight=[&](FVector2D P,float RX,float RY,FLinearColor Ink)
+    const auto RingLight=[&](FVector2D P,float RX,float RY,FLinearColor Ink,int32 Sides=32)
     {
         FVector2D Previous=P+FVector2D(RX,0);
         FLinearColor Clear=Ink; Clear.A=0.f;
-        for(int32 J=1;J<=32;++J){
-            float Sn,Cs;FMath::SinCos(&Sn,&Cs,J*.196349541f);
+        for(int32 J=1;J<=Sides;++J){
+            float Sn,Cs;FMath::SinCos(&Sn,&Cs,J*(6.2831853f/Sides));
             const FVector2D Next=P+FVector2D(RX*Cs,RY*Sn);
             Triangle(P,Previous,Next,Ink,Clear,Clear);
             Previous=Next;
         }
     };
 
+    // A graduated filter keeps the lettering legible through the solar
+    // flash. Interpolate density between stops to avoid visible banding.
+    if(Filter>0.f){
+        const float W=Canvas->SizeX,H=Canvas->SizeY;
+        FLinearColor Top(.003f,.008f,.021f,0.f);
+        float Y=.48f*H;
+        for(int32 J=1;J<=9;++J){
+            const float Next=J==9?H:(.48f+.24f*J/8.f)*H;
+            FLinearColor Bottom=Top;
+            Bottom.A=Alpha*Filter*FMath::SmoothStep(0.f,8.f,float(J));
+            Triangle({0,Y},{W,Y},{W,Next},Top,Top,Bottom);
+            Triangle({0,Y},{W,Next},{0,Next},Top,Bottom,Bottom);
+            Top=Bottom;Y=Next;
+        }
+    }
+
+    // Two ripples travel out from the pearl. The brighter, faster one
+    // catches the cut edges. The body of each stroke follows behind.
     float Cursor=0.f;
     for(int32 I=0;I<9;++I){
         const TideType::FLetter& Glyph=TideType::Letters[Order[I]];
-        const float Show=FMath::SmoothStep(10.38f+.07f*I,11.38f+.082f*I,T);
-        const float Opacity=FMath::Clamp(Alpha*Show,0.f,1.f);
+        const float Age=T-.94f*FMath::Abs(Cursor+.5f*Glyph.Width-Source)/Width;
+        const float Show=FMath::SmoothStep(.17f,1.06f,Age);
+        const float Etch=FMath::SmoothStep(.02f,.56f,Age);
+        const float Opacity=Alpha*Show;
         const float OriginX=CentreX+(Cursor-.5f*Width)*Scale;
-        const float OriginY=CentreY+(-50.f+8.f*(1.f-Show))*Scale;
+        const float OriginY=CentreY+(-50.f+7.f*FMath::Square(1.f-Etch))*Scale;
         const auto Point=[&](float X,float Y){return FVector2D(OriginX+Scale*X,OriginY+Scale*Y);};
         const auto Ink=[&](float X,float Y){
-            const float D=(Cursor+X-Sweep+.32f*(Y-50.f))*.016f;
-            FLinearColor C=FMath::Lerp(TideType::Lacquer(Y),FLinearColor(1.f,.99f,.94f),.76f*FMath::Exp(-D*D));
+            const float D=(Cursor+X-Sweep+.58f*(Y-50.f))*.015f;
+            FLinearColor C=FMath::Lerp(TideType::Lacquer(Y),FLinearColor(1.f,.99f,.94f),
+                                       .82f*FMath::Exp(-D*D)+.14f*Dawn);
             C.A=Opacity;
             return C;
         };
+        // Pinpricks of light gather at real points on the letter contours.
+        // Only film time and the contour index drive the motion, so a pause
+        // or a second rendering at a different frame rate is repeatable.
+        if(Age<.9f){
+            for(int32 J=0;J<10;++J){
+                const auto& Rim=TideType::Edges[Glyph.Edge+J*Glyph.Edges/10];
+                const float Phase=(I*13+J*7)*2.39996f;
+                const float Progress=FMath::SmoothStep(-.48f,.67f,Age+.23f*FMath::Sin(Phase));
+                const float Shine=Alpha*FMath::SmoothStep(0.f,.68f,Progress)*(1.f-FMath::SmoothStep(.81f,1.f,Progress));
+                if(Shine<.002f)continue;
+                const float Drift=1.f-Progress;
+                const FVector2D P=Point(Rim.X0+Drift*86.f*FMath::Sin(Phase+Drift*2.f),
+                                        Rim.Y0+Drift*(88.f+56.f*FMath::Cos(Phase)));
+                RingLight(P,Scale*10.f,Scale*10.f,FLinearColor(.07f,.69f,1.f,.27f*Shine),8);
+                RingLight(P,Scale*1.65f,Scale*2.8f,FLinearColor(.87f,1.f,.99f,Shine),6);
+            }
+        }
         for(int32 J=Glyph.First;J<Glyph.First+Glyph.Spans;++J){
             const TideType::FSpan& S=TideType::Spans[J];
             const FVector2D A=Point(S.X0,S.Y0),B=Point(S.X1,S.Y0),C=Point(S.X3,S.Y1),D=Point(S.X2,S.Y1);
@@ -459,21 +506,32 @@ inline void DrawLumeWordmark(UCanvas* Canvas,float CentreX,float CentreY,float T
             const TideType::FRim& R=TideType::Edges[J];
             const FVector2D A=Point(R.X0,R.Y0),B=Point(R.X1,R.Y1);
             const FVector2D C=B+FVector2D(R.NX1,R.NY1)*.97,D=A+FVector2D(R.NX0,R.NY0)*.97;
-            const FLinearColor Bright(.89f,.98f,1.f,Opacity*.90f),Clear(.89f,.98f,1.f,0.f);
+            const FLinearColor Bright(.89f,.98f,1.f,Alpha*Etch*.96f),Clear(.89f,.98f,1.f,0.f);
             Triangle(A,D,C,Bright,Clear,Clear);Triangle(A,C,B,Bright,Clear,Bright);
+            // A narrow inner bevel. Turn the sunward facets gold, shade
+            // the opposite side in the same blue as the atmospheric limb.
+            const float Facet=FMath::Clamp(.5f+.3f*R.NX0-.4f*R.NY0,0.f,1.f);
+            FLinearColor Plane=FMath::Lerp(FLinearColor(.03f,.23f,.48f),FLinearColor(1.f,.90f,.68f),Facet);
+            Plane.A=Opacity*.72f;
+            const FVector2D InA=A-(D-A)*Scale,InB=B-(C-B)*Scale;
+            Triangle(A,InA,InB,Plane,Plane,Plane);Triangle(A,InB,B,Plane,Plane,Plane);
         }
         if(I==6){
             const FVector2D P=Point(8.f,50.f);
-            const float Glint=FMath::Exp(-FMath::Square((Sweep-Cursor-8.f)/66.f));
-            RingLight(P,Scale*55.f,Scale*55.f,FLinearColor(.09f,.67f,1.f,Opacity*(.21f+.25f*Glint)));
-            RingLight(P,Scale*172.f,Scale*2.1f,FLinearColor(.47f,1.f,1.f,Opacity*(.27f+.40f*Glint)));
-            RingLight(P,Scale*9.f,Scale*9.f,FLinearColor(1.f,.94f,.73f,Opacity));
+            const float Glint=FMath::Max(Dawn,FMath::Max(FMath::Exp(-FMath::Square((T-.27f)*6.f)),
+                                                         FMath::Exp(-FMath::Square((Sweep-Source)/66.f))));
+            const float Flare=Alpha*(.24f+.56f*Glint);
+            RingLight(P,Scale*66.f,Scale*66.f,FLinearColor(.08f,.66f,1.f,Flare));
+            RingLight(P,Scale*185.f,Scale*1.8f,FLinearColor(.64f,.96f,1.f,Flare));
+            RingLight(P,Scale*1.6f,Scale*67.f,FLinearColor(.97f,.93f,.78f,Flare));
+            RingLight(P,Scale*19.f,Scale*19.f,FLinearColor(1.f,.62f,.29f,.84f*Alpha));
+            RingLight(P,Scale*8.f,Scale*8.f,FLinearColor(1.f,1.f,.92f,Alpha));
             const auto Orbit=[&](float Theta){
                 float Sn,Cs;FMath::SinCos(&Sn,&Cs,Theta);
-                return P+FVector2D(12.74f*Cs+2.87f*Sn,-5.84f*Cs+6.27f*Sn)*Scale;
+                return P+FVector2D(21.f*Cs+3.4f*Sn,-9.4f*Cs+7.6f*Sn)*Scale;
             };
             const float Stroke=FMath::Max(1.1f,Scale*1.13f);
-            const FLinearColor Clear(.71f,.93f,1.f,0.f),Edge(.71f,.93f,1.f,Opacity*.95f);
+            const FLinearColor Clear(.71f,.93f,1.f,0.f),Edge(.89f,.98f,1.f,Alpha*.95f);
             FVector2D A=Orbit(0.f),NA=(A-P).GetSafeNormal()*Stroke;
             constexpr float Arc=.130899694f;
             for(int32 J=1;J<=48;++J){
@@ -482,9 +540,9 @@ inline void DrawLumeWordmark(UCanvas* Canvas,float CentreX,float CentreY,float T
                 Triangle(A,B,B-NB,Edge,Edge,Clear);Triangle(A,B-NB,A-NA,Edge,Clear,Clear);
                 A=B;NA=NB;
             }
-            const FVector2D Moon=Orbit((T-11.f)*1.07f);
-            const float R=FMath::Max(2.f,3.65f*Scale);
-            RingLight(Moon,R,R,FLinearColor(1.f,.94f,.81f,Opacity));
+            const FVector2D Moon=Orbit(T*1.34f);
+            RingLight(Moon,Scale*11.f,Scale*11.f,FLinearColor(.24f,.83f,1.f,.64f*Alpha));
+            RingLight(Moon,Scale*3.8f,Scale*3.8f,FLinearColor(1.f,1.f,1.f,Alpha));
         }
         Cursor+=Glyph.Width+Track;
     }

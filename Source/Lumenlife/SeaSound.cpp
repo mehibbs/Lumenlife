@@ -123,14 +123,18 @@ void ALumeStage::UpdateSeaSound(float Dt)
     const bool Browsing=Exploring()||bLibrary||Simulation.Review||(Wild.Open&&!Wild.Playback);
     const bool Hold=bFreeze||Browsing||Wild.Open;
     const float Above=FMath::SmoothStep(157.f,180.f,F.Time);
-    const float Below=(1.f-Above)*(Genesis>=0.?FMath::SmoothStep(7.9f,10.7f,float(Genesis)):1.f);
+    const float Below=(1.f-Above)*(Genesis>=0.?FMath::SmoothStep(7.9f,10.7f,float(TideTime())):1.f);
+    // The existing low sea bed carries the opening words. Leave the
+    // recorded atmospheric and water arrivals on the descent's clock.
+    const float OrbitBed=Genesis>=0.?FMath::SmoothStep(0.f,2.f,float(Genesis))*
+        (1.f-FMath::SmoothStep(-1.f,1.f,float(TideTime()))):0.f;
     const bool Scored=Film>=0.&&Crossing->GetSound()&&MusicLevel>0;
     const float Shelter=AgeFilm>=0.&&Weave->GetSound()&&MusicLevel>0?
         .25f+.75f*FMath::SmoothStep(22.f,24.f,float(AgeFilm)):1.f;
     const float Perspective=Browsing?.36f:Wild.Playback?.68f:1.f;
     const float Target=Above*Perspective*(Scored?.25f:Shelter);
     SurfGain=FMath::FInterpConstantTo(SurfGain,Target,Dt,Target<SurfGain?3.f:.75f/1.9f);
-    DeepGain=Below*.78f*Perspective;
+    DeepGain=(Below*.78f+OrbitBed*.64f)*Perspective;
     if(F.Time>=180.f&&!bClosingMusic&&Prelude->IsPlaying()){
         Prelude->FadeOut(1.25f,0.f);
         bClosingMusic=true;
@@ -192,7 +196,7 @@ void ALumeStage::HearContact(float Dt)
     const int32 From=HeardTick;
     HeardTick=F.Tick;
     if(!F.bWild||bSilent||CreatureLevel==0||F.Tick<=From||F.Tick-From>40||
-        Simulation.Review||Film>=0.||AgeFilm>=0.||Exploring()||bLibrary)return;
+        Simulation.Review||Genesis>=0.||Film>=0.||AgeFilm>=0.||Exploring()||bLibrary)return;
     const FLumeBeat* Selected=nullptr;
     if(Wild.Playback&&Wild.Choices.IsValidIndex(Wild.Index)){
         // A moving clip owns its sound even while the parent world is frozen.
@@ -307,7 +311,7 @@ bool ALumeStage::MixInput(FKey Button)
 bool ALumeStage::CanChangePiece() const
 {
     const auto& F=Simulation.Frame;
-    return bAudio&&!bSilent&&MusicLevel>0&&F.bWild&&!bFreeze&&Film<0.&&AgeFilm<0.
+    return bAudio&&!bSilent&&MusicLevel>0&&F.bWild&&!bFreeze&&Genesis<0.&&Film<0.&&AgeFilm<0.
         &&(F.FirstLanding||F.Time<180.f||F.Time>270.f);
 }
 
@@ -316,10 +320,12 @@ FString ALumeStage::NowPlaying() const
     if(!bAudio)return TEXT("Audio disabled at launch");
     if(bSilent)return TEXT("All sound muted");
     if(!MusicLevel)return TEXT("Music off");
+    if(Genesis>=0.&&TideTime()<0.)return TEXT("First Light    /    In orbit");
     if(Crossing->IsPlaying())
         return Crossing->GetSound()==RiseCue.Get()?TEXT("Debussy    /    The Sunken Cathedral · Rise"):TEXT("Debussy    /    Clair de lune");
     if(Weave->IsPlaying())return TEXT("Beethoven    /    Moonlight Sonata");
-    if(Prelude->IsPlaying())return TEXT("The First Tide    /    Satie, Bach and Beethoven");
+    if(Prelude->IsPlaying())return Simulation.Frame.bWild?TEXT("First Light    /    Satie · Gymnopédie No. 1"):
+        TEXT("The First Tide    /    Satie, Bach and Beethoven");
     static const TCHAR* Titles[]={
         TEXT("Debussy    /    The Sunken Cathedral"),
         TEXT("Grieg    /    Morning Mood"),

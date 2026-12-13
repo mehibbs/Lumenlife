@@ -128,10 +128,15 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 
 ## Watch a world
 
-**Lumenlife 8.2 · The Sounding Sea** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
+**Lumenlife 8.3 · First Light** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
+
+![Brin swimming between sensory inputs and motor outputs, with ten memory cells lit around the bell.](Notes/Images/Lumenlife-83-Brin.png)
+
+*Sea 709, 29.8 seconds into the opening. Brin has made 36 decisions. Press **Space** while the network is visible to see the prediction error behind the latest update. [Follow the lights](Notes/Guide.md#watch-a-decision).*
 
 | In the Windows build | What to look for |
 | --- | --- |
+| **Meet Brin.cmd** | Descend from orbit into Sea 709. Watch Brin’s neural network at work, then press **I** during play to compare responses at birth and now. |
 | **Watch Zora.cmd** | Watch one imitation update change a life. Press **X** to compare both paths. |
 | **Explore the Tide.cmd** | Find Mara’s birth in Sea 709. A meal and a birth can share a tick. |
 | **Watch Tara and Eos.cmd** | Press **F3**. Tara chases Eos, then 6.75 seconds later Eos chases Tara. Each takes energy at both contacts. |
@@ -164,7 +169,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 | **U** | Replay the first shared shelter. |
 | **F8** | Take a clean photograph, even during a replay. |
 
-**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds82`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds83`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 For a particular sea, launch with `-LumeSeed=709`. **Showcase.cmd** opens a 2560 × 1440 window with denser shore plants and finer wakes. **Capture the tide in 4K.cmd** renders nine silent views. **W** switches off the storm in the classic crossing.
 
@@ -217,7 +222,7 @@ Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` 
 
 ### Play in Unreal Engine
 
-The 8.2 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 8.3 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -237,6 +242,7 @@ For a standalone build, run `./Scripts/Build.ps1 -Phase Package`. The output goe
 | Genealogy | [`LifeLedger.cpp`](Source/Lumenlife/LifeLedger.cpp) remembers each entry and death. [`LifeQuery.cpp`](Source/Lumenlife/LifeQuery.cpp) and [`PopulationSeries.h`](Source/Lumenlife/PopulationSeries.h) calculate relatives and counts through the chosen tick. |
 | Time | [`LumeClock.cpp`](Source/Lumenlife/LumeClock.cpp) drives live time and replay. [`SiteMemory.cpp`](Source/Lumenlife/SiteMemory.cpp) keeps the first shelter available beyond the ordinary five-minute window. |
 | Sound | [`SeaSound.cpp`](Source/Lumenlife/SeaSound.cpp) places the sounds of the animals and mixes the habitat. [`LumeScore.h`](Source/Lumenlife/LumeScore.h) chooses the next piece and the rest between performances. |
+| Opening | [FirstTide.cpp](Source/Lumenlife/FirstTide.cpp) connects the orbital camera to the same swimmer you follow during play. [FirstMind.inl](Source/Lumenlife/FirstMind.inl) reads one decision and shows a selection of its connections. |
 | Presentation | [`Landfall.cpp`](Source/Lumenlife/Landfall.cpp) controls the camera. [`LumeShoal.cpp`](Source/Lumenlife/LumeShoal.cpp) draws the creatures. [`LumeHabitat.cpp`](Source/Lumenlife/LumeHabitat.cpp) builds the coast. |
 
 The simulation uses a fixed step and strict floating-point arithmetic. Camera movement, weather and lighting leave the simulation’s random stream alone. That separation lets a headless test reproduce a moment you saw on screen.
@@ -261,3 +267,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v8.0` | Living Light | Watch a tide-lit bell and a wet shoreline, follow both sides of an exchange, and photograph a life in the wild. |
 | `v8.1` | A Sea of Lives | Search the family tree, compare inherited traits and trace living populations through time. |
 | `v8.2` | The Sounding Sea | Hear live music, distinct animal encounters and changing water, or choose your own mix. |
+| `v8.3` | First Light | Fly from orbit to one living Lume and pause to see the neural decision that shaped its movement. |

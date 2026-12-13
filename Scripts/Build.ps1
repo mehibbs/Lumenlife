@@ -106,7 +106,7 @@ try{
       $watch|Copy-Item -Destination $logs -Force
     }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeBegin'){
       $cohort=@(Get-ChildItem -LiteralPath "$root\Saved\Genesis" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
-      if($cohort.Count -lt 26 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_FIRST_COMPLETE' -Quiet)){throw 'Missing First Tide observations'}
+      if($cohort.Count -lt 32 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_FIRST_COMPLETE' -Quiet)){throw 'Missing First Tide observations'}
       $cohort|Copy-Item -Destination $logs -Force
     }elseif($Phase -eq 'Proof'){
       $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Study" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
@@ -124,7 +124,7 @@ try{
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
     & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
-    foreach($shortcut in 'Sound guide.txt','Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
+    foreach($shortcut in 'Meet Brin.cmd','Sound guide.txt','Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
     }
   }
