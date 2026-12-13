@@ -106,7 +106,6 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
             // outcome or identify the taker before the contact tick.
             const FString Timecode=FString::Printf(TEXT("%s     /     %+.2f s     /     %s"),
                 *Clock(F.Tick/16),(Sim.Cursor()-Beat.Tick)/16.,Atlas.Playing?TEXT("¼ speed"):TEXT("Paused"));
-            TextAt(Timecode,0,0,16,430,Hue);
             const FLumeBeat* Return=FWildlife::ReturnDrain(F,Beat);
             const FLumeBeat* Together=nullptr;
             if(Return&&F.Tick-Beat.Tick<=17)Together=Return;
@@ -119,6 +118,25 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
                 Together=&Other;
                 break;
             }
+            const FString Title=Before?FString(TEXT("Approach")):FWildlife::Describe(Beat,F.Seed);
+            const FString TitleGain=Before?FString():Gain(Beat);
+            FString Extra,ExtraGain;
+            if(Together){
+                Extra=Together==Return?
+                    FString::Printf(TEXT("Same moment    /    %s also took energy"),*LumeName(Beat.B,F.Seed)):
+                    FWildlife::Describe(*Together,F.Seed);
+                ExtraGain=Gain(*Together);
+            }
+            // The edge wash alone can lose the second line over sun-glitter.
+            // Size its backing to the words, leaving the rest of the view open.
+            const auto LineEnd=[&](const FString& Text,const FString& Amount,float Px){
+                return FMath::Min(545.f,TextWidth(Text,Px))+
+                    (Amount.IsEmpty()?13.f:31.f+FMath::Min(170.f,TextWidth(Amount,18)));
+            };
+            float Extent=FMath::Max(TextWidth(Timecode,16),LineEnd(Title,TitleGain,24));
+            if(Together)Extent=FMath::Max(Extent,LineEnd(Extra,ExtraGain,19));
+            Fill(-12,-6,Extent+28,Together?92:67,Alpha(Navy,.64f));
+            TextAt(Timecode,0,0,16,430,Hue);
             const auto Headline=[&](const FString& Text,const FString& Amount,FLinearColor Tone,float V,bool Secondary){
                 const float Px=Secondary?19.f:24.f;
                 const float Span=FMath::Min(545.f,TextWidth(Text,Px));
@@ -126,14 +144,8 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
                 TextAt(Text,13,V,Px,545,Secondary?Tone:White);
                 if(!Amount.IsEmpty())TextAt(Amount,Span+31,V+(Secondary?1:3),18,170,Tone);
             };
-            Headline(Before?FString(TEXT("Approach")):FWildlife::Describe(Beat,F.Seed),
-                Before?FString():Gain(Beat),Hue,25,false);
-            if(Together){
-                const FString Text=Together==Return?
-                    FString::Printf(TEXT("Same moment    /    %s also took energy"),*LumeName(Beat.B,F.Seed)):
-                    FWildlife::Describe(*Together,F.Seed);
-                Headline(Text,Gain(*Together),Tint(Together->Kind),58,true);
-            }
+            Headline(Title,TitleGain,Hue,25,false);
+            if(Together)Headline(Extra,ExtraGain,Tint(Together->Kind),58,true);
             const float Menu=Width-487;
             const auto Tool=[&](const FString& Caption,float U,float V,float Span,FKey Key,bool Active=false){
                 RailButton(Caption,X+U*K,Y+V*K,Span,Key,Active);
