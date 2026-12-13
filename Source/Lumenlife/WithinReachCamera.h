@@ -19,10 +19,16 @@ struct FScene
     float Facing=0; // body heading in radians
     const FSupport* Feet=nullptr; // borrowed for this call, empty for a swimmer
     std::size_t Count=0;
+    bool LeadIn=false; // verified loose reed and light before the first grip
 
     bool Valid(const FWindow& W) const
     {
-        if(!Current.Visible(W)||Current.Subject.Pair>Pairs||!Centre.Finite()||!std::isfinite(CentreZ)||
+        const auto& Key=Current.Subject;
+        if(LeadIn){
+            if(Current.HeldAndVerified||Key.Pair||Key.HeldSince||!W.Covers(Key.Sea,Current.Tick)||
+               !Key.PresentAt(Current.Tick)||!Current.Pose.Valid())return false;
+        }else if(!Current.Visible(W))return false;
+        if(Pairs<1||Key.Pair>Pairs||!Centre.Finite()||!std::isfinite(CentreZ)||
            !std::isfinite(Facing)||!std::isfinite(Radius)||!(Radius>0&&HalfWidth>0&&LightRadius>0)||
            !std::isfinite(Z.Grip)||(!Feet&&Count))return false;
         for(std::size_t I=0;I<Count;I++){
@@ -45,7 +51,7 @@ struct FClasp
 };
 inline FClasp Clasp(const FWindow& W,const FScene& S,bool Reduced)
 {
-    if(!S.Valid(W))return {};
+    if(S.LeadIn||!S.Valid(W))return {};
     const auto& P=S.Current.Pose;
     const double DX=P.B.X-double(P.A.X),DY=P.B.Y-double(P.A.Y);
     const double Length=std::hypot(DX,DY);
@@ -74,19 +80,22 @@ inline FShot Frame(const FWindow& W,const FScene& S,double Aspect,double SafeHei
     const auto& Sample=S.Current;
     if(!S.Valid(W)||!std::isfinite(Aspect)||Aspect<=0||!(SafeHeight>0&&SafeHeight<=1))return {};
     const FPose& P=Sample.Pose;
+    const double MidX=(P.A.X+double(P.B.X))*.5,MidY=(P.A.Y+double(P.B.Y))*.5;
+    const double FocusX=S.LeadIn?MidX:P.Grip.X,FocusY=S.LeadIn?MidY:P.Grip.Y;
+    const double FocusZ=S.LeadIn?(S.Z.A+double(S.Z.B))*.5:S.Z.Grip;
     FShot Shot;
     Shot.Subject=Sample.Subject;Shot.Tick=Sample.Tick;
-    Shot.X=(P.Grip.X+double(P.Light.X)+S.Centre.X+.5*(P.A.X+double(P.B.X)))*.25;
-    Shot.Y=(P.Grip.Y+double(P.Light.Y)+S.Centre.Y+.5*(P.A.Y+double(P.B.Y)))*.25;
-    Shot.Z=(S.CentreZ+double(S.Z.Grip)+S.Z.Light)/3.;
+    Shot.X=(FocusX+P.Light.X+S.Centre.X+MidX)*.25;
+    Shot.Y=(FocusY+P.Light.Y+S.Centre.Y+MidY)*.25;
+    Shot.Z=(S.CentreZ+FocusZ+S.Z.Light)/3.;
     Shot.Fov=.91;
     Shot.Altitude=Overhead?1.40:.44;
-    if(Previous&&Previous->Valid()&&Previous->Subject.Same(Sample.Subject)&&
+    if(Previous&&Previous->Valid()&&Previous->Subject.SameTarget(Sample.Subject)&&
        W.Covers(Previous->Subject.Sea,Previous->Tick)&&Previous->Tick<=Sample.Tick&&Sample.Tick-Previous->Tick<=1){
         Shot.Heading=Previous->Heading;
     }else{
         double X=P.A.Y-double(P.B.Y),Y=P.B.X-double(P.A.X);
-        if(X*(S.Centre.X-double(P.Grip.X))+Y*(S.Centre.Y-double(P.Grip.Y))<0){X=-X;Y=-Y;}
+        if(X*(S.Centre.X-FocusX)+Y*(S.Centre.Y-FocusY)<0){X=-X;Y=-Y;}
         Shot.Heading=std::atan2(Y,X);
     }
 
@@ -105,7 +114,7 @@ inline FShot Frame(const FWindow& W,const FScene& S,double Aspect,double SafeHei
         return true;
     };
     const auto Include=[&](const FPose& Pose,const FHeights& Z){
-        return Fit(Pose.Grip,Z.Grip,S.HalfWidth)&&Fit(Pose.A,Z.A,S.HalfWidth)&&
+        return (S.LeadIn||Fit(Pose.Grip,Z.Grip,S.HalfWidth))&&Fit(Pose.A,Z.A,S.HalfWidth)&&
             Fit(Pose.B,Z.B,S.HalfWidth)&&Fit(Pose.Light,Z.Light,S.LightRadius);
     };
     if(!Fit(S.Centre,S.CentreZ,S.Radius)||!Include(P,S.Z))return {};

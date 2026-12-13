@@ -1,4 +1,5 @@
 #pragma once
+#include "LumeShore.h"
 #include <array>
 #include <cmath>
 
@@ -6,8 +7,7 @@
 // completed 16 Hz ticks. No world pointers, searches by proximity or stepping.
 namespace LumeReach
 {
-constexpr int FollowTicks=96;
-constexpr unsigned WorkingShoreV1=100; // explicit rule, independent of save or ABI version
+constexpr int FollowTicks=LL_SHORE_OUTCOME_TICKS;
 
 struct FSea
 {
@@ -30,7 +30,7 @@ struct FWindow
     bool Verified=false;
     bool Covers(const FSea& Source,int Tick) const
     {
-        return Verified&&Sea.Rules==WorkingShoreV1&&Sea.Same(Source)&&First>=0&&First<=Tick&&Tick<=Through;
+        return Verified&&Sea.Rules==LL_RULE_WORKING_SHORE_V1&&Sea.Same(Source)&&First>=0&&First<=Tick&&Tick<=Through;
     }
 };
 
@@ -49,16 +49,23 @@ struct FSubject
     int Light=0,LightBorn=0;
     unsigned LightGeneration=0; // a slot can recycle twice in the same tick
 
+    bool PresentAt(int Tick) const
+    {
+        return Holder.KnownAt(Tick)&&Piece>0&&Born>=0&&Born<=Tick&&Revision>=0&&
+            Light>0&&LightGeneration&&LightBorn>=0&&LightBorn<=Tick;
+    }
     bool KnownAt(int Tick) const
     {
-        return Holder.KnownAt(HeldSince)&&Piece>0&&Born>=0&&Born<=HeldSince&&HeldSince<=Tick&&
-            Revision>=0&&Pair>0&&Light>0&&LightGeneration&&LightBorn>=0&&LightBorn<=Tick;
+        return PresentAt(Tick)&&Pair>0&&Holder.Entered<=HeldSince&&Born<=HeldSince&&HeldSince<=Tick;
+    }
+    bool SameTarget(const FSubject& B) const
+    {
+        return Sea.Same(B.Sea)&&Holder.Same(B.Holder)&&Piece==B.Piece&&Born==B.Born&&
+            Revision==B.Revision&&Light==B.Light&&LightBorn==B.LightBorn&&LightGeneration==B.LightGeneration;
     }
     bool Same(const FSubject& B) const
     {
-        return Sea.Same(B.Sea)&&Holder.Same(B.Holder)&&Piece==B.Piece&&Born==B.Born&&
-            Revision==B.Revision&&HeldSince==B.HeldSince&&Pair==B.Pair&&Light==B.Light&&
-            LightBorn==B.LightBorn&&LightGeneration==B.LightGeneration;
+        return SameTarget(B)&&HeldSince==B.HeldSince&&Pair==B.Pair;
     }
 };
 

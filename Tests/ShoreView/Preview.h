@@ -1,5 +1,5 @@
 #pragma once
-#include "../../Source/Lumenlife/WithinReachPreview.h"
+#include "../../Source/Lumenlife/WithinReachPanel.h"
 #include <cassert>
 #include <cstdio>
 #include <cwchar>
@@ -33,6 +33,11 @@ static void Navigation(const LumeReach::FWindow& Window,const LumeReach::FPass& 
     View.Advance(.125);View.Input(EKey::B);
     assert(View.Tick()==100&&View.Outline()&&!View.Running());
     assert(View.Matches(Move.After)&&!View.Matches(Move.Before));
+    FPreview Play;
+    assert(Play.Open(EEntry::Home,Window,&Move,&Meal));
+    Play.Input(EKey::Space);Play.Advance(.25);Play.Advance(1.7);
+    assert(Play.Tick()==100&&Play.Running()&&!Play.Facts().EndTick);
+    Play.Advance(.32);assert(Play.Tick()==101);
     assert(View.Selected().Same(Move.After.Subject.Holder));
     View.Input(EKey::V);View.Input(EKey::Two);
     assert(View.Overhead()&&!View.QuarterSpeed());
@@ -58,6 +63,19 @@ static void Navigation(const LumeReach::FWindow& Window,const LumeReach::FPass& 
     assert(View.Active()&&View.Current()==EPage::Returning&&View.From()==EEntry::FieldNotes);
     View.FinishReturn();
     assert(!View.Active()&&!View.Selected().Id);
+    FPanel Panel;
+    Panel.OffUneatenThrough=196;
+    assert(Panel.View.Open(EEntry::Home,Window,&Move,&Meal));
+    Panel.View.Input(EKey::Space);
+    Panel.View.Advance(1.);
+    assert(!Panel.ShowOffUneaten());
+    Panel.View.Advance(30.);
+    assert(Panel.ShowOffUneaten());
+    Panel.View.Input(EKey::Left);assert(!Panel.ShowOffUneaten());
+    Panel.View.Input(EKey::Right);Panel.OffUneatenThrough=195;
+    assert(!Panel.ShowOffUneaten());
+    Panel.OffUneatenThrough=196;Panel.OffEater=7;Panel.OffMealTick=106;
+    assert(!Panel.ShowOffMeal()&&!Panel.ShowOffUneaten());
 }
 
 static void Controls(const LumeReach::FWindow& Window,const LumeReach::FPass& Move)

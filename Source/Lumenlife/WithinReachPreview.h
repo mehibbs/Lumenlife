@@ -16,7 +16,7 @@ class FPreview
     FWindow Window;
     FPass Pass;
     FFollow Follow;
-    double Position=0;
+    double Position=0,Hold=0;
     int First=0,Last=0;
     EEntry Origin=EEntry::Home;
     EPage Page=EPage::Closed,BeforePlaces=EPage::Reed;
@@ -47,14 +47,19 @@ public:
     EEntry From() const {return Origin;}
     const FSea& Sea() const {return Window.Sea;}
     int Tick() const {return int(Position);}
+    FWindow VisibleWindow() const {return {Window.Sea,First,Tick(),Window.Verified};}
     bool Running() const {return Playing;}
     bool QuarterSpeed() const {return Slow;}
     bool Overhead() const {return Above;}
     bool Outline() const {return Compare;}
     bool Matches(const FSample& Sample) const
     {
-        return Page==EPage::Reed&&Tick()==Sample.Tick&&Sample.Visible(Window)&&
+        return Active()&&Page!=EPage::Returning&&Tick()==Sample.Tick&&Sample.Visible(Window)&&
             Sample.Subject.Same(Pass.After.Subject)&&(Tick()!=Pass.After.Tick||Sample.Pose.Same(Pass.After.Pose));
+    }
+    bool BeforePass(const FSample& Sample) const
+    {
+        return Page==EPage::Reed&&Tick()==First&&First==Sample.Tick&&Sample.Subject.SameTarget(Pass.After.Subject);
     }
     FReading Facts() const {return Read(Window,Tick(),&Pass,&Follow);}
     FLife Selected() const
@@ -70,12 +75,12 @@ public:
     {
         if(Page==EPage::Closed||Page==EPage::Returning||Key==EKey::None)return false;
         if(Key==EKey::End||Key==EKey::Escape)return true;
-        if(Key==EKey::F7)return Page!=EPage::Places;
+        if(Key==EKey::F7)return Page!=EPage::Places&&Tick()>=Pass.After.Tick;
         if(Page!=EPage::Reed)return false;
         switch(Key){
         case EKey::Left:return Tick()>First;
         case EKey::Right:return Tick()<Last;
-        case EKey::B:return Tick()==Pass.After.Tick;
+        case EKey::B:return Tick()>=Pass.After.Tick;
         case EKey::F5:return Selected().KnownAt(Tick());
         case EKey::Tab:{
             const auto R=Facts();
@@ -88,6 +93,7 @@ public:
     void Input(EKey Key)
     {
         if(!Enabled(Key))return;
+        if(Key!=EKey::V&&Key!=EKey::One&&Key!=EKey::Two)Hold=0;
         switch(Key){
         case EKey::End:Return();break;
         case EKey::Escape:
@@ -102,7 +108,7 @@ public:
             Playing=false;MoveTo(Tick()+(Key==EKey::Left?-1:1));break;
         case EKey::Space:Playing=!Playing;break;
         case EKey::One:case EKey::Two:Slow=Key==EKey::One;break;
-        case EKey::B:Playing=false;Compare=!Compare;break;
+        case EKey::B:Playing=false;MoveTo(Pass.After.Tick);Compare=!Compare;break;
         case EKey::V:Above=!Above;break;
         default:break;
         }
@@ -110,10 +116,17 @@ public:
     void Advance(double Seconds)
     {
         if(!Playing||Seconds<=0||!std::isfinite(Seconds))return;
+        if(Hold>0){
+            const double Used=std::min(Hold,Seconds);
+            Hold-=Used;Seconds-=Used;
+            if(Seconds<=0)return;
+        }
         if(Tick()==Last){Return();return;}
         // Present both the pass and the last verified frame even on a hitch.
-        const int Limit=Tick()<Pass.After.Tick?Pass.After.Tick:Last;
-        MoveTo(std::min(double(Limit),Position+Seconds*(Slow?4.:16.)));
+        const bool Approaching=Tick()<Pass.After.Tick;
+        const int Limit=Approaching?Pass.After.Tick:Last;
+        MoveTo(std::min(double(Limit),Position+Seconds*LL_SHORE_HZ*(Slow?.25:1.)));
+        if(Approaching&&Tick()==Limit)Hold=1.75;
     }
 };
 
@@ -132,10 +145,19 @@ struct FControls
     FButton Buttons[12]={
         {EKey::Left,L"← Step"},{EKey::Right,L"→ Step"},{EKey::Space,L"Space Play",L"Space Pause"},
         {EKey::One,L"1  ¼×"},{EKey::Two,L"2  1×"},{EKey::V,L"V Above",L"V Close"},
-        {EKey::B,L"B Outline",L"B Hide"},{EKey::Tab,L"Tab Lume"},{EKey::F5,L"F5 Family"},
+        {EKey::B,L"B Trace",L"B Hide"},{EKey::Tab,L"Tab Lume"},{EKey::F5,L"F5 Family"},
         {EKey::F7,L"F7 Places"},{EKey::Escape,L"Esc Back"},{EKey::End,L"End Return"}
     };
     double Height=0,SafeHeight=0;
+
+    void PanelKeys(bool CanSwitch)
+    {
+        for(auto& B:Buttons){
+            if(B.Key==EKey::Tab)B.Label=CanSwitch?L"Tab Switch":nullptr;
+            if(B.Key==EKey::F7)B.Label=L"F7 Site";
+            if(B.Key==EKey::End)B.Label=nullptr;
+        }
+    }
 
     template<class Measure>
     bool Layout(double W,double H,double FontPx,Measure WidthOf)
@@ -146,6 +168,7 @@ struct FControls
         Height=std::max(40.,std::ceil(FontPx*1.6));
         double X=Gap,Y=Gap;
         for(auto& B:Buttons){
+            if(!B.Label){B.Width=0;continue;}
             const double A=WidthOf(B.Label,FontPx);
             const double Alt=B.Alternate?WidthOf(B.Alternate,FontPx):A;
             if(!(A>0&&Alt>0))return false;
@@ -156,7 +179,12 @@ struct FControls
         }
         const double Band=Y+Height+Gap;
         if(2*Band>=H)return false;
-        for(auto& B:Buttons)B.Y+=H-Band;
+        for(auto& B:Buttons){
+            double End=B.X+B.Width;
+            for(const auto& T:Buttons)if(T.Label&&T.Y==B.Y)End=std::max(End,T.X+T.Width);
+            B.X+=(W-Gap-End)*.5;
+            B.Y+=H-Band;
+        }
         SafeHeight=1.-2.*Band/H;
         return true;
     }
