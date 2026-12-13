@@ -29,18 +29,6 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 
 The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/FirstLight83/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
 
-## GitHub Actions on main
-
-[Windows build](../.github/workflows/main.yml) runs on pushes to main only. The hosted Windows job checks script and project syntax, builds the native library and runs the core, replay, probe, wild, hunt, study, research figure and audio checks. To repeat the syntax checks locally, run `./Scripts/Lint.ps1` with PowerShell 7, Python 3 and Node.js on PATH. The other commands are in the workflow. Long studies and performance benchmarks stay manual.
-
-### Enable Windows Shipping
-
-1. Prepare a dedicated, isolated Windows x64 runner with a short work path, Git, PowerShell 7, Node.js, Unreal 5.8 in the default location and the C++ tools above. Install the .NET Framework SDK (4.6 or newer) for the Unreal SwarmInterface module. If using a separate Unreal AutoSDK kit, set `UE_SDKS_ROOT` in the runner environment to the directory containing `HostWin64` before starting the runner. Run it in a session with a working GPU and audio device for the packaged checks. Use a disposable machine without personal credentials, access to private networks or unrelated files. A workflow can execute code on the runner. Review [GitHub’s runner security guidance](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners) before connecting it, especially for a public repository.
-2. In **Settings → Actions → Runners**, register the runner with its default labels plus `lumen-ue58`. Keep the runner updated. In **Settings → Secrets and variables → Actions → Variables**, set the repository variable `LUMEN_SHIPPING` to `true`. Leave it unset to run only the hosted checks. An enabled job will queue if the runner is offline.
-3. After the checks pass, the runner compiles the editor, packages Win64 Shipping and verifies the packaged opening, explorer, lighting, simulation and mixer. Download the ZIP from the successful run’s **Artifacts** section within one day. Extract the whole archive before launching `Lumenlife.exe`. People with repository read access can download it. Check the account’s artifact storage budget before enabling uploads.
-
-The workflow has read-only repository access. It creates no tags or GitHub Releases. Keep any verified release archive separately before the artifact expires.
-
 ## First Light
 
 Normal launch enters a wild sea from orbit. **Meet Brin.cmd** supplies `-LumeSeed=709`. To go straight to tick zero, add `-LumeSkipIntro`. Use `-LumeBegin` for the classic Sorrel and Vali sequence.
@@ -270,3 +258,15 @@ The C core and neural controller are under Bridge/Core. The classic World byte l
 FirstTide handles the planet, descent, discovery captions and the lens handoff. The orbit and the bioluminescent water column use M_Orbit and M_Current8. M_Stratus8 forms the cloud banks. The older M_Deep material remains available for comparison. TideType.h draws the engraved wordmark from the 3.0 contours. LumeClock drives simulation and replay. Bridge/History.inc mirrors the observation data at each tick alongside every checkpoint. LivingJournal.cpp chooses brief notices from that record. Landfall handles the camera, controls and capture. LumeShoal batches animated meshes. LumeHabitat builds the landscape, sea, lighting and sky. LumeHUD renders the observer controls. All geometry uses the simulation’s coordinate space. The shoreline material reads signed water depth from the displaced mesh. Clocks, camera motion, plant geometry and particle lighting never consume the simulation random stream.
 
 See Bridge/Audio/README.md, Weave.md and FirstTide.md for the public-domain editions, existing performances, cue timing and effects. Unreal Engine and its build tools are separate from this project archive.
+
+## GitHub Actions on main
+
+[Windows build](../.github/workflows/main.yml) runs on pushes to main only. The hosted Windows job checks script and project syntax, builds the native library and runs the core, replay, probe, wild, hunt, study, research figure and audio checks. To repeat the syntax checks locally, run `./Scripts/Lint.ps1` with PowerShell 7, Python 3 and Node.js on PATH. The other commands are in the workflow. Long studies and performance benchmarks stay manual.
+
+### Enable Windows Shipping
+
+1. Prepare a dedicated, isolated Windows x64 runner with a short work path, Git, PowerShell 7, Node.js, Unreal 5.8 in the default location and the C++ tools above. Install the .NET Framework SDK (4.6 or newer) for the Unreal SwarmInterface module. If using a separate Unreal AutoSDK kit, set `UE_SDKS_ROOT` in the runner environment to the directory containing `HostWin64` before starting the runner. Run it in a session with a working GPU and audio device for the packaged checks. Use a disposable machine without personal credentials, access to private networks or unrelated files. A workflow can execute code on the runner. Review [GitHub’s runner security guidance](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners) before connecting it, especially for a public repository.
+2. In **Settings → Actions → Runners**, register the runner with its default labels plus `lumen-ue58`. Keep the runner updated. In **Settings → Secrets and variables → Actions → Variables**, set the repository variable `LUMEN_SHIPPING` to `true`. Leave it unset to run only the hosted checks. An enabled job will queue if the runner is offline.
+3. After the checks pass, the runner compiles the editor, packages Win64 Shipping and verifies the packaged opening, explorer, lighting, simulation and mixer. Download the ZIP from the successful run’s **Artifacts** section within one day. Extract the whole archive before launching `Lumenlife.exe`. People with repository read access can download it. Check the account’s artifact storage budget before enabling uploads.
+
+The workflow has read-only repository access. It creates no tags or GitHub Releases. Keep any verified release archive separately before the artifact expires.
