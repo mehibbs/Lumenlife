@@ -86,7 +86,8 @@ namespace
 
 struct FLumeAudioProof
 {
-    enum EStep { Opening,Panel,Picture,Live,Solo,Pause,Mute,Resume,Listen,Zero,Seek,Play,Contact,Approach,Reveal,Return,Peak,Skip,Orbital,Hal,Shelter,Done };
+    enum EStep { Opening,Panel,Picture,Live,Solo,Pause,Mute,Resume,Listen,Zero,Seek,Play,Contact,Approach,Reveal,Return,Peak,Skip,Orbital,Hal,Shelter,
+                 Dawn,Inspect,Continue,Handoff,Replay,Early,Done };
     EStep Step=Opening;
     double Started=FPlatformTime::Seconds(),Elapsed=0.;
     int32 PausedAt=0,FirstShore=0,Clip=0;
@@ -148,7 +149,7 @@ void ALumeStage::AudioTest(float Dt)
     Test.Elapsed+=Dt;
     const int32 Samples=Test.Tap->Samples.load(std::memory_order_acquire);
     if(Samples<0)return Test.Finish(Samples==-2?TEXT("non-finite or clipped mix"):TEXT("capture format or capacity"));
-    if(FPlatformTime::Seconds()-Test.Started>180.)return Test.Finish(TEXT("playback timeout"));
+    if(FPlatformTime::Seconds()-Test.Started>225.)return Test.Finish(TEXT("playback timeout"));
     if(!Samples){
         if(Test.Elapsed>3.)Test.Finish(TEXT("no main submix callbacks"));
         return;
@@ -338,9 +339,55 @@ void ALumeStage::AudioTest(float Dt)
         MarkSection(TEXT("Weave"));
         Test.Next(P::Shelter);
         break;
-    case P::Shelter:{
+    case P::Shelter:
         if(AgeFilm<11.)return;
         if(!Cue(Weave,TEXT("S_Weave")))return Test.Finish(TEXT("shelter"));
+        // Keep music isolated through both openings so the output test
+        // can hear leaks from either player during the gaps.
+        BeginTide(true,709u);
+        MarkSection(TEXT("Dawn"));
+        Test.Next(P::Dawn);
+        break;
+    case P::Dawn:
+        if(Genesis<14.8)return;
+        if(!Cue(Prelude,TEXT("S_FirstTide"))||Score->IsPlaying()||CanChangePiece())
+            return Test.Finish(TEXT("wild opening cue"));
+        Test.PausedAt=F.Tick;
+        Act(EKeys::SpaceBar);
+        MarkSection(TEXT("Inspect"));
+        Test.Next(P::Inspect);
+        break;
+    case P::Inspect:
+        if(Test.Elapsed<1.5)return;
+        if(!bFreeze||F.Tick!=Test.PausedAt)return Test.Finish(TEXT("decision pause"));
+        Act(EKeys::SpaceBar);
+        MarkSection(TEXT("Continue"));
+        Test.Next(P::Continue);
+        break;
+    case P::Continue:
+        if(Genesis>=0.)return;
+        if(F.Tick!=277||F.Focus!=7||Score->IsPlaying())return Test.Finish(TEXT("wild handoff"));
+        MarkSection(TEXT("Handoff"));
+        Test.Next(P::Handoff);
+        break;
+    case P::Handoff:
+        if(Test.Elapsed<7.5)return;
+        if(Prelude->IsPlaying()||!Cue(Score,TEXT("S_Deep"))||!CanChangePiece())
+            return Test.Finish(TEXT("live cue after film"));
+        BeginTide(true,709u);
+        MarkSection(TEXT("Replay"));
+        Test.Next(P::Replay);
+        break;
+    case P::Replay:
+        if(Genesis<3.)return;
+        if(!Cue(Prelude,TEXT("S_FirstTide")))return Test.Finish(TEXT("second dawn"));
+        Act(EKeys::Enter);
+        MarkSection(TEXT("Early"));
+        Test.Next(P::Early);
+        break;
+    case P::Early:{
+        if(Test.Elapsed<1.5)return;
+        if(Genesis>=0.||Prelude->IsPlaying()||Score->IsPlaying())return Test.Finish(TEXT("wild skip"));
         MarkSection(TEXT("End"));
         const FString AssetError=CheckSeaWaves(Test.Dir);
         if(!AssetError.IsEmpty())return Test.Finish(*AssetError);
