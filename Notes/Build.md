@@ -341,6 +341,8 @@ See Bridge/Audio/README.md, Weave.md and FirstTide.md for the public-domain edit
 
 [Windows build](../.github/workflows/main.yml) runs on pushes to main only. The hosted Windows job checks script and project syntax, builds the native library and runs the core, replay, probe, wild, hunt, study, research figure and audio checks. To repeat the syntax checks locally, run `./Scripts/Lint.ps1` with PowerShell 7, Python 3 and Node.js on PATH. The other commands are in the workflow. Long studies and performance benchmarks stay manual.
 
+Use Node.js 24.24.0 on Windows x64 for the byte-for-byte [score check](../Bridge/Audio/Score.md). The hosted job pins this version because numerical differences between runtimes can change individual audio samples.
+
 ### Enable Windows Shipping
 
 1. Prepare a dedicated, isolated Windows x64 runner with a short work path, Git, PowerShell 7, Node.js, Unreal 5.8 in the default location and the C++ tools above. Install the .NET Framework SDK (4.6 or newer) for the Unreal SwarmInterface module. If using a separate Unreal AutoSDK kit, set `UE_SDKS_ROOT` in the runner environment to the directory containing `HostWin64` before starting the runner. Run it in a session with a working GPU and audio device for the packaged checks. Use a disposable machine without personal credentials, access to private networks or unrelated files. A workflow can execute code on the runner. Review [GitHub’s runner security guidance](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners) before connecting it, especially for a public repository.
