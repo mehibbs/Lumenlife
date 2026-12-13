@@ -18,7 +18,9 @@ Push-Location -LiteralPath $out.FullName
 try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX /FeObserver.exe "$PSScriptRoot/Observer.cpp"
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoEncounter.obj "$PSScriptRoot/Encounter.c"
+    if($LASTEXITCODE){throw 'Native replay fixture compilation failed'}
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FeObserver.exe "$PSScriptRoot/Observer.cpp" Encounter.obj
     if($LASTEXITCODE){throw 'Observer fixture compilation failed'}
     & ./Observer.exe
     if($LASTEXITCODE){throw 'Observer fixture failed'}
