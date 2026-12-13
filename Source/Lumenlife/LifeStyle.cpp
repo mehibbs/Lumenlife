@@ -1,4 +1,8 @@
 #include "LifeStyle.h"
+#if UE_BUILD_SHIPPING
+// Slate captures __FILE__ in each widget. Keep only the source name.
+#line 5 "LifeStyle.cpp"
+#endif
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Input/SButton.h"
