@@ -30,6 +30,12 @@ Use **1–6** or the tabs to jump to any topic. Try **4** to delay a meal and se
 
 [How to read the diagrams and check their sources](Learn.md) · [See how the network learns](../README.md#inside-a-lume)
 
+## Places
+
+Press **F7** in the live sea or in rewind. The view pauses while it checks up to five minutes of recorded history. **Q** selects shelters, **W** feeding places and **E** crossings. Choose a place with the mouse or **Up** and **Down**, then use **Left** and **Right** to move between visits. **Esc** or **F7** closes the map and restores the previous pause state. In the atlas, F7 still opens the second participant’s family.
+
+Look for a trip away from the site, another visit and a stretch when nobody was nearby. A return tells you where a Lume went. [The landmark study](Landmarks.md) asks whether the Lume remembered the way.
+
 ## Social memory
 
 Open **Start Second Nature.cmd**, launch with `-LumeSocial`, or use **Home** then **B** to start a new Second Nature sea. Add `-LumeSeed=709` to begin with Otis and Bela as founders. The usual launch and **N** still start an ordinary wild sea. Rules stay fixed for each world. [The paired field study](Data/9.0/Field/README.md) explains the choice.

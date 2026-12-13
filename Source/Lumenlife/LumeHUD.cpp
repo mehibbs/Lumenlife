@@ -10,6 +10,7 @@
 #include "LumeNames.h"
 #include "JournalWords.h"
 #include "HuntResults.h"
+#include "PlaceView.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -25,7 +26,7 @@ void ALandfallHUD::DrawHUD()
     auto Alpha=[](FLinearColor C,float V){C.A*=V;return C;};
     const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     auto Label=[&](const FString& Text,float X,float Y,float Px,FLinearColor Colour,float Align=0.f){
-        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen&&!A->Learning())Colour.A*=A->DisplayGain;
+        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen&&!A->Learning()&&!A->Mapping())Colour.A*=A->DisplayGain;
         if(Colour.A<.004f)return;
         const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),
             Px>39.f ? FName(TEXT("Light")) : FName(TEXT("Regular")));
@@ -47,7 +48,7 @@ void ALandfallHUD::DrawHUD()
     const FLumeBody* Hero=F.Get(F.Focus);
     float MouseX=-1.f,MouseY=-1.f;
     PC->GetMousePosition(MouseX,MouseY);
-    const float FadeUI=A->bHelp||A->bMixOpen||A->Learning()?1.f:A->DisplayGain;
+    const float FadeUI=A->bHelp||A->bMixOpen||A->Learning()||A->Mapping()?1.f:A->DisplayGain;
     const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
         DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
     };
@@ -71,6 +72,7 @@ void ALandfallHUD::DrawHUD()
         if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
         Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
     };
+#include "PlaceSheet.inl"
 #include "LearnSheet.inl"
     if(A->Genesis>=0.){
         const float Elapsed=float(A->Genesis),T=float(A->TideTime());
@@ -213,6 +215,8 @@ void ALandfallHUD::DrawHUD()
             RailButton(TEXT("G   Journal"),Menu+102*K,At,119,EKeys::G,A->bJournal);
             RailButton(TEXT("Home  Worlds"),Menu+221*K,At,135,EKeys::Home);
             RailButton(TEXT("F1   Help"),Menu+356*K,At,86,EKeys::F1,A->bHelp);
+            if(F.bWild&&!SidePanel&&!A->bHelp)
+                Button(TEXT("F7   Places"),W-349*K,At+43*K,134,EKeys::F7);
             if(Hero&&!SidePanel&&!A->bHelp)
                 Button(TEXT("F12   Learn more…"),W-207*K,At+43*K,179,EKeys::F12);
         }else{
@@ -527,7 +531,8 @@ void ALandfallHUD::DrawHUD()
             {Sim.HasSocialMemory()?TEXT("I   /   F10   /   G   /   F   /   H"):TEXT("I   /   G   /   F   /   H"),
                 Sim.HasSocialMemory()?TEXT("Inspect, social memory, journal, family or hide"):TEXT("Inspect, journal, family history or hide the display")},
             {TEXT("Z   /   B   /   X"),TEXT("Review a lesson, open field notes or follow a carrier")},
-            {TEXT("Right drag   /   Q E"),TEXT("Orbit the subject")},
+            {F.bWild?TEXT("Right drag   /   Q E   /   F7"):TEXT("Right drag   /   Q E"),
+                F.bWild?TEXT("Orbit the subject or open Places"):TEXT("Orbit the subject")},
             {TEXT("Wheel   /   +  -"),TEXT("Zoom in or out")},
             {TEXT("V   /   C   /   Y"),TEXT("Cycle views, orbit or revisit the first shore")},
             {TEXT("Space   /   1 2 3 4"),TEXT("Pause or play at ¼x, 1x, 3x or 10x")},

@@ -12,6 +12,12 @@ In the Second Nature version of Sea 709, Bela gives Otis energy and also takes s
 
 *Hal comes ashore in Opal Deep. A little over two and a half minutes later, a young Lume called Zora will copy him.*
 
+## The Way Back
+
+Press **F7** while watching a wild sea to open **Places**. Pick a shelter, feeding place or crossing and follow one visitor’s route. The strip under the map shows when anyone was nearby. Rewind before a return and the map will stop at the earlier tick.
+
+In Second Nature Sea 71028, Perry travelled 444.85 units between two uses of the same frond. [Trace Perry’s journey](Notes/Landmarks.md) and see how the experiment tested whether a Lume could remember a destination.
+
 ## Familiar Faces
 
 Open **Meet Otis.cmd**, select Bela and press **H**. Otis went more than six seconds without seeing Bela as his nearest neighbour four times. Only twice did he see her again after the two swam more than 300 units apart. Press **R** to find neighbours he saw again after such a separation, or **V** to read Bela’s side of the encounter.
@@ -305,3 +311,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v8.3.1` | A Lesson | See how Lumes learn from experience and from each other. The release build checks the launcher and its game executable. |
 | `v9.0` | Second Nature | Watch Lumes learn from familiar neighbours, gifts, losses and shared meals in a Second Nature sea. |
 | `v9.1` | Familiar Faces | Trace real separations, returns, meals and transfers from both animals’ perspectives. |
+| `v9.2` | The Way Back | Follow visitors and see gaps in activity at shelters, feeding places and crossings. |

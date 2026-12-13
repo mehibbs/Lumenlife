@@ -163,6 +163,10 @@ The first command alternates which build goes first across three pairs per speed
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
 
+## 9.2 verification
+
+Run `./Tests/Landmarks/Run.ps1 -Study Places` to check the map reader, then `./Scripts/VerifyPlaces.ps1` after packaging. The offscreen check covers both rule sets and all three kinds of place. It checks the tick before Perry’s return, the return itself and a later empty interval. The view must preserve the cursor and leave the save directory untouched. See [The Way Back](Landmarks.md) for the matched navigation experiments.
+
 ## 9.1 verification
 
 Run `./Tests/FamiliarFaces.ps1` for the bounded encounter replay, including a one-sided return, simultaneous transfers and extinction. Run `./Tests/Adaptation/Run.ps1 -Smoke -Check` for the controlled switches and one development sea. See the [adaptation study](Adaptation.md) for the full comparison.
