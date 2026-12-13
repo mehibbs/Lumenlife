@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Test,[switch]$Survey)
+param([switch]$Test,[switch]$Survey,[switch]$CheckEndpoints)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $finder=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -23,6 +23,12 @@ try{
  & "$bin\lib.exe" /NOLOGO /OUT:Source\ThirdParty\Lumen\LumenCore.lib Intermediate\Native\Simulation.obj
  if($LASTEXITCODE){throw "Library failed"}
  Write-Output "MSVC $ver + SDK $sdk built LumenCore.lib"
+ if($CheckEndpoints){
+  # Compile the reader against this checkout, never a previous timing build.
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /I. /FoIntermediate\Native\Endpoints.obj /FeIntermediate\Native\Endpoints.exe Tests\Performance97\Native.c
+  if($LASTEXITCODE){throw "Endpoint reader compilation failed"}
+  & "$root\Tests\Performance97\Replay.ps1" -Reader "$root\Intermediate\Native\Endpoints.exe"
+ }
  if($Test){
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Check.obj /FeIntermediate\Native\Check.exe Tests\Check.c /link Source\ThirdParty\Lumen\LumenCore.lib
   if($LASTEXITCODE){throw "Bridge check build failed"}
