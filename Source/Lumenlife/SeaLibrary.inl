@@ -4,10 +4,10 @@ if(A->bLibrary){
     Target(0,0,W/K,H/K,EKeys::Home);
     Target(X,Y,808,630,EKeys::AnyKey);
     Box(X,Y,808,630,Panel);Box(X,Y,808,2,Mint);
-    Label(TEXT("THE FIRST NEIGHBOURS     /     9.6"),X+32*K,Y+24*K,15,Mint);
     if(A->ReplaceAction.IsValid()){
         const FKey Action=A->ReplaceAction;
-        const TCHAR* Goal=Action==EKeys::B?TEXT("start a new Second Nature sea"):
+        const TCHAR* Goal=Action==EKeys::W?TEXT("start a new Working Shore sea"):
+            Action==EKeys::B?TEXT("start a new Second Nature sea"):
             Action==EKeys::Enter?TEXT("load the selected world"):Action==EKeys::N?TEXT("start a new sea"):
             Action==EKeys::R?TEXT("restart this seed"):Action==EKeys::T?TEXT("watch First Tide"):TEXT("watch Civilisation");
         Label(TEXT("Keep this moment?"),X+32*K,Y+64*K,36,White);
@@ -25,18 +25,19 @@ if(A->bLibrary){
         Button(TEXT("Esc   Cancel"),X+610*K,Y+478*K,166,EKeys::Escape);
         return;
     }
-    Label(TEXT("Your worlds"),X+32*K,Y+51*K,36,White);
-    Button(TEXT("Continue this sea"),X+583*K,Y+27*K,193,EKeys::Home);
-    Button(TEXT("N   New wild sea"),X+32*K,Y+112*K,147,EKeys::N);
-    Button(TEXT("B   Second Nature"),X+184*K,Y+112*K,164,EKeys::B,true);
-    Button(TEXT("R   Same seed"),X+353*K,Y+112*K,137,EKeys::R);
-    Button(TEXT("T   First Tide"),X+495*K,Y+112*K,126,EKeys::T);
-    Button(TEXT("D   Civilisation"),X+626*K,Y+112*K,150,EKeys::D);
-    Fit(TEXT("Second Nature starts a new wild sea where Lumes learn from memories of individual neighbours."),
-        X+32*K,Y+158*K,17,740,Mint);
-    Fit(Sim.HasSocialMemory()?TEXT("This sea uses Second Nature. F10 shows the current Lume’s memory."):
-        TEXT("The original wild sea uses one score for each neighbour. A saved sea keeps its rules."),
-        X+32*K,Y+182*K,16,740,Gray);
+    Label(TEXT("Your worlds"),X+32*K,Y+22*K,36,White);
+    Button(TEXT("Home   Continue this sea"),X+550*K,Y+26*K,226,EKeys::Home);
+    Button(TEXT("N   New wild sea"),X+32*K,Y+78*K,181,EKeys::N);
+    Button(TEXT("B   Second Nature"),X+219*K,Y+78*K,181,EKeys::B);
+    Button(TEXT("W   Working Shore"),X+406*K,Y+78*K,181,EKeys::W,true);
+    Button(TEXT("V   Follow a reed"),X+593*K,Y+78*K,183,EKeys::V,true);
+    Button(TEXT("R   Same seed"),X+32*K,Y+122*K,181,EKeys::R);
+    Button(TEXT("T   First Tide"),X+219*K,Y+122*K,181,EKeys::T);
+    Button(TEXT("D   Civilisation"),X+406*K,Y+122*K,181,EKeys::D);
+    Fit(Sim.IsWorkingShore()?TEXT("Now   /   Working Shore"):Sim.HasSocialMemory()?TEXT("Now   /   Second Nature"):
+        F.bWild?TEXT("Now   /   Wild"):TEXT("Now   /   Classic"),X+776*K,Y+131*K,16,183,Gray,1);
+    Fit(TEXT("W starts a sea where reeds can move food. V replays a recorded encounter and keeps this sea."),
+        X+32*K,Y+173*K,17,744,Mint);
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
     Label(TEXT("SAVED WORLDS"),X+32*K,Y+221*K,15,Gold);
     if(!Count){
@@ -55,8 +56,11 @@ if(A->bLibrary){
         const bool Active=FirstRow+I==A->SeaIndex;
         Box(X+32*K,RowY,744,48,Active||Hover?Petrol:Navy);
         Label(FString::FromInt(I+1),X+45*K,RowY+12*K,18,Mint);
-        Fit(FString::Printf(TEXT("%s   %u"),Sea.bSocial?TEXT("Social"):Sea.bWild?TEXT("Wild"):TEXT("Classic"),Sea.Seed),X+82*K,RowY+12*K,18,163,White);
-        Fit(FString::Printf(TEXT("%s #%d"),*LumeName(Sea.Focus,Sea.Seed),Sea.Focus),X+253*K,RowY+12*K,18,132,Mint);
+        const TCHAR* Rules=Sea.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Working Shore"):
+            Sea.bSocial?TEXT("Social"):Sea.bWild?TEXT("Wild"):TEXT("Classic");
+        Fit(FString::Printf(TEXT("%s   %u"),Rules,Sea.Seed),X+82*K,RowY+12*K,18,163,White);
+        Fit(Sea.Focus?FString::Printf(TEXT("%s #%d"),*LumeName(Sea.Focus,Sea.Seed),Sea.Focus):FString(TEXT("Open water")),
+            X+253*K,RowY+12*K,18,132,Mint);
         Fit(Clock(Sea.Tick/16),X+393*K,RowY+12*K,18,85,White);
         Label(Sea.bAuto?TEXT("Auto"):TEXT("Manual"),X+488*K,RowY+12*K,16,Sea.bAuto?Gray:Gold);
         Fit(Sea.When.ToString(TEXT("%d/%m/%Y   %H:%M UTC")),X+760*K,RowY+12*K,16,190,Gray,1);
