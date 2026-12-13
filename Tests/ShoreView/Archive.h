@@ -1,5 +1,6 @@
 #pragma once
 #include "../../Source/Lumenlife/WithinReachPanel.h"
+#include "../../Source/Lumenlife/WithinReachGrip.h"
 #include "LumenCore.h"
 #include <cassert>
 #include <cstdio>
@@ -9,6 +10,29 @@
 
 extern "C" void observer_without(void* Copy,const void* Source,const LLShoreEffect* Effect);
 extern "C" int observer_single(const void* Source,LLShoreLight Id,float* X,float* Y);
+extern "C" int observer_rebind(void* Copy,int Id,int Pair,LLShoreGrip* Out);
+
+static void Binding(void* Copy,const LLShoreGrip& G)
+{
+    using namespace LumeReach;
+    struct FBody {int Id,Birth,Pairs,Holding;bool bHasShoreGrip;LLShoreGrip ShoreGrip;};
+    struct FReed {int Id,Born,Owner;};
+    FBody B{G.id,G.birth,G.pairs,G.reed.slot,true,G};
+    FReed R{G.reed.slot,G.reed.born,G.id};
+    assert(HandFor(B,&R).Pair==1&&HandFor(B,&R).Loaded);
+    assert(G.pairs>1&&observer_rebind(Copy,G.id,G.pairs,&B.ShoreGrip));
+    const auto Other=HandFor(B,&R);
+    assert(Other.Loaded&&Other.Pair==G.pairs&&Other.X==G.loadedX&&Other.Y==G.loadedY);
+    assert(B.ShoreGrip.handX!=Other.X||B.ShoreGrip.handY!=Other.Y);
+    ++R.Born;assert(!HandFor(B,&R).Loaded);--R.Born;
+    ++R.Owner;assert(!HandFor(B,&R).Loaded);--R.Owner;
+    ++B.Holding;assert(!HandFor(B,&R).Loaded);--B.Holding;
+    ++B.Birth;assert(!HandFor(B,&R).Pair);--B.Birth;
+    B.ShoreGrip.activePair=0;
+    assert(!HandFor(B,&R).Loaded&&HandFor(B,&R).Pair==G.pairs);
+    B.bHasShoreGrip=false;
+    assert(HandFor(B,&R).Pair==1&&HandFor(B,&R).Loaded);
+}
 
 static void Archive()
 {
@@ -100,6 +124,8 @@ static void Archive()
         }
     }
     assert(Panel.OffMealTick==Tick+3&&Panel.OffEater==107&&Snapshot==Data);
+    Off=Snapshot;
+    Binding(Off.data(),After);
     std::vector<unsigned char> On=Snapshot;
     assert(ll_shore_step(On.data(),T.get())&&T->scope.complete);
     for(int I=0;I<T->meals;I++)if(Find(T->meal[I].light)){

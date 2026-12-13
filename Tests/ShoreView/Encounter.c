@@ -3,6 +3,16 @@
 #include <assert.h>
 #include "../../Bridge/LumenCore.c"
 
+int observer_rebind(void *copy,int id,int pair,LLShoreGrip *out)
+{
+    LLContext *ctx=(LLContext*)copy;
+    for(int i=0;i<ctx->state.n;i++)if(ctx->state.life[i].id==id){
+        ctx->shore.pair[i]=(unsigned char)pair;
+        return ll_valid(copy)&&ll_shore_grip(copy,id,out);
+    }
+    return 0;
+}
+
 int observer_single(const void *source,LLShoreLight id,float *x,float *y)
 {
     const LLContext *ctx=(const LLContext*)source;
