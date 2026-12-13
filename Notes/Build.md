@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 8.3
+# Build, test and capture Lumenlife 8.3.1
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -18,16 +18,26 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ./Scripts/Build.ps1 -Phase Proof -Tag Explorer83 -Extra @('-LumeExplorer') -Width 1280 -Height 720
 ./Scripts/VerifyDawn.ps1 -Editor -Tag EditorDawn83
 ./Scripts/VerifyAudio.ps1 -Editor -Tag EditorAudio83
-./Scripts/Build.ps1 -Phase Package -Tag release83 -Archive "$PWD/Saved/FirstLight83"
-./Scripts/VerifyDawn.ps1 -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Dawn
-./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Audio
-./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83UI
-./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Proof
-./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Bench
-./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Release83Mixer
+./Scripts/Build.ps1 -Phase Release -Tag release831 -Width 1920 -Height 1080
+./Scripts/VerifyDawn.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release83Dawn
+./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release83Audio
+./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/Package/Windows" -Tag Release83UI
+./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/Package/Windows" -Tag Release83Proof
+./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/Package/Windows" -Tag Release83Bench
+./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/Package/Windows" -Tag Release83Mixer
 ```
 
-The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/FirstLight83/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The default archive is `Saved/Package/Windows`. Use `-Archive` to choose a different destination. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+
+## Keep the primary checkout current
+
+For every Windows release, run `./Scripts/Build.ps1 -Phase Release` in the primary checkout with the source you intend to tag. A build in a linked worktree writes its binaries there even if you point `-Archive` at the primary checkout. After merging worktree changes, repeat the release build in the primary checkout before tagging or pushing. A branch build can use `-Phase Compile` followed by `-Phase Package` in its own directory.
+
+Release checks the project title, builds the native library and editor module, then packages the game. It compares the SHA-256 hash of `Binaries/Win64/Lumenlife-Win64-Shipping.exe` with the staged and archived game executables and checks for embedded checkout paths. It also runs the opening test through the staged launcher. The separate VerifyDawn command above runs the archived game directly.
+
+- **From the repository**, [Play Lumenlife.cmd](../Play%20Lumenlife.cmd) opens `Saved/StagedBuilds/Windows/Lumenlife.exe`. The stage is refreshed by packaging even with a custom archive path.
+- **From the Windows package**, `Lumenlife.exe` starts `Lumenlife/Binaries/Win64/Lumenlife-Win64-Shipping.exe`. The latter runs the simulation. Keep the whole package together so the game can load its cooked content and supporting libraries.
+- **For distribution**, archive the complete Windows package outside Git. The root build products, staged files and world saves stay local.
 
 ## First Light
 
@@ -99,8 +109,8 @@ The `Gallery` phase takes nine native-resolution stills and writes `Gallery.csv`
 Run this separately from compiling, capturing and other demanding work. Both directories should contain the corresponding Windows build. The previous release is the local timing reference.
 
 ```powershell
-./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/SoundingSea82/Windows" -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Compare83
-./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/FirstLight83/Windows" -Tag Showcase83
+./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/SoundingSea82/Windows" -Windows "$PWD/Saved/Package/Windows" -Tag Compare83
+./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/Package/Windows" -Tag Showcase83
 ```
 
 The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare83.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
@@ -126,6 +136,10 @@ The first command alternates which build goes first across three pairs per speed
 - **Bench** uses a 90-frame warmup and 720 timed frames. Add `-Extra @('-LumeLive')` for a busy 10× run with a moving camera and live brain panel. Results measure the time between game ticks including waiting for rendering. They do not isolate GPU execution. For the packaged game use `-LumeBench -RenderOffscreen -NoVSync -NoSound -windowed -ForceRes -ResX=1920 -ResY=1080` with a distinct `-UserDir` for each test. The full profile uses 100% resolution with TSR. Automatic 3× and 10× play request 87% and 75% respectively. Use `-LumeNative` to force the full profile, `-LumeFullGeometry` to include remote off-camera geometry or `-LumeCalm` to disable weather. Combine `-LumeLive` with `-LumePace1` or `-LumePace3` for slower comparison runs.
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
+
+## 8.3.1 verification
+
+The primary build, staged copy and archived package produced identical Shipping executables. The staged launcher and the packaged executable each passed all 32 opening checks in Sea 709. The repository shortcut passed in Sea 70020. The Explorer test passed all 23 views. Starting the bare executable in the source checkout’s `Binaries/Win64` directory exited without producing the opening record. Use the root shortcut or a complete Windows package to play.
 
 ## 8.3 verification
 

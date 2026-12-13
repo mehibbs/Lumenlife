@@ -1,4 +1,4 @@
-Lumenlife 8.3   /   First Light
+Lumenlife 8.3.1   /   First Light
 
 Open Lumenlife.exe to start in orbit. Satie accompanies the descent.
 Space pauses the film and shows the current decision when the neural

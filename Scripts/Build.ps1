@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
- [ValidateSet('Compile','Assets','Sound','Light','Prepare','Run','Proof','Bench','Tour','Gallery','Package')][string]$Phase='Prepare',
+ [ValidateSet('Compile','Assets','Sound','Light','Prepare','Run','Proof','Bench','Tour','Gallery','Package','Release')][string]$Phase='Prepare',
  [string]$Engine="C:\Program Files\Epic Games\UE_5.8",
  [string]$Tag='local',
  [int]$Width=2560,[int]$Height=1440,
@@ -11,6 +11,18 @@ param(
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $project=Join-Path $root 'Lumenlife.uproject'
+if($Phase -eq 'Release'){
+    # UAT updates Binaries in the source checkout, even when -Archive points elsewhere.
+    if(Test-Path -LiteralPath "$root\.git" -PathType Leaf){
+        throw 'Run Release in the primary checkout after merging. Use Package for a development worktree.'
+    }
+    $description=(Get-Content -Raw -LiteralPath $project | ConvertFrom-Json).Description
+    $config=Get-Content -LiteralPath "$root\Config\DefaultGame.ini"
+    $title=($config -match '^ProjectDisplayedTitle=') -replace '^.*",\s*"([^"]+)"\)$','$1'
+    if(!$description -or $title.Count -ne 1 -or $title[0] -cne $description){
+        throw 'Match the project description in Lumenlife.uproject to ProjectDisplayedTitle in DefaultGame.ini.'
+    }
+}
 $editor=Join-Path $Engine 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe'
 $builder=Join-Path $Engine 'Engine\Build\BatchFiles\Build.bat'
 if($Tag -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Choose a simple tag'}
@@ -53,7 +65,7 @@ function Invoke-LumenEditor([string]$Name,[string[]]$Options) {
 }
 Push-Location $root
 try{
-  if($Phase -in 'Prepare','Compile'){
+  if($Phase -in 'Prepare','Compile','Release'){
     & "$PSScriptRoot\BuildCore.ps1"
     & $builder LumenlifeEditor Win64 Development "-Project=$project" "-Log=$logs\UBT.log" -WaitMutex -NoHotReloadFromIDE -NoUBTMakefiles "-UBARootDir=$root\Intermediate\UBA" "-UBAHost=127.0.0.1" -UBADisableRemote -MaxParallelActions=4
     if($LASTEXITCODE -ne 0){throw 'Editor target failed to compile'}
@@ -117,15 +129,43 @@ try{
       Copy-Item -LiteralPath "$root\Saved\Performance.csv","$root\Saved\Performance.txt" -Destination $logs -Force
     }
   }
-  if($Phase -eq 'Package'){
+  if($Phase -in 'Package','Release'){
     if(!$Archive){$Archive="$root\Saved\Package"}
     $env:uebp_LogFolder="$logs\UAT"
     $env:uebp_FinalLogFolder="$logs\UAT"
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
-    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
+    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" -WaitForUATMutex BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-WaitMutex -UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
+    # Slate's widget metadata can retain the machine's checkout path.
+    $binary=Join-Path $Archive 'Windows\Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe'
+    # Latin1 preserves the bytes, including unaligned UTF-16 strings.
+    $latin1=[Text.Encoding]::GetEncoding(28591)
+    $bytes=[IO.File]::ReadAllText((Resolve-Path -LiteralPath $binary).Path,$latin1)
+    foreach($path in @($root,$env:USERPROFILE)){
+        if(!$path){continue}
+        foreach($location in $path,$path.Replace('\','/')){
+            foreach($encoding in [Text.Encoding]::UTF8,[Text.Encoding]::Unicode){
+                $needle=$latin1.GetString($encoding.GetBytes($location))
+                if($bytes.IndexOf($needle,[StringComparison]::OrdinalIgnoreCase) -ge 0){
+                    throw 'The Shipping binary contains a local source path'
+                }
+            }
+        }
+    }
+    $relative='Binaries\Win64\Lumenlife-Win64-Shipping.exe'
+    $stage=Join-Path $root 'Saved\StagedBuilds\Windows'
+    $rootHash=(Get-FileHash -LiteralPath "$root\$relative" -Algorithm SHA256).Hash
+    foreach($file in $binary,"$stage\Lumenlife\$relative"){
+        if((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $rootHash){
+            throw "Shipping executable differs from the project build at $file"
+        }
+    }
+    Write-Output "Root, staged and archived Shipping executables match SHA-256 $rootHash"
     foreach($shortcut in 'Meet Brin.cmd','Sound guide.txt','Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
+    }
+    if($Phase -eq 'Release'){
+        & "$PSScriptRoot\VerifyDawn.ps1" -Windows $stage -Launcher -Tag $Tag -Width $Width -Height $Height
     }
   }
 }finally{Pop-Location}

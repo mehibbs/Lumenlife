@@ -128,7 +128,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 
 ## Watch a world
 
-**Lumenlife 8.3 · First Light** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
+**Lumenlife 8.3.1 · First Light** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
 
 ![Brin swimming between sensory inputs and motor outputs, with ten memory cells lit around the bell.](Notes/Images/Lumenlife-83-Brin.png)
 
@@ -222,14 +222,16 @@ Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` 
 
 ### Play in Unreal Engine
 
-The 8.3 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 8.3.1 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
 ```
 
-For a standalone build, run `./Scripts/Build.ps1 -Phase Package`. The output goes to `Saved/Package/Windows`. See [build, test and capture instructions](Notes/Build.md) for custom engine paths, benchmarks and cinematic capture.
+For a Windows release, run `./Scripts/Build.ps1 -Phase Release` in the primary checkout. This rebuilds the project, checks the Shipping executables and tests the opening through the launcher. Double-click [Play Lumenlife.cmd](Play%20Lumenlife.cmd) at the repository root to run the staged build. The complete Windows package is in `Saved/Package/Windows`.
+
+For a development build in a separate worktree, run `-Phase Compile` followed by `-Phase Package`. See [build, test and capture instructions](Notes/Build.md) for custom engine paths, benchmarks and cinematic capture.
 
 ### Follow a tick through the source
 
@@ -268,3 +270,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v8.1` | A Sea of Lives | Search the family tree, compare inherited traits and trace living populations through time. |
 | `v8.2` | The Sounding Sea | Hear live music, distinct animal encounters and changing water, or choose your own mix. |
 | `v8.3` | First Light | Fly from orbit to one living Lume and pause to see the neural decision that shaped its movement. |
+| `v8.3.1` | A Lesson | See how Lumes learn from experience and from each other. The release build checks the launcher and its game executable. |
