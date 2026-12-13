@@ -331,14 +331,14 @@ void ALumeStage::Advance(float DeltaSeconds)
     const LLPerson* Watched=Simulation.Person(Prior);
     const int32 Parent=Watched?Watched->parent:0, Root=Watched?Watched->root:0;
     if(Genesis>=0.){
-        if(OceanWarm>0){
-            if(--OceanWarm==0 && Prelude->GetSound())Prelude->Play();
-            return;
-        }
+        if(OceanWarm>0){--OceanWarm;return;}
+        const double Next=Genesis+DeltaSeconds;
+        if(Genesis<OrbitLead&&Next>=OrbitLead&&Prelude->GetSound())
+            Prelude->Play(float(Next-OrbitLead));
         // A slow frame must never advance the live sea past the handoff
         // and turn the last sample into a rewind.
-        if(Genesis+DeltaSeconds>=24.)EndTide(false);
-        else SampleTide(Genesis+DeltaSeconds);
+        if(Next>=OpeningLength)EndTide(false);
+        else SampleTide(Next);
         return;
     }
     if(Film>=0.)
@@ -642,11 +642,12 @@ void ALumeStage::Camera(float DeltaSeconds)
         Aim.Z-=R*(.07*Near-.07*Return);
     }
     else if(Genesis>=0.){
-        const double Approach=Ease(Genesis,8.85,12.87);
-        const double Glide=Ease(Genesis,12.,18.86);
-        const double ShoalWide=Ease(Genesis,18.93,24.);
-        const double Settle=Ease(Genesis,16.55,18.65);
-        Heading=-9.-23.*Approach-12.*Glide+10.*ShoalWide+52.*Ease(Genesis,16.45,24.);
+        const double T=TideTime();
+        const double Approach=Ease(T,8.85,12.87);
+        const double Glide=Ease(T,12.,18.86);
+        const double ShoalWide=Ease(T,18.93,24.);
+        const double Settle=Ease(T,16.55,18.65);
+        Heading=-9.-23.*Approach-12.*Glide+10.*ShoalWide+52.*Ease(T,16.45,24.);
         Altitude=81.-18.*Approach-11.*Glide+16.*ShoalWide;
         Distance=R*(2.65+6.55*Approach+1.7*Glide+(F.bWild?1.1:13.1)*ShoalWide);
         Fov=60.-7.*Glide+4.*ShoalWide;
@@ -945,7 +946,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
         if(Draws>90)Timings.Add((Now-Mark)*1000.);
         // Sample every phase of the exact same camera pass at any frame rate.
         if(bCivQA){SampleWeave(FMath::Clamp((Draws-90)/30.,0.,23.999));}
-        else if(bFirstQA){SampleTide(FMath::Clamp((Draws-90)/30.,0.,23.999));}
+        else if(bFirstQA){SampleTide(FMath::Clamp((Draws-90)/30.,0.,OpeningLength-.001));}
         else if(!bLiveTrial&&Draws<=56){Prime(Draws-1);Mark=Now;return;}
         else if(bLiveTrial){
             // Two simulated minutes at 10x, sampled at a fixed 60 Hz.

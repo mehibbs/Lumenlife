@@ -18,8 +18,9 @@ void ALumeStage::DawnTest()
     };
     struct FShot { double Second; bool Clean=false,Paused=false; };
     static constexpr FShot Shots[]={
-        {.8},{2.7},{2.7,true},{4.82},{6.4},{8.3},{8.3,true},{9.5},{10.4},{11.5},
-        {12.75},{14.8},{14.8,true},{14.8,false,true},{16.35},{18.5},{18.5,true},{19.7},{22.1},{23.7},{24.},{25.5}
+        {.8},{2.7},{2.7,true},{4.82},{6.65},{6.65,true},{9.6},{9.6,true},{12.75},{12.75,true},
+        {16.1},{16.1,true},{18.95},{18.95,true},{21.4},{23.3},{23.3,true},{24.5},{25.4},{26.5},
+        {27.75},{29.8},{29.8,true},{29.8,false,true},{31.35},{33.5},{33.5,true},{34.7},{37.1},{38.7},{39.},{40.5}
     };
     const FLumeFrame& F=Simulation.Frame;
     static uint32 Seed=0,World=0,Tide=0;
@@ -36,9 +37,9 @@ void ALumeStage::DawnTest()
             BeginTide(true,Seed);
             if(F.Focus!=Founder||Genesis!=0.)return Fail(TEXT("restart changed the opening"));
             if(Key==EKeys::Escape){
-                for(int32 I=0;I<60;++I)Advance(.25f);
+                for(int32 I=0;I<120;++I)Advance(.25f);
                 Act(EKeys::SpaceBar);
-                if(!bFreeze||Genesis!=15.)return Fail(TEXT("pause before skip"));
+                if(!bFreeze||TideTime()!=15.)return Fail(TEXT("pause before skip"));
             }
             Act(Key);
             if(!Live()||F.Focus!=Focus||Simulation.StateHash()!=World||Simulation.TideHash()!=Tide)
@@ -68,10 +69,11 @@ void ALumeStage::DawnTest()
         if(bFreeze)return Fail(TEXT("resume"));
         if(bHiddenUI!=View.Clean)Act(EKeys::H);
         if(bHiddenUI!=View.Clean)return Fail(TEXT("hide or restore the opening art"));
-        if(T<24.){
+        if(T<OpeningLength){
             for(int32 I=0;I<80&&Genesis>=0.&&Genesis<T-.000001;++I)Advance(float(FMath::Min(.125,T-Genesis)));
             if(FMath::Abs(Genesis-T)>.00001||!F.bWild||F.Seed!=Seed||!F.Get(F.Focus)||Simulation.InPast())
                 return Fail(TEXT("film clock or subject"));
+            if(T<OrbitLead&&F.Tick!=0)return Fail(TEXT("orbital words aged the sea"));
             if(View.Paused){
                 const double FilmTime=Genesis,Cursor=Simulation.Cursor();
                 const uint32 Before=Simulation.StateHash(),Ecology=Simulation.TideHash();
@@ -79,7 +81,7 @@ void ALumeStage::DawnTest()
                 if(!bFreeze||Genesis!=FilmTime||Simulation.Cursor()!=Cursor||Simulation.StateHash()!=Before||Simulation.TideHash()!=Ecology)
                     return Fail(TEXT("pause moved the camera clock or the sea"));
             }
-            if(T>=12.75&&T<=19.7){
+            if(T>=27.75&&T<=34.7){
                 const FLumeBody& B=*F.Get(F.Focus);
                 LLMind Mind;
                 if(!Simulation.Mind(B.Id,Mind)||Mind.tick>F.Tick||Mind.tick<=F.Tick-6||!FMath::IsFinite(Mind.error)||!FMath::IsFinite(Mind.change))
@@ -93,8 +95,8 @@ void ALumeStage::DawnTest()
                     FMemory::Memcmp(B.Memory,Source->memory,sizeof B.Memory)||FMemory::Memcmp(B.Motor,Source->motor,sizeof B.Motor))
                     return Fail(TEXT("visible neural state differs from the animal"));
             }
-        }else if(T==24.){
-            // From 23.70s a slow frame crosses 24s between ticks. Overshooting
+        }else if(T==OpeningLength){
+            // From 38.70s a slow frame crosses 39s between ticks. Overshooting
             // and then seeking back would accidentally leave the viewer in replay.
             Advance(.25f);Advance(.125f);
             if(!Live())return Fail(TEXT("natural handoff left the live world"));
@@ -112,7 +114,7 @@ void ALumeStage::DawnTest()
         bCut=true;
     }
     if(Draws<(Capture==0?72:View.Clean?4:18))return;
-    if(T>=11.5&&T<=23.7){
+    if(T>=26.5&&T<=38.7){
         const FLumeBody& B=*F.Get(F.Focus);
         FVector2D Centre;
         int32 Width=0,Height=0;

@@ -46,9 +46,12 @@ void ALandfallHUD::DrawHUD()
     const FLumeFrame& F=Sim.Frame;
     const FLumeBody* Hero=F.Get(F.Focus);
     if(A->Genesis>=0.){
-        const float T=float(A->Genesis);
-        const auto Reveal=[T](float Start,float Attack,float Hold,float End){
-            return FMath::SmoothStep(Start,Attack,T)*(1.f-FMath::SmoothStep(Hold,End,T));
+        const float Elapsed=float(A->Genesis),T=float(A->TideTime());
+        const auto FadeAt=[](float At,float Start,float Attack,float Hold,float End){
+            return FMath::SmoothStep(Start,Attack,At)*(1.f-FMath::SmoothStep(Hold,End,At));
+        };
+        const auto Reveal=[&](float Start,float Attack,float Hold,float End){
+            return FadeAt(T,Start,Attack,Hold,End);
         };
 #include "DawnTitle.inl"
 #include "FirstMind.inl"
@@ -76,7 +79,7 @@ void ALandfallHUD::DrawHUD()
             Label(Title,W*.5f,H*.757f,39,Alpha(White,Portrait),.5f);
             Label(Line,W*.5f,H*.833f,23,Alpha(Mint,Portrait),.5f);
         }
-        const float Skip=Reveal(.8f,1.56f,4.54f,5.5f);
+        const float Skip=FadeAt(Elapsed,.8f,1.56f,4.54f,5.5f);
         if(Skip>0.f)Label(TEXT("ENTER    Skip"),W-31*K,H-42*K,16,Alpha(White,.83f*Skip),1);
         if(!A->bHelp&&!A->bMixOpen)return;
     }

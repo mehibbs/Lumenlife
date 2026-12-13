@@ -34,13 +34,13 @@ if($p.ExitCode -ne 0){throw "Dawn proof exited $($p.ExitCode)"}
 if(Get-ChildItem -LiteralPath $dest -Filter '*.lumen' -Recurse -File){throw 'Dawn proof created a world save'}
 $record=Get-Item -LiteralPath "$report\Verified.txt"
 $line=Get-Content -Raw -LiteralPath $record.FullName
-if($record.LastWriteTimeUtc -lt $start -or $line -notmatch "^LUMEN_DAWN_DONE seed=$Seed focus=[1-9]\d* decisions=[1-9]\d* tick=277 world=\d+ tide=\d+ frames=22$"){
+if($record.LastWriteTimeUtc -lt $start -or $line -notmatch "^LUMEN_DAWN_DONE seed=$Seed focus=[1-9]\d* decisions=[1-9]\d* tick=277 world=\d+ tide=\d+ frames=32$"){
     throw "Incomplete dawn verification in $report"
 }
 $line
 Add-Type -AssemblyName System.Drawing
 $frames=@(Get-ChildItem -LiteralPath $report -Filter '*.png' -File)
-if($frames.Count -ne 22){throw "Expected 22 frames, got $($frames.Count)"}
+if($frames.Count -ne 32){throw "Expected 32 frames, got $($frames.Count)"}
 foreach($file in $frames){
     if($file.LastWriteTimeUtc -lt $start){throw "Stale image $($file.Name)"}
     $image=[System.Drawing.Bitmap]::new($file.FullName)
@@ -68,13 +68,16 @@ function Measure-DawnOverlay([string]$Foreground,[string]$Background="$Foregroun
     }finally{$visible.Dispose();$clean.Dispose()}
 }
 $title=Measure-DawnOverlay '02.70'
-$dive=Measure-DawnOverlay '08.30'
-$network=Measure-DawnOverlay '14.80'
-$learning=Measure-DawnOverlay '18.50'
-$paused=Measure-DawnOverlay '14.80-paused' '14.80'
+foreach($moment in '06.65','09.60','12.75','16.10','18.95'){
+    if((Measure-DawnOverlay $moment) -lt .001){throw "Missing opening words at $moment"}
+}
+$dive=Measure-DawnOverlay '23.30'
+$network=Measure-DawnOverlay '29.80'
+$learning=Measure-DawnOverlay '33.50'
+$paused=Measure-DawnOverlay '29.80-paused' '29.80'
 'Bright overlay samples at title {0:F4}, dive {1:F4}, network {2:F4}, learning {3:F4}, pause {4:F4}' -f $title,$dive,$network,$learning,$paused
 if($title -lt .005){throw 'Title missing at sunrise'}
 if($dive -gt .0005){throw 'Unexpected overlay over the dive'}
 if($network -lt .001 -or $learning -lt .001){throw 'Missing neural or learning display'}
 if($paused -lt .001){throw 'Missing technical breakdown on pause'}
-"PASS pause, natural handoff, both skips, live continuation and 22 images in $report"
+"PASS five opening lines, pause, natural handoff, both skips, live continuation and 32 images in $report"

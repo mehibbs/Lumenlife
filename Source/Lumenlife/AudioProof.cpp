@@ -149,7 +149,7 @@ void ALumeStage::AudioTest(float Dt)
     Test.Elapsed+=Dt;
     const int32 Samples=Test.Tap->Samples.load(std::memory_order_acquire);
     if(Samples<0)return Test.Finish(Samples==-2?TEXT("non-finite or clipped mix"):TEXT("capture format or capacity"));
-    if(FPlatformTime::Seconds()-Test.Started>225.)return Test.Finish(TEXT("playback timeout"));
+    if(FPlatformTime::Seconds()-Test.Started>260.)return Test.Finish(TEXT("playback timeout"));
     if(!Samples){
         if(Test.Elapsed>3.)Test.Finish(TEXT("no main submix callbacks"));
         return;
@@ -326,7 +326,7 @@ void ALumeStage::AudioTest(float Dt)
         Test.Next(P::Orbital);
         break;
     case P::Orbital:
-        if(Genesis<20.)return;
+        if(TideTime()<20.)return;
         if(!Cue(Prelude,TEXT("S_FirstTide")))return Test.Finish(TEXT("classic opening"));
         Act(EKeys::Enter);Act(EKeys::O);
         MarkSection(TEXT("Opal"));
@@ -349,7 +349,8 @@ void ALumeStage::AudioTest(float Dt)
         Test.Next(P::Dawn);
         break;
     case P::Dawn:
-        if(Genesis<14.8)return;
+        if(TideTime()<0.&&Prelude->IsPlaying())return Test.Finish(TEXT("early descent cue"));
+        if(TideTime()<14.8)return;
         if(!Cue(Prelude,TEXT("S_FirstTide"))||Score->IsPlaying()||CanChangePiece())
             return Test.Finish(TEXT("wild opening cue"));
         Test.PausedAt=F.Tick;
@@ -375,12 +376,14 @@ void ALumeStage::AudioTest(float Dt)
         if(Prelude->IsPlaying()||!Cue(Score,TEXT("S_Deep"))||!CanChangePiece())
             return Test.Finish(TEXT("live cue after film"));
         BeginTide(true,709u);
+        Mix(100,0,100);
         MarkSection(TEXT("Replay"));
         Test.Next(P::Replay);
         break;
     case P::Replay:
-        if(Genesis<3.)return;
+        if(TideTime()<3.)return;
         if(!Cue(Prelude,TEXT("S_FirstTide")))return Test.Finish(TEXT("second dawn"));
+        Mix(100,0,0);
         Act(EKeys::Enter);
         MarkSection(TEXT("Early"));
         Test.Next(P::Early);

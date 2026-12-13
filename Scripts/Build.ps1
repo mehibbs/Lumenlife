@@ -106,7 +106,7 @@ try{
       $watch|Copy-Item -Destination $logs -Force
     }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeBegin'){
       $cohort=@(Get-ChildItem -LiteralPath "$root\Saved\Genesis" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
-      if($cohort.Count -lt 26 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_FIRST_COMPLETE' -Quiet)){throw 'Missing First Tide observations'}
+      if($cohort.Count -lt 32 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_FIRST_COMPLETE' -Quiet)){throw 'Missing First Tide observations'}
       $cohort|Copy-Item -Destination $logs -Force
     }elseif($Phase -eq 'Proof'){
       $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Study" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})

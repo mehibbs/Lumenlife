@@ -111,7 +111,12 @@ public:
     void Act(FKey Key);
     FKey VirtualButton;
     FKey PickAction(float X,float Y) const;
+    // Genesis is the complete film clock. The descent keeps its original
+    // picture and sound clock, starting as the last question fades.
+    static constexpr double OrbitLead=15.;
+    static constexpr double OpeningLength=OrbitLead+24.;
     double Genesis=-1.;
+    double TideTime() const{return Genesis-OrbitLead;}
     double Film=-1., Rate=1., FlashTime=0., Hints=0.;
     float Fps=0.f;
     int32 QualityTier=-1,RenderScale=100;

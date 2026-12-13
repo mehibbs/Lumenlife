@@ -28,7 +28,7 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
         if($line -notmatch 'LUMEN_TIMING'){throw 'Invalid timing'}
     }else{
         $png=@($files | Where-Object Extension -eq '.png')
-        $minimum=if($Case -eq 'Lesson'){10}elseif($Case -eq 'Watch'){32}elseif($Case -eq 'Civilisation'){22}elseif($Case -eq 'Opening'){26}else{15}
+        $minimum=if($Case -eq 'Lesson'){10}elseif($Case -eq 'Watch'){32}elseif($Case -eq 'Civilisation'){22}elseif($Case -eq 'Opening'){32}else{15}
         if($Case -eq 'Watch' -and !($png | Where-Object Name -like 'LivingLight*.png')){throw 'Missing F8 photograph'}
         if($Case -eq 'Explorer'){
             $record=$files | Where-Object { $_.Name -eq 'Verified.txt' -and $_.Directory.Name -eq 'Explorer' } | Select-Object -First 1
