@@ -15,9 +15,46 @@ struct FScene
     FHeights Z;
     FPoint Centre;
     float CentreZ=0,Radius=0,HalfWidth=0,LightRadius=0;
+    int Pairs=0;
+    float Facing=0; // body heading in radians
     const FSupport* Feet=nullptr; // borrowed for this call, empty for a swimmer
     std::size_t Count=0;
+
+    bool Valid(const FWindow& W) const
+    {
+        if(!Current.Visible(W)||Current.Subject.Pair>Pairs||!Centre.Finite()||!std::isfinite(CentreZ)||
+           !std::isfinite(Facing)||!std::isfinite(Radius)||!(Radius>0&&HalfWidth>0&&LightRadius>0)||
+           !std::isfinite(Z.Grip)||(!Feet&&Count))return false;
+        for(std::size_t I=0;I<Count;I++){
+            const auto& F=Feet[I];
+            if(F.Pair<=0||F.Pair>Pairs||F.Pair==Current.Subject.Pair||!F.At.Finite()||!std::isfinite(F.Z))return false;
+        }
+        return true;
+    }
 };
+
+// Use the loaded point, including slip. Both wrists stay on the shaft even
+// when the smaller meshes omit the individual pads. The signed separation
+// is the existing palm spacing projected onto the reed, clipped at either tip.
+struct FClasp
+{
+    int Pair=0;
+    FPoint Centre,Span;
+    float Z=0;
+    bool DrawPads=false;
+};
+inline FClasp Clasp(const FWindow& W,const FScene& S,bool Reduced)
+{
+    if(!S.Valid(W))return {};
+    const auto& P=S.Current.Pose;
+    const double DX=P.B.X-double(P.A.X),DY=P.B.Y-double(P.A.Y);
+    const double Length=std::hypot(DX,DY);
+    const double X=DX/Length,Y=DY/Length;
+    const double Offset=X*(P.Grip.X-double(P.A.X))+Y*(P.Grip.Y-double(P.A.Y));
+    const double Room=std::max(0.,std::min(Offset,Length-Offset));
+    const double Span=std::min(.17*S.Radius,Room)*(Y*std::cos(S.Facing)-X*std::sin(S.Facing));
+    return {S.Current.Subject.Pair,P.Grip,{float(X*Span),float(Y*Span)},S.Z.Grip,!Reduced};
+}
 
 struct FShot
 {
@@ -35,9 +72,7 @@ inline FShot Frame(const FWindow& W,const FScene& S,double Aspect,double SafeHei
                    const FShot* Previous=nullptr,const FReading* Outline=nullptr,const FHeights* OldZ=nullptr)
 {
     const auto& Sample=S.Current;
-    if(!Sample.Visible(W)||!S.Centre.Finite()||!std::isfinite(S.CentreZ)||
-       !(S.Radius>0&&S.HalfWidth>0&&S.LightRadius>0)||(!S.Feet&&S.Count)||
-       !std::isfinite(Aspect)||Aspect<=0||!(SafeHeight>0&&SafeHeight<=1))return {};
+    if(!S.Valid(W)||!std::isfinite(Aspect)||Aspect<=0||!(SafeHeight>0&&SafeHeight<=1))return {};
     const FPose& P=Sample.Pose;
     FShot Shot;
     Shot.Subject=Sample.Subject;Shot.Tick=Sample.Tick;
@@ -76,7 +111,7 @@ inline FShot Frame(const FWindow& W,const FScene& S,double Aspect,double SafeHei
     if(!Fit(S.Centre,S.CentreZ,S.Radius)||!Include(P,S.Z))return {};
     for(std::size_t I=0;I<S.Count;I++){
         const auto& Foot=S.Feet[I];
-        if(Foot.Pair<=0||Foot.Pair==Sample.Subject.Pair||!Fit(Foot.At,Foot.Z,0))return {};
+        if(!Fit(Foot.At,Foot.Z,0))return {};
     }
     if(Outline){
         if(!OldZ||!Outline->HasOutline()||Outline->Tick!=Sample.Tick||

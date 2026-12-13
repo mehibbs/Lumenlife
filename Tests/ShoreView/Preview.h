@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cwchar>
 #include <limits>
+#include <utility>
 
 static void Navigation(const LumeReach::FWindow& Window,const LumeReach::FPass& Move,const LumeReach::FFollow& Meal)
 {
@@ -21,11 +22,17 @@ static void Navigation(const LumeReach::FWindow& Window,const LumeReach::FPass& 
     assert(View.Open(EEntry::FieldNotes,Window,&Move,&Meal));
     assert(!View.Open(EEntry::Home,Window,&Move));
     assert(View.Sea().Same(Window.Sea)&&View.Tick()==99&&!View.Running()&&!View.Selected().Id);
+    assert(!View.Matches(Move.After));
+    auto Prior=Move.Before;Prior.Tick=99;
+    assert(View.Matches(Prior));
+    Prior.Subject.LightGeneration++;
+    assert(!View.Matches(Prior));
     assert(!View.Enabled(EKey::Tab)&&!View.Enabled(EKey::B)&&!View.Enabled(EKey::F5));
     View.Input(EKey::Space);View.Advance(.125);
     assert(View.Tick()==99&&View.Running()&&View.QuarterSpeed());
     View.Advance(.125);View.Input(EKey::B);
     assert(View.Tick()==100&&View.Outline()&&!View.Running());
+    assert(View.Matches(Move.After)&&!View.Matches(Move.Before));
     assert(View.Selected().Same(Move.After.Subject.Holder));
     View.Input(EKey::V);View.Input(EKey::Two);
     assert(View.Overhead()&&!View.QuarterSpeed());

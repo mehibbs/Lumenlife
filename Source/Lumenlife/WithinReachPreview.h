@@ -51,6 +51,11 @@ public:
     bool QuarterSpeed() const {return Slow;}
     bool Overhead() const {return Above;}
     bool Outline() const {return Compare;}
+    bool Matches(const FSample& Sample) const
+    {
+        return Page==EPage::Reed&&Tick()==Sample.Tick&&Sample.Visible(Window)&&
+            Sample.Subject.Same(Pass.After.Subject)&&(Tick()!=Pass.After.Tick||Sample.Pose.Same(Pass.After.Pose));
+    }
     FReading Facts() const {return Read(Window,Tick(),&Pass,&Follow);}
     FLife Selected() const
     {
