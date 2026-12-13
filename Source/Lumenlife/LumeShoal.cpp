@@ -1,5 +1,6 @@
 #include "LumeShoal.h"
 #include "LumeFrame.h"
+#include "WithinReachGrip.h"
 #include "LumeRings.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -349,7 +350,8 @@ namespace LumeAnatomy
         FVector Forward, Side;
         FLinearColor Base,Pale,Signal;
         float R,Phase,Ground,L,W,H,Strength;
-        float ForeMorph=0.f, Carry=0.f, SpineClearance=0.f;
+        int32 HandPair=1;
+        float HandMorph=0.f, Carry=0.f, SpineClearance=0.f;
         FVector Grasp=FVector::ZeroVector, FingerSpan=FVector::ZeroVector;
 
         FShape(const FLumeBody& B, const FLumeFrame& World, FLayer& S, FLayer& G,
@@ -374,23 +376,27 @@ namespace LumeAnatomy
             Forward=FVector(Cs,Sn,0); Side=FVector(-Sn,Cs,0);
             if (!Frame.Fronds.IsEmpty())
             {
-                ForeMorph=Ease(B.Ground,.22f,.66f);
-                if (B.Holding>0 && Frame.Fronds.IsValidIndex(B.Holding-1) && Frame.Fronds[B.Holding-1].Owner==B.Id)
+                const auto* Piece=B.Holding>0&&Frame.Fronds.IsValidIndex(B.Holding-1)?&Frame.Fronds[B.Holding-1]:nullptr;
+                const auto Hand=LumeReach::HandFor(B,Piece);
+                HandPair=Hand.Pair;
+                HandMorph=Ease(B.Ground,.22f,.66f);
+                if (Hand.Loaded&&Piece)
                 {
-                    const FLumeFrond& Reed=Frame.Fronds[B.Holding-1];
+                    const FLumeFrond& Reed=*Piece;
                     // Use the actual point of purchase, including any slip
                     // behind the animal's heading. Project the paw spacing
                     // onto the spine so the paws never swap as it rotates.
                     float ReedSin,ReedCos; FMath::SinCos(&ReedSin,&ReedCos,Reed.Angle);
                     const FVector Along(ReedCos,ReedSin,0);
                     const float Offset=FMath::Clamp(Reed.GrabOffset,-Reed.Half,Reed.Half);
-                    Grasp=Reed.Position+Along*Offset;
+                    Grasp=B.bHasShoreGrip?FVector(10.*Hand.X,10.*Hand.Y,Reed.Position.Z):
+                        Reed.Position+Along*Offset;
                     FingerSpan=Along*((Along|Side)*FMath::Min(.17f*R,Reed.Half-FMath::Abs(Offset)));
                     SpineClearance=FMath::Clamp(.11f*Reed.Width/R,.04f,.10f);
-                    // A short reach on the simulation clock survives pausing
-                    // and arbitrary seeks. The neural motor still sets tension.
-                    Carry=Ease(Frame.Time*16.f-Reed.HeldSince,0.f,2.5f);
-                    ForeMorph=FMath::Max(ForeMorph,Carry);
+                    // A Working Shore pass can move a light on the very
+                    // first held tick. Preserve the older seas' reach-in.
+                    Carry=B.bHasShoreGrip?1.f:Ease(Frame.Time*16.f-Reed.HeldSince,0.f,2.5f);
+                    HandMorph=FMath::Max(HandMorph,Carry);
                 }
             }
             const auto Slope=[&](const FVector& D)
@@ -723,7 +729,8 @@ namespace LumeAnatomy
             const float Cycle=Body.Stride+.5f*Half+.46f*Index+.087f;
             const float Timing=Cycle-FMath::FloorToFloat(Cycle);
             const float Pace=Body.Traits[0], Mass=Body.Traits[2], Affinity=Body.Traits[5];
-            const float Morph=Index==0?ForeMorph:0.f, Clasp=Index==0?Carry:0.f;
+            const bool Hand=Index+1==HandPair;
+            const float Morph=Hand?HandMorph:0.f, Clasp=Hand?Carry:0.f;
             const float Extension=Morph*(Body.Reach-.4f);
             const float Muscle=Morph*(Body.Power-.4f);
             const float ForwardHip=(.49f+.105f*Pace)*Slot;
@@ -747,7 +754,7 @@ namespace LumeAnatomy
                 // Both palms follow the same terrain drape as the carried reed.
                 // Keep the web behind the split lobes, clear of the midrib.
                 FVector Target=Grasp+FingerSpan*Sign;
-                Target.Z=Frame.Surface(Target.X,Target.Y)+.34f*R;
+                Target.Z=Frame.Surface(Target.X,Target.Y)+.34f*(Body.bHasShoreGrip?Body.Radius:R);
                 if (Detail)
                 {
                     // Leave room for both pads even at the tip of a reed
