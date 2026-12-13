@@ -54,7 +54,7 @@ bool ALumeStage::ObserveStories(float Dt)
     if(F.bWild&&StoryDelay<=0.f&&Wild.Captions){
         for(int32 J=F.Beats.Num()-1;J>=0&&F.Beats[J].Tick>Previous;--J){
             const auto& E=F.Beats[J];
-            if(E.Kind==LL_PURSUIT)Pick(4,FWildlife::Describe(E,F.Seed),TEXT("A opens the chase in slow motion. F3 plays highlights."));
+            if(E.Kind==LL_PURSUIT)Pick(4,FWildlife::Describe(E,F.Seed),TEXT("Find the pursuit in A. F3 plays highlights."));
             if(E.Kind==LL_SCAVENGE)Pick(2,FWildlife::Describe(E,F.Seed),TEXT("Unconsumed tissue slowly feeds the habitat."));
         }
     }

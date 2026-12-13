@@ -296,7 +296,15 @@ TArray<FSeaSave> FLumeClock::Library() const
         Entry.When=Files.GetTimeStamp(*FPaths::Combine(Dir,Item));
         Result.Add(Entry);
     }
-    Result.Sort([](const FSeaSave& A,const FSeaSave& B){return A.When>B.When;});
+    Result.Sort([](const FSeaSave& A,const FSeaSave& B){
+        if(A.When!=B.When)return A.When>B.When;
+        // Some filesystems report only whole seconds. Prefer the permanent
+        // save if the observer saved and opened the library together.
+        if(A.bAuto!=B.bAuto)return !A.bAuto;
+        if(A.Seed!=B.Seed)return A.Seed<B.Seed;
+        if(A.Tick!=B.Tick)return A.Tick>B.Tick;
+        return A.Leaf<B.Leaf;
+    });
     return Result;
 }
 bool FLumeClock::ResumeLatest()
