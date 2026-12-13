@@ -1,236 +1,215 @@
 # Lumenlife
 
-**What does a Lume remember about a familiar neighbour?**
+**Lumenlife is an artificial life game. Follow one creature from birth to death, then watch what its descendants do with the world it leaves behind.**
 
-Lumenlife is a playable artificial life experiment built in C and Unreal Engine. Each creature, called a Lume, has its own recurrent neural network. It learns from the energy it gains and spends, can copy its neighbours and passes some of what it learns to its offspring.
+Each wild sea starts with 30 luminous creatures called Lumes. As the tide recedes, swimmers find themselves walking on six legs. Two Lumes can open a pearl together or steal energy from each other. On shore they can drag wet fronds together to form a shelter. Each has its own neural network and learns as it goes.
 
-In the Second Nature version of Sea 709, Bela gives Otis energy and also takes some away. Otis can remember both. Watch what happens the next time those two meet. Each Lume learns how to use those experiences while you watch.
+You’re the observer. Pick a swimmer, slow time and watch it make a decision. Wind back ten seconds to see what it sensed. Then speed through generations, find its children in the family tree and see which traits survived.
 
-[Inside a Lume](#inside-a-lume) · [Research](#research) · [Implementation notes](Notes/Research.md) · [Watch a world](#watch-a-world) · [Build and run](#build-and-run) · [Release history](#release-history)
+[How it works](#inside-a-lume) · [Research](#research) · [Highlights](#highlights) · [Play on Windows](#watch-a-world) · [Build from source](#build-and-run) · [Releases](#release-history)
 
-![Hal on the wet rock under a storm, with a translucent bell, fins and six legs.](Notes/Images/Lumenlife-8-Rain.png)
+![A translucent, six-legged Lume steps onto the wet shore as lightning strikes beyond the bay.](Notes/Images/Lumenlife-8-Rain.png)
 
-*Hal comes ashore in Opal Deep. A little over two and a half minutes later, a young Lume called Zora will copy him.*
-
-## The First Neighbours
-
-What happens after the last visitor leaves a shelter? Press **F7**, choose **Q** for shelters, select a visit and press **R**. Follow that spot through repairs, quiet intervals and the arrival of new visitors, even if the original fronds have gone.
-
-[Follow a place through time and examine the evidence for settlement](Notes/Continuity9.md)
-
-## A Light Between Us
-
-Press **F12**, then **7**. Predict Esme’s next turn. Press **Space** to compare the recorded turn with a replay that hides one neighbour’s light. In one encounter the turn reverses. Does that help her find food?
-
-[Explore the three decisions and the wider study](Notes/Transmission.md)
-
-## The Cost of Thought
-
-Open **Family** with **F5** and select **Siblings** on a life card. In ordinary Sea 709 at tick 9,600, three siblings have similar chances to imitate an eligible demonstration. One has copied seven lessons, one has copied three and the youngest has copied none. Compare their ages and decisions before drawing conclusions.
-
-[See the family comparison and inheritance experiments](Notes/Cognition.md)
-
-## A Moment Ahead
-
-During play, press **Esc** to open [Settings](Notes/Display.md). Preview a resolution, then choose **Keep** to use it across worlds. If the new size is hard to read, wait 15 seconds and the previous size returns.
-
-In the [forecast study](Notes/Forecasts.md), Bela’s last 13 similar situations all led to contact. Her next one didn’t. The research replay lets you compare each prediction with the outcome. The simpler proximity check performed better overall, so the simulation keeps its existing steering.
-
-## The Way Back
-
-Press **F7** while watching a wild sea to open **Places**. Pick a shelter, feeding place or crossing and follow one visitor’s route. The strip under the map shows when anyone was nearby. Rewind before a return and the map will stop at the earlier tick.
-
-In Second Nature Sea 71028, Perry travelled 444.85 units between two uses of the same frond. [Trace Perry’s journey](Notes/Landmarks.md) and see how the experiment tested whether a Lume could remember a destination.
-
-## Familiar Faces
-
-Open **Meet Otis.cmd**, select Bela and press **H**. Otis went more than six seconds without seeing Bela as his nearest neighbour four times. Only twice did he see her again after the two swam more than 300 units apart. Press **R** to find neighbours he saw again after such a separation, or **V** to read Bela’s side of the encounter.
-
-[Follow the pair through time](Notes/FamiliarFaces.md) · [How quickly can a Lume revise what it learned?](Notes/Adaptation.md)
-
-## Second Nature
-
-**Start Second Nature.cmd** opens a fresh sea with social memory. In the game press **Home**, then **B** to start one. Each sea keeps its rules when you save or restart it.
-
-Open **Meet Otis.cmd** to visit Sea 709 at tick 1,744. Otis has received 3.13 energy from Bela, given 5.45 and lost 17.68 to Bela’s drains. Look at **Last decision** to see the contribution of memory to Otis’s four controls. Close the view with **F5** to follow the pair. Press **F10** in live play to see who the current Lume remembers.
-
-![Otis’s memory of Bela, showing gifts, losses and the effect of recall on the last decision.](Notes/Images/Lumenlife-90-Otis.png)
-
-The animals have room for five individual records. How often a neighbour was nearest, gifts received, losses to drains and food shared with that neighbour each leave a fading trace. A Lume can use them when it sees that individual again. Nothing rewards it for making friends or holding a grudge.
-
-In a [controlled learning task](Notes/Recognition.md), two histories produced the same old affinity score. After practice the animals chose the rewarded turn 54.70% of the time with the new inputs and 50% with the old ones. They were slow to adjust when the rule reversed. Across 24 development seas, hiding these inputs for a single decision changed a turn sign or exchange category in 176 of 5,996 tested encounters. That experiment runs in the test suite. The memory view only reads the animal’s own record.
-
-**Why a separate sea?** In [1,024 paired half-hour worlds](Notes/Data/9.0/Field/README.md), 872 ordinary seas and 848 with the new memory reached the first shared shelter by minute 12. The uncertainty still allows a drop larger than the five percentage points set before the test. By minute 30 both had reached 1,023. The original wild rules remain the default.
-
-## One lesson, two paths
-
-**Hal took energy from Zora. Three ticks later she copied him. Did that help her?**
-
-We replayed tick 6,070 twice. Both Zoras sense the same neighbour, carry the same memory and draw the same random numbers. On one copy we skip just the changes to Zora’s weights from imitating Hal. Her own reinforcement learning continues.
-
-The first difference is tiny. Her turn changes from **+0.3245** with the lesson to **+0.3408** without it. Twelve seconds later, one Zora has found **three meals** and the other **two**.
-
-![Zora’s recorded routes and food intake. With the lesson she reaches 45 food energy in twelve seconds versus 30 without it. Both reach 90 by one minute.](Notes/Images/zora.svg)
-
-A minute later both have eaten six meals. The Zora who copied Hal has **less energy left**. A birth on her path changed the timing of later random draws. We can trace the first turn to that lesson. The minute that follows includes everything else that changed in her world.
-
-**Try it.** Open **Watch Zora.cmd** in the Windows build or launch with `-LumeLesson`. Press **X** to compare the paths, **3** for twelve seconds and **4** for a minute. **V** shows the 3D replay. Press **Z** in your own sea to investigate another lesson.
-
-[Trace the turn through the code](Notes/Research.md#one-turn-from-input-to-motion) · [See the replay screen](Notes/Images/Lumenlife-6-Lesson.png) · [Read the native test](Tests/Replay.c) · [Inspect all 1,986 position samples](Notes/Data/6.0/Paths.csv)
+*The same animal that swims beneath the surface can carry its weight on land. On shore, even a patch of shade changes how far its energy will take it.*
 
 ## Inside a Lume
 
-**Try it in the simulation.** Choose **Learn more…** or press **F12** while watching a Lume. Predict what happens if you silence one connection, then press **Space** to see the result. The [six interactive diagrams](Notes/Learn.md) also cover memory, reward, delayed credit, imitation and paired experiments. **Esc** returns to the same moment.
+A **C simulation** runs the sea at 16 ticks per second. **Unreal Engine 5** takes you from orbit to the waterline and draws the signals passing through the animal you’re following. The camera reads the simulation without using any of its random numbers. Run the same seed and rules without graphics and you can reproduce a turn you saw on screen.
 
-The first Lumes in a sea start with randomly initialised networks. Each makes a decision every **375 milliseconds** of simulated life, or six ticks at 16 Hz. The same C code runs in a headless experiment and under the Unreal Engine camera.
+![A swimming Lume surrounded by the inputs, ten memory cells and four outputs of its own neural network.](Notes/Images/Lumenlife-83-Brin.png)
 
-![Thirty-two inputs and ten memory values feed 420 recurrent weights. The actor and critic use 210 more. The hand policy shares the memory and adds 66.](Notes/Images/controller.svg)
+*Press **Space** during the opening to [freeze a real decision](Notes/Guide.md#watch-a-decision). The lights on the left show what came in. The four on the right show what the Lume did.*
 
-The diagram shows the original 696 weights. Second Nature adds four inputs directly to each of the four motor outputs and the critic. That brings the total to **716 adjustable weights**. The new weights start at zero in founders.
+Every **375 milliseconds**, each Lume makes a new choice.
 
-1. **Sense.** A food light registers as strength and direction relative to the body. Turn around and those numbers change. Other inputs include energy, the nearest visible neighbour’s motion, a fading score from previous encounters and [light signals](Bridge/Core/signals.h).
-2. **Remember.** Ten recurrent cells mix the current inputs with the previous state at different rates. Two animals looking at the same light can respond differently because of what happened on the way there.
-3. **Act.** The [actor](Bridge/Core/brain.h) produces preferences for turn, pace, energy exchange and light. Exploration adds variation. Near a frond, a [second policy](Bridge/Core/palm.h) can grip it and adjust steering and pace.
-4. **Learn.** The critic predicts future reward. Food, gifts, drains and the cost of moving and signalling all matter. At the next decision, the difference between the prediction and the updated estimate changes the weights behind earlier choices.
+1. **Sense and remember.** A recurrent neural network combines 32 inputs with ten memory cells. A food light straight ahead can provoke different turns depending on what happened on the way there.
+2. **Act.** The network controls turning, speed, energy exchange and light. Near a frond, a second controller handles grip and adjusts the animal’s movement.
+3. **Learn.** One part of the network predicts future reward. A meal, a costly chase or a cheaper walk through shade can upset that prediction. The difference changes the weights behind recent decisions.
 
-There’s no output for “hunt” or “build”. A Lume can pull wet fronds together. The shade may lower the cost of walking for someone who arrives later. The [shelter detector](Bridge/Core/materials.h) can tell the camera where to look, but it gives the animal no reward.
+A young Lume can also **copy an adult**. At birth it inherits a mutated version of its parent’s starting network plus part of what the parent learned. Its own memories start empty. Bodies evolve too. Heavier armour protects a Lume from losing energy on contact, but slows it down.
+
+There’s no command for “hunt” or “build”. A Lume can pull a frond across the shore. If another animal walks in its shade, the walk costs less energy. The game recognises shared shelters, but gives no bonus for building one. **Can a behaviour like that spread through a population?**
 
 <details>
-<summary>How reinforcement learning works, down to one update</summary>
+<summary>Explore the network, reinforcement learning and inheritance</summary>
 
-Imagine a Lume trying a slightly different turn and slipping into shade. Walking now costs less than expected. Which of its recent decisions should change?
+![The recurrent layer has 420 weights, the actor and critic have 210 between them and the hand adds 66.](Notes/Images/controller.svg)
 
-![A clockwise loop from sampling a movement through energy costs and gains to a prediction error that updates earlier decisions before the next action.](Notes/Images/learning.svg)
+An ordinary Lume has **696 adjustable weights**. In the optional **Second Nature** mode a Lume keeps fading records of up to five neighbours. Past sightings, gifts received, energy lost and shared meals with the nearest visible neighbour feed directly into the four motor outputs and the reward predictor. That adds 20 weights, bringing the total to **716**.
 
-In [`respond()`](Bridge/Core/brain.h), the **temporal-difference error** compares the last forecast with the reward since then and a discounted estimate of what comes next.
+![How movement, energy costs and prediction error feed back into the next decision.](Notes/Images/learning.svg)
 
-```text
-δ = clamp(reward / 11 + 0.96 × current_value − previous_forecast, −1.5, 1.5)
-```
+The actor chooses a movement with some random exploration. The critic estimates future reward. A fading record called an *eligibility trace* lets feedback reach several decisions back. The learner can therefore adjust a turn even if the meal comes later.
 
-A fading **eligibility trace** records which weights contributed to recent decisions. The error acts on the previous traces before the next movement is sampled. The recurrent layer also passes credit back through up to four cached transitions. The [implementation notes](Notes/Research.md#how-a-decision-changes-the-network) walk through the order of operations, exploration noise and update limits.
+At birth, the child receives 52% of the parent’s lifetime changes to recurrent weights, 68% for motor outputs and 60% for the hand, subject to damping and limits. The critic and learning traces reset. The [implementation notes](Notes/Research.md#how-a-decision-changes-the-network) walk through one update.
+
+Press **F12** during play to [experiment with a decision](Notes/Learn.md). Silence one connection or clear a memory, predict the result and press **Space** to check. **Esc** returns to your sea.
 
 </details>
 
-### What survives a lifetime?
-
-A juvenile can imitate a nearby adult’s recent movements using **its own** senses. Learning can also cross generations at birth. A child inherits its parent’s starting weights with mutations and a fraction of the changes the parent acquired during life. The model uses **52%** of the change in recurrent weights, **68%** for motor outputs and **60%** for the hand, with damping and limits. Each child starts with fresh memory, critic weights and learning traces.
-
-That makes it possible for a population to change even when its individual members show little improvement. Body traits change too. In [wild seas](Notes/Tide.md), a stronger bite makes grazing less efficient and heavier armour slows the swimmer.
-
 ## Research
 
-**Does experience help a Lume solve a problem it gets wrong at birth?** A better outcome could also come from luck, a useful body or a good starting position. We can freeze weight updates, restore one adult’s birth weights or remove a single lesson. Each experiment answers a different question.
+**2,156 world simulations · 1,600 simulated hours · 1,167,181 births**
 
-### Which turn earned the reward?
+Two field studies alone cover **66 days and 16 hours** of simulated life across **1,078 pairs** of seas. Each pair began with the same animals and terrain. We changed one rule, then let both populations live with the consequences.
 
-Suppose a meal comes several turns after the choice that led to it. An eligibility trace gives older actions a fading share of the credit. We tried slowing that fade, from 84% of the trace retained at each decision to 94%. In **8,192 simulated controller experiments**, we tested memory, delayed rewards and changing rules. Each run used one controller in isolation. Together they cover **2,031,616 decisions**.
+| Field study | What changed between the two seas? | Runs | Simulated hours | Births |
+| --- | --- | ---: | ---: | ---: |
+| [The Long Watch](Notes/LongWatch.md) | Could the animals change their neural weights during life? | 108 | 576 | 475,424 |
+| [Second Nature](Notes/Data/9.0/Field/README.md) | Could they remember different kinds of encounters with each neighbour? | 2,048 | 1,024 | 691,757 |
 
-In one test a cue tells the animal which way to turn. Half the trials reverse what the cue means. With two unrelated decisions between the turn and its reward, a controller with frozen weights scored **50.0%**. The ordinary learner reached **68.8%**. It learned a rule from delayed feedback.
+One of the day-long seas reached **generation 758**. The half-hour Second Nature comparison recorded **329,552,514 individual decisions** across both sets of rules.
 
-![The usual trace retains 84% per decision and the longer trace retains 94%. With two intervening decisions accuracy fell from 68.8% to 65.6%. With eight it rose from 54.0% to 57.5%.](Notes/Images/credit.svg)
+<details>
+<summary>Check the totals against the raw records</summary>
 
-The longer trace hurt accuracy at a delay of two decisions and helped at eight. Would it help in a living sea? Across **32 matched seeds**, the Lumes collected more food when the richest patch suddenly moved. In ordinary ten-minute runs they collected less food per second of life and had fewer offspring.
+The Long Watch ran [48 pairs for three hours](Notes/Data/7.1/Survey/Field.csv) and [six pairs for 24 hours](Notes/Data/7.1/Day/Field.csv). Second Nature ran [1,024 new pairs for half an hour](Notes/Data/9.0/Field/Confirmation/Field.csv). Each pair contributes two runs. The hours measure time inside the seas.
 
-| Measure | Usual learner | Longer trace |
-| --- | ---: | ---: |
-| Food energy per starting Lume in the 48 seconds after a switch | 53.58 | 58.16 |
-| Food energy per 100 seconds of Lume life in ordinary seas | 67.03 | 62.40 |
-| Births per ordinary sea in ten minutes | 58.38 | 41.47 |
+Each file contains cumulative checkpoints. Take only the last row for each seed and rule setting, then sum `births` and, in the Second Nature file, `decisions`. The final ticks are 172,800, 1,382,400 and 28,800 respectively. The totals exclude development runs, repeat analyses and short replays.
 
-**We kept the original learner.** The switch gain of 8.55% fell short of the planned 10%, and the cost in ordinary seas mattered. The [protocol](Notes/TrialProtocol.md), [raw trials](Notes/Data/6.0/Probe.csv) and [paired intervals](Notes/Data/6.0/Intervals.csv) let you check that decision.
+</details>
 
-### Do Lumes learn to hunt?
+### How do you tell learning from luck?
 
-Over **576 simulated hours**, we ran 54 pairs of seas with learning enabled or lifetime weight changes frozen. In the three-hour survey, the rate of successful pursuits per 1,000 seconds of Lume life was **13.4% higher with learning**. A success means the pursuer absorbed energy. In 59.2% of those successes the target took energy back on the very same tick.
+If a population gets better at finding food, perhaps the best foragers simply had more children. To see what an individual learned, we can put the **same animal back in the same situation** and change one thing about its past.
 
-We replayed **50,342 natural scenes** for six seconds each, twice. We kept the scene and the adult’s incoming memory intact. One copy used its current weights, the other its birth weights. Weight updates stopped in both.
+| Question | Experiment |
+| --- | --- |
+| Can a Lume learn when the reward comes late? | [8,192 experiments](Notes/Research.md#can-we-show-learning-on-a-controlled-task) tested one network at a time. Together they covered **2,031,616 decisions** with memory gaps, delayed rewards and changing rules. |
+| Does an adult pursue prey better than it could at birth? | [220,944 paired trials](Notes/LongWatch.md) tested adults on a moving course. [50,342 pairs of six-second replays](Notes/Data/7.1/Survey/Forks.csv) kept their actual neighbours and memories intact. |
+| Does practice make a better builder? | [343 shelter runs](Notes/Study5.md) varied grip, learning, imitation, inheritance and shade across seven conditions. |
+| Can a neighbour’s light change a turn? | In [11,429 decisions](Notes/Transmission.md) we hid one sender’s pulse from one receiver and replayed the turn. |
 
-| Did the adult complete a successful pursuit? | Paired scenes |
-| --- | ---: |
-| Only with current weights | 397 |
-| Only with birth weights | 394 |
-| With both sets | 197 |
-| With neither | 49,354 |
+These experiments count separately. Many revisit a moment in an existing sea.
 
-The net difference was three successes in 50,342 scenes. We also ran **220,944 paired trials** on a moving course. In the three-hour survey, adults tested with their birth weights scored 16.49% early on and 22.87% towards the end. These were different animals. Selection, inheritance and body changes could all contribute. [The Long Watch](Notes/LongWatch.md) follows the population for more than 700 generations.
+<details>
+<summary>See the results, including experiments that changed our minds</summary>
 
-[Research notes and trial counts](Notes/Research.md) · [Natural scene data](Notes/Data/7.1/Survey/Forks.csv) · [Replay code](Tests/HuntFork.c) · [Repeat the experiment](Notes/LongWatch.md#repeat-the-experiment)
+**Delayed rewards.** With two unrelated decisions between a turn and its reward, the learner chose correctly **68.8%** of the time. A network with fixed weights scored **50%**. When we let earlier decisions keep their influence for longer, performance improved at a delay of eight decisions and got worse at two.
 
-### What would convince us next?
+![Longer traces raised accuracy from 54.0% to 57.5% at a delay of eight decisions, but lowered it from 68.8% to 65.6% at two.](Notes/Images/credit.svg)
 
-Our longer-term question is whether a community can keep a skill after the Lume that discovered it has died.
+Across 32 matched seeds the longer trace helped when a rich food patch suddenly moved. In ordinary seas the animals ate less per second of life and had fewer offspring. [We kept the original learner.](Notes/Research.md#which-changes-earned-a-place-in-the-game)
 
-- **Recognition.** Would a Lume spend more energy helping a familiar neighbour than a stranger in the same situation?
-- **Anticipation.** Can it choose a route before food comes back into view, and change course when the food moves?
-- **Culture.** Can a pupil pass on a useful technique after the first teacher dies? Would it still spread if the pupils were unrelated?
-- **Settlement.** If the original builders disappear, will later generations return, repair the shelter and keep using it?
+**Social memory.** In a [controlled test](Notes/Recognition.md) Lumes learned to distinguish a neighbour who gave them energy from one who shared meals. In the field, 872 ordinary seas and 848 Second Nature seas reached a shared shelter by minute 12. By minute 30, **1,023 of 1,024** in each group had one. We couldn’t rule out a delay large enough to matter [early in the run](Notes/ShelterTiming.md), so Second Nature remains optional.
 
-These are open questions. A shelter gives us a place to start.
+**Forecasts.** In 13 similar situations, a Lume had made contact with a neighbour every time. On the next pass the model predicted another encounter and got it wrong. Overall, a simple distance check beat the predictor. [Try the forecast before revealing the outcome.](Notes/Forecasts.md)
 
-## The shelter experiment
+The research archive also covers [how quickly memories change](Notes/Adaptation.md), [finding the way back](Notes/Landmarks.md), [what siblings inherit](Notes/Cognition.md) and [earlier studies of social behaviour](Notes/EarlierStudies.md).
 
-Vika finds shade under a frond that another creature moved. Later, she drags a second frond into the same structure, adjusts it and dies. **Three quarters of a second later the shelter helps her child, Alea.**
+</details>
 
-![Vika, a translucent Lume, dragging a veined frond across the shore in Civilisation.](Notes/Images/Lumenlife-5-Vika.png)
+## Highlights
 
-Did Vika’s movement make a measurable difference? We copied the whole world one tick before Alea’s visit qualified and changed which fronds cast shade. All moved shade together saved Alea **0.007973 energy** that tick. The observer credited **0.005104** to Vika’s frond alone.
+### One lesson, two paths
 
-The harder question is whether learning helps Lumes build. A shared shelter needs at least three connected pieces, two movers, two beneficiaries and evidence across generations. In 48 matched seas, **37** reached that milestone with adaptive hands and **35** with hand weights frozen. Six seas reached it only with adaptive hands and four only with frozen hands. The paired 95% interval for the difference spans −8.33 to +16.67 percentage points. Both groups kept learning through the rest of the network.
+**Hal took energy from Zora. Less than a fifth of a second later, she copied the very movement he’d just used.**
 
-[Study design and all seven conditions](Notes/Study5.md) · [343 trial records](Notes/Data/Study5.csv) · [The encounter log](Notes/Data/5.0/Encounter.csv) · [Inspect Alea’s grip](Notes/Images/Lumenlife-5-Field-notes.png)
+What did she get out of it? We went back to the instant before the lesson and ran the sea twice. Both Zoras saw Hal and chose to copy him. Only one kept the change to her network.
+
+The lesson nudged her first turn from **+0.3408** to **+0.3245**. Twelve seconds later, the Zora who copied Hal had eaten **three meals**. The other had eaten **two**.
+
+![Zora’s two routes diverge. After twelve seconds she has collected 45 food energy with the lesson and 30 without. Both paths reach 90 by one minute.](Notes/Images/zora.svg)
+
+After a minute both had eaten six meals, and the Zora who copied Hal had **less energy left**. By then a birth had changed the order of random events in the two seas. We can trace the first turn directly to the lesson. A minute later we’re watching two different histories unfold.
+
+**Replay it.** Open **Watch Zora.cmd** and press **X**. Compare twelve seconds with **3**, a minute with **4** and the 3D replay with **V**. [Trace the turn through the code](Notes/Research.md#one-turn-from-input-to-motion) or [inspect both paths](Notes/Data/6.0/Paths.csv).
+
+### The chase that went both ways
+
+Tara chased down Eos and took **15.18 energy**. In the very same tick Eos took **16.05** from Tara. Just **6.75 seconds later**, Eos was chasing Tara. Again, both took energy.
+
+![Tara catches Eos underwater. The replay records energy flowing in both directions at contact.](Notes/Images/Lumenlife-71-Tara.png)
+
+That exchange made us look again at what we called a successful hunt. In the three-hour seas with learning enabled, **59.2% of successful pursuits** ended with the target taking energy back on the same tick.
+
+Across the same survey, seas with learning recorded **13.4% more successful pursuits** per hour of Lume life than seas with learning frozen. Did individual adults become better hunters? We replayed 50,342 scenes with each adult’s current network and again with its birth weights. In **397** scenes only the experienced version succeeded. In **394** only the birth version did. A difference of just three.
+
+**Replay it.** Open **Watch Tara and Eos.cmd** and press **F3**. [See both transfers](Notes/Data/7.1/Survey/Tara.csv) or [read the hunting study](Notes/LongWatch.md).
+
+### A shelter outlives its maker
+
+Vika first visited the shelter as a guest. She walked in the shade of a frond that another Lume had moved. Later she dragged in a frond of her own, adjusted it and died.
+
+**Three quarters of a second after Vika died, the shelter helped her child, Alea.**
+
+![Vika grips a long, veined frond and pulls it across the shore.](Notes/Images/Lumenlife-5-Vika.png)
+
+We replayed a single tick of Alea’s visit with the moved fronds in exactly the same positions and switched off their shade. Alea made the same movement, but it cost her more energy. We could measure what Vika left behind. Establishing that Lumes learn to build proved harder. In [48 matched pairs](Notes/Study5.md), 37 seas produced a shared shelter when Lumes could learn to adjust their grip and 35 did when we froze the grip weights.
+
+**Find the shelter.** Save with **S**, then press **D** to start the classic Opal Deep film. Once the shelter forms, **U** replays it. [Follow Vika and Alea in the event log](Notes/Data/5.0/Encounter.csv) or [see how the shade test works](Notes/Study5.md).
+
+### One flash reverses a turn
+
+Nilo flashed. Esme turned. When we hid just Nilo’s pulse from Esme, **she turned the other way**. We tried again, this time letting a one-second-old pulse reach her. She turned in the original direction.
+
+Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened in every sea we tested. We could show that one Lume’s light changed another’s movement. We couldn’t show that seeing it reliably earned the receiver more food.
+
+**Try it.** Press **F12**, then **7**. Pick one of three encounters and predict the turn before pressing **Space**. [Explore the light and teaching experiments](Notes/Transmission.md).
 
 ## Watch a world
 
-**Lumenlife 9.6 · The First Neighbours** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
+**Lumenlife 9.6 · The First Neighbours** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
-![Brin swimming between sensory inputs and motor outputs, with ten memory cells lit around the bell.](Notes/Images/Lumenlife-83-Brin.png)
+1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
+2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
+3. **Find the next generation.** Press **F5**, choose **Siblings** on a life card and compare the lessons each child has copied. **F6** shows how the whole population has changed.
 
-*Sea 709, 29.8 seconds into the opening. Brin has made 36 decisions. Press **Space** while the network is visible to see the prediction error behind the latest update. [Follow the lights](Notes/Guide.md#watch-a-decision).*
+![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
-| In the Windows build | What to look for |
+*Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### The First Neighbours
+
+What happens at a shelter after the last visitor leaves? Press **F7**, choose **Q** for shelters, select a visit and press **R**. [Place history](Notes/Continuity9.md) follows that spot through repairs, empty stretches and new arrivals, even after the original fronds are gone.
+
+In one sea, Finn carried a frond for over three minutes. When he died his grip released and the frond joined a shelter. Later, its shade helped **a guest born after Finn died**. [Follow the repair and the later visit](Notes/Continuity9.md#the-guest-carrying-a-frond).
+
+### Meet a familiar neighbour
+
+Start **Second Nature** with **Home**, then **B**, or open **Start Second Nature.cmd**. Press **F10** to see whom your Lume remembers. Ordinary wild seas use the original rules.
+
+For a guided example, open **Meet Otis.cmd** and select Bela. She has given Otis energy and taken several times as much from him. Press **H** to see their encounters, **R** to find returns after a separation and **V** to read the story from her side.
+
+![Otis’s memory of Bela, including gifts, losses and the effect of recall on his last decision.](Notes/Images/Lumenlife-90-Otis.png)
+
+[Follow the pair through time](Notes/FamiliarFaces.md) · [Explore the observer guide](Notes/Guide.md) · [Change display settings](Notes/Display.md)
+
+<details>
+<summary>More guided starts in the Windows package</summary>
+
+| Open | What to look for |
 | --- | --- |
-| **Start Second Nature.cmd** | Meet a new population from orbit with social memory active from birth. |
-| **Meet Otis.cmd** | See what Otis remembers of Bela. **Esc** opens Family and **F5** returns to play. |
-| **Meet Brin.cmd** | Descend from orbit into Sea 709. Watch Brin’s neural network at work, then press **I** during play to compare responses at birth and now. |
-| **Watch Zora.cmd** | Watch one imitation update change a life. Press **X** to compare both paths. |
-| **Explore the Tide.cmd** | Find Mara’s birth in Sea 709. A meal and a birth can share a tick. |
-| **Watch Tara and Eos.cmd** | Press **F3**. Tara chases Eos, then 6.75 seconds later Eos chases Tara. Each takes energy at both contacts. |
-| **Explore Willa.cmd** | Compare Willa’s armour with her three children. Follow Cyra’s line through the population. |
-| **Listen to the sea.cmd** | Follow Brin underwater. **F9** opens the mix and **Enter** requests a different piece during live play. |
-| **T** during play | Follow the classic Opal Deep opening from orbit. **D** restarts at the Civilisation film. Save first. |
+| **Meet Brin.cmd** | Descend from orbit into Sea 709. Pause as the lights trace a decision through Brin’s network. |
+| **Explore the Tide.cmd** | Find Mara’s birth in the highlights. A meal and a birth can happen on the same tick. |
+| **Listen to the sea.cmd** | Follow Brin underwater. Open the mix with **F9** and press **Enter** during live play to request another piece. |
+| **Showcase.cmd** | Explore the shore at 2560 × 1440 with denser plants and finer wakes. |
+| **Capture the tide in 4K.cmd** | Render nine silent views of the coast. |
 
-![Willa between her parent Lyra and her children Suki, Lana and Penn in Sea 709.](Notes/Images/Lumenlife-81-Family.png)
+For a repeatable start, launch with `-LumeSeed=709`. The seed determines the starting world. Its history depends on the rules you choose.
 
-*Sea 709 under the 8.x rules, ten minutes in. Five of the thirty founding lines still have living members. Cyra’s line accounts for 18 of the 38 survivors.*
+</details>
 
 <details>
 <summary>Controls, photographs and saves</summary>
 
 | Key | While observing |
 | --- | --- |
-| **F10** | Read social memory in a Second Nature sea. Press **M** on a Family card for the same view. |
-| **F5** | Open the family tree and directory. Press **/** to search for a name or number. |
-| **F6** | Inspect population changes, compare founder lines and choose a trait range. |
-| **A** | Replay an encounter, compare inherited traits or see where a Lume got its energy. |
-| **F4** | Open the pursuit log. Inside it, E cycles through the study and F4 switches to the atlas. |
-| **F3** | Watch a short sequence of highlights from this world. |
-| **F2** | Toggle captions for the followed animal. |
-| **Home** | Browse saved worlds, start a Second Nature sea with **B**, or restart this seed. |
-| **1 – 4** | Set speed from ¼× to 10×. Space pauses. |
-| **N** | Begin another wild sea. |
-| **I** | Compare the Lume’s inherited and current responses to the same sensations and memory. |
-| **F** / **J** | Trace a family or jump to a living parent or offspring. |
+| **1 – 4** | Set the speed to ¼×, 1×, 3× or 10×. |
+| **F2** / **F3** | Toggle captions or watch highlights from this sea. |
+| **F4** | Open the pursuit log. Press **E** to cycle through the study. |
+| **F7** | Open [Places](Notes/Guide.md#places). Trace visits to a shelter, feeding place or crossing. |
+| **F8** | Take a clean photograph, even during a replay. |
+| **F** / **J** | Trace a family or visit a living parent or child. |
 | **Y** / **G** | Find the first shore or open the world journal. |
 | **X** then **B** | Follow a frond carrier and inspect its grip. |
-| **U** | Replay the first shared shelter. |
-| **F8** | Take a clean photograph, even during a replay. |
+| **T** / **D** | Restart the classic opening or the Civilisation film. Save first. |
+| **Home** / **N** | Browse saved worlds or start a new wild sea. |
+| **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a permanent save.** Wild play keeps four autosaves per rule set in `Worlds96`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds96`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
-For a particular sea, launch with `-LumeSeed=709`. **Showcase.cmd** opens a 2560 × 1440 window with denser shore plants and finer wakes. **Capture the tide in 4K.cmd** renders nine silent views. **W** switches off the storm in the classic crossing.
-
-[The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [Tara and Eos](Notes/Images/Lumenlife-71-Tara.png) · [The population](Notes/Images/Lumenlife-81-Population.png)
+[The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
 </details>
 
@@ -241,7 +220,7 @@ Open **Listen to the sea.cmd** in the Windows build. Sea 709 begins underwater. 
 
 ![The sound mix over Sea 709, with separate controls for music, creatures and weather.](Notes/Images/Lumenlife-82-Mix.png)
 
-Press **F9** to adjust the mix. Try **Enter** to hear another piece during live play. The music has its own clock, so you can speed up a sea without speeding up the performance. The sound of the animal follows the picture even in a slow replay.
+Press **F9** to adjust the mix. With the mix open during live play, press **Enter** to hear another piece. The music has its own clock, so you can speed up a sea without speeding up the performance. The sound of the animal follows the picture even in a slow replay.
 
 - **Listen for Mara.** Open **Explore the Tide.cmd**, find the birth in the highlights and listen for a soft intake and a second wet release. A single tick contains the meal and the birth.
 - **Hear both sides.** Open **Watch Tara and Eos.cmd** and press **F3**. A pursuit and a return drain can land on the same tick. Listen for the sharp contact against the rush from the other side.
@@ -254,9 +233,11 @@ Press **F9** to adjust the mix. Try **Enter** to hear another piece during live 
 
 ## Build and run
 
-### Run the experiment without Unreal
+### Run the experiments without Unreal
 
-On Windows x64, install PowerShell 7, Visual Studio 2022 with Desktop development with C++ and a Windows SDK. From the repository root, choose a check.
+**With Node.js alone**, run `node Scripts/ResearchFigures.cjs` to check the archived controller counts and both research charts.
+
+**To rerun the simulation** on Windows x64, install PowerShell 7, Visual Studio 2022 with Desktop development with C++ and a Windows SDK. From the repository root, choose a check.
 
 ```powershell
 # Reproduce Zora’s two paths, including a control replay checked at every tick
@@ -277,7 +258,7 @@ On Windows x64, install PowerShell 7, Visual Studio 2022 with Desktop developmen
 ./Scripts/Study.ps1 -CheckOnly
 ```
 
-The first two commands write CSVs under `Saved/Trials/Replay` and `Saved/Trials/Probe`. Compare them with the [archived results](Notes/Data/6.0). To verify both README charts from the archive with Node.js alone, run `node Scripts/ResearchFigures.cjs`.
+The first two commands write CSVs under `Saved/Trials/Replay` and `Saved/Trials/Probe`. Compare them with the [archived results](Notes/Data/6.0).
 
 Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` for all seven shelter conditions. The latter compares all 343 rows with the archive. Add `-ReportOnly` to summarise the archived shelter data without compiling.
 
@@ -294,7 +275,8 @@ For a Windows release, run `./Scripts/Build.ps1 -Phase Release` in the primary c
 
 For a development build in a separate worktree, run `-Phase Compile` followed by `-Phase Package`. See [build, test and capture instructions](Notes/Build.md) for custom engine paths, benchmarks and cinematic capture.
 
-### Follow a tick through the source
+<details>
+<summary>Follow a tick through the source</summary>
 
 | Layer | Where to look |
 | --- | --- |
@@ -309,9 +291,12 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | Opening | [FirstTide.cpp](Source/Lumenlife/FirstTide.cpp) connects the orbital camera to the same swimmer you follow during play. [FirstMind.inl](Source/Lumenlife/FirstMind.inl) reads one decision and shows a selection of its connections. |
 | Presentation | [`Landfall.cpp`](Source/Lumenlife/Landfall.cpp) controls the camera. [`LumeShoal.cpp`](Source/Lumenlife/LumeShoal.cpp) draws the creatures. [`LumeHabitat.cpp`](Source/Lumenlife/LumeHabitat.cpp) builds the coast. |
 
-The simulation uses a fixed step and strict floating-point arithmetic. Camera movement, weather and lighting leave the simulation’s random stream alone. That separation lets a headless test reproduce a moment you saw on screen.
+</details>
 
 ## Release history
+
+<details>
+<summary>From the first WebAssembly sea to The First Neighbours</summary>
 
 ![Lightning over the coast as a Lume walks ashore in The First Shore, version 4.1.](Notes/Images/Lumenlife-4.1-First-Storm.png)
 
@@ -337,6 +322,8 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v9.1` | Familiar Faces | Trace real separations, returns, meals and transfers from both animals’ perspectives. |
 | `v9.2` | The Way Back | Follow visitors and see gaps in activity at shelters, feeding places and crossings. |
 | `v9.3` | A Moment Ahead | Choose a persistent resolution and explore two recorded forecasts for Bela in the research guide. |
-| `v9.6` | The First Neighbours | Follow the history of a shelter site through changes of material and visitors. |
-| `v9.5` | A Light Between Us | Replay three turns with and without one neighbour’s light. |
 | `v9.4` | The Cost of Thought | Compare siblings’ inherited tendencies and the decisions and lessons recorded in their lifetimes. |
+| `v9.5` | A Light Between Us | Replay three turns with and without one neighbour’s light. |
+| `v9.6` | The First Neighbours | Follow the history of a shelter site through changes of material and visitors. |
+
+</details>
