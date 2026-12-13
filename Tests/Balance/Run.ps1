@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([string]$Root=(Join-Path $PSScriptRoot '../..'),
       [string]$Output,
-      [ValidateSet('All','Credit','Field','Analyse')][string]$Phase='All',
+      [ValidateSet('All','Credit','Field','Follow','Analyse')][string]$Phase='All',
       [ValidateRange(1,6)][int]$Workers=2,
       [switch]$Smoke)
 $ErrorActionPreference='Stop'
@@ -32,7 +32,7 @@ try {
     & node "$PSScriptRoot/Prepare.cjs" $Root $dir $Phase
     if($LASTEXITCODE){throw 'Cannot build experiment copies'}
     foreach($test in 'Credit','Field'){
-        if($Phase -ne 'All' -and $Phase -ne $test){continue}
+        if($Phase -ne 'All' -and $Phase -ne $test -and !($Phase -eq 'Follow' -and $test -eq 'Field')){continue}
         & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/Fo$test.obj" "/Fe$test.exe" "src/Tests/$test.c"
         if($LASTEXITCODE){throw "$test compilation failed"}
         if($test -eq 'Credit'){
@@ -41,7 +41,9 @@ try {
         }else{
             & ./Field.exe
             if($LASTEXITCODE){throw 'Mechanism checks failed'}
-            $seeds=if($Smoke){71044}else{71001..71048}
+            $seeds=@()
+            if($Phase -ne 'Follow'){$seeds+=if($Smoke){71044}else{71001..71048}}
+            if($Phase -ne 'Field'){$seeds+=if($Smoke){70020}else{70001..70064 | Where-Object {$_ -notin 70025,70063}}}
             $complete=@($seeds | ForEach-Object -Parallel {
                 $ErrorActionPreference='Stop'
                 Push-Location -LiteralPath $using:dir

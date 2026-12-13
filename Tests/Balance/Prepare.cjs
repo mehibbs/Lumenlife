@@ -23,7 +23,7 @@ for(const folder of ['Bridge','Bridge/Core','Source/ThirdParty/Lumen']){
     }
 }
 for(const file of ['Lab.h','HuntFork.c'])write('Tests/'+file,read('Tests/'+file));
-if(phase!=='Field'){
+if(phase==='Credit'||phase==='All'){
     const probe=read('Tests/Probe.c');
     write('Tests/Credit.c',edit(probe,[
         ['configure(arm);','configure_credit(arm);'],

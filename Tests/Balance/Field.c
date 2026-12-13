@@ -29,7 +29,7 @@ static float energy(Mote *a){return a?a->energy:0;}
 static float live(const Ledger *p){return p->dead?0:p->energy;}
 
 typedef struct {double food;float energy;int alive,buds;} Child;
-static Child child_test(int remove){
+static Child child_test(int remove,Child *later){
     branch=original;
     Mote *a=find_body(&branch,sampleId);
     assert(a&&a->id==alternative.id&&a->birth==s.tick);
@@ -48,21 +48,33 @@ static Child child_test(int remove){
     double start=lab.byId[sampleId];
     children=0;focalId=sampleId;
     ll_step(&branch,30*HZ);
-    focalId=0;
     a=find_body(&branch,sampleId);
-    return (Child){lab.byId[sampleId]-start,energy(a),!!a,children};
+    Child early={lab.byId[sampleId]-start,energy(a),!!a,children};
+    if(later){
+        ll_step(&branch,90*HZ);
+        a=find_body(&branch,sampleId);
+        *later=(Child){lab.byId[sampleId]-start,energy(a),!!a,children};
+        assert(later->food>=early.food&&later->buds>=early.buds&&later->alive<=early.alive);
+    }
+    focalId=0;
+    return early;
 }
-static void compare_child(void){
+static void compare_child(int follow){
     activeContext=&original;
     Mote *a=find_body(&original,sampleId);
     assert(a&&a->parent);
-    Child normal=child_test(0);
+    Child control[2],contrast[2];
+    control[0]=child_test(0,follow?&control[1]:NULL);
     activeContext=&original;
-    Child omit=child_test(1);
+    contrast[0]=child_test(1,follow?&contrast[1]:NULL);
     activeContext=&original;
-    if(lab.freeze){
-        assert(normal.food==omit.food&&normal.alive==omit.alive&&normal.energy==omit.energy&&normal.buds==omit.buds);
-    }else{
+    for(int i=0;i<=follow;i++){
+        Child normal=control[i],omit=contrast[i];
+        if(lab.freeze){
+            assert(normal.food==omit.food&&normal.alive==omit.alive&&normal.energy==omit.energy&&normal.buds==omit.buds);
+            continue;
+        }
+        if(follow)fprintf(buds,"%d,",i?120:30);
         fprintf(buds,"%d,%d,%d,%d,%d,%.8f,%.8f,%.8f,%.8f,%d,%d,%d,%d\n",
             s.tick,s.epoch,a->id,a->parent,a->gen,normal.food,omit.food,normal.energy,omit.energy,
             normal.alive,omit.alive,normal.buds,omit.buds);
@@ -189,7 +201,7 @@ static void watch(unsigned seed){
         recording=1;ll_step(&original,1);recording=0;
         float savedNight=night;
         resolve_tick();
-        if(sampleId)compare_child();
+        if(sampleId)compare_child(0);
         if(tick<DURATION&&tick%(10*HZ)==0){night=savedNight;compare_adult(seed);}
         night=savedNight;
         if(tick<=DURATION){
@@ -206,7 +218,7 @@ static void mechanisms(void){
     for(int i=0;i<60*HZ&&!sampleId;i++)ll_step(&original,1);
     assert(sampleId);
     birthControl=0;
-    compare_child();
+    compare_child(1);
     // A drain can be capped, fatal or returned. Check the two ledgers even with a third actor.
     for(int mode=0;mode<5;mode++){
         memset(book,0,sizeof book);
@@ -228,6 +240,27 @@ static void mechanisms(void){
     }
     puts("PASS frozen bud, one-way, reciprocal, capped, fatal and three-body contacts");
 }
+// Separate cohort with a historical 12-minute reference and an hour-long extension.
+static void follow_births(unsigned seed){
+    checks=table(seed,"followChecks","seed,tick,hash,tideHash,births,deaths,epoch,n");
+    buds=table(seed,"follow","seconds,tick,epoch,id,parent,gen,food,omitFood,energy,omitEnergy,alive,omitAlive,buds,omitBuds");
+    configure("active");birthMinute=-1;
+    ll_init_wild(&original,seed);
+    ll_init_wild(&plain,seed);
+    for(int t=1;t<=DURATION;t++){
+        birthControl=1;ll_step(&original,1);birthControl=0;
+        float saved=night;
+        if(sampleId)compare_child(1);
+        night=saved;
+        if(t==12*60*HZ||t==DURATION){
+            ll_step(&plain,t-plain.state.tick);
+            assert(ll_valid(&original)&&!memcmp(&original,&plain,sizeof original));
+            fprintf(checks,"%u,%d,%u,%u,%d,%d,%d,%d\n",seed,s.tick,ll_hash(&original),ll_tide_hash(&original),
+                s.births,s.deaths,s.epoch,s.n);
+        }
+    }
+    assert(!fclose(buds)&&!fclose(checks));
+}
 int main(int argc,char **argv){
 #ifdef _WIN32
     SetPriorityClass(GetCurrentProcess(),BELOW_NORMAL_PRIORITY_CLASS);
@@ -235,6 +268,7 @@ int main(int argc,char **argv){
     if(argc==1){mechanisms();return 0;}
     assert(argc==2);
     unsigned seed=(unsigned)strtoul(argv[1],NULL,10);
+    if(seed>=70001&&seed<=70064&&seed!=70025&&seed!=70063){follow_births(seed);return 0;}
     assert(seed>=71001&&seed<=71048);
     watch(seed);
     return 0;

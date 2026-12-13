@@ -4,6 +4,7 @@ const path=require('node:path'),assert=require('node:assert/strict');
 const {root,dir,read,save,mean,sum,paired}=require('./Stats.cjs');
 const families=require('./Families.cjs');
 require('./Learning.cjs');
+require('./Follow.cjs');
 const archived=file=>read(path.relative(dir,path.join(root,'Notes/Data/7.1/Survey',file+'.csv')));
 const field=archived('Field'),forks=archived('Forks');
 const sea=[],checks=[],roles=[],cohorts=[],matches=[],samples=[],examples=[],groups=[],contrasts=[];
