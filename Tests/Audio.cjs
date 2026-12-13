@@ -5,12 +5,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
-const events = 'Water Music Pause Mute Resume Zero MaraSeek Mara TaraSeek Tara EosSeek Eos Shore Rise Skip End'.split(' ');
+const events = 'Water Music Pause Mute Resume Next1 Next2 Next3 Next4 Zero MaraSeek Mara TaraSeek Tara EosSeek Eos Shore Rise RiseSolo Skip Orbit Opal Weave End'.split(' ');
 const targets = {Mara:9465, Tara:40641, Eos:40749};
 const loops = ['Sea','Water','Drift','Foam','Drizzle'];
 const features = ['Crossing','Weave','FirstTide','Rain','Deep','Dawn','Distance','Rise'];
 const actions = ['Feed','Share','Give','Take','Bud','Loss','Scavenge','Pursuit'].flatMap(k=>[k+'1',k+'2']);
 const names = [...loops,...features,...actions].map(k=>'S_'+k);
+function seedFor(key){
+    if(/^(Tara|Eos)/.test(key))return 71044;
+    return ['Orbit','Opal','Weave','End'].includes(key)?306:709;
+}
 const read = file => fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'').trim().replace(/\r\n/g,'\n');
 function table(file, header) {
     const [first,...rows] = read(file).split('\n');
@@ -63,7 +67,7 @@ function analyse(b, marks) {
     let prev=-1;
     for(const [key,[frame,seed,tick]] of marks){
         assert.ok(Number.isSafeInteger(frame) && frame>prev,key+' has an invalid frame offset');
-        assert.equal(seed,/^(Tara|Eos)/.test(key)?71044:709,key+' seed');
+        assert.equal(seed,seedFor(key),key+' seed');
         const target=targets[key.replace(/Seek$/,'')];
         if(target)assert.equal(tick,target,key+' event tick');
         start[key]=frame;
@@ -107,7 +111,8 @@ function analyse(b, marks) {
     test('Music',s.Music+.45*hz,s.Pause-.05*hz);
     for(const [name,next] of [['Pause','Mute'],['Mute','Resume'],['Zero','MaraSeek']])
         test(name,s[name]+.45*hz,s[next]-.05*hz,'quiet');
-    test('Resume',s.Resume+.35*hz,s.Zero-.05*hz);
+    test('Resume',s.Resume+.35*hz,s.Next1-.05*hz);
+    for(let i=1;i<=4;i++)test('Next'+i,s['Next'+i]+2*hz,(i===4?s.Zero:s['Next'+(i+1)])-.05*hz);
     // The visible tick is logged on the next game frame after the event.
     // Allow for the previous frame and for blocks already enqueued in UE.
     for(const name of Object.keys(targets)){
@@ -116,8 +121,12 @@ function analyse(b, marks) {
     }
     test('Shore',s.Shore+.35*hz,s.Rise-.05*hz);
     assert.ok(s.Skip-s.Rise>=16*hz,'wild crossing truncated');
-    test('Rise',s.Rise+13.6*hz,s.Skip-.15*hz);
-    test('Skip',s.Skip+.85*hz,s.End-.05*hz);
+    test('Rise',s.Rise+13.6*hz,s.RiseSolo-.1*hz);
+    test('RiseSolo',s.RiseSolo+.45*hz,s.Skip-.15*hz);
+    test('Skip',s.Skip+.85*hz,s.Orbit-.05*hz);
+    test('Orbit',s.Orbit+17*hz,s.Opal-.1*hz);
+    test('Opal',s.Opal+6*hz,s.Weave-.1*hz);
+    test('Weave',s.Weave+8*hz,s.End-.1*hz);
     return result;
 }
 
@@ -132,25 +141,25 @@ function check(folder) {
     const levels=analyse(fs.readFileSync(report('Mix.wav')),table(report('Sections.csv'),'section,frame,seed,tick'));
     console.table(levels);
     fs.writeFileSync(report('Levels.csv'),Object.keys(levels[0]).join(',')+'\n'+levels.map(row=>Object.values(row).join(',')).join('\n')+'\n');
-    console.log('PASS 29 sound assets, two replay hashes per sea, mute, pause, levels, three moving contacts and crossing');
+    console.log('PASS 29 sound assets, two replay hashes per sea, mute, pause, levels, five live selections, three moving contacts, both crossings, opening and shelter');
 }
 
 // In-memory test values only. Exercise valid and broken recordings without Unreal.
 function selfTest(){
     const marks=new Map(),hz=8000;
-    const times=[0,8,10,11,12,13.5,14.5,16.5,18,20,21.5,23.5,25,27,45,46.5];
-    const ticks=[0,128,160,160,208,448,9465,9465,40641,40641,40749,40749,3200,3136,3220,3256];
-    for(const [i,key] of events.entries())marks.set(key,[times[i]*hz,i>=8&&i<=11?71044:709,ticks[i]]);
+    const times=[0,8,10,11,12,13.5,18.5,23.5,28.5,33.5,34.5,36.5,38,40,41.5,43.5,45,47,71,75,76.5,97,105.5,117];
+    const ticks=[0,128,160,160,208,448,528,608,688,768,9465,9465,40641,40641,40749,40749,3200,3136,3154,3250,0,3404,8700,8900];
+    for(const [i,key] of events.entries())marks.set(key,[times[i]*hz,seedFor(key),ticks[i]]);
     const b=Buffer.alloc(44+4*hz*times.at(-1));
     b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);
     b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(hz,24);b.writeUInt32LE(4*hz,28);
     b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(b.length-44,40);
     const set=(buf,start,stop,value)=>buf.fill(value,44+4*hz*start,44+4*hz*stop);
-    for(const [a,z] of [[0,10],[12,13.5],[16.5,17],[20,20.5],[23.5,24],[25,46.5]])set(b,a,z,2);
+    for(const [a,z] of [[0,10],[12,33.5],[36.5,37],[40,40.5],[43.5,44],[45,117]])set(b,a,z,2);
     analyse(b,marks);
-    for(const [a,z,level,reason] of [[10,12,5,/Pause/],[11,12,3,/Mute/],[13.5,14.5,3,/Zero/],
-        [14.5,15,1,/MaraSeek/],[16.5,17,0,/Mara/],[20,20.5,0,/Tara/],[23.5,24,0,/Eos/],
-        [40,45,0,/Rise/],[12,13.5,0,/Resume/],[37,38,120,/headroom/]]){
+    for(const [a,z,level,reason] of [[10,12,5,/Pause/],[11,12,3,/Mute/],[33.5,34.5,3,/Zero/],
+        [34.5,35,1,/MaraSeek/],[36.5,37,0,/Mara/],[40,40.5,0,/Tara/],[43.5,44,0,/Eos/],
+        [60,71,0,/Rise/],[71,75,0,/RiseSolo/],[96,105.5,0,/Opal/],[106,117,0,/Weave/],[23.5,28.5,0,/Next3/],[12,13.5,0,/Resume/],[57,58,120,/headroom/]]){
         const changed=Buffer.from(b);
         set(changed,a,z,level);
         assert.throws(()=>analyse(changed,marks),reason);
