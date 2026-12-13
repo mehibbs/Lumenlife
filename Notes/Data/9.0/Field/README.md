@@ -16,6 +16,32 @@ The [runner](../../../../Tests/Social/Run.ps1) builds [the survey](../../../../T
 
 [Field.csv](Field.csv) contains 48 matched pairs of half-hour runs. All 48 historical controls reproduce the [7.1 observations](../../7.1/Survey/Field.csv) at 30 minutes, including both original hashes. The two 24-seed blocks in [Effects.csv](Effects.csv) are also reported together. Their 30-minute food-rate differences point in opposite directions. The combined change was +0.36 per 100 Lume-seconds, with a paired 95% interval of −2.10 to +2.68. These are development seeds.
 
+## Independent ecological check
+
+Before running the new seeds, we fixed the candidate at `c3e820c`, the sample size, duration, intervals and thresholds below. The [complete records](Confirmation/Field.csv) include every seed from 91001 to 92024. There were no exclusions. These 1,024 pairs represent 1,024 simulated hours. Run the following command separately from the development survey.
+
+```powershell
+./Tests/Social/Run.ps1 -Tag Confirmation -Workers 5 -First 91001 -Count 1024
+```
+
+**Fourteen of fifteen checks cleared their thresholds.** The remaining uncertainty concerns the first shared shelter by minute 12. Ordinary seas reached that milestone in 872 runs and social seas in 848. In 136 pairs only the ordinary sea reached it, and in 112 only the social sea did. The interval includes losses above the five-point limit. At 30 minutes, 1,023 seas in each arm had reached it. That later observation leaves the 12-minute question open.
+
+| Measure at 30 minutes unless stated | Ordinary | Social | Paired change and 95% interval |
+| --- | ---: | ---: | ---: |
+| Shelter by 12 minutes | 85.16% | 82.81% | −2.34 points [−6.99, +2.32] |
+| Food per 100 Lume-seconds | 85.24 | 85.06 | −0.18 [−0.61, +0.26] |
+| Births per sea | 339.34 | 336.20 | −3.15 [−8.39, +1.84] |
+| Deaths per sea | 330.72 | 327.79 | −2.93 [−7.74, +1.71] |
+| Offspring survival to 60 s | 97.31% | 97.25% | −0.06 points [−0.20, +0.08] |
+| At least one extinction | 8.01% | 8.30% | +0.29 points [−3.42, +4.01] |
+| Sustained turning | 0.138% | 0.148% | +0.010 points [−0.005, +0.026] |
+
+The [full estimates](Confirmation/Effects.csv) and [preservation checks](Confirmation/Margins.csv) answer different questions. For example, the 30-minute birth result is consistent with a small gain or loss while clearing the 90% threshold. The four new inputs made a nonzero contribution to motor scores in 73.04% of observed decisions, averaging first within each sea. This comparison cannot show a general survival advantage or selective friendship.
+
+Individual outcomes varied. Sea 91018, near the median for exposure in Lume-seconds with social memory, entered a second era under the ordinary rules and stayed in its first era under social memory. In Sea 91902, 38 animals remained in the ordinary sea and four in the social sea. The longest quiet period with social memory was 117.06 seconds in Sea 91514. The first extinction there occurred at tick 12,207. These examples were selected after the survey.
+
+The main feeding screen had nonzero overlap in one ordinary run (91864, 769 ticks) and two social runs (91026, 1,210 ticks and 91449, 98 ticks). The rarity of overlap makes comparisons of persistent feeding patterns uncertain.
+
 ## Read the measurements
 
 Each row describes the sea through minute 2, 10, 12 or 30. Checkpoints within one sea share the same history. Empty periods, deaths and later founding populations remain in the record. A generation value is the highest reached so far.
