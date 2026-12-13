@@ -4,6 +4,7 @@
 #include "LumenCore.h"
 #include "LumeHistory.h"
 #include "LumeInquiry.h"
+#include "LifeLedger.h"
 
 struct FLessonClip
 {
@@ -80,6 +81,7 @@ public:
     } Site;
     void ShowReel(double Tick);
     FLumeFrame Frame;
+    FLifeLedger Ledger;
     void Reset(uint32 Seed,bool Wild=false);
     TArray<FLumeBody> Forebears(int32 Id) const;
     void Seek(double Tick);
