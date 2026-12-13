@@ -1,4 +1,6 @@
-# Lumenlife 8.1 · A Sea of Lives
+# Lumenlife 8.2 · The Sounding Sea
+
+[Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
 
 ## Explore the records
 
@@ -195,12 +197,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
 | K, N | Visit classic Sapphire at 08:50, or seed a new wild sea at 1× |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 8.1 save on pause |
-| M, F1 | Toggle audio, show the controls |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 8.2 save on pause |
+| M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds81`. Leave each filename intact. Loading reconstructs the world and its family record from the seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Version 8.0 retains its own `Worlds8` folder. Keep earlier builds to read their saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds82`. Leave each filename intact. Loading reconstructs the world and its family record from the seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Versions 8.0 and 8.1 retain their own `Worlds8` and `Worlds81` folders. Keep earlier builds to read their saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 
@@ -214,8 +216,22 @@ A Lume makes a new decision every six simulation ticks. There are 16 ticks per s
 
 ## Audio
 
-In live wild play the camera picks up short water, snap and membrane sounds from the followed Lume. At high speed some sounds are skipped. Press **M** to mute.
+Open **Listen to the sea.cmd** or use `-LumeSeed=709 -LumeMix` to start with the sound controls visible. **F9** opens or closes the mix while you watch. It leaves the sea moving so you can hear the changes. You can also select **Mix** in the live **F1** guide.
+
+| To change | Mouse | Keyboard |
+| --- | --- | --- |
+| Music, creatures, or sea and rain | Click a bar or its − or + button | Up and Down choose a row. Left and Right change it by 10%. Home sets zero, End sets 100%. |
+| All sounds | Mute all or Unmute all | M |
+| Restore full levels and unmute | Reset | R with the mix open |
+| Move to another piece | Next piece | Enter with the mix open during moving wild play, outside the storm approach and films |
+| Return to the previous view | Close or click outside | F9 or Escape |
+
+The game remembers your levels and mute setting on this device. You can turn the music down to zero and keep the new creature sounds, water and weather. The three classic films have some effects recorded in the music itself. Their wet step, descent and fibre catch follow the Music control. Rain and thunder use Sea and rain. **W** changes the weather outside the mix panel.
+
+In a wild sea, [Debussy, Grieg and Dvořák](../Bridge/Audio/Score.md) join Satie and Bach. The five selections alternate with stretches of water and animal sounds. Changes of speed leave their pitch and pace alone. The live music pauses while you browse family records or watch a highlight. Jumping or stepping through ticks stays quiet. Play a clip to hear the selected encounter, including both directions of an exchange. **F2** still controls the visual captions.
+
+The camera picks up the followed animal. An older shell being scavenged sounds different from a shared meal. A birth has a soft two-part release. At high speeds the loudest moments have room to finish and some smaller contacts are skipped. Near the waterline the low current gives way to close foam. Soft rain can arrive before the first crossing. The new [sound bank](../Bridge/Audio/LifeSounds.md) includes two versions of every kind of encounter.
 
 The First Tide carries over the 3.0 performances of Satie’s *Gymnopédie No. 1* (1888), Bach’s *Prelude in C major* (Kroll, 1866) and Beethoven’s *Piano Sonata No. 14* (Cappi, 1802). This three-minute sequence follows real time. It fades if the crossing arrives early. The underwater ambience gives way to surf as the water recedes.
 
-Opal Deep’s Landfall uses the earlier adaptation of Debussy’s *Clair de lune* (Fromont, 1905). Its wet footstep is timed for Hal. Other worlds have their own ambience and receive the weather effects when enabled. The rain track is generated from unpitched noise. A distant roll follows the lightning. Civilisation reprises the Beethoven performance with new friction, fibre and wind effects. The source archive includes audio credits in Bridge/Audio/FirstTide.md, Bridge/Audio/Weave.md and Bridge/Audio/README.md.
+Opal Deep’s Landfall uses the earlier adaptation of Debussy’s *Clair de lune* (Fromont, 1905). Its wet footstep is timed for Hal. The wild crossing uses a separate ascent from Debussy’s *The Sunken Cathedral* without Hal’s footstep. Weather works independently. The rain track is generated from unpitched noise. A distant roll follows the lightning. Civilisation reprises the Beethoven performance with new friction, fibre and wind effects. The source archive includes audio credits in Bridge/Audio/FirstTide.md, Bridge/Audio/Weave.md and Bridge/Audio/README.md.

@@ -1,4 +1,19 @@
-# Lumenlife 8.1 · A Sea of Lives
+# Lumenlife 8.2 · The Sounding Sea
+
+**What does a birth sound like from inside the water?**
+
+Open **Listen to the sea.cmd** in the Windows build. Sea 709 begins underwater. Small pockets of air rise around Brin. After a few seconds the opening of Debussy’s *The Sunken Cathedral* comes into focus. When the first animal reaches land, the full chords return with the wide view of the coast.
+
+![The sound mix over Sea 709, with separate controls for music, creatures and weather.](Notes/Images/Lumenlife-82-Mix.png)
+
+Press **F9** to adjust the mix. Try **Enter** to hear another piece during live play. The music has its own clock, so you can speed up a sea without speeding up the performance. The sound of the animal follows the picture even in a slow replay.
+
+- **Listen for Mara.** Open **Explore the Tide.cmd**, find the birth in the highlights and listen for a soft intake and a second wet release. A single tick contains the meal and the birth.
+- **Hear both sides.** Open **Watch Tara and Eos.cmd** and press **F3**. A pursuit and a return drain can land on the same tick. Listen for the sharp contact against the rush from the other side.
+
+[Sound controls](Notes/Guide.md#audio) · [Performances and historical scores](Bridge/Audio/Score.md) · [Creature and habitat sounds](Bridge/Audio/LifeSounds.md)
+
+## A Sea of Lives
 
 **Willa had three children. Which two grew heavier armour than their parent?**
 
@@ -71,7 +86,7 @@ For a quick tour, open **Explore the Tide.cmd** or launch with `-LumeAtlas`. In 
 | **N** | Begin another wild sea. |
 | **T** | Watch the classic Opal Deep opening. |
 
-**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds81`. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds82`. Use the build that made each earlier save.
 
 [Player guide](Notes/Guide.md) · [Wild shore rules and survey](Notes/Tide.md) · [Build and test](Notes/Build.md)
 
@@ -223,7 +238,7 @@ The full run writes `Saved/Study5/Study5.csv` and compares it with the committed
 
 ### Play in Unreal Engine
 
-The 8.1 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 8.2 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -240,6 +255,7 @@ For a standalone build, run `./Scripts/Build.ps1 -Phase Package`. The output goe
 | Observation | [`History.inc`](Bridge/History.inc) records events alongside simulation checkpoints. [`LumenCore.h`](Source/ThirdParty/Lumen/LumenCore.h) exposes the native interface. |
 | Genealogy | [`LifeLedger.cpp`](Source/Lumenlife/LifeLedger.cpp) remembers each entry and death. [`LifeQuery.cpp`](Source/Lumenlife/LifeQuery.cpp) and [`PopulationSeries.h`](Source/Lumenlife/PopulationSeries.h) calculate relatives and counts through the chosen tick. |
 | Time | [`LumeClock.cpp`](Source/Lumenlife/LumeClock.cpp) drives live time and replay. [`SiteMemory.cpp`](Source/Lumenlife/SiteMemory.cpp) keeps the first shelter available beyond the ordinary five-minute window. |
+| Sound | [`SeaSound.cpp`](Source/Lumenlife/SeaSound.cpp) places the sounds of the animals and mixes the habitat. [`LumeScore.h`](Source/Lumenlife/LumeScore.h) chooses the next piece and the rest between performances. |
 | Presentation | [`Landfall.cpp`](Source/Lumenlife/Landfall.cpp) controls the camera. [`LumeShoal.cpp`](Source/Lumenlife/LumeShoal.cpp) draws the creatures. [`LumeHabitat.cpp`](Source/Lumenlife/LumeHabitat.cpp) builds the coast. |
 
 The simulation uses a fixed step and strict floating-point arithmetic. Camera movement, weather and lighting leave the simulation’s random stream alone. That separation lets a headless test reproduce a moment you saw on screen.
@@ -263,3 +279,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v7.1` | The Long Watch | See both sides of a pursuit and compare learning, two-way drains and family histories across generations. |
 | `v8.0` | Living Light | Watch a tide-lit bell and a wet shoreline, follow both sides of an exchange, and photograph a life in the wild. |
 | `v8.1` | A Sea of Lives | Search the family tree, compare inherited traits and trace living populations through time. |
+| `v8.2` | The Sounding Sea | Hear live music, distinct animal encounters and changing water, or choose your own mix. |

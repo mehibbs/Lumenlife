@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 8.1
+# Build, test and capture Lumenlife 8.2
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -14,19 +14,46 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
 ./Scripts/Build.ps1 -Phase Proof -Tag wild -Extra @('-LumeWild') -Width 1440 -Height 810
 ./Scripts/Build.ps1 -Phase Proof -Tag lesson -Extra @('-LumeLesson') -Width 1440 -Height 810
-./Scripts/Build.ps1 -Phase Gallery -Tag gallery81 -Width 3840 -Height 2160
-./Scripts/Build.ps1 -Phase Proof -Tag Explorer81 -Extra @('-LumeExplorer') -Width 1280 -Height 720
-./Scripts/Build.ps1 -Phase Package -Tag release81 -Archive "$PWD/Saved/ASeaOfLives81"
-./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Release81UI
-./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Release81Proof
-./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Release81Bench
+./Scripts/Build.ps1 -Phase Gallery -Tag gallery82 -Width 3840 -Height 2160
+./Scripts/Build.ps1 -Phase Proof -Tag Explorer82 -Extra @('-LumeExplorer') -Width 1280 -Height 720
+./Scripts/VerifyAudio.ps1 -Editor -Tag EditorAudio82
+./Scripts/Build.ps1 -Phase Package -Tag release82 -Archive "$PWD/Saved/SoundingSea82"
+./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82Audio
+./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82UI
+./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82Proof
+./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82Bench
+./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Release82Mixer
 ```
 
-The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/ASeaOfLives81/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The example above writes to Saved/SoundingSea82/Windows. Without -Archive the default is Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
+
+## The Sounding Sea
+
+Open **Listen to the sea.cmd** in the Windows folder or start the game with `-LumeMix -LumeSeed=709`. The mix panel opens over the wild sea. Use F9 to close it. See [controls and film levels](Guide.md#audio).
+
+### Rebuild the audio
+
+The [four performances](../Bridge/Audio/Score.md) and [nineteen effects](../Bridge/Audio/LifeSounds.md) come with local Node.js renderers. These checks compare the renders in memory with the shipped source masters.
+
+```powershell
+node Bridge/Audio/render-life.cjs --check
+node Bridge/Audio/render-score.cjs --check
+node Tests/Audio.cjs --self-test
+```
+
+To regenerate a master, run the corresponding renderer without `--check`. Back up the affected `Content/Lumen/S_*.uasset` outside Content and run `./Scripts/Build.ps1 -Phase Sound -Tag AudioImport` after Compile. The Python commandlet checks the source formats, preserves existing assets and imports missing waves. Check for `LUMEN_SOUND_OK`. The three long wild selections prime their first chunk on load. The short crossing, effects and classic waves use inline data. No renderer or source WAV is needed at runtime.
+
+### Check real output
+
+[VerifyAudio](../Scripts/VerifyAudio.ps1) launches the standalone game with the audio mixer active. Allow about two minutes of playback plus startup. The test registers a listener on the game’s main output submix and mutes hardware playback. It uses an isolated user folder, ignores saved audio preferences and makes no world saves. No system or microphone recording is involved. The visual checks in Verify6 continue to run with sound disabled. Add `-Audio` to a live benchmark to include mixing with muted output.
+
+- **Sequence.** The native test runs 64 half-hour sessions with the real selector. It verifies gaps, no repeated choice until all five have played, no immediate repeat across cycles, and interruption by a film. The test also pauses the selector and requests a different piece. These are accelerated decisions without waveform playback.
+- **Mixer.** The standalone run opens F9, samples the live music, pauses, tests mute while changing speed, advances through the other four pieces and drops each group to zero. Three held seeks must stay silent. Moving through the recorded ticks must produce a birth and two exchanges, with the original world and tide hashes on return. The wild crossing plays to completion. A replay isolates the short score before testing an early exit. Classic 306 checks the descent, Hal’s crossing and the first shared shelter.
+- **Evidence.** Under `Saved/Checks/<tag>/Audio-<run>/Saved/AudioProof`, inspect `Mix.png`, `Mix.wav`, `Sections.csv`, `Assets.csv`, `Levels.csv` and `Verified.txt`. Replay the independent checks with `node Tests/Audio.cjs <folder>`. The script requires a fresh record, matching channel counts, durations and loop flags, audible contacts after a mono fold, quiet windows and at least 3 dB of sample headroom. These readings apply to the captured submix before speaker processing.
 
 ## A Sea of Lives
 
-Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 8.1 saves live under `Worlds81`. Proofs use `ProofWorlds81` and never need an earlier save directory.
+Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 8.2 saves live under `Worlds82`. Proofs use `ProofWorlds82` and never need an earlier save directory.
 
 `BuildCore.ps1 -Test` includes two relevant native checks. **Lives** compares the observer against direct scans of four seas, with batched stepping, a one-tick life, slot reuse, a rejected callback and over a million generated IDs. Run `./Intermediate/Native/Lives.exe 7` separately to follow wild seed 72001 for seven simulated days. **Population** checks the step graph, first peak, line totals, trait bins and exact changes, including population changes that cancel on the same tick.
 
@@ -53,18 +80,18 @@ The `Gallery` phase takes nine native-resolution stills and writes `Gallery.csv`
 Run this separately from compiling, capturing and other demanding work. Both directories should contain the corresponding Windows build. The previous release is the local timing reference.
 
 ```powershell
-./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/LivingLight8/Windows" -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Compare81
-./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/ASeaOfLives81/Windows" -Tag Showcase81
+./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/ASeaOfLives81/Windows" -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Compare82
+./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/SoundingSea82/Windows" -Tag Showcase82
 ```
 
-The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare81.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
+The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare82.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
 
 ## Checks
 
 - **The Long Watch** uses PowerShell 7, Node.js and the same MSVC and SDK tools as the core. The [full study](LongWatch.md#repeat-the-experiment) generates the data for the in-game pages under `Saved/Hunt`. The game builds directly from the archived `Source/Lumenlife/HuntResults.h`. The native test replays wild seed 306 with probes and checks both hashes.
 
 - **Wild shores** use `ll_init_wild`. Run `./Scripts/Wild.ps1 -CheckOnly` for the short mechanism and replay checks. The full command above produces `Saved/Wild/Wild-70001-64-12.csv`. Compare its lines to [the 64 archived results](Data/7.0/Wild.csv). See [simulation rules](Tide.md).
-- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds81` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
+- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds82` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
 - **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. `-LumeHunt` opens Tara's pursuit log at tick 40,789. No network connection is needed.
 
 - **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks.
@@ -80,6 +107,33 @@ The first command alternates which build goes first across three pairs per speed
 - **Bench** uses a 90-frame warmup and 720 timed frames. Add `-Extra @('-LumeLive')` for a busy 10× run with a moving camera and live brain panel. Results measure the time between game ticks including waiting for rendering. They do not isolate GPU execution. For the packaged game use `-LumeBench -RenderOffscreen -NoVSync -NoSound -windowed -ForceRes -ResX=1920 -ResY=1080` with a distinct `-UserDir` for each test. The full profile uses 100% resolution with TSR. Automatic 3× and 10× play request 87% and 75% respectively. Use `-LumeNative` to force the full profile, `-LumeFullGeometry` to include remote off-camera geometry or `-LumeCalm` to disable weather. Combine `-LumeLive` with `-LumePace1` or `-LumePace3` for slower comparison runs.
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
+
+## 8.2 verification
+
+The Windows Shipping game produced two stereo captures at 48 kHz. The [storm run](Data/8.2/Storm.csv) at 1920 × 1080 lasted 117.76 seconds and peaked at −11.38 dBFS. The [clear-weather run](Data/8.2/Calm.csv) at 1280 × 720 lasted 120.75 seconds and peaked at −11.41 dBFS. Durations include the time needed to start each film and reconstruct recorded seas. The windows are relative to the individual recording. Use `-Calm` on VerifyAudio to repeat the second mix.
+
+All 29 waves matched their expected channel counts, loop settings and durations. Each of the five live selections produced a signal after the previous fade. The music-only pause, master mute, zero-level mix and three held seeks measured digital silence in their checked intervals. Mara, Tara and Eos were audible at their recorded ticks. Their isolated sample peaks were −19.45, −18.38 and −17.93 dBFS respectively in the storm test. Each also survived a mono fold. These are measurements of the game output. Actual speakers, room acoustics and listening preferences vary.
+
+The new sound bank regenerated byte for byte, as did the four new historical performances. A repeat import preserved all 29 SoundWaves. The native selector made 1,078 choices across 64 half-hour runs. The existing 64 wild survey rows matched the archive. The core, pursuit, lesson and life-record tests passed.
+
+At 1920 × 1080 the packaged game passed the previous 143 gameplay captures and 23 explorer views. A separate 3840 × 2160 gallery matched the nine archived 8.0 subjects, camera records and checksums. The unattended observer additionally opened the mix from Help, changed the three levels, muted, reset and returned to the same world. Both the listener and the explorer returned Sea 709's world hash `3312381551` and tide hash `3506400662` at tick 9,600. The two pursuits returned Sea 71044's hashes `3294524006` and `2207751145` at tick 40,789.
+
+### Live sound and frame time
+
+The [18 runs](Data/8.2/Timing.csv) compare the same Shipping executable with the mixer active and hardware playback muted (`-MuteAudio`) or audio disabled (`-NoSound`). Each used the live Sea 709 camera, the automatic profile and a 1920 × 1080 window. For each condition run the three speeds in order with `Verify6.ps1 -Wild -Bench`. Add `-Audio` for the mixer. Use new tags for each run. The mixer ran first in pairs 1 and 3 and second in pair 2.
+
+Each pass warmed up for 90 frames, then recorded 720 intervals. The table gives medians of three summaries. The range is across the three mean frame rates. The final column counts intervals across 2,160 frames. At every speed the paired runs agreed on tick, population range, rendering scale and both simulation checksums.
+
+| Speed | Mixer | Mean fps | Range | p50 ms | p95 ms | p99 ms | Over 33.333 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1× | Off | 60.92 | 60.10–64.01 | 15.87 | 24.79 | 28.84 | 6 |
+| 1× | On | 63.54 | 60.72–66.17 | 15.13 | 23.21 | 27.90 | 2 |
+| 3× | Off | 72.24 | 71.06–74.24 | 13.47 | 20.65 | 22.80 | 0 |
+| 3× | On | 68.01 | 67.48–74.81 | 13.88 | 21.90 | 24.63 | 0 |
+| 10× | Off | 85.76 | 83.48–92.52 | 10.78 | 17.75 | 20.51 | 0 |
+| 10× | On | 85.89 | 83.94–92.99 | 10.53 | 18.71 | 21.25 | 0 |
+
+The largest drop in median mean frame rate was at 3×, where p95 rose 1.25 ms with sound. At 10× p95 rose 0.96 ms. At 1× p95 fell 1.58 ms. The ranges overlap at every speed. These short whole-frame measurements include rendering waits and machine variation, so they cannot isolate the cost of the audio thread.
 
 ## 8.1 verification
 

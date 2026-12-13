@@ -1,0 +1,41 @@
+Lumenlife 8.2   /   The Sounding Sea
+
+Start with Listen to the sea.cmd. Sea 709 begins underwater with the mix
+open. Close it with F9 and wait for the first notes. Press 4 to reach land
+more quickly. The sea moves ten times faster. The music keeps its pace.
+
+Try these three moments
+
+  1. At the first crossing, listen for the gap between the lightning and
+     the thunder. The full chords open up as the camera pulls back.
+  2. Open Explore the Tide.cmd and press F3. Listen for the two stages of
+     Mara's birth. Press R to replay or use Left and Right to step silently.
+  3. Open Watch Tara and Eos.cmd and press F3. Follow the rush of water and
+     the answering shell contact. The two animals exchange sides in the mix.
+
+F9 shows the sound mix. Click a level, or use Up and Down to select a row
+and Left and Right to adjust it. Home sets zero and End sets full volume.
+Use Enter when Next piece is available. R resets the mix. M mutes all sound.
+Levels are saved on this device. F1 shows the other controls during play.
+
+Music includes effects recorded into the classic films, including Hal's
+step and the first shared shelter. Sea and rain controls the separate
+weather and water. W changes the weather outside the mix. F2 toggles
+feeding and family captions.
+
+The music
+
+  Claude Debussy, La cathédrale engloutie. Durand, 1910.
+  Edvard Grieg, Morning Mood from Peer Gynt. Peters, 1888.
+  Antonín Dvořák, Largo from Symphony No. 9. Simrock, 1894.
+  Erik Satie, Gymnopédie No. 1. 1888.
+  Johann Sebastian Bach, Prelude in C major, BWV 846. Kroll, 1866.
+  Ludwig van Beethoven, Piano Sonata No. 14, first movement. Cappi, 1802.
+  Claude Debussy, Clair de lune. Fromont, 1905.
+
+These are Lumenlife's electronic performances of excerpts from historical
+scores. You can find the editions and adaptations in the source archive
+under Bridge/Audio. The recordings and effects work offline.
+
+This version keeps its own saves in Worlds82. Open older worlds in the
+version that saved them.
