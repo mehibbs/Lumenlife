@@ -132,6 +132,10 @@ void ALumeStage::Enter(ALandfallController* Controller)
         BeginWild(ExplicitSeed?Seed:709u);
     }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeAtlas"))){
         Visit(ExplicitSeed?Seed:709u,9600,false,true);
+        const FLumeBody* Pick=nullptr;
+        for(const auto& Body:Simulation.Frame.Bodies)if(!Pick||Body.Pursuits>Pick->Pursuits||
+            (Body.Pursuits==Pick->Pursuits&&Body.Generation>Pick->Generation))Pick=&Body;
+        if(Pick)Choose(Pick->Id);
         Shot=0;Act(EKeys::A);
     }else if(bLessonQA){
         // Select the encounter from observed history. Both outcomes are
@@ -299,7 +303,7 @@ void ALumeStage::Advance(float DeltaSeconds)
         Simulation.Seek(Simulation.Cursor()+DeltaSeconds*Rate*16.);
     }
     Simulation.Render();
-    if(!HadSite&&Simulation.Site.Tick>0&&Film<0.){
+    if(!HadSite&&Simulation.Site.Tick>0&&Film<0.&&!bBench){
         StartWeave(false);return;
     }
     if(WasReplaying&&!Simulation.InPast()&&Film<0.){
@@ -435,12 +439,10 @@ void ALumeStage::Inputs(float DeltaSeconds)
         const TArray<FSeaSave> Before=Simulation.Library();
         if(!Before.IsEmpty())AutoSave();
         for(const FSeaSave& Item:Before)if(Simulation.Restore(Item)){Restored();return;}
-        {
-            if(Film>=0)LeaveFilm(true);
-            if(Genesis>=0.)EndTide(true);
-            bHiddenUI=false;bHelp=false;
-            Note(TEXT("No compatible save found    /    S  Save this world"));
-        }
+        if(Film>=0)LeaveFilm(true);
+        if(Genesis>=0.)EndTide(true);
+        bHiddenUI=false;bHelp=false;
+        Note(TEXT("No compatible save found    /    S  Save this world"));
         return;
     }
     if(Key(EKeys::O)){Visit(306,3500,true);return;}
@@ -609,6 +611,23 @@ void ALumeStage::Camera(float DeltaSeconds)
         }
     }
     const double Ocean=1.-Ease(F.Time,160.,179.);
+    // A newborn can leave the close-up within a second. Ease the live
+    // portrait towards both bodies until the membrane has separated.
+    if(F.bWild&&A&&!Shot&&Film<0.&&AgeFilm<0.&&!Simulation.Review&&!Wild.Open){
+        for(int32 I=F.Beats.Num()-1;I>=0;--I){
+            const FLumeBeat& E=F.Beats[I];
+            const double Age=F.Time-E.Tick/16.;
+            if(Age>2.4)break;
+            if(E.Kind!=LL_BUD||E.B!=A->Id)continue;
+            if(const FLumeBody* Young=F.Get(E.A)){
+                const double U=Ease(Age,0.,.34)*(1.-Ease(Age,1.3,2.4));
+                const FVector Span=Young->Position-A->Position;
+                Aim+=Span*(.43*U);
+                Distance=FMath::Lerp(Distance,FMath::Max(Distance,5.2*R+2.6*Span.Size()),U);
+            }
+            break;
+        }
+    }
     if(Ocean>0. && Genesis<0. && Film<0.){
         if(Shot==1){Altitude=FMath::Lerp(Altitude,53.,Ocean);Distance*=1.+1.28*Ocean;Shift*=1.-Ocean;}
         Altitude=FMath::Max(Altitude,Ocean*38.);

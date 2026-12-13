@@ -35,7 +35,7 @@ if(A->bLibrary){
         Fit(LumeName(Sea.Focus,Sea.Seed),X+279*K,RowY+12*K,18,102,Mint);
         Fit(Clock(Sea.Tick/16),X+390*K,RowY+12*K,18,80,White);
         Label(Sea.bAuto?TEXT("Auto"):TEXT("Manual"),X+488*K,RowY+12*K,16,Sea.bAuto?Gray:Gold);
-        Fit(Sea.When.ToString(TEXT("%d %b %Y   %H:%M UTC")),X+760*K,RowY+12*K,16,190,Gray,1);
+        Fit(Sea.When.ToString(TEXT("%d/%m/%Y   %H:%M UTC")),X+760*K,RowY+12*K,16,190,Gray,1);
     }
     Fit(A->SaveError.IsEmpty()?TEXT("Choose a row or press Enter to load. Restored worlds open on pause."):A->SaveError,
         X+32*K,Y+537*K,18,750,A->SaveError.IsEmpty()?White:Gold);

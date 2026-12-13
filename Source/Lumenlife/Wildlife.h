@@ -14,6 +14,8 @@ struct FWildlife
     FVector Viewpoint=FVector::ZeroVector;
     TArray<FLumeBody> Ancestors;
     TArray<FLumeBeat> Choices;
+    TArray<int32> Highlights;
+    int32 Scene=0;
 
     void Collect(const FLumeFrame& Frame,int32 Oldest);
     static FString Describe(const FLumeBeat& Beat,uint32 Seed);

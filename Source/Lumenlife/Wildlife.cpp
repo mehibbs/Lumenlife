@@ -81,7 +81,7 @@ bool ALumeStage::WildInput(FKey Button)
             Note(Wild.Captions?TEXT("Feeding and family captions on"):TEXT("Feeding and family captions off"));
             return true;
         }
-        if(!Key(EKeys::A))return false;
+        if(!Key(EKeys::A)&&!Key(EKeys::F3))return false;
         Wild.Open=true;
         Wild.Personal=Wild.Playback=Wild.Playing=false;
         Wild.Focus=F.Focus;
@@ -94,10 +94,11 @@ bool ALumeStage::WildInput(FKey Button)
         Wild.Collect(F,Simulation.Oldest());
         bFreeze=true;bHiddenUI=false;DisplayGain=1.f;ExitWindow=0.f;
         Sound();
-        return true;
+        if(!Key(EKeys::F3))return true;
     }
     auto Restore=[&]{
         if(Wild.Playback){
+            Wild.Highlights.Reset();
             Simulation.Seek(Wild.Origin);
             F.Focus=Wild.Focus;
             Simulation.Render();
@@ -124,6 +125,11 @@ bool ALumeStage::WildInput(FKey Button)
     if(Key(EKeys::F2))Wild.Captions=!Wild.Captions;
     if(Wild.Playback){
         if(Key(EKeys::H))bHiddenUI=!bHiddenUI;
+        if(Key(EKeys::F3)&&!Wild.Highlights.IsEmpty()){
+            if(++Wild.Scene<Wild.Highlights.Num())StartClip(Wild.Highlights[Wild.Scene]);
+            else Restore();
+            return true;
+        }
         if(Key(EKeys::R)){
             Simulation.Seek(Wild.Start);
             Wild.Playing=true;bCut=true;
@@ -151,6 +157,28 @@ bool ALumeStage::WildInput(FKey Button)
     }
     const int32 Count=Wild.Choices.Num();
     if(!Count)return true;
+    if(Key(EKeys::F3)){
+        // Build a chronological short film from distinct kinds of encounter.
+        // Prefer complete episodes. Avoid replaying the same moment twice.
+        Wild.Highlights.Reset();
+        Wild.Scene=0;
+        for(int32 Kind:{LL_BUD,LL_PURSUIT,LL_SCAVENGE,LL_SHARE,LL_FEED,LL_LOSS,LL_GIVE,LL_TAKE}){
+            for(int32 I=0;I<Count;I++){
+                const FLumeBeat& E=Wild.Choices[I];
+                if(E.Kind!=Kind||E.Tick+24>F.Tick||E.Tick-36<Simulation.Oldest())continue;
+                if(Wild.Highlights.ContainsByPredicate([&](int32 J){
+                    return FMath::Abs(Wild.Choices[J].Tick-E.Tick)<64;
+                }))continue;
+                Wild.Highlights.Add(I);
+                break;
+            }
+            if(Wild.Highlights.Num()>=5)break;
+        }
+        if(Wild.Highlights.IsEmpty())Wild.Highlights.Add(0);
+        Wild.Highlights.Sort([this](int32 A,int32 B){return Wild.Choices[A].Tick<Wild.Choices[B].Tick;});
+        StartClip(Wild.Highlights[0]);
+        return true;
+    }
     if(Key(EKeys::Up)||Key(EKeys::Down))Wild.Index=(Wild.Index+Count+(Key(EKeys::Up)?-1:1))%Count;
     const int32 Page=Wild.Index/FWildlife::Rows;
     const int32 Pages=1+(Count-1)/FWildlife::Rows;
@@ -163,15 +191,19 @@ bool ALumeStage::WildInput(FKey Button)
         const int32 Choice=Page*FWildlife::Rows+I;
         if(Choice<Count&&Key(FWildlife::RowKey(I))){Wild.Index=Choice;Play=true;}
     }
-    if(Play){
-        const FLumeBeat& Beat=Wild.Choices[Wild.Index];
-        Wild.Start=FMath::Max(Simulation.Oldest(),Beat.Tick-(Beat.Kind==LL_PURSUIT?36:20));
-        Wild.Stop=FMath::Min(F.Tick,Beat.Tick+32);
-        Wild.Playback=Wild.Playing=true;bCut=true;
-        Simulation.Seek(Wild.Start);
-        WildAdvance(0.f);
-    }
+    if(Play)StartClip(Wild.Index);
     return true;
+}
+
+void ALumeStage::StartClip(int32 Index)
+{
+    Wild.Index=Index;
+    const FLumeBeat& Beat=Wild.Choices[Index];
+    Wild.Start=FMath::Max(Simulation.Oldest(),Beat.Tick-(Beat.Kind==LL_PURSUIT?36:20));
+    Wild.Stop=FMath::Min(FMath::FloorToInt(Wild.Origin),Beat.Tick+32);
+    Wild.Playback=Wild.Playing=true;bCut=true;
+    Simulation.Seek(Wild.Start);
+    WildAdvance(0.f);
 }
 
 void ALumeStage::WildAdvance(float Dt)
@@ -180,9 +212,14 @@ void ALumeStage::WildAdvance(float Dt)
     // A quarter speed close-up. Clamp to the point where the atlas was
     // opened even if the user entered from an earlier replay.
     if(Wild.Playing){
+        if(Dt>0.f&&Simulation.Cursor()>=Wild.Stop&&!Wild.Highlights.IsEmpty()){
+            if(Wild.Scene+1<Wild.Highlights.Num())StartClip(Wild.Highlights[++Wild.Scene]);
+            else WildInput(EKeys::Escape);
+            return;
+        }
         const double Next=FMath::Min(double(Wild.Stop),Simulation.Cursor()+Dt*4.);
         Simulation.Seek(Next);
-        if(Next>=Wild.Stop)Wild.Playing=false;
+        if(Next>=Wild.Stop&&Wild.Highlights.IsEmpty())Wild.Playing=false;
     }
     Simulation.Render();
     FLumeFrame& F=Simulation.Frame;

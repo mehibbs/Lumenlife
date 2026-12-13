@@ -62,6 +62,7 @@ public:
     FLumeClock Simulation;
     FWildlife Wild;
     bool WildInput(FKey Button);
+    void StartClip(int32 Index);
     void WildAdvance(float Dt);
     void WildCamera(FVector& Aim,double& Distance,double& Heading,double& Altitude,double& Fov,double& Shift);
     bool bLibrary=false,bSavedPause=false;

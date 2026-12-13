@@ -59,6 +59,8 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
             Fill(0,0,1300,82,Panel);
             Fill(0,0,3,82,Hue);
             TextAt(Timecode,23,9,17,616,Hue);
+            if(!Atlas.Highlights.IsEmpty())Action(
+                FString::Printf(TEXT("F3    Next    %d / %d"),Atlas.Scene+1,Atlas.Highlights.Num()),480,0,178,EKeys::F3);
             TextAt(Before?FString(TEXT("Approach")):FWildlife::Describe(Beat,F.Seed),22,34,27,540,White);
             if(!Before)TextAt(Gain(Beat),578,39,20,152,Hue);
             Action(TEXT("H    Hide"),741,22,95,EKeys::H);
@@ -109,6 +111,7 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
         TextAt(A->WorldLabel.ToUpper()+TEXT("     /     ")+Clock(F.Tick/16)+(Sim.InPast()?TEXT("     /     REWIND"):TEXT("     /     PAUSED")),
             29,20,16,475,Mint);
         TextAt(TEXT("Wildlife atlas"),27,42,37,391,White);
+        if(Atlas.Choices.Num())Action(TEXT("F3    Play highlights"),604,29,208,EKeys::F3,true);
         Action(Atlas.Captions?TEXT("F2    Captions on"):TEXT("F2    Captions off"),822,29,193,EKeys::F2,Atlas.Captions);
         Action(TEXT("Esc    Return"),1024,29,153,EKeys::Escape);
         Action(TEXT("End    Live"),1186,29,91,EKeys::End);

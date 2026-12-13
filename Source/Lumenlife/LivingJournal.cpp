@@ -40,7 +40,7 @@ bool ALumeStage::ObserveStories(float Dt)
     const FLumeBody* Animal=F.Get(F.Focus);
     if(!Animal)return false;
     // The first child's arrival is already covered by the opening.
-    if(H.tick<460)return false;
+    if(H.tick<460&&!F.bWild)return false;
     const LLPerson* Focus=Simulation.Person(Animal->Id);
     auto Name=[&](int32 Id){return LumeName(Id,F.Seed);};
     // Prefer a watched event to a world record. Show a single caption even
@@ -51,6 +51,13 @@ bool ALumeStage::ObserveStories(float Dt)
         if(Priority<=Rank)return;
         Rank=Priority;Head=Title;Story=Detail;
     };
+    if(F.bWild&&StoryDelay<=0.f&&Wild.Captions){
+        for(int32 J=F.Beats.Num()-1;J>=0&&F.Beats[J].Tick>Previous;--J){
+            const auto& E=F.Beats[J];
+            if(E.Kind==LL_PURSUIT)Pick(4,FWildlife::Describe(E,F.Seed),TEXT("A opens the chase in slow motion. F3 plays highlights."));
+            if(E.Kind==LL_SCAVENGE)Pick(2,FWildlife::Describe(E,F.Seed),TEXT("Unconsumed tissue slowly feeds the habitat."));
+        }
+    }
     for(int32 I=0;I<LL_PAGES;I++){
         const auto& M=H.marks[I];
         if(M.tick<=Previous||M.tick<=0||I==LL_LANDFALL)continue;

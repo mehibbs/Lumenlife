@@ -467,7 +467,7 @@ void ALandfallHUD::DrawHUD()
             {TEXT("R   /   U   /   Enter"),TEXT("Replay Landfall or Civilisation here, or skip a film")},
             {TEXT("Home   /   S   /   L"),TEXT("Browse worlds, save now or load the latest save")},
             {TEXT("T   /   O   /   K   /   N"),TEXT("First Tide, Landfall, Sapphire or a fresh sea")},
-            {TEXT("A   /   F2   /   D"),TEXT("Wildlife atlas, event captions or Civilisation film")},
+            {TEXT("A   /   F2   /   F3   /   D"),TEXT("Atlas, captions, highlights or Civilisation film")},
             {TEXT("Esc"),TEXT("Close a panel or film. Press twice in play to quit.")}
         };
         for(int32 J=0;J<UE_ARRAY_COUNT(Guide);J++){

@@ -59,6 +59,11 @@ void ALumeStage::WildTest()
         }else if(Capture==14){
             Act(EKeys::Escape);Act(EKeys::Escape);
             if(!Test(!Wild.Open&&F.Tick==9600&&F.Focus==FocusId&&Original==Simulation.StateHash()&&Ecology==Simulation.TideHash(),TEXT("return intact")))return;
+            Act(EKeys::F3);
+            if(!Test(Wild.Playback&&Wild.Highlights.Num()>=3,TEXT("highlights")))return;
+            for(int32 I=0;I<12&&Wild.Playback;I++)WildAdvance(20.f);
+            if(!Test(!Wild.Playback&&Wild.Open&&F.Focus==FocusId&&Simulation.TideHash()==Ecology,TEXT("highlight return")))return;
+            Act(EKeys::Escape);
             Act(EKeys::Left);Act(EKeys::A);
             for(const auto& E:Wild.Choices)if(!Test(E.Tick<=F.Tick,TEXT("no future encounters")))return;
             Act(EKeys::End);
