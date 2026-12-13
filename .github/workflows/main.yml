@@ -37,6 +37,7 @@ jobs:
           ./Tests/FamiliarFaces.ps1
           ./Tests/Landmarks/Run.ps1 -Study Places
           ./Tests/Cognition/Run.ps1 -Phase Siblings
+          ./Tests/Transmission/Run.ps1 -Smoke -Check
       - name: Check learning and ecology
         run: |
           ./Scripts/Intelligence.ps1 -Test Probe

@@ -2,7 +2,7 @@
 
 [Observer guide](Guide.md) · [Research and data](Research.md) · [Build and checks](Build.md)
 
-Follow a Lume, choose **Learn more…** or press **F12**. The sea waits for you. Pick any of the six topics, predict what will happen, then click the bright button or press **Space**. Press it again to undo the experiment. **Left** and **Right** move between topics, **1–6** jump directly and **Esc** takes you back.
+Follow a Lume, choose **Learn more…** or press **F12**. The sea waits for you. Press **7** for [Light history](Transmission.md), where you can replay a decision with one neighbour’s light hidden. Press **7** again to return. Pick any of the six topics, predict what will happen, then click the bright button or press **Space**. Press it again to undo the experiment. **Left** and **Right** move between topics, **1–6** jump directly and **Esc** takes you back.
 
 Try this with **Meet Brin.cmd**. When the network lights up around Brin, pause with **Space** and open **Learn more…**. Look for the sign of the highlighted connection’s contribution. Can switching a connection off make the sum *bigger*?
 

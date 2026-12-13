@@ -51,12 +51,15 @@ void ALumeStage::LearnTest()
             Simulation.SocialHash()==Memory;
     };
     if(Learning()){
-        if(Hits.Num()!=10||!Hit(EKeys::SpaceBar)||!Hit(EKeys::Escape)||!Hit(EKeys::Left)||!Hit(EKeys::Right))
+        const int32 Tabs=LightSample==INDEX_NONE?6:3;
+        if(Hits.Num()!=Tabs+5||!Hit(EKeys::Seven)||!Hit(EKeys::SpaceBar)||!Hit(EKeys::Escape)||!Hit(EKeys::Left)||!Hit(EKeys::Right))
             return Fail(TEXT("missing or leaked controls"));
-        for(int32 I=0;I<6;I++)if(!Hit(LearnKey(I)))return Fail(TEXT("tab hit test"));
+        for(int32 I=0;I<Tabs;I++)if(!Hit(LearnKey(I)))return Fail(TEXT("tab hit test"));
         Act(EKeys::N);Act(EKeys::F5);Act(EKeys::F10);Act(EKeys::F9);Act(EKeys::S);Act(EKeys::H);
+        Act(EKeys::F7);Act(EKeys::V);Act(EKeys::R);
         if(!Unchanged()||!bFreeze||Exploring()||bMixOpen||bHiddenUI)return Fail(TEXT("input reached the sea"));
     }
+#include "LightHistoryProof.inl"
 
     // Each page must be reachable by pointer, with a reversible experiment.
     static const TCHAR* Names[]={TEXT("Network"),TEXT("Memory"),TEXT("Reward"),TEXT("Credit"),TEXT("Imitation"),TEXT("Evidence")};
@@ -111,6 +114,7 @@ void ALumeStage::LearnTest()
         if(!Click(EKeys::F12)||!Page(ELearnTopic::Network))return Fail(TEXT("live link"));
         Act(EKeys::Four);
         if(!Page(ELearnTopic::Credit))return Fail(TEXT("keyboard tab"));
+        Capture=50;
         break;
       case 30:
         Act(EKeys::Escape);
@@ -128,8 +132,10 @@ void ALumeStage::LearnTest()
         if(!Click(EKeys::F12)||!Page(ELearnTopic::Memory))return Fail(TEXT("inspector link"));
         break;
       case 33:
+        Act(EKeys::Seven);Act(EKeys::SpaceBar);
+        if(LightSample!=1||!bCompareLight)return Fail(TEXT("light archive in rewind"));
         Act(EKeys::Escape);
-        if(!bPanel||!Simulation.InPast()||!Unchanged())return Fail(TEXT("rewind lost"));
+        if(LightSample!=INDEX_NONE||bCompareLight||!bPanel||!Simulation.InPast()||!Unchanged())return Fail(TEXT("rewind lost"));
         Act(EKeys::I);Act(EKeys::End);Act(EKeys::F1);Remember();
         break;
       case 34:ShotOf(TEXT("Help"));break;
@@ -166,6 +172,10 @@ void ALumeStage::LearnTest()
         break;
       case 43:ShotOf(TEXT("Zora"));break;
       case 44:
+        Act(EKeys::Seven);Act(EKeys::Right);Act(EKeys::SpaceBar);
+        if(LightSample!=2||!bCompareLight)return Fail(TEXT("light archive over replay"));
+        Act(EKeys::Seven);
+        if(!Page(ELearnTopic::Imitation,true)||LightSample!=INDEX_NONE)return Fail(TEXT("lost imitation experiment"));
         if(Simulation.Review->Position!=Position||!Simulation.Review->Playing)return Fail(TEXT("replay clock moved"));
         Act(EKeys::One);
         break;
@@ -191,7 +201,7 @@ void ALumeStage::LearnTest()
         if(!Simulation.Review->Cinema||Simulation.Review->Position!=Position||!Unchanged())return Fail(TEXT("3D replay lost"));
         Act(EKeys::Escape);
         if(Learning()||Simulation.Review||!bPanel||bFreeze)return Fail(TEXT("inspector not restored"));
-        UE_LOG(LogTemp,Display,TEXT("LUMEN_LEARN_DONE topics=6 frames=22"));
+        UE_LOG(LogTemp,Display,TEXT("LUMEN_LEARN_DONE topics=6 frames=22 lightHistory=6"));
         FPlatformMisc::RequestExit(false);
         break;
     }
