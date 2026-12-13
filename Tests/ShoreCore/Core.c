@@ -119,6 +119,58 @@ static void controls(void){
 }
 
 static LLShoreTick recordTick;
+static void unavailable(const LLContext *ctx,int slot){
+    LLShoreLight key={1,2,3};
+    float x=4,y=5;
+    assert(!ll_shore_light(ctx,slot,&key,&x,&y));
+    assert(!key.slot&&!key.born&&!key.generation&&!x&&!y);
+}
+
+static void recycling(void){
+    assert(ll_init_rules(&first,709,LL_RULE_WORKING_SHORE_V1));
+    ll_init_wild(&second,709);
+    unavailable(NULL,1);
+    unavailable(&second,1);
+    unavailable(&first,0);
+    unavailable(&first,FOOD+1);
+    for(int i=0;i<FOOD;i++){
+        first.state.lights[i]=(Light){100,100,2,0};
+        first.shore.generation[i]=1;
+    }
+    unavailable(&first,1); // pearl
+    first.state.lights[FOOD-1].type=1;
+    LLShoreLight old,key;
+    LLShoreHashes a,b;
+    float x,y;
+    assert(ll_shore_light(&first,FOOD,&old,&x,&y));
+    assert(old.slot==FOOD&&!old.born&&old.generation==1&&x==100&&y==100);
+    assert(ll_shore_hashes(&first,&a));
+    copy=first;
+    assert(!ll_nudge(&first,1,NAN,100)&&!memcmp(&first,&copy,sizeof first));
+    assert(ll_nudge(&first,3,100,100)&&ll_valid(&first));
+    unavailable(&first,FOOD);
+    assert(ll_shore_hashes(&first,&b)&&a.lights==b.lights);
+    assert(ll_nudge(&first,1,100,100)&&ll_valid(&first));
+    assert(ll_shore_light(&first,FOOD,&key,&x,&y));
+    assert(key.slot==old.slot&&key.born==old.born&&key.generation==old.generation+1);
+    assert(ll_shore_hashes(&first,&b)&&a.lights!=b.lights&&a.rules==b.rules&&a.body==b.body);
+    // A full pool cannot allocate another light. Attempts consume no IDs.
+    assert(ll_nudge(&first,1,100,100)&&ll_shore_hashes(&first,&a)&&a.lights==b.lights);
+    first.shore.generation[FOOD-1]=0;
+    assert(!ll_valid(&first));
+    unavailable(&first,FOOD);
+    first.shore.generation[FOOD-1]=~0u;
+    assert(!ll_valid(&first));
+    unavailable(&first,FOOD);
+    first.shore.generation[FOOD-1]=key.generation;
+    first.state.tick=87*HZ-1;
+    assert(ll_shore_light(&first,FOOD,&key,&x,&y)&&ll_valid(&first));
+    first.state.tick++;
+    assert(!ll_valid(&first));
+    unavailable(&first,FOOD);
+    puts("PASS native light keys, paused blight and bloom, rejected and full-pool nudges, expiry boundary");
+}
+
 static void working(void){
     assert(ll_init_rules(&first,709,LL_RULE_WORKING_SHORE_V1));
     assert(ll_valid(&first)&&ll_rules(&first)==LL_RULE_WORKING_SHORE_V1);
@@ -133,14 +185,10 @@ static void working(void){
     first.shore.pair[0]=2;
     assert(ll_valid(&first)&&ll_shore_hashes(&first,&b)&&b.body!=a.body&&b.lights==a.lights);
     first=copy;
-    for(int i=0;i<FOOD;i++){
-        first.state.lights[i]=(Light){100,100,2,0};
-        first.shore.generation[i]=1;
-    }
-    first.state.lights[FOOD-1].type=1;
-    assert(ll_nudge(&first,3,100,100)&&ll_nudge(&first,1,100,100));
-    assert(first.shore.generation[FOOD-1]==2&&ll_valid(&first));
-    first.shore.generation[FOOD-1]=0;
+    first.state.epoch=0;
+    assert(!ll_valid(&first));
+    first=copy;
+    first.state.life[1].id=first.state.life[0].id;
     assert(!ll_valid(&first));
     first=copy;
     first.state.life[29].breed=0;
@@ -163,17 +211,49 @@ static void working(void){
             const LLShoreEffect *e=recordTick.effect+j;
             int i=e->light.slot-1;
             assert(i>=0&&i<FOOD&&(!j||recordTick.effect[j-1].light.slot<e->light.slot));
-            const Light *p=first.state.lights+i;
-            assert(p->type==1&&p->birth==e->light.born&&first.shore.generation[i]==e->light.generation);
-            assert(p->x==e->toX&&p->y==e->toY&&e->pair==1);
+            LLShoreLight key;
+            float x,y;
+            assert(ll_shore_light(&first,i+1,&key,&x,&y));
+            assert(key.born==e->light.born&&key.generation==e->light.generation);
+            assert(x==e->toX&&y==e->toY&&e->pair==1);
             LLShoreGrip grip;
             assert(ll_shore_grip(&first,e->holder,&grip)&&grip.activePair==1&&grip.reed.slot==e->reed.slot);
+            if(!effects){
+                second=first;
+                LLShoreEffect bad=*e;
+                bad.light.generation++;
+                assert(!ll_shore_undo(&second,&bad,t));
+                bad=*e;bad.reed.born++;
+                assert(!ll_shore_undo(&second,&bad,t));
+                bad=*e;bad.toX+=1;
+                assert(!ll_shore_undo(&second,&bad,t));
+                bad=*e;bad.fromY=NAN;
+                assert(!ll_shore_undo(&second,&bad,t));
+                assert(!ll_shore_undo(&second,e,t+1)&&!memcmp(&second,&first,sizeof first));
+                assert(ll_shore_undo(&second,e,t)&&!ll_shore_undo(&second,e,t));
+                assert(ll_shore_light(&second,i+1,&key,&x,&y)&&x==e->fromX&&y==e->fromY);
+                second.state.lights[i].x=e->toX;
+                second.state.lights[i].y=e->toY;
+                assert(!memcmp(&second,&first,sizeof first));
+            }
             effects++;
         }
         if(!(t%160))assert(ll_valid(&first));
     }
     ll_step(&copy,9600);
     assert(hauls&&effects&&!memcmp(&first,&copy,sizeof first));
+    assert(ll_hash(&first)==2052352365u&&ll_tide_hash(&first)==1098438677u);
+    assert(!ll_social_hash(&first)&&first.state.rng==1686716323u&&ll_shore_hashes(&first,&a));
+    assert(a.rules==89986737u&&a.body==2795842660u&&a.lights==695871555u);
+    LLFrond *reed=copy.state.materials.pieces;
+    reed->born=copy.state.tick+1;
+    assert(!ll_valid(&copy));
+    *reed=first.state.materials.pieces[0];
+    reed->slipX=NAN;
+    assert(!ll_valid(&copy));
+    *reed=first.state.materials.pieces[0];
+    reed->torque=NAN;
+    assert(!ll_valid(&copy));
     printf("PASS Working Shore 709, %d hauls, %d moves, identical unobserved replay, hashes %u %u\n",
            hauls,effects,ll_hash(&first),ll_tide_hash(&first));
     ll_init_wild(&first,709);
@@ -183,6 +263,7 @@ int main(void){
     rules_and_resets();
     lifecycle();
     controls();
+    recycling();
     working();
     assert(ll_size()==sizeof(LLContext)&&ll_state_size()==sizeof(World));
     size_t added=ll_size()-OLD_CONTEXT;
