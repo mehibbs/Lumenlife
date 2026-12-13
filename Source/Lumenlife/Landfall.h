@@ -29,6 +29,8 @@ class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
 struct FLifeSession;
 
+enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
+
 UCLASS()
 class ALandfallMode : public AGameModeBase
 {
@@ -81,6 +83,10 @@ public:
     static constexpr int32 SeaRows=5;
     float Welcome=0.f;
     TArray<FObserverHit> Hits;
+    ELearnTopic LearnTopic=ELearnTopic::None;
+    bool bLearnTry=false;
+    bool Learning() const{return LearnTopic!=ELearnTopic::None;}
+    static FKey LearnKey(int32 Index);
     bool bJournal=false,bFamily=false,bWorks=false;
     double AgeFilm=-1.;
     bool bCivQA=false;
@@ -142,18 +148,22 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    bool bLearnPaused=false,bLearnProof=false;
+    void LearnInput(FKey Button);
+    void LearnTest();
     TSharedPtr<FLifeSession> Explorer;
     TSharedPtr<struct FExplorerSample> LifeTiming;
     FGuid TrackedRun;
     TSet<int32> TrackedLives;
     int32 ExplorerZoom=0;
     bool bReducedMotion=false,bExplorerClip=false,bExplorerProof=false;
-    bool bOpenFamily=false,bRefreshSea=false;
+    bool bOpenFamily=false,bRefreshSea=false,bOpenMemory=false,bSocialProof=false;
     void OpenExplorer(int32 SubjectId,bool Population);
     void UpdateExplorer();
     void RestoreExplorer();
     void CloseExplorer(bool Teardown=false);
     void ExplorerTest();
+    void SocialTest();
     UPROPERTY(Transient) TObjectPtr<UCameraComponent> Lens;
     UPROPERTY(Transient) TObjectPtr<ALandfallController> Observer;
     int32 WeaveShot=-1,BeforeWeave=0;
@@ -190,8 +200,8 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     void Note(const FString& Value);
-    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false);
-    void BeginWild(uint32 Seed);
+    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false,bool Social=false);
+    void BeginWild(uint32 Seed,bool Social=false);
     void HuntStory();
     void Restored();
     bool LibraryInput(FKey Button);

@@ -54,6 +54,8 @@ namespace
     }
 }
 
+#include "SocialProof.inl"
+
 void ALumeStage::ExplorerTest()
 {
     if(FScreenshotRequest::IsScreenshotRequested()||Draws<6)return;

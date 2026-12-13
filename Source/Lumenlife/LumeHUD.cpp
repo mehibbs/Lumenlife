@@ -25,7 +25,7 @@ void ALandfallHUD::DrawHUD()
     auto Alpha=[](FLinearColor C,float V){C.A*=V;return C;};
     const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     auto Label=[&](const FString& Text,float X,float Y,float Px,FLinearColor Colour,float Align=0.f){
-        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen)Colour.A*=A->DisplayGain;
+        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen&&!A->Learning())Colour.A*=A->DisplayGain;
         if(Colour.A<.004f)return;
         const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),
             Px>39.f ? FName(TEXT("Light")) : FName(TEXT("Regular")));
@@ -45,6 +45,33 @@ void ALandfallHUD::DrawHUD()
     const FLumeClock& Sim=A->Simulation;
     const FLumeFrame& F=Sim.Frame;
     const FLumeBody* Hero=F.Get(F.Focus);
+    float MouseX=-1.f,MouseY=-1.f;
+    PC->GetMousePosition(MouseX,MouseY);
+    const float FadeUI=A->bHelp||A->bMixOpen||A->Learning()?1.f:A->DisplayGain;
+    const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
+        DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
+    };
+    const auto Target=[&](float X,float Y,float L,float Tall,FKey Key){
+        const FBox2D Area(FVector2D(X,Y),FVector2D(X+K*L,Y+K*Tall));
+        A->Hits.Add(FObserverHit{Area,Key});
+        return Area.IsInside(FVector2D(MouseX,MouseY));
+    };
+    const auto TextWidth=[&](const FString& Text,float Px){
+        const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),FName(TEXT("Regular")));
+        return float(Metrics->Measure(FText::FromString(Text),Font).X)/K;
+    };
+    const auto Fit=[&](const FString& Text,float X,float Y,float Px,float Max,FLinearColor Colour,float Align=0.f){
+        const float Actual=TextWidth(Text,Px);
+        Label(Text,X,Y,Px*FMath::Min(1.f,Max/FMath::Max(Actual,1.f)),Colour,Align);
+    };
+    const FLinearColor Panel(.003f,.012f,.026f,.937f),Petrol(.016f,.096f,.112f,.93f);
+    const auto Button=[&](const FString& Caption,float X,float Y,float Span,FKey Key,bool Active=false){
+        const bool Hot=Target(X,Y,Span,38,Key);
+        Box(X,Y,Span,38,Active?Petrol:Hot?FLinearColor(.029f,.14f,.17f,.95f):Alpha(Navy,.84f));
+        if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
+        Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
+    };
+#include "LearnSheet.inl"
     if(A->Genesis>=0.){
         const float Elapsed=float(A->Genesis),T=float(A->TideTime());
         const auto FadeAt=[](float At,float Start,float Attack,float Hold,float End){
@@ -110,32 +137,6 @@ void ALandfallHUD::DrawHUD()
         if(A->bFreeze)Label(TEXT("PAUSED"),W*.5f,24*K,16,White,.5f);
         if(!A->bHelp&&!A->bMixOpen)return;
     }
-    float MouseX=-1.f,MouseY=-1.f;
-    PC->GetMousePosition(MouseX,MouseY);
-    const float FadeUI=A->bHelp||A->bMixOpen?1.f:A->DisplayGain;
-    const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
-        DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
-    };
-    const auto Target=[&](float X,float Y,float L,float Tall,FKey Key){
-        const FBox2D Area(FVector2D(X,Y),FVector2D(X+K*L,Y+K*Tall));
-        A->Hits.Add(FObserverHit{Area,Key});
-        return Area.IsInside(FVector2D(MouseX,MouseY));
-    };
-    const auto TextWidth=[&](const FString& Text,float Px){
-        const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),FName(TEXT("Regular")));
-        return float(Metrics->Measure(FText::FromString(Text),Font).X)/K;
-    };
-    const auto Fit=[&](const FString& Text,float X,float Y,float Px,float Max,FLinearColor Colour,float Align=0.f){
-        const float Actual=TextWidth(Text,Px);
-        Label(Text,X,Y,Px*FMath::Min(1.f,Max/FMath::Max(Actual,1.f)),Colour,Align);
-    };
-    const FLinearColor Panel(.003f,.012f,.026f,.937f),Petrol(.016f,.096f,.112f,.93f);
-    const auto Button=[&](const FString& Caption,float X,float Y,float Span,FKey Key,bool Active=false){
-        const bool Hot=Target(X,Y,Span,38,Key);
-        Box(X,Y,Span,38,Active?Petrol:Hot?FLinearColor(.029f,.14f,.17f,.95f):Alpha(Navy,.84f));
-        if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
-        Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
-    };
     // Transport and shortcuts sit on a continuous surface. Only the active
     // command and the item under the pointer need a block of colour.
     const auto Bar=[&](float X,float Y,float Span){
@@ -212,6 +213,8 @@ void ALandfallHUD::DrawHUD()
             RailButton(TEXT("G   Journal"),Menu+102*K,At,119,EKeys::G,A->bJournal);
             RailButton(TEXT("Home  Worlds"),Menu+221*K,At,135,EKeys::Home);
             RailButton(TEXT("F1   Help"),Menu+356*K,At,86,EKeys::F1,A->bHelp);
+            if(Hero&&!SidePanel&&!A->bHelp)
+                Button(TEXT("F12   Learn more…"),W-207*K,At+43*K,179,EKeys::F12);
         }else{
             Label(Clock(F.Tick/16)+TEXT("     /     ")+A->RateText(),W*.5f,Top+11*K,18,Gray,.5f);
             Label(FString::Printf(TEXT("World score   %d      /      Best   %d"),Sim.Score(),Sim.Record().bestScore),W-X0,Top+5*K,19,White,1);
@@ -220,8 +223,8 @@ void ALandfallHUD::DrawHUD()
         if(A->Welcome>0.f&&!SidePanel&&!A->bHelp&&!Past){
             const float Opacity=FMath::SmoothStep(0.f,1.f,A->Welcome);
             const float LineY=H*.756f;
-            Label(TEXT("L I V I N G    L I G H T"),W*.5f,LineY,29,Alpha(White,Opacity),.5f);
-            Label(TEXT("A    Wildlife atlas     /     F4    Pursuits and research"),W*.5f,LineY+41*K,17,Alpha(Mint,Opacity),.5f);
+            Label(Sim.HasSocialMemory()?TEXT("S E C O N D    N A T U R E"):TEXT("L I V I N G    L I G H T"),W*.5f,LineY,29,Alpha(White,Opacity),.5f);
+            Label(Sim.HasSocialMemory()?TEXT("F10    Social memory     /     F5    Family     /     A    Wildlife atlas"):TEXT("A    Wildlife atlas     /     F4    Pursuits and research"),W*.5f,LineY+41*K,17,Alpha(Mint,Opacity),.5f);
         }
         if(A->Shot==2){
             for(const FLumeBody& B:F.Bodies){
@@ -285,7 +288,8 @@ void ALandfallHUD::DrawHUD()
             Field(201,TEXT("Meals  /  Gifts"),FString::Printf(TEXT("%d   /   %d"),Hero->Meals,Hero->Gifts),White);
             Field(230,TEXT("Lessons received"),FString::FromInt(Hero->Lessons),White);
             Rule(268);
-            Field(284,TEXT("Neural decisions"),FString::FromInt(Hero->Decisions),Mint);
+            Fit(FString::Printf(TEXT("%d neural decisions"),Hero->Decisions),PX+21*K,PY+284*K,18,165,Mint);
+            Button(TEXT("F12   Learn more…"),PX+190*K,PY+276*K,163,EKeys::F12,true);
             Label(TEXT("Memory"),PX+21*K,PY+325*K,17,Gray);
             for(int32 J=0;J<10;J++){
                 const float V=Hero->Memory[J],X=PX+(135+22*J)*K,Y=PY+336*K;
@@ -308,7 +312,14 @@ void ALandfallHUD::DrawHUD()
             Rule(522);
             Fit(Delta<.01f?FString(TEXT("Responses are close to inherited values.")):
                 FString::Printf(TEXT("%s has shifted most since birth."),Labels[Changed]),PX+21*K,PY+536*K,17,332,White);
-            Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
+            if(Sim.HasSocialMemory()){
+                LLSocialView Recall{};
+                Sim.Remember(Hero->Id,F.Tick,Recall);
+                const bool Over=Target(PX+20*K,PY+557*K,332,30,EKeys::F10);
+                if(Over)Box(PX+20*K,PY+557*K,332,30,Petrol);
+                Fit(FString::Printf(TEXT("F10   Social memory   /   %d remembered"),Recall.count),
+                    PX+21*K,PY+561*K,16,332,Over?White:Mint);
+            }else Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
             Target(PX+20*K,PY+12*K,262,42,EKeys::F5);
             Button(TEXT("F5   Family tree"),PX+21*K,PY+592*K,162,EKeys::F5,true);
             Button(TEXT("Z   Replay lesson"),PX+190*K,PY+592*K,163,EKeys::Z);
@@ -466,6 +477,28 @@ void ALandfallHUD::DrawHUD()
             const float End=W-28*K;
             const bool Notes=Reeds.count||A->bWorks;
             const float Width=Notes?481.f:318.f;
+            if(Hero&&Sim.HasSocialMemory()){
+                // Identify the neighbour at the last decision, even if it has
+                // since moved away. Never infer a relationship from a name.
+                LLSocialView V{};
+                Sim.Remember(Hero->Id,F.Tick,V);
+                FString Caption=FString::Printf(TEXT("F10   Social memory   /   %d of 5"),V.count);
+                for(int32 I=0;I<V.count;I++){
+                    const auto& Peer=V.peers[I];
+                    if(Peer.id!=V.neighbour)continue;
+                    const FString Name=LumeName(Peer.id,F.Seed);
+                    if(Peer.received>0&&Peer.lost>0)
+                        Caption=FString::Printf(TEXT("F10   %s gave %.1f and took %.1f"),*Name,Peer.received,Peer.lost);
+                    else if(Peer.giftsIn)Caption=FString::Printf(TEXT("F10   Gifts from %s   /   %d"),*Name,Peer.giftsIn);
+                    else if(Peer.drainsIn)Caption=FString::Printf(TEXT("F10   Lost %.1f to %s"),Peer.lost,*Name);
+                    else if(Peer.shared)Caption=FString::Printf(TEXT("F10   Meals with %s   /   %d"),*Name,Peer.shared);
+                    else if(Peer.returns)Caption=FString::Printf(TEXT("F10   %s is nearest again"),*Name);
+                    break;
+                }
+                const float Centre=.5f*(Left+296*K+End-Width*K);
+                Bar(Centre-153*K,Dock,306);
+                RailButton(Caption,Centre-153*K,Dock,306,EKeys::F10);
+            }
             Bar(End-Width*K,Dock,Width);
             if(Notes)RailButton(TEXT("B   Field notes"),End-481*K,Dock,163,EKeys::B,A->bWorks);
             RailButton(TEXT("V   View"),End-106*K,Dock,106,EKeys::V,A->Shot!=0);
@@ -491,7 +524,8 @@ void ALandfallHUD::DrawHUD()
         struct FGuideRow {const TCHAR* Keys;const TCHAR* Action;};
         const FGuideRow Guide[]={
             {TEXT("Click   /   Tab   /   J"),TEXT("Follow a Lume, cycle or visit a living relative")},
-            {TEXT("I   /   G   /   F   /   H"),TEXT("Inspect, journal, family history or hide the display")},
+            {Sim.HasSocialMemory()?TEXT("I   /   F10   /   G   /   F   /   H"):TEXT("I   /   G   /   F   /   H"),
+                Sim.HasSocialMemory()?TEXT("Inspect, social memory, journal, family or hide"):TEXT("Inspect, journal, family history or hide the display")},
             {TEXT("Z   /   B   /   X"),TEXT("Review a lesson, open field notes or follow a carrier")},
             {TEXT("Right drag   /   Q E"),TEXT("Orbit the subject")},
             {TEXT("Wheel   /   +  -"),TEXT("Zoom in or out")},
@@ -514,7 +548,8 @@ void ALandfallHUD::DrawHUD()
         Button(A->bFreeze?TEXT("Space    Play"):TEXT("Space    Pause"),X+400*K,Y+527*K,142,EKeys::SpaceBar,A->bFreeze);
         Button(TEXT("F9    Mix"),X+550*K,Y+527*K,122,EKeys::F9);
         Button(A->bNative?TEXT("P    Full detail"):TEXT("P    Auto detail"),X+31*K,Y+577*K,164,EKeys::P,A->bNative);
-        Fit(FString::Printf(TEXT("%s    /    %d%% rendering     /     F8    Take photo"),
-            A->bShowcase?TEXT("Showcase"):TEXT("Auto"),A->RenderScale),X+214*K,Y+585*K,17,454,Gold);
+        Button(TEXT("F12   Learn more…"),X+204*K,Y+577*K,181,EKeys::F12,true);
+        Fit(FString::Printf(TEXT("%s   /   %d%%    /    F8   Photo"),
+            A->bShowcase?TEXT("Showcase"):TEXT("Auto"),A->RenderScale),X+401*K,Y+585*K,17,270,Gold);
     }
 }

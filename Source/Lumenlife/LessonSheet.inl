@@ -28,6 +28,7 @@ if(Sim.Review){
                 Fit(LumeName(Id,F.Seed),SX,Pt.Y-12*K,18,68,Id==Lesson.teacher?Sky:Mint,.5f);
             }
         }
+        Action(TEXT("F12   Learn more…"),111,681,181,EKeys::F12);
         Action(Clip.Playing?TEXT("Space   Pause"):TEXT("Space   Play"),300,681,170,EKeys::SpaceBar,true);
         Action(TEXT("R   Watch again"),477,681,171,EKeys::R);
         Action(TEXT("1   Decision"),655,681,140,EKeys::One);
@@ -198,7 +199,8 @@ if(Sim.Review){
         Action(FString::Printf(TEXT("%d    +%d s"),2+J,Seconds[J]),511+109*J,645,102,Stops[J],Tick==T0+Seconds[J]*16);
     Action(TEXT("Q   Follow ")+Pupil,849,645,218,EKeys::Q);
     Action(TEXT("E   Follow ")+Teacher,1074,645,228,EKeys::E);
-    TextAt(TEXT("Left / Right    Single tick       S    Save world and pins       End    Back to live"),28,701,16,730,Gray);
+    TextAt(TEXT("Left / Right    Single tick       S    Save world and pins       End    Back to live"),28,701,16,535,Gray);
+    Action(TEXT("F12   Learn more…"),579,692,181,EKeys::F12,true);
     TextAt(TEXT("Blue   Teacher      Gold dots   Food      Green marks   Fronds"),1301,701,16,531,Gray,1);
     return;
 }

@@ -1,4 +1,5 @@
 #include "Landfall.h"
+#include "ExplorerHost.h"
 #include "LumeNames.h"
 #include "JournalWords.h"
 #include "Camera/CameraComponent.h"
@@ -121,7 +122,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bAudioProof=FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof"));
     bWatch=FParse::Param(FCommandLine::Get(),TEXT("LumeWatch"));
     bDawnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeDawnProof"));
-    bProof=bWatch||bDawnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
+    bLearnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeLearnProof"));
+    bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
     bLiveTrial=bBench && FParse::Param(FCommandLine::Get(),TEXT("LumeLive"));
@@ -164,17 +166,25 @@ void ALumeStage::Enter(ALandfallController* Controller)
     if(!ExplicitSeed&&(bDawnProof||WildTour))Seed=709u;
     bExplorerProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeExplorer"));
     bOpenFamily=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
-    if(bExplorerProof||bOpenFamily){
+    const bool Social=FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
+    bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
+    bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
+    if(bSocialProof||bOpenMemory){
+        // Only the viewpoint is selected. The two animals meet on their own.
+        Visit(709,1744,false,true,true);Choose(1);Shot=0;
+    }else if(bExplorerProof||bOpenFamily){
         Visit(ExplicitSeed?Seed:709u,9600,false,true);
         if(Simulation.Frame.Get(83))Choose(83);
         Shot=0;
     }else if(bGallery){
-        BeginWild(709u);
+        BeginWild(709u,false);
         bHiddenUI=true;
     }else if(bWildProof){
-        BeginWild(ExplicitSeed?Seed:709u);
+        BeginWild(ExplicitSeed?Seed:709u,false);
     }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeHunt"))){
         HuntStory();
+    }else if(bLearnProof){
+        BeginTide(true,709u);
     }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeAtlas"))){
         Visit(ExplicitSeed?Seed:709u,9600,false,true);
         const FLumeBody* Pick=nullptr;
@@ -191,16 +201,17 @@ void ALumeStage::Enter(ALandfallController* Controller)
         Visit(306,8941,false);StartWeave(false);
     }else if(bLiveTrial){
         const bool Classic=FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"));
-        Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic);
+        Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic,Social);
         Shot=0;Rate=10.;bPanel=true;bAutoCamera=true;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace3")))Rate=3.;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace1")))Rate=1.;
+        if(FParse::Param(FCommandLine::Get(),TEXT("LumeQuarter")))Rate=.25;
     }else if((bFirstQA&&!WildTour)||FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"))){
         BeginTide();
     }else if(bDawnProof||WildTour||(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing")))){
         // The mixer opens in live water. A normal launch, including an
         // explicit wild seed, descends into that very same simulation.
-        if(OpenMix||bAudioProof||FParse::Param(FCommandLine::Get(),TEXT("LumeSkipIntro")))BeginWild(Seed);
+        if(OpenMix||bAudioProof||FParse::Param(FCommandLine::Get(),TEXT("LumeSkipIntro")))BeginWild(Seed,Social&&!bAudioProof);
         else BeginTide(true,Seed);
     }else{
         Visit(306,3500,true);
@@ -246,7 +257,7 @@ void ALumeStage::Choose(int32 Id)
     }
     bCut=true;
 }
-void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild)
+void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool Social)
 {
     if(Explorer)CloseExplorer();
     LastKeep=-1;
@@ -258,7 +269,7 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild)
     DisplayGain=1.f;bOpeningControls=false;bClosingMusic=false;
     Genesis=-1.;OceanWarm=0;SeenEvents=0;DiscoveryLeft=0.f;Prelude->Stop();
     ResetAudio(Seed,AtTick);
-    Simulation.Reset(Seed,bUseWild);Simulation.Seek(AtTick);Simulation.Render();
+    Simulation.Reset(Seed,bUseWild,Social);Simulation.Seek(AtTick);Simulation.Render();
     WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
     Landing=Simulation.Frame.FirstLanding;Hero=Simulation.Frame.Pioneer;
     FlashTime=0;Rate=1;bFreeze=false;bAutoCamera=false;bHelp=false;bPanel=false;
@@ -448,6 +459,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Learning()||Key(EKeys::F12)){LearnInput(Button);return;}
     if((bMixOpen||Key(EKeys::F9))&&MixInput(Button))return;
     if(Key(EKeys::M)){
         bSilent=!bSilent;Sound();SaveMix();Note(bSilent?TEXT("Sound off"):TEXT("Sound on"));return;
@@ -467,6 +479,15 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(bExplorerClip&&(Key(EKeys::Escape)||Key(EKeys::A)||Key(EKeys::End))){
         RestoreExplorer();
         if(Key(EKeys::End)){CloseExplorer();if(Wild.Open)WildInput(EKeys::End);else SeekForViewer(Simulation.Present(),true);}
+        return;
+    }
+    if(Key(EKeys::F10)&&Genesis<0.&&Film<0.&&AgeFilm<0.&&!PrimeLeft&&!Wild.Open&&
+       Simulation.HasSocialMemory()&&Simulation.Frame.Get(Simulation.Frame.Focus)){
+        OpenExplorer(Simulation.Frame.Focus,false);
+        if(Explorer){
+            Explorer->Model->Send(ELifeAction::Social,Simulation.Frame.Focus);
+            UpdateExplorer();
+        }
         return;
     }
     if(Genesis<0.&&Film<0.&&AgeFilm<0.&&!PrimeLeft&&!Wild.Playback&&(!Wild.Open||!Wild.Findings)&&
@@ -808,16 +829,26 @@ void ALumeStage::Tick(float DeltaSeconds)
     bPhoto=false;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
+    const bool Reading=Learning();
+    if(!Reading){
+        FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
+    }
     const bool MenuFrame=Exploring();
     const bool OpeningFrame=Genesis>=0.;
     if(MenuFrame)UpdateExplorer();
     if(bOpenFamily){bOpenFamily=false;OpenExplorer(Simulation.Frame.Focus,false);}
+    if(bOpenMemory){bOpenMemory=false;Act(EKeys::F10);}
     if(!bProof&&!bBench&&!bWalkthrough){
         if(bAudioProof)AudioTest(Dt);
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    // The replay clock runs independently of bFreeze. Hold it, the camera
+    // and live time through the dismissal frame, including in fast forward.
+    if(Reading||Learning()){
+        UpdateSeaSound(Dt);
+        return;
+    }
     if(Exploring()&&!bRefreshSea){
         UpdateSeaSound(Dt);
         ApplyQuality();
@@ -933,7 +964,9 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bLearnProof){LearnTest();return;}
     if(bDawnProof){DawnTest();return;}
+    if(bSocialProof){SocialTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}
     if(bWildProof){WildTest();return;}
@@ -970,9 +1003,10 @@ void ALumeStage::TestFrame(float DeltaSeconds)
             Timings.Sort();
             FString Result=FString::Printf(TEXT("LUMEN_TIMING %.2f fps avg, p50 %.2f p95 %.2f p99 %.2f ms, >33ms %d of %d"),Timings.Num()*1000./Sum,Timings[360],Timings[684],Timings[712],Late,Timings.Num());
             Result+=FString::Printf(TEXT(" | %s | population %d..%d | tick %d | state %u"),
-                bCivQA?TEXT("civilisation"):bFirstQA?TEXT("first tide"):bLiveTrial?(Rate==10.?TEXT("live 10x"):Rate==3.?TEXT("live 3x"):TEXT("live 1x")):TEXT("crossing"),Fewest,Most,Simulation.Frame.Tick,Simulation.StateHash());
+                bCivQA?TEXT("civilisation"):bFirstQA?TEXT("first tide"):bLiveTrial?(Rate==10.?TEXT("live 10x"):Rate==3.?TEXT("live 3x"):Rate<1.?TEXT("live 0.25x"):TEXT("live 1x")):TEXT("crossing"),Fewest,Most,Simulation.Frame.Tick,Simulation.StateHash());
             Result+=FString::Printf(TEXT(" | quality %d%% tier %d"),RenderScale,QualityTier);
             Result+=FString::Printf(TEXT(" | tide %u profile %s"),Simulation.TideHash(),bShowcase?TEXT("showcase"):TEXT("auto"));
+            if(Simulation.HasSocialMemory())Result+=FString::Printf(TEXT(" | memory %u"),Simulation.SocialHash());
             UE_LOG(LogTemp,Display,TEXT("%s"),*Result);
             FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.csv")));
             FFileHelper::SaveStringToFile(Result,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.txt")));

@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 8.3.1
+# Build, test and capture Lumenlife 9.0
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -14,17 +14,19 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
 ./Scripts/Build.ps1 -Phase Proof -Tag wild -Extra @('-LumeWild') -Width 1440 -Height 810
 ./Scripts/Build.ps1 -Phase Proof -Tag lesson -Extra @('-LumeLesson') -Width 1440 -Height 810
-./Scripts/Build.ps1 -Phase Gallery -Tag gallery83 -Width 3840 -Height 2160
-./Scripts/Build.ps1 -Phase Proof -Tag Explorer83 -Extra @('-LumeExplorer') -Width 1280 -Height 720
-./Scripts/VerifyDawn.ps1 -Editor -Tag EditorDawn83
-./Scripts/VerifyAudio.ps1 -Editor -Tag EditorAudio83
-./Scripts/Build.ps1 -Phase Release -Tag release831 -Width 1920 -Height 1080
-./Scripts/VerifyDawn.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release83Dawn
-./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release83Audio
-./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/Package/Windows" -Tag Release83UI
-./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/Package/Windows" -Tag Release83Proof
-./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/Package/Windows" -Tag Release83Bench
-./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/Package/Windows" -Tag Release83Mixer
+./Scripts/Build.ps1 -Phase Gallery -Tag gallery90 -Width 3840 -Height 2160
+./Scripts/Build.ps1 -Phase Proof -Tag Explorer90 -Extra @('-LumeExplorer') -Width 1280 -Height 720
+./Scripts/VerifyDawn.ps1 -Editor -Tag EditorDawn90
+./Scripts/VerifyAudio.ps1 -Editor -Tag EditorAudio90
+./Scripts/Build.ps1 -Phase Release -Tag release90 -Width 1920 -Height 1080
+./Scripts/VerifySocial.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release90Memory
+./Scripts/VerifyDawn.ps1 -Social -Windows "$PWD/Saved/Package/Windows" -Tag Release90SocialDawn
+./Scripts/VerifyDawn.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release90Dawn
+./Scripts/VerifyAudio.ps1 -Windows "$PWD/Saved/Package/Windows" -Tag Release90Audio
+./Scripts/Verify6.ps1 -Explorer -Windows "$PWD/Saved/Package/Windows" -Tag Release90UI
+./Scripts/Verify6.ps1 -Light -Windows "$PWD/Saved/Package/Windows" -Tag Release90Proof
+./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/Package/Windows" -Tag Release90Bench
+./Scripts/Verify6.ps1 -Wild -Bench -Audio -Windows "$PWD/Saved/Package/Windows" -Tag Release90Mixer
 ```
 
 The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The default archive is `Saved/Package/Windows`. Use `-Archive` to choose a different destination. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
@@ -38,6 +40,30 @@ Release checks the project title, builds the native library and editor module, t
 - **From the repository**, [Play Lumenlife.cmd](../Play%20Lumenlife.cmd) opens `Saved/StagedBuilds/Windows/Lumenlife.exe`. The stage is refreshed by packaging even with a custom archive path.
 - **From the Windows package**, `Lumenlife.exe` starts `Lumenlife/Binaries/Win64/Lumenlife-Win64-Shipping.exe`. The latter runs the simulation. Keep the whole package together so the game can load its cooked content and supporting libraries.
 - **For distribution**, archive the complete Windows package outside Git. The root build products, staged files and world saves stay local.
+
+## Second Nature
+
+Launch **Start Second Nature.cmd** or add `-LumeSocial` to a normal launch. The **B** option in the Home menu also starts a new social world. Use **Meet Otis.cmd** or `-LumeOtis` to open the memory display in Sea 709 at tick 1,744. The ordinary wild controls and original showcases retain their existing rules.
+
+- **Simulation.** The 9.0 client allocates `ll_size()` bytes for each world. `ll_init_social` starts a fresh social ecology. The ordinary `ll_init_wild` continues to reproduce the historical surveys. Social records travel with living animals when slots are compacted. The extra state takes 164,868 bytes per full context. [SocialMemory.c](../Tests/SocialMemory.c) checks fading, independent directions, eviction, transfers, inheritance, slot reuse, extinction, new founders, byte-identical histories and isolation during observation.
+- **Experiments.** Follow [Recognition](Recognition.md) for the matched learning task and natural re-encounters. The [paired ecological checks](Data/9.0/Field/README.md) include all 1,024 new pairs, the fixed cutoffs and the reason social memory is optional.
+- **Observer.** [VerifySocial.ps1](../Scripts/VerifySocial.ps1) routes pointer and keyboard events through Slate. It checks an earlier view before a drain, an expired record, enlarged panes, a dead animal and a new era. It requires 14 fresh images and two verified saves under an isolated user folder. Add `-Width 1280 -Height 720` to test a smaller display. With `-Editor` it runs on the compiled editor module.
+- **Time and saves.** Memory is read directly from the current context or reconstructed from a retained checkpoint no more than 159 ticks earlier. The save includes schema 90001, policy, the original world bytes, a tide checksum and a social checksum. Restore reruns from the seed under the recorded rules and verifies the reconstructed result before accepting the world. Keep earlier versions and their saves separate.
+- **Timings.** Run `./Scripts/BenchSocial.ps1 -Windows "$PWD/Saved/Package/Windows" -Baseline "$PWD/Saved/FirstLight83/Windows" -CheckNative -ReversePair -WatchLoad` on an idle machine. The 8.3 build has no quarter-speed benchmark flag, so that pair uses 9.0 with ordinary wild rules as the control. Leave out `-Baseline` to use ordinary 9.0 at every speed. Use a fresh tag for another run. `-WatchLoad` waits up to two minutes before each trial and samples for competing jobs once a second. `-ReversePair` switches which version runs first. `-Speeds 1,3` limits the run to those two settings. Add `-ReportOnly` to check existing records. With `-CheckNative`, run BuildCore with `-Test` first. Its standalone simulation advances each sea without rendering and supplies the expected world, tide and memory checksums.
+
+## Learn more
+
+After compiling the editor, check the six diagrams in both ordinary and Second Nature seas. These checks run with sound disabled.
+
+```powershell
+./Scripts/Build.ps1 -Phase Proof -Tag Learn720 -Extra @('-LumeLearnProof') -Width 1280 -Height 720
+./Scripts/Build.ps1 -Phase Proof -Tag LearnSocial -Extra @('-LumeLearnProof','-LumeSocial') -Width 1920 -Height 1080
+./Scripts/Build.ps1 -Phase Proof -Tag LearnWide -Extra @('-LumeLearnProof') -Width 2560 -Height 1080
+```
+
+[LearnProof.cpp](../Source/Lumenlife/LearnProof.cpp) uses the HUD's hit rectangles and the stage's key handler. It checks opening, switching topics, undoing an experiment, closing and returning to a paused decision, fast live play, rewind, the atlas, research and a playing lesson. The proof compares the world, tide and social memory hashes, the focused Lume and the cursor. In a Second Nature sea it also checks that the inspector offers F10 and that F10 cannot open social memory while a diagram is active. The lesson replay has its own playback clock.
+
+[CheckLearn.ps1](../Scripts/CheckLearn.ps1) requires 22 fresh captures, checks the dimensions, compares the diagram region of each experiment before and after and rejects world saves. Inspect the pictures under `Saved/Checks/<tag>/Learn-<run>/Saved/Learn`. The [lesson guide](Learn.md) links the examples to their data and references.
 
 ## First Light
 
@@ -82,7 +108,7 @@ To regenerate a master, run the corresponding renderer without `--check`. Back u
 
 ## A Sea of Lives
 
-Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 8.3 saves live under `Worlds83`. Proofs use `ProofWorlds83` and never need an earlier save directory.
+Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 9.0 saves live under `Worlds90`. Proofs use `ProofWorlds90` and never need an earlier save directory.
 
 `BuildCore.ps1 -Test` includes two relevant native checks. **Lives** compares the observer against direct scans of four seas, with batched stepping, a one-tick life, slot reuse, a rejected callback and over a million generated IDs. Run `./Intermediate/Native/Lives.exe 7` separately to follow wild seed 72001 for seven simulated days. **Population** checks the step graph, first peak, line totals, trait bins and exact changes, including population changes that cancel on the same tick.
 
@@ -109,18 +135,18 @@ The `Gallery` phase takes nine native-resolution stills and writes `Gallery.csv`
 Run this separately from compiling, capturing and other demanding work. Both directories should contain the corresponding Windows build. The previous release is the local timing reference.
 
 ```powershell
-./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/SoundingSea82/Windows" -Windows "$PWD/Saved/Package/Windows" -Tag Compare83
-./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/Package/Windows" -Tag Showcase83
+./Scripts/BenchLight.ps1 -Baseline "$PWD/Saved/FirstLight83/Windows" -Windows "$PWD/Saved/Package/Windows" -Tag Compare90
+./Scripts/Verify6.ps1 -Wild -Bench -Showcase -Width 2560 -Height 1440 -Windows "$PWD/Saved/Package/Windows" -Tag Showcase90
 ```
 
-The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare83.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
+The first command alternates which build goes first across three pairs per speed. `Saved/Checks/Compare90.csv` contains the summaries. Each game run writes its own 720 intervals. The script compares simulation state, tick, population range, resolution and detail, and checks the ecology hash across all runs that report it. Use `-ReportOnly` to recheck existing results. The simulation advances in fixed steps. The live orbit and its damping respond to elapsed time, so the views can differ slightly between runs. Use the gallery for repeatable camera positions.
 
 ## Checks
 
 - **The Long Watch** uses PowerShell 7, Node.js and the same MSVC and SDK tools as the core. The [full study](LongWatch.md#repeat-the-experiment) generates the data for the in-game pages under `Saved/Hunt`. The game builds directly from the archived `Source/Lumenlife/HuntResults.h`. The native test replays wild seed 306 with probes and checks both hashes.
 
 - **Wild shores** use `ll_init_wild`. Run `./Scripts/Wild.ps1 -CheckOnly` for the short mechanism and replay checks. The full command above produces `Saved/Wild/Wild-70001-64-12.csv`. Compare its lines to [the 64 archived results](Data/7.0/Wild.csv). See [simulation rules](Tide.md).
-- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds83` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
+- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds90` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
 - **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. `-LumeHunt` opens Tara's pursuit log at tick 40,789. No network connection is needed.
 
 - **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks.
@@ -136,6 +162,40 @@ The first command alternates which build goes first across three pairs per speed
 - **Bench** uses a 90-frame warmup and 720 timed frames. Add `-Extra @('-LumeLive')` for a busy 10× run with a moving camera and live brain panel. Results measure the time between game ticks including waiting for rendering. They do not isolate GPU execution. For the packaged game use `-LumeBench -RenderOffscreen -NoVSync -NoSound -windowed -ForceRes -ResX=1920 -ResY=1080` with a distinct `-UserDir` for each test. The full profile uses 100% resolution with TSR. Automatic 3× and 10× play request 87% and 75% respectively. Use `-LumeNative` to force the full profile, `-LumeFullGeometry` to include remote off-camera geometry or `-LumeCalm` to disable weather. Combine `-LumeLive` with `-LumePace1` or `-LumePace3` for slower comparison runs.
 - **Tour** records 648 in-engine frames. Scripts/EncodeTour.ps1 combines them with the supplied Lumenlife masters using a local FFmpeg executable. The editor writes Saved/Reel. The packaged game accepts `-LumeTour` with the same offscreen switches. Use EncodeTour's Reel parameter to specify its capture directory.
 - **Gatherings** is an offline observer for local births, teaching and contact. `./Scripts/BuildCore.ps1 -Survey` compiles the instrumented program, produces two CSV files in Saved/Survey and runs the event queries using Node.js. It only reads simulation events.
+
+## 9.0 verification
+
+The Windows builds include the updated 8.3.1 captions. After integrating the launcher checks we repeated both sets of 32 opening views through the staged executable at 1280 × 720. Each retained the same decision, handoff and skip results as direct launch. The optional Second Nature rules leave historical seas available. At tick 9,600 the following checksums distinguish two versions of Sea 709.
+
+| Rules | World | Tide | Social |
+| --- | ---: | ---: | ---: |
+| Ordinary wild | 3312381551 | 3506400662 | 0 |
+| Second Nature | 2582052840 | 2560111041 | 1353585997 |
+
+The memory checks covered 14 views each at 1280 × 720, 1920 × 1080, 2560 × 1440 and 3440 × 1440. They exercise actual controls at all three text sizes. Loading saves from both the live sea and an earlier view reproduced the same subsequent state. At tick 1,726 Otis had lost 8.47 energy to Bela. The second loss was visible at 1,744. Sea 71009 lost its last animal at tick 6,273 and received new founders at 6,321. No former neighbour carried over.
+
+In the updated opening, Brin made decision 36 at tick 214 with Juno #28 nearest in Second Nature. At the end of the opening, watching to the end, skipping in orbit and skipping during a paused decision all reached tick 277 with world and tide hashes `1761443520` and `810532983`. The ordinary opening kept the 8.3 hashes. All nine 4K gallery scenes matched the [8.0 reference](Data/8.0/Gallery.csv). The Family checks passed for all 23 views.
+
+The full set of 149 earlier gameplay images and the [202.197-second mixer check](Data/9.0/Mix.csv) ran on the 9.0 package before the final caption update. The mixer peaked at −11.45 dBFS. All 29 sound assets passed. After the wording changed we repeated both opening checks, Family, the social views at all four resolutions and the 4K gallery.
+
+The native test suite passed, including the original lesson, empty eras, family records and mixed encounters. All 64 ordinary survey rows and all 32,768 archived rows from the 8,192 controller exercises matched. For the additional learning experiment and full ecological comparison, see [Recognition](Recognition.md) and [the field report](Data/9.0/Field/README.md).
+
+The [native timings](Data/9.0/Field/Timing.csv) use eight passes per condition, alternating order. Median time per tick in busy Sea 70037 went from 67.59 to 69.41 microseconds. In Sea 71003 it went from 37.88 to 39.21 microseconds. Occupancy can dominate total time. In Sea 70057 the ordinary population ranged from 5 to 8 and the social population from 48 to 58. A full native context now occupies 2,830,716 bytes.
+
+### Frame times
+
+The [isolated comparison](Data/9.0/Timing.csv) covers 16 offscreen Shipping runs at 1920 × 1080 with automatic quality and sound disabled. Each run starts at tick 9,600, warms up for 90 frames and measures 720 intervals. The quiet and busy seeds were selected for comparable populations in the archived data. The animals and camera can still follow different paths. The control is 8.3 at 1×, 3× and 10×, and ordinary 9.0 at ¼×. The table gives the 95th percentile in milliseconds. Lower values mean faster frames.
+
+| Speed | Sea 91932 ordinary | Second Nature | Change | Sea 91638 ordinary | Second Nature | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ¼× | 13.55 | 15.20 | +12.2% | 20.73 | 23.95 | +15.5% |
+| 1× | 13.40 | 13.49 | +0.7% | 29.06 | 26.12 | −10.1% |
+| 3× | 13.79 | 15.87 | +15.1% | 20.15 | 21.76 | +8.0% |
+| 10× | 12.09 | 12.93 | +6.9% | 19.55 | 20.39 | +4.3% |
+
+Three of eight comparisons exceeded the 10% target. A single pair per cell gives a performance check on this machine. It cannot separate memory overhead from population, camera or hardware variation. Both social runs at 10× averaged over 60 frames per second (100.32 and 63.39). At the fixed 60 Hz benchmark step, 10× requires 160 simulation ticks per second. All 16 final states matched independent native runs, including the memory checksum and tick 11,760 at 10×.
+
+We waited for the other builds and renderers to finish before this comparison. The `otherJobs` column counts one-second samples with another compiler or renderer active. All 16 were clear. The [initial pass](Data/9.0/TimingShared.csv) overlapped other work and did not sample competing jobs. A [second pass](Data/9.0/TimingRepeat.csv) recorded overlap and was stopped after ten runs. We kept both sets separate from the table. All 26 earlier results agree with their isolated counterparts on simulation state and detail level.
 
 ## 8.3.1 verification
 
@@ -272,3 +332,15 @@ The C core and neural controller are under Bridge/Core. The classic World byte l
 FirstTide handles the planet, descent, discovery captions and the lens handoff. The orbit and the bioluminescent water column use M_Orbit and M_Current8. M_Stratus8 forms the cloud banks. The older M_Deep material remains available for comparison. TideType.h draws the engraved wordmark from the 3.0 contours. LumeClock drives simulation and replay. Bridge/History.inc mirrors the observation data at each tick alongside every checkpoint. LivingJournal.cpp chooses brief notices from that record. Landfall handles the camera, controls and capture. LumeShoal batches animated meshes. LumeHabitat builds the landscape, sea, lighting and sky. LumeHUD renders the observer controls. All geometry uses the simulation’s coordinate space. The shoreline material reads signed water depth from the displaced mesh. Clocks, camera motion, plant geometry and particle lighting never consume the simulation random stream.
 
 See Bridge/Audio/README.md, Weave.md and FirstTide.md for the public-domain editions, existing performances, cue timing and effects. Unreal Engine and its build tools are separate from this project archive.
+
+## GitHub Actions on main
+
+[Windows build](../.github/workflows/main.yml) runs on pushes to main only. The hosted Windows job checks script and project syntax, builds the native library and runs the core, replay, probe, wild, hunt, study, research figure and audio checks. To repeat the syntax checks locally, run `./Scripts/Lint.ps1` with PowerShell 7, Python 3 and Node.js on PATH. The other commands are in the workflow. Long studies and performance benchmarks stay manual.
+
+### Enable Windows Shipping
+
+1. Prepare a dedicated, isolated Windows x64 runner with a short work path, Git, PowerShell 7, Node.js, Unreal 5.8 in the default location and the C++ tools above. Install the .NET Framework SDK (4.6 or newer) for the Unreal SwarmInterface module. If using a separate Unreal AutoSDK kit, set `UE_SDKS_ROOT` in the runner environment to the directory containing `HostWin64` before starting the runner. Run it in a session with a working GPU and audio device for the packaged checks. Use a disposable machine without personal credentials, access to private networks or unrelated files. A workflow can execute code on the runner. Review [GitHub’s runner security guidance](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners) before connecting it, especially for a public repository.
+2. In **Settings → Actions → Runners**, register the runner with its default labels plus `lumen-ue58`. Keep the runner updated. In **Settings → Secrets and variables → Actions → Variables**, set the repository variable `LUMEN_SHIPPING` to `true`. Leave it unset to run only the hosted checks. An enabled job will queue if the runner is offline.
+3. After the checks pass, the runner compiles the editor, checks lessons in both modes, packages Win64 Shipping and verifies both openings, social memory, the explorer, lighting, simulation and mixer. Download the ZIP from the successful run’s **Artifacts** section within one day. Extract the whole archive before launching `Lumenlife.exe`. People with repository read access can download it. Check the account’s artifact storage budget before enabling uploads.
+
+The workflow has read-only repository access. It creates no tags or GitHub Releases. Keep any verified release archive separately before the artifact expires.

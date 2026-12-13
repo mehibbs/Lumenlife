@@ -4,10 +4,11 @@ if(A->bLibrary){
     Target(0,0,W/K,H/K,EKeys::Home);
     Target(X,Y,808,630,EKeys::AnyKey);
     Box(X,Y,808,630,Panel);Box(X,Y,808,2,Mint);
-    Label(TEXT("FIRST LIGHT     /     8.3"),X+32*K,Y+24*K,15,Mint);
+    Label(TEXT("SECOND NATURE     /     9.0"),X+32*K,Y+24*K,15,Mint);
     if(A->ReplaceAction.IsValid()){
         const FKey Action=A->ReplaceAction;
-        const TCHAR* Goal=Action==EKeys::Enter?TEXT("load the selected world"):Action==EKeys::N?TEXT("start a new sea"):
+        const TCHAR* Goal=Action==EKeys::B?TEXT("start a new Second Nature sea"):
+            Action==EKeys::Enter?TEXT("load the selected world"):Action==EKeys::N?TEXT("start a new sea"):
             Action==EKeys::R?TEXT("restart this seed"):Action==EKeys::T?TEXT("watch First Tide"):TEXT("watch Civilisation");
         Label(TEXT("Keep this moment?"),X+32*K,Y+64*K,36,White);
         Fit(FString::Printf(TEXT("%s    /    %s    /    %d alive"),*A->WorldLabel,*Clock(F.Tick/16),F.Bodies.Num()),
@@ -26,12 +27,16 @@ if(A->bLibrary){
     }
     Label(TEXT("Your worlds"),X+32*K,Y+51*K,36,White);
     Button(TEXT("Continue this sea"),X+583*K,Y+27*K,193,EKeys::Home);
-    Button(TEXT("N    New wild sea"),X+32*K,Y+112*K,187,EKeys::N,true);
-    Button(TEXT("R    Same seed"),X+224*K,Y+112*K,177,EKeys::R);
-    Button(TEXT("T    First Tide"),X+406*K,Y+112*K,170,EKeys::T);
-    Button(TEXT("D    Civilisation"),X+581*K,Y+112*K,195,EKeys::D);
-    Fit(TEXT("New seas start with inherited variation. Same seed restarts this landscape under wild rules."),
-        X+32*K,Y+162*K,17,740,Gray);
+    Button(TEXT("N   New wild sea"),X+32*K,Y+112*K,147,EKeys::N);
+    Button(TEXT("B   Second Nature"),X+184*K,Y+112*K,164,EKeys::B,true);
+    Button(TEXT("R   Same seed"),X+353*K,Y+112*K,137,EKeys::R);
+    Button(TEXT("T   First Tide"),X+495*K,Y+112*K,126,EKeys::T);
+    Button(TEXT("D   Civilisation"),X+626*K,Y+112*K,150,EKeys::D);
+    Fit(TEXT("Second Nature starts a new wild sea where Lumes learn from memories of individual neighbours."),
+        X+32*K,Y+158*K,17,740,Mint);
+    Fit(Sim.HasSocialMemory()?TEXT("This sea uses Second Nature. F10 shows the current Lume’s memory."):
+        TEXT("The original wild sea uses one score for each neighbour. A saved sea keeps its rules."),
+        X+32*K,Y+182*K,16,740,Gray);
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
     Label(TEXT("SAVED WORLDS"),X+32*K,Y+221*K,15,Gold);
     if(!Count){
@@ -50,7 +55,7 @@ if(A->bLibrary){
         const bool Active=FirstRow+I==A->SeaIndex;
         Box(X+32*K,RowY,744,48,Active||Hover?Petrol:Navy);
         Label(FString::FromInt(I+1),X+45*K,RowY+12*K,18,Mint);
-        Fit(FString::Printf(TEXT("%s   %u"),Sea.bWild?TEXT("Wild"):TEXT("Classic"),Sea.Seed),X+82*K,RowY+12*K,18,177,White);
+        Fit(FString::Printf(TEXT("%s   %u"),Sea.bSocial?TEXT("Social"):Sea.bWild?TEXT("Wild"):TEXT("Classic"),Sea.Seed),X+82*K,RowY+12*K,18,163,White);
         Fit(FString::Printf(TEXT("%s #%d"),*LumeName(Sea.Focus,Sea.Seed),Sea.Focus),X+253*K,RowY+12*K,18,132,Mint);
         Fit(Clock(Sea.Tick/16),X+393*K,RowY+12*K,18,85,White);
         Label(Sea.bAuto?TEXT("Auto"):TEXT("Manual"),X+488*K,RowY+12*K,16,Sea.bAuto?Gray:Gold);
@@ -59,7 +64,7 @@ if(A->bLibrary){
     if(Count)Button(TEXT("Enter   Load"),X+618*K,Y+530*K,158,EKeys::Enter,true);
     Fit(A->SaveError.IsEmpty()?TEXT("Select a row. Loaded worlds open on pause."):A->SaveError,
         X+32*K,Y+537*K,18,560,A->SaveError.IsEmpty()?White:Gold);
-    Fit(TEXT("Wild seas autosave every two minutes of play. The most recent four autosaves are kept."),
+    Fit(TEXT("Wild seas autosave every two minutes. Each rule set keeps its four latest autosaves."),
         X+32*K,Y+579*K,17,743,Gray);
     return;
 }

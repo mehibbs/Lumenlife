@@ -1,4 +1,16 @@
-Lumenlife 8.3.1   /   First Light
+Lumenlife 9.0   /   Second Nature
+
+Open Start Second Nature.cmd for a new sea with social memory.
+In the game use Home, then B. Lumenlife.exe and N start ordinary seas.
+A save always keeps the rules that the sea started with.
+
+Open Meet Otis.cmd to see a familiar neighbour in Sea 709. At tick 1744
+Otis remembers receiving 3.13 energy from Bela and losing 17.68 to Bela.
+Press Esc to return to Family or F5 to watch them in the sea.
+
+Press F10 in Second Nature to see social memory. From Family, use M.
+Explore Willa, Explore the Tide and Watch Tara and Eos keep the original
+8.x rules so you can still find the same animals and encounters.
 
 Open Lumenlife.exe to start in orbit. Satie accompanies the descent.
 Space pauses the film and shows the current decision when the neural
@@ -41,5 +53,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds82. Open older worlds in the
+This version keeps its own saves in Worlds90. Open older worlds in the
 version that saved them.

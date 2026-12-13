@@ -123,7 +123,7 @@ namespace LumeFamily
                 const int32 At=Query.Results.IndexOfByKey(State.Selected)-State.Page*PageSize;
                 Model->PreferredFocus=Rows.IsValidIndex(At)?Rows[At]:Rows[0];
             }
-            else if(State.FocusRegion==3)Model->PreferredFocus=TrackButton;
+            else if(State.FocusRegion>=3)Model->PreferredFocus=CardFocus();
             else Model->PreferredFocus=Centre;
         }
 
@@ -135,7 +135,17 @@ namespace LumeFamily
         TSharedPtr<SFamilySearch> Search;
         TSharedPtr<SBox> Directory,Branch,Card;
         TSharedPtr<SBox> CompactBody;
-        TSharedPtr<SWidget> Centre,TrackButton;
+        TSharedPtr<SWidget> Centre,TrackButton,SocialButton;
+        TSharedPtr<SWidget> CardFocus() const
+        {
+            return Model->State.FocusRegion==4&&SocialButton?SocialButton:TrackButton;
+        }
+        void SocialMemory()
+        {
+            Model->State.FocusRegion=4;
+            Model->SocialPane=Model->SocialPeer=0;
+            Model->Send(ELifeAction::Social,Model->State.Selected);
+        }
         TArray<TSharedPtr<SWidget>> Rows;
         TMap<int32,TSharedPtr<SWidget>> Nodes;
         TArray<int32> Peers,Buds;
@@ -197,7 +207,7 @@ namespace LumeFamily
                 Model->SearchBox.Reset();
                 if(Pane==2){
                     ShowCompact(Card.ToSharedRef(),false);
-                    Model->PreferredFocus=TrackButton;
+                    Model->PreferredFocus=CardFocus();
                 }else{
                     ShowCompact(Branch.ToSharedRef(),true);
                     Model->PreferredFocus=Centre;
@@ -278,6 +288,10 @@ namespace LumeFamily
                     return true;
                 }
                 return false;
+            }
+            if(Code==EKeys::M&&SocialButton&&!ShowingPath){
+                SocialMemory();
+                return true;
             }
             const auto Focus=FSlateApplication::Get().GetKeyboardFocusedWidget();
             const int32 Index=Rows.IndexOfByKey(Focus);
@@ -781,7 +795,11 @@ namespace LumeFamily
                     FLifeFilter Desc;Desc.DescendantOf=Id;Desc.Status=1;FilterBy(Desc);
                 },false,TEXT("LifeDescendants"))];
             }
-            List->AddSlot().AutoHeight().Padding(0,9,0,13)[Actions];
+            List->AddSlot().AutoHeight().Padding(0,9,0,Model->bSocial?5:13)[Actions];
+            if(Model->bSocial){
+                SocialButton=Key(TEXT("Social memory     M"),[this]{SocialMemory();},false,TEXT("LifeSocial"));
+                List->AddSlot().AutoHeight().Padding(0,0,0,10)[SocialButton.ToSharedRef()];
+            }
             const int32 Compared=Model->State.Compare;
             const auto* Other=Model->Find(Compared!=Id&&Model->Tracked.Contains(Compared)?Compared:R->Parent);
             const int32 Ref=Other?Other->Id:0;
