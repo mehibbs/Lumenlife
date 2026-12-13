@@ -12,7 +12,8 @@ struct FWildlife
     int32 Findings=0;
     bool WasPaused=false, WasHidden=false;
     int32 Focus=0, Index=0, Ancestor=0, Start=0, Stop=0;
-    double Origin=0.,ViewHeading=0.,ViewRadius=0.;
+    double Origin=0.,ViewHeading=0.,ViewRadius=0.,ViewAltitude=0.;
+    int32 ScreenLeft=0;
     FVector Viewpoint=FVector::ZeroVector;
     TArray<FLumeBody> Ancestors;
     TArray<FLumeBeat> Choices;

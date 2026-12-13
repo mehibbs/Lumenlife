@@ -621,21 +621,40 @@ void ALumeStage::Camera(float DeltaSeconds)
         }
     }
     const double Ocean=1.-Ease(F.Time,160.,179.);
-    // A newborn can leave the close-up within a second. Ease the live
-    // portrait towards both bodies until the membrane has separated.
-    if(F.bWild&&A&&!Shot&&Film<0.&&AgeFilm<0.&&!Simulation.Review&&!Wild.Open){
+    // Stay with a pair during an exchange. The strongest envelope wins,
+    // so coincident beats never add their zooms or reverse the camera.
+    // A manual orbit, zoom or tilt releases the automatic lens.
+    double PairBlend=0.;
+    if(F.bWild&&A&&bAutoCamera&&!Shot&&Film<0.&&AgeFilm<0.&&!Simulation.Review&&!Wild.Open&&Rate<=1.){
+        const FLumeBody* Partner=nullptr;
+        double Score=0.;
         for(int32 I=F.Beats.Num()-1;I>=0;--I){
             const FLumeBeat& E=F.Beats[I];
-            const double Age=F.Time-E.Tick/16.;
+            const double Age=(Simulation.Cursor()-E.Tick)/16.;
             if(Age>2.4)break;
-            if(E.Kind!=LL_BUD||E.B!=A->Id)continue;
-            if(const FLumeBody* Young=F.Get(E.A)){
-                const double U=Ease(Age,0.,.34)*(1.-Ease(Age,1.3,2.4));
-                const FVector Span=Young->Position-A->Position;
-                Aim+=Span*(.43*U);
-                Distance=FMath::Lerp(Distance,FMath::Max(Distance,5.2*R+2.6*Span.Size()),U);
+            if(Age<0.||(E.B!=A->Id&&E.A!=A->Id))continue;
+            const bool Birth=E.Kind==LL_BUD;
+            if(!Birth&&E.Kind!=LL_TAKE&&E.Kind!=LL_PURSUIT&&E.Kind!=LL_SHARE&&E.Kind!=LL_GIVE)continue;
+            const double Blend=Ease(Age,0.,.32)*(1.-Ease(Age,Birth?1.3:.65,Birth?2.4:1.55));
+            const double Weight=Blend*(Birth?2.:1.);
+            if(Weight<=Score)continue;
+            if(const FLumeBody* Other=F.Get(E.A==A->Id?E.B:E.A)){
+                Score=Weight;
+                PairBlend=Blend;
+                Partner=Other;
             }
-            break;
+        }
+        if(Partner){
+            const double Scale=FMath::Max(R,double(Partner->Radius));
+            const FVector Target=Partner->Position+FVector::UpVector*(Partner->Radius*(.36+.56*Partner->Ground));
+            const FVector Span=Target-Aim;
+            const double Length=Span.Size();
+            const double Side=FMath::Abs(Span|FRotator(0.,Heading+90.,0.).Vector());
+            const double Along=1.-Side/FMath::Max(1.,Length);
+            const double FrameBoth=(6.8+.65*Along)*Scale+(2.15+.4*Along)*Length;
+            Aim+=Span*(.44*PairBlend);
+            Altitude+=FMath::Max(0.,42.-Altitude)*Along*PairBlend;
+            Distance=FMath::Lerp(Distance,FMath::Max(Distance,FrameBoth),PairBlend);
         }
     }
     if(Ocean>0. && Genesis<0. && Film<0.){
@@ -679,9 +698,11 @@ void ALumeStage::Camera(float DeltaSeconds)
     // Keep all three contact planes sharp for the frond sequence. A
     // changing aperture during this push crosses an expensive screen-space
     // blur threshold. Accelerated play also benefits from deeper focus.
-    const bool Portrait=AgeFilm<0.&&QualityTier==0&&Distance<13.*R;
+    const bool Portrait=AgeFilm<0.&&QualityTier==0&&Distance<13.*R&&!Simulation.Review&&
+        !Wild.Playback&&Shot==0;
     Post.DepthOfFieldFocalDistance=Portrait?float(FVector::Distance(Aim,Eye)):0.f;
-    Post.DepthOfFieldFstop=float(FMath::Clamp(Distance/R*.245,1.5,6.));
+    const double Aperture=FMath::Clamp(Distance/R*.245,1.5,6.);
+    Post.DepthOfFieldFstop=float(FMath::Lerp(Aperture,8.,PairBlend));
     UpdateOpeningView(float(Fov));
     if(bCut&&Observer->PlayerCameraManager)Observer->PlayerCameraManager->SetGameCameraCutThisFrame();
     bCut=false;
