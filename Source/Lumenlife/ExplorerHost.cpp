@@ -72,7 +72,7 @@ void ALumeStage::OpenExplorer(int32 SubjectId,bool Population)
     S.Aperture=Lens->PostProcessSettings.DepthOfFieldFstop;
     S.ReturnFocus=FSlateApplication::Get().GetKeyboardFocusedWidget();
     FLifeExplorer& M=*S.Model;
-    M.Seed=Frame.Seed;M.bWild=Frame.bWild;M.Tracked=TrackedLives;
+    M.Seed=Frame.Seed;M.bWild=Frame.bWild;M.bSocial=Simulation.HasSocialMemory();M.Tracked=TrackedLives;
     M.bComplete=Simulation.Ledger.Complete();M.Entry=M.State.Tick=Frame.Tick;
     M.Oldest=Simulation.Oldest();M.State.Selected=SubjectId;
     M.State.Page=-1;
@@ -102,9 +102,17 @@ void ALumeStage::UpdateExplorer()
     switch(Action){
     case ELifeAction::Back:
         if(S.bHelp)S.bHelp=false;
+        else if(M.Social)M.Social.Reset();
         else if(M.Stack.Num())M.State=M.Stack.Pop(EAllowShrinking::No);
         else {CloseExplorer();return;}
         break;
+    case ELifeAction::Social:{
+        if(!M.bSocial||Value!=M.State.Selected||M.State.Tick>M.Entry||!M.Find(Value))return;
+        M.Social=MakeShared<LLSocialView>();
+        M.SocialPeer=M.SocialPane=0;
+        Simulation.Remember(Value,M.State.Tick,*M.Social);
+        break;
+    }
     case ELifeAction::Help:S.bHelp=!S.bHelp;break;
     case ELifeAction::Motion:bReducedMotion=!bReducedMotion;break;
     case ELifeAction::Zoom:ExplorerZoom=(ExplorerZoom+1)%3;break;

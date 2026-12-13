@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='Editor')][switch]$Editor,
     [Parameter(ParameterSetName='Editor')][string]$Engine='C:\Program Files\Epic Games\UE_5.8',
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag='Dawn',
-    [uint32]$Seed=709,[int]$Width=1920,[int]$Height=1080
+    [uint32]$Seed=709,[int]$Width=1920,[int]$Height=1080,[switch]$Social
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -25,6 +25,7 @@ $report=Join-Path $dest 'Saved\Dawn'
 $flags+=@('-LumeDawnProof',"-LumeSeed=$Seed",'-NoSound','-RenderOffscreen','-windowed','-NoVSync',
     '-NoSplash','-Unattended','-NoCrashDialog','-NoLoadingScreen','-NoScreenMessages',
     '-ForceRes',"-ResX=$Width","-ResY=$Height",('-UserDir="'+$dest+'"'),('-abslog="'+$dest+'\Dawn.log"'))
+if($Social){$flags+='-LumeSocial'}
 $start=[DateTime]::UtcNow
 $p=Start-Process -FilePath $exe -WorkingDirectory $working -ArgumentList $flags -WindowStyle Hidden -PassThru
 "Dawn proof PID $($p.Id) in $dest"
@@ -36,6 +37,10 @@ $record=Get-Item -LiteralPath "$report\Verified.txt"
 $line=Get-Content -Raw -LiteralPath $record.FullName
 if($record.LastWriteTimeUtc -lt $start -or $line -notmatch "^LUMEN_DAWN_DONE seed=$Seed focus=[1-9]\d* decisions=[1-9]\d* tick=277 world=\d+ tide=\d+ frames=32$"){
     throw "Incomplete dawn verification in $report"
+}
+if($Seed -eq 709){
+    $expected=if($Social){'world=1761443520 tide=810532983'}else{'world=15181611 tide=2013595611'}
+    if(!$line.Contains($expected)){throw 'Wrong opening rules'}
 }
 $line
 Add-Type -AssemblyName System.Drawing

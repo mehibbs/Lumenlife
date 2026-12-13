@@ -157,7 +157,8 @@ if(T>11.5f && T<20.8f && Hero){
             const float Reinforce=Reveal(16.08f,16.61f,20.f,20.75f);
             if(Sense>.001f){
                 Label(TEXT("A Lume\u2019s neural network"),CX,.755f*H,42,Alpha(White,Sense),.5f);
-                Label(TEXT("32 inputs and 10 memory cells guide each turn."),CX,.829f*H,24,Alpha(Mint,Sense),.5f);
+                Label(Sim.HasSocialMemory()?TEXT("10 memory cells and four social cues guide each turn."):
+                    TEXT("32 inputs and 10 memory cells guide each turn."),CX,.829f*H,24,Alpha(Mint,Sense),.5f);
             }
             if(Reinforce>.001f){
                 Label(TEXT("Reinforcement learning"),CX,.755f*H,42,Alpha(White,Reinforce),.5f);

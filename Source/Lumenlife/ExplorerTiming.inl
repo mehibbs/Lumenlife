@@ -1,3 +1,7 @@
+#if UE_BUILD_SHIPPING
+// Slate captures __FILE__ in each widget. Keep only the source name.
+#line 4 "ExplorerTiming.inl"
+#endif
 // Optional offscreen proof only. Measure CPU time through Slate's first
 // paint of the actual controls. This excludes presentation and GPU time.
 class SLifeSample final : public SCompoundWidget

@@ -1,16 +1,30 @@
 # Lumenlife
 
-**What can an animal learn with 696 adjustable weights?**
+**What does a Lume remember about a familiar neighbour?**
 
 Lumenlife is a playable artificial life experiment built in C and Unreal Engine. Each creature, called a Lume, has its own recurrent neural network. It learns from the energy it gains and spends, can copy its neighbours and passes some of what it learns to its offspring.
 
-You can rewind a life, remove a single lesson on a copy of the world and watch the two histories unfold.
+In the Second Nature version of Sea 709, Bela gives Otis energy and also takes some away. Otis can remember both. Watch what happens the next time those two meet. Each Lume learns how to use those experiences while you watch.
 
 [Inside a Lume](#inside-a-lume) · [Research](#research) · [Implementation notes](Notes/Research.md) · [Watch a world](#watch-a-world) · [Build and run](#build-and-run) · [Release history](#release-history)
 
 ![Hal on the wet rock under a storm, with a translucent bell, fins and six legs.](Notes/Images/Lumenlife-8-Rain.png)
 
 *Hal comes ashore in Opal Deep. A little over two and a half minutes later, a young Lume called Zora will copy him.*
+
+## Second Nature
+
+**Start Second Nature.cmd** opens a fresh sea with social memory. In the game press **Home**, then **B** to start one. Each sea keeps its rules when you save or restart it.
+
+Open **Meet Otis.cmd** to visit Sea 709 at tick 1,744. Otis has received 3.13 energy from Bela, given 5.45 and lost 17.68 to Bela’s drains. Look at **Last decision** to see the contribution of memory to Otis’s four controls. Close the view with **F5** to follow the pair. Press **F10** in live play to see who the current Lume remembers.
+
+![Otis’s memory of Bela, showing gifts, losses and the effect of recall on the last decision.](Notes/Images/Lumenlife-90-Otis.png)
+
+The animals have room for five individual records. How often a neighbour was nearest, gifts received, losses to drains and food shared with that neighbour each leave a fading trace. A Lume can use them when it sees that individual again. Nothing rewards it for making friends or holding a grudge.
+
+In a [controlled learning task](Notes/Recognition.md), two histories produced the same old affinity score. After practice the animals chose the rewarded turn 54.70% of the time with the new inputs and 50% with the old ones. They were slow to adjust when the rule reversed. Across 24 development seas, hiding these inputs for a single decision changed a turn sign or exchange category in 176 of 5,996 tested encounters. That experiment runs in the test suite. The memory view only reads the animal’s own record.
+
+**Why a separate sea?** In [1,024 paired half-hour worlds](Notes/Data/9.0/Field/README.md), 872 ordinary seas and 848 with the new memory reached the first shared shelter by minute 12. The uncertainty still allows a drop larger than the five percentage points set before the test. By minute 30 both had reached 1,023. The original wild rules remain the default.
 
 ## One lesson, two paths
 
@@ -35,6 +49,8 @@ A minute later both have eaten six meals. The Zora who copied Hal has **less ene
 The first Lumes in a sea start with randomly initialised networks. Each makes a decision every **375 milliseconds** of simulated life, or six ticks at 16 Hz. The same C code runs in a headless experiment and under the Unreal Engine camera.
 
 ![Thirty-two inputs and ten memory values feed 420 recurrent weights. The actor and critic use 210 more. The hand policy shares the memory and adds 66.](Notes/Images/controller.svg)
+
+The diagram shows the original 696 weights. Second Nature adds four inputs directly to each of the four motor outputs and the critic. That brings the total to **716 adjustable weights**. The new weights start at zero in founders.
 
 1. **Sense.** A food light registers as strength and direction relative to the body. Turn around and those numbers change. Other inputs include energy, the nearest visible neighbour’s motion, a fading score from previous encounters and [light signals](Bridge/Core/signals.h).
 2. **Remember.** Ten recurrent cells mix the current inputs with the previous state at different rates. Two animals looking at the same light can respond differently because of what happened on the way there.
@@ -130,7 +146,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 
 ## Watch a world
 
-**Lumenlife 8.3 · First Light** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
+**Lumenlife 9.0 · Second Nature** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
 
 ![Brin swimming between sensory inputs and motor outputs, with ten memory cells lit around the bell.](Notes/Images/Lumenlife-83-Brin.png)
 
@@ -138,6 +154,8 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 
 | In the Windows build | What to look for |
 | --- | --- |
+| **Start Second Nature.cmd** | Meet a new population from orbit with social memory active from birth. |
+| **Meet Otis.cmd** | See what Otis remembers of Bela. **Esc** opens Family and **F5** returns to play. |
 | **Meet Brin.cmd** | Descend from orbit into Sea 709. Watch Brin’s neural network at work, then press **I** during play to compare responses at birth and now. |
 | **Watch Zora.cmd** | Watch one imitation update change a life. Press **X** to compare both paths. |
 | **Explore the Tide.cmd** | Find Mara’s birth in Sea 709. A meal and a birth can share a tick. |
@@ -148,20 +166,21 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 
 ![Willa between her parent Lyra and her children Suki, Lana and Penn in Sea 709.](Notes/Images/Lumenlife-81-Family.png)
 
-*Sea 709, ten minutes in. Five of the thirty founding lines still have living members. Cyra’s line accounts for 18 of the 38 survivors.*
+*Sea 709 under the 8.x rules, ten minutes in. Five of the thirty founding lines still have living members. Cyra’s line accounts for 18 of the 38 survivors.*
 
 <details>
 <summary>Controls, photographs and saves</summary>
 
 | Key | While observing |
 | --- | --- |
+| **F10** | Read social memory in a Second Nature sea. Press **M** on a Family card for the same view. |
 | **F5** | Open the family tree and directory. Press **/** to search for a name or number. |
 | **F6** | Inspect population changes, compare founder lines and choose a trait range. |
 | **A** | Replay an encounter, compare inherited traits or see where a Lume got its energy. |
 | **F4** | Open the pursuit log. Inside it, E cycles through the study and F4 switches to the atlas. |
 | **F3** | Watch a short sequence of highlights from this world. |
 | **F2** | Toggle captions for the followed animal. |
-| **Home** | Browse saved worlds, try a fresh sea or restart this seed. |
+| **Home** | Browse saved worlds, start a Second Nature sea with **B**, or restart this seed. |
 | **1 – 4** | Set speed from ¼× to 10×. Space pauses. |
 | **N** | Begin another wild sea. |
 | **I** | Compare the Lume’s inherited and current responses to the same sensations and memory. |
@@ -171,7 +190,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 | **U** | Replay the first shared shelter. |
 | **F8** | Take a clean photograph, even during a replay. |
 
-**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds83`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play keeps four autosaves per rule set in `Worlds90`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 For a particular sea, launch with `-LumeSeed=709`. **Showcase.cmd** opens a 2560 × 1440 window with denser shore plants and finer wakes. **Capture the tide in 4K.cmd** renders nine silent views. **W** switches off the storm in the classic crossing.
 
@@ -213,6 +232,10 @@ On Windows x64, install PowerShell 7, Visual Studio 2022 with Desktop developmen
 # Build the C core and test the living world, replay and family history
 ./Scripts/BuildCore.ps1 -Test
 
+# Check learning from familiar neighbours and run two paired wild seas
+./Tests/Social/Recognition.ps1 -Smoke -Check
+./Tests/Social/Run.ps1 -Smoke
+
 # Check the wild pursuit study and the single-tick shade comparison
 ./Scripts/Hunt.ps1 -CheckOnly
 ./Scripts/Study.ps1 -CheckOnly
@@ -224,7 +247,7 @@ Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` 
 
 ### Play in Unreal Engine
 
-The 8.3 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 9.0 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -238,6 +261,7 @@ For a standalone build, run `./Scripts/Build.ps1 -Phase Package`. The output goe
 | Layer | Where to look |
 | --- | --- |
 | Life | [`engine.c`](Bridge/Core/engine.c) advances movement, feeding, social contact, births and deaths. |
+| Social memory | [`social.h`](Bridge/Core/social.h) keeps the four local traces. [`LumeSocial.h`](Source/ThirdParty/Lumen/LumeSocial.h) exposes the last decision and retained encounters to the observer. |
 | Learning | [`brain.h`](Bridge/Core/brain.h) reads the local scene, updates the recurrent actor and critic and samples controls. [`palm.h`](Bridge/Core/palm.h) adds grip and adjusts movement. |
 | Experiments | [`Inquiry.inc`](Bridge/Inquiry.inc) supports the paired lesson replay. [`Lab.h`](Tests/Lab.h) selects alternative learning rules for the test programs. |
 | Observation | [`History.inc`](Bridge/History.inc) records events alongside simulation checkpoints. [`LumenCore.h`](Source/ThirdParty/Lumen/LumenCore.h) exposes the native interface. |
@@ -270,3 +294,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v8.1` | A Sea of Lives | Search the family tree, compare inherited traits and trace living populations through time. |
 | `v8.2` | The Sounding Sea | Hear live music, distinct animal encounters and changing water, or choose your own mix. |
 | `v8.3` | First Light | Fly from orbit to one living Lume and pause to see the neural decision that shaped its movement. |
+| `v9.0` | Second Nature | Watch Lumes learn from familiar neighbours, gifts, losses and shared meals in a Second Nature sea. |

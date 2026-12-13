@@ -1,6 +1,11 @@
 #include "LifeExplorer.h"
+#if UE_BUILD_SHIPPING
+// Slate captures __FILE__ in each widget. Keep only the source name.
+#line 5 "LifeExplorer.cpp"
+#endif
 #include "LifeStyle.h"
 #include "SLumeFamily.h"
+#include "SLumeSocial.h"
 #include "SLumePopulation.h"
 #include "Styling/CoreStyle.h"
 #include "Framework/Application/SlateApplication.h"
@@ -92,6 +97,33 @@ public:
         const FLifePage& Page=Model->State;
         const FString Sea=FString::Printf(TEXT("%s %u    /    %s"),
             Model->bWild?TEXT("SEA"):TEXT("CLASSIC"),Model->Seed,Page.Tick==Model->Entry?TEXT("PAUSED"):TEXT("PAST"));
+        if(Model->Social){
+            auto Body=Help?Instructions(InModel):BuildLumeSocial(InModel);
+            if(Zoom>0)Body=SNew(SDPIScaler).DPIScale(1.f+.5f*Zoom)[Body];
+            const auto Back=Button(Help?TEXT("Back"):TEXT("Family   Esc"),[InModel]{InModel->Send(ELifeAction::Back);},false,14,TEXT("SocialBack"));
+            if(!Model->PreferredFocus.IsValid())Model->PreferredFocus=Back;
+            const auto* Subject=Model->Find(Page.Selected);
+            const FString Record=FString::Printf(TEXT("%s    /    Era %d    /    Tick %d"),*Sea,Subject?Subject->Era:0,Page.Tick);
+            const auto Header=Box(SNew(SHorizontalBox)
+                +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4,0,16,0)[Text(TEXT("Social memory"),20,Mint,true)]
+                +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Text(Subject?Model->Label(Page.Selected):TEXT(""),18,White,true)]
+                +SHorizontalBox::Slot().VAlign(VAlign_Center).HAlign(HAlign_Center)[Text(Record,13,Muted)]
+                +SHorizontalBox::Slot().AutoWidth()[Back]
+                +SHorizontalBox::Slot().AutoWidth().Padding(8,0)
+                    [Button(FString::Printf(TEXT("Size  %d%%"),100+50*Zoom),[InModel]{InModel->Send(ELifeAction::Zoom);},false,14,TEXT("LifeSize"))]
+                +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("F1   Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help,14,TEXT("LifeHelp"))]
+                +SHorizontalBox::Slot().AutoWidth().Padding(8,0,0,0)
+                    [Button(TEXT("Close"),[InModel]{InModel->Send(ELifeAction::Close);},false,14,TEXT("LifeClose"))],Panel,FMargin(14,12));
+            ChildSlot[
+                Box(SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::Both)
+                [SNew(SBox).WidthOverride(1440).HeightOverride(810)
+                    [SNew(SVerticalBox)
+                        +SVerticalBox::Slot().AutoHeight()[Header]
+                        +SVerticalBox::Slot().FillHeight(1.f).Padding(0,4,0,0)[Body]]],
+                    FLinearColor(.002f,.007f,.012f,.56f),FMargin(6))
+            ];
+            return;
+        }
         const auto Tab=[M=InModel,Help](bool Population){
             return Button(Population?TEXT("Population"):TEXT("Family tree"),[M,Population,Help]{
                 if(Help)M->Send(ELifeAction::Help);
@@ -137,6 +169,7 @@ public:
     virtual FReply OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Event) override
     {
         const FKey K=Event.GetKey();
+        if(Model->Social&&(K==EKeys::PageUp||K==EKeys::PageDown)&&Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
         if(K==EKeys::Escape&&Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
         if(K==EKeys::Slash&&Model->Zoom&&Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
         if(K==EKeys::Escape||K==EKeys::F5||K==EKeys::F1){
@@ -160,7 +193,7 @@ public:
     {
         const FKey K=Event.GetKey();
         if(Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
-        if(K==EKeys::End){Model->Send(ELifeAction::Live);return FReply::Handled();}
+        if(K==EKeys::End&&!Model->Social){Model->Send(ELifeAction::Live);return FReply::Handled();}
         return FReply::Unhandled();
     }
     virtual FReply OnMouseButtonDown(const FGeometry&,const FPointerEvent&) override
@@ -234,6 +267,7 @@ private:
         List->AddSlot().AutoHeight().Padding(0,0,0,14)[Text(TEXT("Exploring your sea"),26,White,true)];
         Line(TEXT("Find a Lume"),TEXT("Press / to search by name or #ID. Combine Alive or Dead with a founder, generation or any of the five inherited traits."));
         Line(TEXT("Family tree"),TEXT("Pick a relative to centre its branch. Track a Lume to find it again or compare traits. Marks last until you restart or load a world."));
+        if(M->bSocial)Line(TEXT("Social memory"),TEXT("Press M on a life card to see who this Lume remembers. Select a neighbour to read the exchanges. At larger sizes, use Page Up and Page Down to scroll."));
         Line(TEXT("Population"),TEXT("Choose a founder to compare a line with the whole sea. Select a trait bar for the exact list of living Lumes in that interval."));
         Line(TEXT("Time"),TEXT("The slider changes the record without moving the sea. Enter a tick for a precise view. The last five minutes can be revisited. Recent recordings have a separate limit."));
         Line(TEXT("Keyboard"),TEXT("Tab moves between controls. Enter or Space activates a button. Esc takes you back one step. F5 closes the explorer."));

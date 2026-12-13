@@ -157,12 +157,13 @@ private:
     TSet<int32> TrackedLives;
     int32 ExplorerZoom=0;
     bool bReducedMotion=false,bExplorerClip=false,bExplorerProof=false;
-    bool bOpenFamily=false,bRefreshSea=false;
+    bool bOpenFamily=false,bRefreshSea=false,bOpenMemory=false,bSocialProof=false;
     void OpenExplorer(int32 SubjectId,bool Population);
     void UpdateExplorer();
     void RestoreExplorer();
     void CloseExplorer(bool Teardown=false);
     void ExplorerTest();
+    void SocialTest();
     UPROPERTY(Transient) TObjectPtr<UCameraComponent> Lens;
     UPROPERTY(Transient) TObjectPtr<ALandfallController> Observer;
     int32 WeaveShot=-1,BeforeWeave=0;
@@ -199,8 +200,8 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     void Note(const FString& Value);
-    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false);
-    void BeginWild(uint32 Seed);
+    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false,bool Social=false);
+    void BeginWild(uint32 Seed,bool Social=false);
     void HuntStory();
     void Restored();
     bool LibraryInput(FKey Button);

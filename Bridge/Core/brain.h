@@ -100,6 +100,9 @@ static Mote *sense(Mote *a,float *f){
   float wx=mx(0,1-x/95)-mx(0,1-(W-x)/95),wy=mx(0,1-y/95)-mx(0,1-(H-y)/95);
   f[22]=wx*dx+wy*dy;f[23]=wy*dx-wx*dy;
   f[24]=a->motor[0];f[25]=a->motor[1];
+#ifdef LL_DESKTOP
+  if(activeContext->social.enabled)social_sense(a,other);
+#endif
   return teacher;
 }
 #ifdef LL_LAB
@@ -174,7 +177,14 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
     float h=x[IN+j];
     f[IN+j]=h+leak(j)*(sat(dot(a->hidden[j],x))-h);
   }
-  float delta=limit(a->reward/11+.96f*dot(a->value,f)-a->baseline,-1.5f,1.5f);
+  float forecast=dot(a->value,f);
+#ifdef LL_DESKTOP
+  // Extra columns on the existing actor and critic. Their TD error, trace
+  // decay, imitation and exploration are shared with the original readout.
+  SocialBody *social=activeContext->social.enabled?social_body(a):NULL;
+  if(social)forecast+=social_dot(social,social->value);
+#endif
+  float delta=limit(a->reward/11+.96f*forecast-a->baseline,-1.5f,1.5f);
   float rate=.014f+.054f*a->gene[3];
   a->neural[0]+=1;a->neural[1]=a->reward;
 #ifdef LL_LAB
@@ -189,7 +199,20 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
     a->slope[0][j]=leak(j)*inv*inv*inv;
     origin[IN+j]=h+leak(j)*(sat(dot(a->bornHidden[j],x))-h);
   }
-  float norm=1/(1+.29f*dot(f,f));
+  float length2=dot(f,f);
+#ifdef LL_DESKTOP
+  if(social)length2+=social_dot(social,social->input);
+#endif
+  float norm=1/(1+.29f*length2);
+#ifdef LL_DESKTOP
+  if(social)for(int i=0;i<LL_SOCIAL_INPUTS;i++){
+#ifdef LL_LAB
+    if(!lab.freeze)
+#endif
+      social->value[i]=limit(social->value[i]+.022f*delta*social->trace[i],-2,2);
+    social->trace[i]=.67f*social->trace[i]+norm*social->input[i];
+  }
+#endif
   for(int i=0;i<F;i++){
 #ifdef LL_LAB
     if(!lab.freeze)
@@ -222,6 +245,9 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
     record(TAUGHT,a,teacher,0);
   }
   a->baseline=dot(a->value,f);a->credit+=__builtin_fabsf(delta)*rate;a->reward=0;
+#ifdef LL_DESKTOP
+  if(social)a->baseline+=social_dot(social,social->value);
+#endif
   // Shared hidden layer receives the policy score plus a smaller critic
   // semi-gradient, both evaluated at the actual post-update decision.
   float g[HID];
@@ -255,8 +281,30 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
       w[i]=limit(w[i]+rate*delta*el[i]+.0003f*(a->base[k][i]-w[i]),-2,2);
 #endif
     }
+#ifdef LL_DESKTOP
+    if(social){
+#ifdef LL_LAB
+      if(!lab.freeze)
+#endif
+      for(int i=0;i<LL_SOCIAL_INPUTS;i++){
+        float old=social->brain[k][i];
+        social->brain[k][i]=limit(old+rate*delta*social->elig[k][i]+.0003f*(social->base[k][i]-old),-2,2);
+      }
+    }
+#endif
     if(copyAction){
-      float err=teacher->shown[k]-sat(dot(w,f));
+      float raw=dot(w,f);
+#ifdef LL_DESKTOP
+      if(social)raw+=social_dot(social,social->brain[k]);
+#endif
+      float err=teacher->shown[k]-sat(raw);
+#ifdef LL_DESKTOP
+      if(social)for(int i=0;i<LL_SOCIAL_INPUTS;i++){
+        float before=social->brain[k][i];
+        social->brain[k][i]=limit(before+.044f*err*a->gene[4]*norm*social->input[i],-2,2);
+        if(decision)decision->change[k]+=__builtin_fabsf(social->brain[k][i]-before);
+      }
+#endif
       for(int i=0;i<F;i++){
         float before=w[i];
         w[i]=limit(w[i]+.044f*err*a->gene[4]*norm*f[i],-2,2);
@@ -266,7 +314,19 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
       }
     }
     float mu=dot(w,f),eps=noise(),direction=score(eps)*norm;
-    a->prior[k]=sat(dot(a->base[k],origin));a->probs[k]=sat(mu);
+    float prior=dot(a->base[k],origin);
+#ifdef LL_DESKTOP
+    if(social){
+      social->drive[k]=social_dot(social,social->brain[k]);
+      mu+=social->drive[k];
+      prior+=social_dot(social,social->base[k]);
+      for(int i=0;i<LL_SOCIAL_INPUTS;i++){
+        social->elig[k][i]=TRACE_DECAY*social->elig[k][i]+direction*social->input[i];
+        distance+=__builtin_fabsf(social->brain[k][i]-social->base[k][i]);
+      }
+    }
+#endif
+    a->prior[k]=sat(prior);a->probs[k]=sat(mu);
 #ifdef LL_LAB
     if(!k&&lab.bias!=0)a->motor[k]=sat(mu+lab.bias+SIGMA*eps);
     else

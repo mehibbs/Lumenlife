@@ -16,6 +16,7 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #endif
 #define LL_DESKTOP 1
 #include "../Source/ThirdParty/Lumen/LumeInquiry.h"
+#include "../Source/ThirdParty/Lumen/LumeSocial.h"
 static LL6Trial *watch6;
 #include "Core/engine.c"
 _Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
@@ -25,6 +26,7 @@ unsigned int ll_state_size(void){return (unsigned int)sizeof(World);}
 static void ll_begin(void *ctx,unsigned int seed,int wild){
     activeContext=(LLContext*)ctx;
     memset(&activeContext->tide,0,sizeof(Tide));
+    memset(&activeContext->social,0,sizeof(SocialState));
     activeContext->tide.wild=wild;
     activeContext->seed=seed;activeContext->pioneer=0;activeContext->livingShore=0;
     unsigned int saved=ll_fp_begin();init(seed,30);ll_fp_end(saved);
@@ -32,6 +34,40 @@ static void ll_begin(void *ctx,unsigned int seed,int wild){
 void ll_init(void *ctx,unsigned int seed){ll_begin(ctx,seed,0);}
 void ll_init_shore(void *ctx,unsigned int seed){ll_begin(ctx,seed,0);activeContext->livingShore=1;}
 void ll_init_wild(void *ctx,unsigned int seed){ll_begin(ctx,seed,1);activeContext->livingShore=1;}
+void ll_init_social(void *ctx,unsigned int seed){
+    ll_init_wild(ctx,seed);
+    // Founders have neither prior encounters nor any learned response to
+    // recognition. The world and its random streams start exactly as before.
+    activeContext->social.enabled=1;
+}
+int ll_is_social(const void *ctx){return ctx&&((const LLContext*)ctx)->social.enabled;}
+unsigned int ll_social_hash(const void *ctx){
+    if(!ll_is_social(ctx))return 0;
+    const byte *p=(const byte*)&((const LLContext*)ctx)->social;
+    uint h=2166136261u;
+    for(usize i=0;i<sizeof(SocialState);i++)h=(h^p[i])*16777619u;
+    return h;
+}
+int ll_social(const void *ctx,int id,LLSocialView *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    if(!ll_is_social(ctx)||id<1)return 0;
+    const LLContext *c=ctx;
+    for(int i=0;i<c->state.n;i++){
+        const Mote *a=c->state.life+i;
+        if(a->id!=id)continue;
+        const SocialBody *b=c->social.bodies+i;
+        out->version=LL_SOCIAL_ABI;out->seed=c->seed;
+        out->epoch=c->state.epoch;out->tick=c->state.tick;out->id=id;
+        out->decision=b->decision;out->neighbour=b->neighbour;
+        memcpy(out->input,b->input,sizeof out->input);
+        memcpy(out->drive,b->drive,sizeof out->drive);
+        memcpy(out->preference,a->probs,sizeof out->preference);
+        for(int k=0;k<LL_SOCIAL_SLOTS;k++)if(b->peers[k].id)out->peers[out->count++]=b->peers[k];
+        return 1;
+    }
+    return 0;
+}
 void ll_step(void *ctx,int ticks){activeContext=(LLContext*)ctx;unsigned int saved=ll_fp_begin();advance(ticks);ll_fp_end(saved);}
 const LLMaterials *ll_materials(const void *ctx){return &((const LLContext*)ctx)->state.materials;}
 int ll_tick(const void *ctx){return ((const LLContext*)ctx)->state.tick;}
