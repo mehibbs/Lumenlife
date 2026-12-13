@@ -9,6 +9,8 @@
 #include "Components/SkyLightComponent.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "ProceduralMeshComponent.h"
 
 // All local positions are centimetres, XY horizontal. Tide changes only move
@@ -144,15 +146,16 @@ static void BuildBed(const FLumeFrame& F,FPatch& M)
         const float H=Z(X,Y);
         const FVector N=FVector(Z(X-33,Y)-Z(X+33,Y),Z(X,Y-33)-Z(X,Y+33),66).GetSafeNormal();
         const float V=Grain(.0017*X,.0017*Y)+.35f*Grain(X*.009,Y*.009);
-        const float Mineral=Unit(.41f+V*.75f+.24f*FMath::Sin(.055f*H+V*4.f));
-        FLinearColor C=Mix(FLinearColor(.049f,.035f,.112f),FLinearColor(.24f,.158f,.20f),Mineral);
+        const float Seam=.012f*X+.0048f*Y+.051f*H+2.75f*V;
+        const float Mineral=Unit(.45f+V*.63f+.21f*FMath::Sin(Seam)+.07f*FMath::Sin(2.93f*Seam));
+        FLinearColor C=Mix(FLinearColor(.031f,.028f,.058f),FLinearColor(.216f,.153f,.169f),Mineral);
         const float Lichen=Fade(.8f,1.f,static_cast<float>(N.Z))*Fade(.01f,.62f,.23f-V);
-        C=Mix(C,FLinearColor(.064f,.25f,.226f),Lichen*.76f);
+        C=Mix(C,FLinearColor(.049f,.212f,.187f),Lichen*.76f);
         if(F.bWild){
             // The dry crowns keep rusty, wind-scoured ridges above a
             // cooler band of green as the water exposes the shelf.
             const float High=Fade(15.f,52.f,H/8.7f+7.f*V);
-            C=Mix(C,FLinearColor(.34f,.157f,.084f)*(.63f+Mineral),.74f*High);
+            C=Mix(C,FLinearColor(.37f,.139f,.062f)*(.59f+.84f*Mineral),.83f*High);
             C=Mix(C,FLinearColor(.045f,.24f,.159f),.52f*(1.f-High)*Lichen);
         }
         C.A=.26f+.39f*Lichen;
@@ -161,73 +164,7 @@ static void BuildBed(const FLumeFrame& F,FPatch& M)
     }
 }
 
-// Curved leaves around an off-axis flower. Shape and distribution are
-// keyed to terrain, never driven by world PRNG or frame timing.
-static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
-                    const FVector& Root,float Scale,float Heading,bool bFlower)
-{
-    const int32 Count=bFlower?7:5;
-    const float Lean=Rng.FRandRange(.09f,.37f);
-    const FVector Drift=Azimuth(Heading)*Lean;
-    const FLinearColor Rim=Mix(FLinearColor(.032f,.49f,.37f),FLinearColor(.375f,.22f,.57f),Rng.FRand());
-    const FLinearColor Base(.012f,.033f,.077f);
-    for(int32 K=0;K<Count;++K)
-    {
-        const FVector Forward=Azimuth(Heading+K*2.39996f);
-        const FVector Side=FVector::CrossProduct(Up,Forward);
-        const float Length=Scale*Rng.FRandRange(.48f,.98f);
-        const float Rise=Rng.FRandRange(.39f,.85f);
-        for(int32 J=0;J<=4;++J)
-        {
-            const float T=J*.25f;
-            const float Width=.013f+.118f*FMath::Sin(T*3.14159f);
-            const FVector P=Root+(Up*(T*(Rise+.65f-.66f*T))+Forward*(.51f*T*T)+Drift*T)*Length;
-            const FVector N=(Up*(.15f+.91f*T)-Forward*(1.53f-1.17f*T)).GetSafeNormal();
-            const FLinearColor C=Mix(Base,Rim,T*T*.79f);
-            const int32 I=Leaves.V(P-Side*(Width*Length),N,C,FVector2D(0,T));
-            Leaves.V(P+N*(Width*.44f*Length),N,Mix(C,Rim,.23f),FVector2D(.5,T));
-            Leaves.V(P+Side*(Width*Length),N,C,FVector2D(1,T));
-            if(J){Leaves.ReverseStrip(I-3,3);Leaves.ReverseStrip(I-2,3);}
-        }
-    }
-    if(!bFlower) return;
-    const FLinearColor Tip=Mix(FLinearColor(.91f,.18f,.076f),FLinearColor(.98f,.62f,.175f),Rng.FRand());
-    const FVector Stem=Up+Drift;
-    const FVector Bud=Root+Stem*Scale;
-    Leaves.Spore(Root+Stem*(Scale*.5f),FVector::CrossProduct(Up,Drift).GetSafeNormal(),Stem*(Scale*.56f),Scale*.027f,Rim);
-    for(int32 K=0;K<6;++K)
-    {
-        const FVector D=Azimuth(K*Tau/6.f+Heading);
-        Leaves.Spore(Bud+D*(Scale*.093f),FVector::CrossProduct(Up,D),
-                     (D*.11f+Up*.064f)*Scale,.051f*Scale,Tip);
-    }
-    Lanterns.Spore(Bud+Up*(Scale*.047f),FVector::ForwardVector,Up*(.061f*Scale),Scale*.079f,
-                   FLinearColor(.98f,.66f,.217f,.89f));
-}
-static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps)
-{
-    // Grow a permanent shelf. Tides reveal the submerged plants by occlusion.
-    FRandomStream Rng(static_cast<int32>(F.Seed^0x49de182eu));
-    for(int32 K=0;K<3150;++K)
-    {
-        const float X=Rng.FRandRange(38.f,FLumeFrame::Width-38.f);
-        const float Y=Rng.FRandRange(38.f,FLumeFrame::Depth-38.f);
-        const float H=F.Elevation(X,Y);
-        if(H<118.f||Grain(X*.0027,Y*.0027)<-.19f)continue;
-        const float Dry=F.bWild?Fade(150.f,194.f,H):0.f;
-        const float Scale=Rng.FRandRange(25.f,98.f)*(1.f-.55f*Dry);
-        const bool bBlossom=Rng.FRand()<.19f*(1.f-Dry);
-        const int32 Count=bBlossom?3:2;
-        const float Angle=Rng.FRand()*Tau;
-        for(int32 J=0;J<Count;++J)
-        {
-            const FVector Off=Azimuth(Angle+J*2.12f)*(J*Scale*.5f);
-            const FVector Root=FVector(X,Y,8.7f*(F.Elevation(X+Off.X,Y+Off.Y)-136.f)-4.f)+Off;
-            Rosette(Leaves,Lamps,Rng,Root,Scale*(1.f-.28f*J),Angle+J,bBlossom&&J==0);
-        }
-    }
-}
-
+#include "CoastDetail.inl"
 
 // The central basin opens eastward. A low pass leaves room for the solar
 // reflection, while the closer reef breaks into unconnected, eroded islands.
@@ -235,10 +172,10 @@ static void SeaArch(FPatch& M)
 {
     const FVector Out=Azimuth(.592f), Side=FVector::CrossProduct(Up,Out);
     const FVector Base=Centre+Out*19600.-Up*320.;
-    constexpr int32 Around=25;
-    for(int32 J=0;J<=80;++J)
+    constexpr int32 Around=41;
+    for(int32 J=0;J<=128;++J)
     {
-        const float T=Tau*.5f*J/80.f;
+        const float T=Tau*.5f*J/128.f;
         const float S=FMath::Sin(T), C=FMath::Cos(T);
         const FVector Spine=Base-Side*(1620.*C+280.*S*S)+Up*(1710.*S)+Out*(355.*S*C);
         const FVector Crown=(Up*S-Side*C).GetSafeNormal();
@@ -247,7 +184,8 @@ static void SeaArch(FPatch& M)
         {
             const float B=Tau*I/(Around-1.f);
             const float U=FMath::Sin(B), V=FMath::Cos(B);
-            const float Fault=.23f*Grain(6.7*T+U,V*1.73)+.11f*Grain(T*17.+.7*V,U*3.);
+            const float Fault=.19f*Grain(6.7*T+U,V*1.73)+.127f*Grain(T*17.+.7*V,U*3.)
+                +.065f*Grain(42.*T+2.3*U,7.6*V)+.043f*Grain(67.*T-V*5.,U*12.);
             const FVector Pos=Spine+(Crown*(U*Thickness)+Out*(V*(Thickness+251.f)))*(1.f+Fault);
             FLinearColor C0=Mix(FLinearColor(.027f,.021f,.051f),FLinearColor(.16f,.101f,.128f),
                                .41f+.43f*U*S+Fault);
@@ -263,8 +201,8 @@ static void Headlands(FPatch& M)
     // Follow each watershed from sea level up to a winding crest. The large
     // forms are coherent across the entire slope. Only the last two octaves
     // change quickly to model small gullies and fractures in the rock.
-    constexpr int32 NX=2001, Rows=17;
-    constexpr float Relief[]={.052f,.076f,.132f};
+    constexpr int32 NX=1651, Rows=21;
+    constexpr float Relief[]={.047f,.086f,.154f};
     constexpr float Radius[]={24500.f,39300.f,55600.f};
     constexpr float Width[]={4140.f,5410.f,7750.f};
     const FVector Sunrise=Azimuth(.268f);
@@ -281,7 +219,7 @@ static void Headlands(FPatch& M)
         const float Planet=Fade(.948f,.989f,static_cast<float>(FVector::DotProduct(PlanetBearing,D)));
         const float Gap=1.f-Fade(.968f,.996f,static_cast<float>(FVector::DotProduct(Azimuth(.592f),D)));
         const float Shoulders=.62f+.64f*Noise(3.7f,6.1f)+.49f*Noise(8.6f,.8f)+.30f*Noise(16.3f,1.1f);
-        const float Crest=Unit(Shoulders+.13f)*(.17f+.83f*Valley)*(1.f-.57f*Planet);
+        const float Crest=Unit(Shoulders+.071f+Layer*.043f)*(.15f+.85f*Valley)*(1.f-.57f*Planet);
         const float Ramp=Layer==0?Gap:1.f;
         const float Winding=Noise(4.1f,3.7f)+.48f*Noise(11.7f,9.1f);
         const float Cliffs=Fade(-.2f,.56f,Noise(7.5f,9.5f));
@@ -295,11 +233,12 @@ static void Headlands(FPatch& M)
             const float Channel=1.f-FMath::Abs(Grain(39.*X+Lean*V,39.*Y+.74*V+Layer));
             const float Slab=Grain(153.*X+V,153.*Y+V*2.1+Layer);
             const float Shoulder=.5f+.5f*Noise(17.f,1.8f);
-            const float Mass=.57f+.26f*Channel+.195f*Fold+.047f*Slab+.036f*Crag+.21f*Shoulder;
+            const float Stratum=FMath::Sin(T*21.f+2.3f*Fold+2.8f*Lean);
+            const float Mass=.53f+.245f*Channel+.212f*Fold+.062f*Slab+.045f*Crag+.21f*Shoulder+.043f*Stratum;
             const float Height=Radius[Layer]*Relief[Layer]*Ramp*Strata*Crest*Mass-(Layer?378.f:486.f);
             const float Rad=Radius[Layer]+Width[Layer]*(Winding+V*(1.f-.59f*Cliffs)+.135f*Fold+.052f*Crag);
-            const float Mineral=.54f+.34f*Fold+.21f*Channel+.18f*Slab;
-            FLinearColor Shade=Mix(FLinearColor(.039f,.025f,.067f),FLinearColor(.153f,.181f,.32f),
+            const float Mineral=.44f+.34f*Fold+.21f*Channel+.18f*Slab+.135f*Stratum;
+            FLinearColor Shade=Mix(FLinearColor(.029f,.036f,.054f),FLinearColor(.161f,.203f,.297f),
                                    .32f*Layer+.28f*Mineral);
             Shade=Mix(Shade,FLinearColor(.32f,.35f,.48f),Fade(.083f,.123f,Height/Radius[Layer])*.68f);
             Shade=Mix(Shade,FLinearColor(.22f,.184f,.285f),.18f*Layer*(1.f-Fade(0.f,.075f,Height/Radius[Layer])));
@@ -309,6 +248,7 @@ static void Headlands(FPatch& M)
         }
     }
     SeaArch(M);
+    Stacks(M);
     // Replace coarse radial normals by the true face gradients, retaining
     // smooth silhouettes and separate light/shadow on each distant flank.
     for(FVector& N:M.N) N=FVector::ZeroVector;
@@ -770,6 +710,7 @@ struct FLumeCoastStage
     FVector LastCamera=FVector::ZeroVector;
     uint32 Seed=0;
     bool Wild=false;
+    bool Showcase=false;
 };
 
 void FLumeHabitat::Init(AActor* Owner)
@@ -779,6 +720,8 @@ void FLumeHabitat::Init(AActor* Owner)
     Stage=MakeShared<FLumeCoastStage>();
     FLumeCoastStage& S=*Stage;
     S.Holder=Owner;
+    S.Showcase=FParse::Param(FCommandLine::Get(),TEXT("LumeShowcase"))||
+               FParse::Param(FCommandLine::Get(),TEXT("LumeCapture"));
     S.Key=Part<UDirectionalLightComponent>(Owner,TEXT("CoastSun"));
     S.Key->SetRelativeRotation(FRotator(-8.,-163.,0.));
     S.Key->SetAtmosphereSunLight(true);
@@ -895,8 +838,9 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
         S.LastParticles=INDEX_NONE;
         FPatch Soil,Plants,Lanterns;
         BuildBed(F,Soil);
+        Scree(F,Soil,S.Showcase);
         Soil.Publish(S.Rock);
-        Grow(F,Plants,Lanterns);
+        Grow(F,Plants,Lanterns,S.Showcase);
         Plants.Publish(S.Garden); Lanterns.Publish(S.Lamps);
         S.Ocean.Init(F);
     }
