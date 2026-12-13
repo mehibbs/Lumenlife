@@ -226,6 +226,71 @@ namespace LumeAnatomy
         Layer.Grid(Start,Sides,Stacks,true);
     }
 
+    // The nutrient trail and the pulse in a recipient are distinct stages.
+    // A birth, a meal and a transfer can all occupy the same tick.
+    enum class EBeat : int32 { Meal=1, Pair, Gift, Drain, Birth, Death, Carrion, Pursuit };
+    static bool IsDrain(EBeat Kind){return Kind==EBeat::Drain || Kind==EBeat::Pursuit;}
+    static FLinearColor Nectar(EBeat Kind)
+    {
+        switch(Kind)
+        {
+        case EBeat::Meal: return FLinearColor(1.f,.37f,.018f);
+        case EBeat::Pair: return FLinearColor(.21f,.55f,1.f);
+        case EBeat::Gift: return FLinearColor(.028f,1.f,.59f);
+        case EBeat::Birth: return FLinearColor(1.f,.39f,.76f);
+        case EBeat::Carrion: return FLinearColor(.72f,.22f,1.f);
+        default: return FLinearColor(1.f,.055f,.026f);
+        }
+    }
+
+    struct FResponse
+    {
+        float Swallow=0.f, Digest=0.f, Recoil=0.f, Cradle=0.f;
+        FLinearColor Meal=FLinearColor::Black;
+        FResponse(const FLumeFrame& Frame, int32 Id)
+        {
+            for(int32 I=Frame.Beats.Num()-1;I>=0;--I)
+            {
+                const FLumeBeat& Event=Frame.Beats[I];
+                if(Frame.Tick-Event.Tick>28)break;
+                if(Event.A!=Id && Event.B!=Id)continue;
+                const float Age=Frame.Time-Event.Tick/16.f;
+                if(Age<0.f)continue;
+                const EBeat Kind=EBeat(Event.Kind);
+                if(Kind==EBeat::Birth)
+                {
+                    Cradle=FMath::Max(Cradle,(1.f-Ease(Age,.64f,1.56f))*(.63f+.37f*FMath::Cos(2.f*Tau*Age)));
+                    continue;
+                }
+                if(IsDrain(Kind)&&Event.B==Id)
+                {
+                    Recoil=FMath::Max(Recoil,(1.f-Ease(Age,.04f,.75f))*(.81f+.19f*FMath::Cos(3.f*Tau*Age)));
+                    continue;
+                }
+                // A consumed light at the energy cap leaves no stored energy.
+                if(Kind==EBeat::Death || (Kind==EBeat::Gift?Event.B!=Id:(Kind!=EBeat::Pair && Event.A!=Id)))continue;
+                if(Kind!=EBeat::Gift)
+                    Swallow=FMath::Max(Swallow,Ease(Age,0.f,.15f)*(1.f-Ease(Age,.25f,.58f)));
+                const float Stored=(.29f+.71f*Ease(Event.Value,0.f,10.f))*Ease(Age,.18f,.42f)*(1.f-Ease(Age,.55f,1.66f));
+                if(Event.Value>0.f && Stored>Digest)
+                {
+                    Digest=Stored;
+                    Meal=Nectar(Kind);
+                }
+            }
+        }
+    };
+
+    // Reuse the exact interpolated positions, including terrain, birth scale
+    // and stride, for the other end of an encounter across the shoal.
+    struct FAnchor
+    {
+        int32 Id;
+        FVector Centre, Throat;
+        float R;
+        int32 Detail;
+    };
+
     struct FShape
     {
         const FLumeBody& Body;
@@ -235,6 +300,8 @@ namespace LumeAnatomy
         FLayer& Glow;
         FLayer& Eye;
         int32 Detail;
+        FResponse Action;
+        float Unfold=1.f, Shield=0.f, Fangs=0.f, Plume=0.f, Frill=0.f, Jet=0.f;
         FAxes Axes;
         FVector Centre;
         FVector Forward, Side;
@@ -245,9 +312,20 @@ namespace LumeAnatomy
 
         FShape(const FLumeBody& B, const FLumeFrame& World, FLayer& S, FLayer& G,
                FLayer& Lum, FLayer& E, int32 Quality)
-            : Body(B), Frame(World), Skin(S), Glass(G), Glow(Lum), Eye(E), Detail(Quality)
+            : Body(B), Frame(World), Skin(S), Glass(G), Glow(Lum), Eye(E), Detail(Quality), Action(World,B.Id)
         {
-            R=FMath::Max(B.Radius,1.f);
+            // The bud is already at its real anchor. Only tissue opens out.
+            if(B.Parent>0)Unfold=Ease(World.Time-B.Birth/16.f,0.f,.88f);
+            if(World.bWild)
+            {
+                const float Growth=Unfold*(1.f-.63f*B.Juvenile);
+                Shield=Ease(B.Plate,.11f,.94f)*Growth;
+                Fangs=Ease(B.Fang,.07f,.93f)*Growth;
+                Plume=Ease(B.Veil,.16f,.92f)*Growth;
+                Frill=Ease(B.Rot,.10f,.82f)*Growth;
+                Jet=Ease(B.Burst,.12f,.94f)*Growth;
+            }
+            R=FMath::Max(B.Radius*(.37f+.63f*Unfold),1.f);
             Phase=Frame.Time*(1.22f+.9f*B.Traits[3])+float(B.Id%127)*13.863f;
             Ground=Ease(B.Ground);
             float Sn,Cs; FMath::SinCos(&Sn,&Cs,B.Angle);
@@ -294,6 +372,9 @@ namespace LumeAnatomy
             L=1.027f+.21f*B.Traits[0]+.014f*Breath;
             W=.705f+.095f*B.Traits[2]-.012f*Breath+.024f*Compression;
             H=.636f+.072f*B.Traits[5]+.016f*Breath-.026f*Compression;
+            L+=.158f*Jet-.085f*Shield-.131f*Action.Recoil;
+            W+=.088f*Shield-.066f*Jet+.042f*Action.Digest+.043f*Action.Recoil;
+            H+=.068f*Shield+.059f*Action.Digest-.064f*Action.Recoil;
             // A swimmer can meet a submerged ridge before its centre is
             // ashore. Test the lower hemisphere against the signed bed,
             // preserving its draft in deeper water. The response is bounded
@@ -314,10 +395,17 @@ namespace LumeAnatomy
                 Centre.Z+=R*T*(1.f-FMath::Square(T/Limit)/6.75f);
             }
             Base=Tint(B.Colour,FLinearColor(.25f,.24f,.4f),.14f);
+            const float Thin=1.f-Ease(B.Energy,1.f,20.f);
+            Base=Tint(Base,FLinearColor(.04f,.16f,.19f),.38f*Plume+.41f*Thin);
+            Base=Tint(Base,Nectar(EBeat::Drain),.43f*Action.Recoil);
             Pale=Tint(Base,FLinearColor(1.f,.91f,.78f),.49f);
             const FLinearColor Band=B.Signal>0?FLinearColor(.17f,.88f,1.f):FLinearColor(.92f,.32f,.94f);
             Signal=Tint(Pale,Band,.82f*FMath::Abs(B.Signal));
-            Strength=FMath::Clamp(.20f+.22f*B.Energy/122.f+.60f*FMath::Abs(B.Signal)+.30f*B.Flash,.14f,1.f);
+            Signal=Tint(Signal,Action.Meal,.81f*Action.Digest);
+            Signal=Tint(Signal,Nectar(EBeat::Birth),.72f*Action.Cradle);
+            Signal=Tint(Signal,Nectar(EBeat::Drain),.84f*Action.Recoil);
+            Strength=FMath::Clamp(.20f+.22f*B.Energy/122.f+.60f*FMath::Abs(B.Signal)+.30f*B.Flash
+                +.22f*Action.Digest+.3f*Action.Cradle,.14f,1.f)*(1.f-.61f*Thin);
         }
         FVector At(double X, double Y, double Z) const {return Centre+Axes.Dir(X,Y,Z)*R;}
         void Pearl(const FVector& P,float Size,const FLinearColor& Colour) const
@@ -362,7 +450,7 @@ namespace LumeAnatomy
             const FVector Across=FVector::CrossProduct(Axes.Z,Out).GetSafeNormal();
             const FAxes Lens{Out,Across,FVector::CrossProduct(Out,Across)};
             const FLinearColor Dark(.004f,.009f,.025f);
-            const float Aperture=.181f*R;
+            const float Aperture=(.181f+.024f*Body.Juvenile)*R;
             constexpr float Dome=.42f;
             if (Detail>0)
             {
@@ -650,7 +738,7 @@ namespace LumeAnatomy
             const float Offset=Index*.5f;
             const FVector Root=At((.33f-.96f*Offset)*L,Sign*(.48f+.09f*Offset)*W,(.59f-.16f*Offset)*H);
             const float Length=(.91f+.44f*Sensory+.15f*Offset)*(1.f+.25f*(1-Ground));
-            const float Shape=.151f+.078f*Sensory;
+            const float Shape=(.151f+.078f*Sensory)*(1.f+.68f*Plume-.24f*Jet);
             const float Turn=FMath::Clamp(Body.Motor[0],-1.f,1.f);
             const float Beat=Phase*2.57f-Index*1.07f+Sign*.44f;
             const auto Spine=[&](float U)
@@ -784,15 +872,16 @@ namespace LumeAnatomy
             const float Health=Ease(Body.Energy,4.f,90.f);
             const int32 Lobes=Body.Pairs+2;
             const float Clock=.071f*Phase+.087f*Body.Memory[2];
-            const float Length=FMath::Lerp(.948f+.15f*Body.Traits[0]+.032f*Pump,L,Mature);
-            const float Breadth=FMath::Lerp(.832f+.111f*Body.Traits[2]-.045f*Pump,W,Mature);
-            const float Depth=FMath::Lerp(.606f+.052f*Pump,H,Mature);
+            const float Length=FMath::Lerp(.948f+.15f*Body.Traits[0]+.032f*Pump+.155f*Jet-.13f*Action.Recoil,L,Mature);
+            const float Breadth=FMath::Lerp(.832f+.111f*Body.Traits[2]-.045f*Pump+.069f*Shield+.043f*Action.Digest,W,Mature);
+            const float Depth=FMath::Lerp(.606f+.052f*Pump+.051f*Action.Digest+.06f*Shield,H,Mature);
             const FVector Size=FVector(Length,Breadth,Depth)*R;
-            const FLinearColor C=Body.Colour;
+            const FLinearColor C=Tint(Body.Colour,Base,.56f*Plume+.46f*Action.Recoil);
             const FLinearColor Ink(C.R*C.R*C.R,C.G*C.G*C.G,C.B*C.B*C.B);
             const FLinearColor Band=Body.Signal>0?FLinearColor(.055f,.82f,1.f):FLinearColor(.77f,.18f,1.f);
             const FLinearColor Tissue=Tint(Ink,Band,.27f*Message);
-            const FLinearColor Frost=Tint(Tissue,FLinearColor(.68f,1.f,.98f),.46f);
+            const FLinearColor Frost=Tint(Tint(Tissue,FLinearColor(.68f,1.f,.98f),.46f),Signal,
+                FMath::Max(Action.Digest,FMath::Max(Action.Cradle,Action.Recoil)));
             const FLinearColor Sun=Tint(FLinearColor(1.f,.355f,.067f),FLinearColor(1.f,.835f,.377f),Pump);
             const float GlowScale=Water*(.56f+.21f*Health+.23f*Strength);
             // A meal or gift raises Flash. The first surge reaches the rim
@@ -814,7 +903,7 @@ namespace LumeAnatomy
                 return At(Length*Scale*X,Breadth*Width*Sn*Swell*Scale,Depth*Z*Swell*Scale);
             };
 
-            const float Heart=.132f+.031f*Pump+.061f*Charge;
+            const float Heart=.132f+.031f*Pump+.034f*Charge+.068f*Action.Digest+.04f*Action.Cradle;
             const FVector Core=At(.048f*Water,.044f*Water*FMath::Sin(.77f*Phase),.024f*Water);
             const FLinearColor ShellBase=Tint(Base,Signal,Strength*.28f);
             const float Solid=Ease(Mature,.14f,.96f);
@@ -827,7 +916,7 @@ namespace LumeAnatomy
             const int32 Sides=Detail==2?104:(Detail?34:16);
             const int32 Rows=Detail==2?36:(Detail?14:6);
             const int32 Start=Glass.Points.Num();
-            const float Visible=Detail?1.f:Water;
+            const float Visible=(Detail?1.f:Water)*(1.f-.46f*Plume);
             Oval(Glass,Centre,Axes,Size,
                 Dye(Tint(Tissue,Base,Mature),.34f+.24f*Mature,Visible*(.33f+.29f*Mature)),
                 Dye(Tint(Tissue,Pale,Mature),.62f+.21f*Mature,Visible*(.43f+.33f*Mature)),Sides,Rows,.11f);
@@ -947,7 +1036,7 @@ namespace LumeAnatomy
             for(int32 K=0;K<Filaments;++K)
             {
                 const float Slot=2.f*K/(Filaments-1)-1.f;
-                const float Reach=1.62f+.95f*Body.Traits[0]-.53f*FMath::Abs(Slot);
+                const float Reach=(1.62f+.95f*Body.Traits[0]+.75f*Jet-.53f*FMath::Abs(Slot))*(.13f+.87f*Unfold);
                 const int32 Steps=Detail==2?24:(Detail?13:6);
                 FJoint Veil[25],Spark[25];
                 for(int32 J=0;J<=Steps;++J)
@@ -971,7 +1060,7 @@ namespace LumeAnatomy
                         -.047f+.14f*Slot+.16f*Swirl*U)+History*(.47f*U);
                     const float Pulse=Surge(.4f+.6f*U);
                     const float Sweep=.5f+.5f*FMath::Sin(14.6f*U-Beat*1.62f+K);
-                    const float Width=.004f+(.069f+.041f*FMath::Abs(Slot))*FMath::Square(1.f-U);
+                    const float Width=.004f+(.069f+.041f*FMath::Abs(Slot)+.12f*Plume)*FMath::Square(1.f-U);
                     Veil[J]={P,R*Width,Dye(Tissue,.7f,(.68f-.49f*U)*Water)};
                     Spark[J]={P,R*((Detail?.009f:.017f)+.012f*(1.f-U)),Dye(Tint(Tissue,Frost,Sweep*.44f),.76f,
                        GlowScale*(1.f-U)*(.18f+.36f*Sweep+.34f*Pulse))};
@@ -1032,16 +1121,25 @@ namespace LumeAnatomy
             }
         }
 
+        void Anatomy() const;
         void Emit() const
         {
+            float Tissue=1.f;
             if(Frame.Level==256 && Frame.Time<179.f)
             {
                 // All timings are derived from the world clock and inherited
                 // affinity. A rewind reconstructs the whole transition.
                 const float Delay=1.f-FMath::Clamp(Body.Traits[5],0.f,1.f);
-                const float Mature=Ease(Frame.Time,132.f+17.f*Delay,175.f+4.f*Delay);
-                if(Mature<1.f){Metamorphosis(Mature);return;}
+                Tissue=Ease(Frame.Time,132.f+17.f*Delay,175.f+4.f*Delay);
             }
+            const float Extent=FMath::Min(Tissue,Unfold);
+            if(Extent<1.f)Metamorphosis(Extent);
+            else Adult();
+            Anatomy();
+        }
+
+        void Adult() const
+        {
             const int32 Sides=Detail==2?62:(Detail?22:10), Rows=Detail==2?36:(Detail?13:6);
             const FVector Shell=FVector(L,W,H)*R;
             const float Health=Ease(Body.Energy,4.f,90.f);
@@ -1049,7 +1147,7 @@ namespace LumeAnatomy
             Oval(Skin,Centre,Axes,Shell*(Detail?.842f:.94f),Dye(Base,.28f),
                  Dye(Tint(ShellBase,Pale,.36f),.68f+.19f*Health),Sides,Rows,.11f,Detail?.175f:.048f);
             if (Detail)
-                Oval(Glass,Centre,Axes,Shell,Dye(Base,.58f,.62f),Dye(Pale,.83f,.76f),Sides,Rows,.11f);
+                Oval(Glass,Centre,Axes,Shell,Dye(Base,.58f,.62f-.29f*Plume),Dye(Pale,.83f,.76f-.32f*Plume),Sides,Rows,.11f);
             for (int32 Half=0; Half<2; ++Half)
             {
                 const float Sign=Half?1.f:-1.f;
@@ -1068,6 +1166,8 @@ namespace LumeAnatomy
             }
         }
     };
+
+#include "LumeLife.inl"
 }
 
 struct FLumeShoal::FBuffers
@@ -1075,6 +1175,9 @@ struct FLumeShoal::FBuffers
     LumeAnatomy::FLayer Skin, Glass, Glow, Eye;
     TWeakObjectPtr<UPointLightComponent> BioLight;
     TArray<FLumeBody> LastBodies;
+    TArray<FLumeBeat> LastEvents;
+    TArray<FLumeRemains> LastRemains;
+    bool bLastWild=false;
     FVector LastCamera=FVector::ZeroVector, LastLook=FVector::ZeroVector;
     bool bCull=!FParse::Param(FCommandLine::Get(),TEXT("LumeFullGeometry"));
     uint32 LastSeed=0;
@@ -1089,12 +1192,18 @@ struct FLumeShoal::FBuffers
         if (Tier==LastTier&&LastTick==F.Tick && LastTime==F.Time && LastDay==F.Daylight &&
             LastSeed==F.Seed && LastFocus==F.Focus && LastLevel==F.Level &&
             LastCamera==Camera && LastLook==Look && LastBodies.Num()==F.Bodies.Num() &&
+            bLastWild==F.bWild && LastEvents.Num()==F.Beats.Num() && LastRemains.Num()==F.Remains.Num() &&
+            (F.Beats.IsEmpty() || FMemory::Memcmp(LastEvents.GetData(),F.Beats.GetData(),
+                                                  sizeof(FLumeBeat)*F.Beats.Num())==0) &&
+            (F.Remains.IsEmpty() || FMemory::Memcmp(LastRemains.GetData(),F.Remains.GetData(),
+                                                    sizeof(FLumeRemains)*F.Remains.Num())==0) &&
             (F.Bodies.IsEmpty() || FMemory::Memcmp(LastBodies.GetData(),F.Bodies.GetData(),
                                                    sizeof(FLumeBody)*F.Bodies.Num())==0))
             return true;
         LastTier=Tier;LastTick=F.Tick; LastTime=F.Time; LastDay=F.Daylight;
         LastSeed=F.Seed; LastFocus=F.Focus; LastLevel=F.Level;
         LastCamera=Camera; LastLook=Look; LastBodies=F.Bodies;
+        bLastWild=F.bWild; LastEvents=F.Beats; LastRemains=F.Remains;
         return false;
     }
 };
@@ -1174,10 +1283,14 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     });
     UPointLightComponent* Light=B.BioLight.Get();
     bool bLit=false;
+    LumeAnatomy::FAnchors Poses;
+    LumeAnatomy::Remnants(B.Glass,B.Glow,Frame,Camera,Look);
     for (const FEntry& Item : Entries)
     {
         const LumeAnatomy::FShape Shape(*Item.Body,Frame,B.Skin,B.Glass,B.Glow,B.Eye,Item.Detail);
         Shape.Emit();
+        Poses.Add(LumeAnatomy::FAnchor{Item.Body->Id,Shape.Centre,Shape.At(1.06f*Shape.L,0.,-.09f),
+                                         Shape.R,Item.Detail});
         if (Light && Item.Body->Id==Frame.Focus)
         {
             Light->SetWorldLocation(Shape.Centre+Shape.Axes.Z*(.35f*Shape.R));
@@ -1188,6 +1301,7 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
             bLit=true;
         }
     }
+    LumeAnatomy::Exchanges(B.Glass,B.Glow,Frame,Poses);
     if (Light && !bLit) Light->SetIntensity(0.f);
     B.Skin.Upload(); B.Glass.Upload(); B.Glow.Upload(); B.Eye.Upload();
 }
