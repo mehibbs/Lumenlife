@@ -1,0 +1,12 @@
+CivFilmTiming LUMEN_TIMING 66.92 fps avg, p50 14.44 p95 17.77 p99 22.65 ms, >33ms 1 of 720 | civilisation | population 16..19 | tick 8940 | state 3857588397 | quality 100% tier 0
+CivFilmAgain LUMEN_TIMING 67.31 fps avg, p50 14.31 p95 18.17 p99 26.75 ms, >33ms 3 of 720 | civilisation | population 16..19 | tick 8940 | state 3857588397 | quality 100% tier 0
+CivFull5 LUMEN_TIMING 64.96 fps avg, p50 14.79 p95 18.96 p99 22.02 ms, >33ms 1 of 720 | civilisation | population 16..19 | tick 8940 | state 3857588397 | quality 100% tier 0
+CivSmall5 LUMEN_TIMING 67.50 fps avg, p50 14.32 p95 17.68 p99 22.45 ms, >33ms 1 of 720 | civilisation | population 16..19 | tick 8940 | state 3857588397 | quality 100% tier 0
+CivPace3 LUMEN_TIMING 70.25 fps avg, p50 13.60 p95 20.69 p99 25.38 ms, >33ms 0 of 720 | live 3x | population 19..24 | tick 10248 | state 295925096 | quality 87% tier 1
+CivPace10 LUMEN_TIMING 62.89 fps avg, p50 15.04 p95 23.13 p99 26.53 ms, >33ms 2 of 720 | live 10x | population 19..39 | tick 11760 | state 3407914741 | quality 75% tier 2
+CivTenAgain LUMEN_TIMING 61.83 fps avg, p50 15.31 p95 23.60 p99 26.40 ms, >33ms 2 of 720 | live 10x | population 19..39 | tick 11760 | state 3407914741 | quality 75% tier 2
+CivPace1 LUMEN_TIMING 67.31 fps avg, p50 14.78 p95 17.14 p99 21.16 ms, >33ms 0 of 720 | live 1x | population 19..20 | tick 9816 | state 3485485009 | quality 100% tier 0
+DeepPace3 LUMEN_TIMING 70.74 fps avg, p50 13.52 p95 20.53 p99 24.49 ms, >33ms 0 of 720 | live 3x | population 19..24 | tick 10248 | state 295925096 | quality 87% tier 1
+DeepTen5 LUMEN_TIMING 63.93 fps avg, p50 14.93 p95 22.70 p99 25.23 ms, >33ms 2 of 720 | live 10x | population 19..39 | tick 11760 | state 3407914741 | quality 75% tier 2
+DeepFilm5 LUMEN_TIMING 68.71 fps avg, p50 14.29 p95 17.88 p99 22.57 ms, >33ms 0 of 720 | civilisation | population 16..19 | tick 8940 | state 3857588397 | quality 100% tier 0
+DeepRerun LUMEN_TIMING 67.78 fps avg, p50 14.61 p95 18.29 p99 23.08 ms, >33ms 1 of 720 | civilisation | population 16..19 | tick 8940 | state 3857588397 | quality 100% tier 0

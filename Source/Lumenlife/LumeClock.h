@@ -15,6 +15,11 @@ class FLumeClock
         TUniquePtr<LLHistory> Notes;
     };
     TArray<FStamp> Rewind;
+    // A few retained observer snapshots let a shared site outlive the
+    // ordinary five-minute replay ring. No duplication of the live world.
+    TArray<FStamp> Reel;
+    void Preserve(int32 Site);
+    void Pin(int32 Tick);
     TUniquePtr<LLHistory> LiveNotes, PastNotes;
     TArray<uint8> Active, Preview, LookAhead;
     TUniquePtr<LLPicture> Now, Next;
@@ -28,6 +33,12 @@ class FLumeClock
     bool bShore=true;
     double At=0;
 public:
+    struct FSite {
+        int32 Tick=0,Piece=0,Link=0,Use=0,Maker=0,Guest=0,Members=0,Builders=0,Visitors=0;
+        double X=0.,Y=0.;
+        bool HasLink=false,HasUse=false;
+    } Site;
+    void ShowReel(double Tick);
     FLumeFrame Frame;
     void Reset(uint32 Seed);
     void Seek(double Tick);

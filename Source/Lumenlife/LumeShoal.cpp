@@ -240,6 +240,8 @@ namespace LumeAnatomy
         FVector Forward, Side;
         FLinearColor Base,Pale,Signal;
         float R,Phase,Ground,L,W,H,Strength;
+        float ForeMorph=0.f, Carry=0.f, SpineClearance=0.f;
+        FVector Grasp=FVector::ZeroVector, FingerSpan=FVector::ZeroVector;
 
         FShape(const FLumeBody& B, const FLumeFrame& World, FLayer& S, FLayer& G,
                FLayer& Lum, FLayer& E, int32 Quality)
@@ -250,6 +252,27 @@ namespace LumeAnatomy
             Ground=Ease(B.Ground);
             float Sn,Cs; FMath::SinCos(&Sn,&Cs,B.Angle);
             Forward=FVector(Cs,Sn,0); Side=FVector(-Sn,Cs,0);
+            if (!Frame.Fronds.IsEmpty())
+            {
+                ForeMorph=Ease(B.Ground,.22f,.66f);
+                if (B.Holding>0 && Frame.Fronds.IsValidIndex(B.Holding-1) && Frame.Fronds[B.Holding-1].Owner==B.Id)
+                {
+                    const FLumeFrond& Reed=Frame.Fronds[B.Holding-1];
+                    // Use the actual point of purchase, including any slip
+                    // behind the animal's heading. Project the paw spacing
+                    // onto the spine so the paws never swap as it rotates.
+                    float ReedSin,ReedCos; FMath::SinCos(&ReedSin,&ReedCos,Reed.Angle);
+                    const FVector Along(ReedCos,ReedSin,0);
+                    const float Offset=FMath::Clamp(Reed.GrabOffset,-Reed.Half,Reed.Half);
+                    Grasp=Reed.Position+Along*Offset;
+                    FingerSpan=Along*((Along|Side)*FMath::Min(.17f*R,Reed.Half-FMath::Abs(Offset)));
+                    SpineClearance=FMath::Clamp(.11f*Reed.Width/R,.04f,.10f);
+                    // A short reach on the simulation clock survives pausing
+                    // and arbitrary seeks. The neural motor still sets tension.
+                    Carry=Ease(Frame.Time*16.f-Reed.HeldSince,0.f,2.5f);
+                    ForeMorph=FMath::Max(ForeMorph,Carry);
+                }
+            }
             const auto Slope=[&](const FVector& D)
             {
                 const FVector A=B.Position+D*(.55f*R), Z=B.Position-D*(.55f*R);
@@ -324,6 +347,12 @@ namespace LumeAnatomy
                     Weight+=Power;
                 }
                 Yaw+=.18f*Attention/Weight; Vertical+=.17f*Tilt/Weight;
+            }
+            if (Carry>0.f)
+            {
+                const float Aim=FMath::Clamp(float(((Grasp-Body.Position)|Side)/R),-.8f,.8f);
+                Yaw+=Carry*(.21f*Aim-.055f*Sign);
+                Vertical-=.17f*Carry;
             }
             const float Period=3.6f+2.6f*Body.Traits[4];
             const float Blink=FMath::Fmod(Frame.Time+float(Body.Id%127)*1.663f,Period);
@@ -452,17 +481,19 @@ namespace LumeAnatomy
             return Plant+(Next-Plant)*Ease(Flight);
         }
 
-        FVector Paw(const FVector& Toe, float Sign, float Flex, float Load, float Lift) const
+        FVector Paw(const FVector& Toe, float Sign, float Load, float Lift,
+                    float Morph, float Clasp, float Scale) const
         {
             // A single soft metapodial pad seals the wrist. On touchdown
             // the sole adopts the local tangent plane, and its three lobes
             // compress and spread. All sizes are in physical body radii.
             const float Weight=Load*(1.f-Lift);
-            const float Scale=.46f+.54f*Flex;
-            const FVector Ahead=Forward+Side*(Sign*.126f);
+            const float Curl=Morph*FMath::Clamp(Body.Grip,-1.f,1.f);
+            const FVector Ahead=Forward*(1.f-.4f*Clasp)+Side*(Sign*(.126f-.926f*Clasp));
             const FVector Across=FVector::CrossProduct(FVector::UpVector,Ahead);
             const auto Grade=[&](const FVector& D)
             {
+                if (Load==0.f) return 0.f;
                 const FVector A=Toe+D*(.105f*R), B=Toe-D*(.105f*R);
                 return Load*FMath::Clamp((Frame.Surface(A.X,A.Y)-Frame.Surface(B.X,B.Y))/(.21f*R),-.78f,.78f);
             };
@@ -474,6 +505,7 @@ namespace LumeAnatomy
             {
                 // Convert thickness along the ground normal into vertical
                 // clearance. A shallow overlap hides the seam on ridges.
+                if(Load==0.f)return P;
                 const double Bed=Frame.Surface(P.X,P.Y);
                 const double SurfaceZ=Bed+.86*Height/Up.Z;
                 P.Z+=(SurfaceZ-P.Z)*Weight;
@@ -493,14 +525,36 @@ namespace LumeAnatomy
                 const float Span=(.134f-.027f*FMath::Abs(Digit))*Scale;
                 const float Splay=Digit*(.057f+.041f*Weight)*Scale;
                 const float Thick=.071f-.022f*Weight;
+                float PadX=Span*.91f, PadY=Splay*.91f, PadZ=-.021f*Scale;
+                const bool Inner=Digit*Sign<0;
+                if(Morph>0.f)
+                {
+                    // The inner lobe draws back to oppose its two neighbours.
+                    // Seizing a reed folds it underneath the spine while the
+                    // other two slide over the top, without changing topology.
+                    PadX+=Scale*Morph*(Inner?-.03f:.033f*Body.Reach);
+                    PadY-=Scale*.019f*Digit*Curl;
+                    PadZ-=Scale*.027f*Curl*Lift;
+                    PadX=FMath::Lerp(PadX,Scale*(Inner?.146f:.174f),Clasp);
+                    PadY=FMath::Lerp(PadY,Scale*(Inner?0.f:Sign*(Digit?.054f:-.054f)),Clasp);
+                    const float Gap=FMath::Min(.13f*Scale,SpineClearance+Scale*(.045f-.016f*Curl));
+                    PadZ=FMath::Lerp(PadZ,Inner?-Gap:Gap,Clasp);
+                }
                 // The terrain may drop away faster than a toe can bend.
                 // Constrain each lobe to the connecting tissue of the sole.
-                const FVector Joint=CentrePad+Sole.Dir(Span*.91f,Splay*.91f,-.021f*Scale)*R;
+                const FVector Joint=CentrePad+Sole.Dir(PadX,PadY,PadZ)*R;
                 FVector P=Contact(Joint,Thick*R*Scale);
                 P.Z=FMath::Clamp(P.Z,Joint.Z-.022*R*Scale,Joint.Z+.028*R*Scale);
-                const FVector Direction=(X+Y*(Digit*(.12f+.13f*Weight))).GetSafeNormal();
-                const FAxes Lobe{Direction,FVector::CrossProduct(Up,Direction),Up};
-                Oval(Skin,P,Lobe,FVector(.109f,.058f+.012f*Weight,Thick)*(R*Scale),
+                FVector Direction=X+Y*(Digit*(.12f+.13f*Weight)*(1.f-Clasp));
+                if(Clasp>0.f)Direction+=Up*((Inner?-.46f:.34f)*Clasp);
+                Direction=Direction.GetSafeNormal();
+                FAxes Lobe{Direction,FVector::CrossProduct(Up,Direction),Up};
+                if(Clasp>0.f)
+                {
+                    Lobe.Y.Normalize();
+                    Lobe.Z=FVector::CrossProduct(Direction,Lobe.Y);
+                }
+                Oval(Skin,P,Lobe,FVector(.109f+.021f*Clasp,.058f+.012f*Weight+(Inner?.025f*Clasp:0.f),Thick)*(R*Scale),
                      Underside,Tint(Palm,Pale,.26f),Detail==2?12:6,Detail==2?6:4);
             }
             return CentrePad;
@@ -512,31 +566,53 @@ namespace LumeAnatomy
             const float Slot=1.f-2.f*Index/(Body.Pairs-1);
             const float Osc=FMath::Sin(3.6f*Phase-1.35f*Index+.57f*Sign);
             const float Spread=Body.Ground-(.064f+.0095f*Half)*(1.f-Slot);
-            const float Reach=Ease(Spread,.067f,.407f), Load=Ease(Spread,.20f,.447f);
+            const float Unfurl=Ease(Spread,.067f,.407f), Load=Ease(Spread,.20f,.447f);
             const float Cycle=Body.Stride+.5f*Half+.46f*Index+.087f;
             const float Timing=Cycle-FMath::FloorToFloat(Cycle);
-            const float Pace=Body.Traits[0], Mass=Body.Traits[2], Grip=Body.Traits[5];
+            const float Pace=Body.Traits[0], Mass=Body.Traits[2], Affinity=Body.Traits[5];
+            const float Morph=Index==0?ForeMorph:0.f, Clasp=Index==0?Carry:0.f;
+            const float Extension=Morph*(Body.Reach-.4f);
+            const float Muscle=Morph*(Body.Power-.4f);
             const float ForwardHip=(.49f+.105f*Pace)*Slot;
             const float HipSide=Sign*(.53f+.07f*(1-Slot*Slot));
             const FVector Hip=At(ForwardHip,HipSide,-.08f-.075f*Ground);
             const FVector Paddle=Hip+Axes.Dir(-.96f-.26f*Pace+.21f*Osc,Sign*(.39f+.09f*Osc),.16f+.12f*Osc)*R;
             FVector Toe=Paddle;
             float Lift=0.f;
-            if (Reach>0)
+            if (Unfurl>0 && Clasp<1.f)
             {
-                const float Lateral=Sign*(.705f+.086f*Grip+.063f*Mass-.078f*FMath::Abs(Slot));
-                const FVector Support=Foot(Timing,(.795f+.24f*Pace)*Slot,Lateral,Lift);
-                Toe+=(Support-Paddle)*Reach+Side*(Sign*.21f*R*FMath::Sin(Reach*.5f*Tau));
+                const float Lateral=Sign*(.705f+.086f*Affinity+.063f*Mass-.078f*FMath::Abs(Slot));
+                const FVector Support=Foot(Timing,(.795f+.24f*Pace)*Slot+.37f*Extension,Lateral,Lift);
+                Toe+=(Support-Paddle)*Unfurl+Side*(Sign*.21f*R*FMath::Sin(Unfurl*.5f*Tau));
                 const float Height=Frame.Surface(Toe.X,Toe.Y)+.063f*R;
-                Toe.Z=FMath::Max(double(Height),Paddle.Z+(Height+Lift*(.145f+.061f*Grip)*R-Paddle.Z)*Load);
+                Toe.Z=FMath::Max(double(Height),Paddle.Z+(Height+Lift*(.145f+.061f*Affinity)*R-Paddle.Z)*Load);
             }
-            const float Flex=.55f*Reach+.45f*Ground;
+            const float Flex=FMath::Max(Clasp,.55f*Unfurl+.45f*Ground);
+            const float Scale=(.46f+.54f*Flex)*(1.f+.27f*Muscle);
+            if (Clasp>0.f)
+            {
+                // Both palms follow the same terrain drape as the carried reed.
+                // Keep the web behind the split lobes, clear of the midrib.
+                FVector Target=Grasp+FingerSpan*Sign;
+                Target.Z=Frame.Surface(Target.X,Target.Y)+.34f*R;
+                if (Detail)
+                {
+                    // Leave room for both pads even at the tip of a reed
+                    // or when the shaft runs between the paws lengthwise.
+                    Target+=Side*(Sign*.08f*Scale*R);
+                    Target-=(Forward*.6f-Side*(.8f*Sign))*(.21f*Scale*R);
+                }
+                Toe+=(Target-Toe)*Clasp;
+                Toe.Z+=.45f*R*Clasp*(1.f-Clasp);
+                Lift+=(1.f-Lift)*Clasp;
+            }
             // Use the displaced palm as the endpoint of the wrist, even
             // during the brief transition from paddle to planted foot.
-            if(Detail)Toe=Paw(Toe,Sign,Flex,Load,Lift);
+            if(Detail)Toe=Paw(Toe,Sign,Load*(1.f-Clasp),Lift,Morph,Clasp,Scale);
             const FVector Root=Hip+Axes.Dir(-.065f*ForwardHip,-.29f*HipSide,.04f+.13f*Flex)*R;
             const FVector Bend=(Hip+Toe)*.5+Axes.Dir(-.23f*Slot*Flex,Sign*(.19f+.04f*Osc)*(1-.42f*Flex),(.113f+.13f*Lift)*Flex)*R;
-            const float Width=(.133f+.037f*Mass+.031f*Grip)*(1.f-.046f*(Body.Pairs-2))*(.36f+.64f*Flex)*R;
+            const float Width=(.133f+.037f*Mass+.031f*Affinity)*(1.f-.046f*(Body.Pairs-2))*(.36f+.64f*Flex)*R*
+                              (1.f+.48f*Muscle+.076f*Clasp);
             const int32 Segments=Detail==2?10:(Detail?5:2);
             FJoint Limb[12];
             // Use a single smooth curve through the shoulder rather than

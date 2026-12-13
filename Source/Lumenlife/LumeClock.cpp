@@ -9,9 +9,8 @@
 
 namespace
 {
-    // Keep the portable 3.0 JSON intact. The local 4.0 filename identifies
-    // the rules, observer and world, with a check for accidental corruption.
-    const TCHAR* SavePrefix(bool Shore){return Shore?TEXT("Lumenlife-4S-"):TEXT("Lumenlife-4R-");}
+    // Saves identify the milestone and the ecology. Resume verifies the full replay.
+    const TCHAR* SavePrefix(bool Shore){return Shore?TEXT("Lumenlife-5S-"):TEXT("Lumenlife-5R-");}
     FString SaveLeaf(bool Shore,uint32 Seed,int32 Tick,int32 Focus,const FString& Nonce,const FString& Json)
     {
         const FString Key=FString::Printf(TEXT("%s%u-%d-%d-%s"),SavePrefix(Shore),Seed,Tick,Focus,*Nonce);
@@ -39,7 +38,7 @@ void FLumeClock::Reset(uint32 Seed)
     Frame.Height.SetNumUninitialized(181*118);
     ll_map(Active.GetData(),Frame.Height.GetData());
     LastTick=INDEX_NONE;
-    Rewind.Reset();At=0;bPreview=false;Store();
+    Site=FSite();Reel.Reset();Rewind.Reset();At=0;bPreview=false;Store();
 }
 void FLumeClock::Store()
 {
@@ -79,6 +78,10 @@ void FLumeClock::Seek(double Tick)
             const int32 End=FMath::Min(Wanted,Present()+160-Present()%160);
             ll_history_step(Active.GetData(),LiveNotes.Get(),End-Present());
             if(End%160==0)Store();
+            if(!Site.Tick){
+                const int32 Trigger=ll_materials(Active.GetData())->firstSite;
+                if(Trigger)Preserve(Trigger);
+            }
         }
     }
 }
@@ -113,6 +116,22 @@ void FLumeClock::Render()
     const float T=float(At-double(Tick));
     Frame.Time=float(At/16.);
     Frame.Daylight=FMath::Lerp(Now->daylight,Next->daylight,T);
+    const LLMaterials& M=Now->materials;
+    Frame.Fronds.Reset(M.count);
+    for(int32 I=0;I<M.count;++I)
+    {
+        const LLFrond& A=M.pieces[I];
+        const LLFrond& B=I<Next->materials.count&&Next->materials.pieces[I].born==A.born?Next->materials.pieces[I]:A;
+        FLumeFrond& P=Frame.Fronds.AddDefaulted_GetRef();
+        P.Id=I+1;P.Owner=A.owner;P.Maker=A.maker;P.Generation=A.gen;P.Builder=A.builder;
+        P.User=A.user;P.Uses=A.uses;P.Shared=A.shared;P.Returns=A.returns;P.HeldSince=A.grabTick;
+        for(int32 J=0;J<3;++J)P.Links[J]=A.links[J];
+        const double X=10.*FMath::Lerp(A.x,B.x,T),Y=10.*FMath::Lerp(A.y,B.y,T);
+        P.Position=FVector(X,Y,Frame.Surface(X,Y));
+        P.Angle=A.angle+FMath::FindDeltaAngleRadians(A.angle,B.angle)*T;
+        P.Half=10*A.half;P.Width=10*A.width;P.Wet=A.wet;P.Wear=A.wear;
+        P.GrabOffset=10*A.grabOffset;P.Age=float((At-A.born)/16.);P.bSite=M.sitePiece==P.Id;
+    }
     Frame.Bodies.Reset(Now->count);
     for(int32 I=0;I<Now->count;++I)
     {
@@ -122,6 +141,7 @@ void FLumeClock::Render()
         Body.Id=A.id;Body.Generation=A.gen;Body.Family=A.clan;Body.Parent=A.parent;
         Body.Pairs=A.pairs;Body.Decisions=A.decisions;
         Body.Birth=A.birthTick;Body.Children=A.children;Body.Meals=A.meals;Body.Gifts=A.gifts;Body.Lessons=A.lessons;
+        Body.Reach=A.reach;Body.Power=A.power;Body.Grip=FMath::Lerp(A.grip,B.grip,T);Body.Holding=A.holding;
         Body.Radius=10*FMath::Lerp(A.radius,B.radius,T);
         const float X=10*FMath::Lerp(A.x,B.x,T), Y=10*FMath::Lerp(A.y,B.y,T);
         Body.Position=FVector(X,Y,Frame.Surface(X,Y));
@@ -148,13 +168,13 @@ int32 FLumeClock::Score() const
 }
 FString FLumeClock::SnapshotJson() const
 {
-    // 3.0 can open a full snapshot. Only the current World is serialized.
+    // The 5.0 snapshot includes bodies, hands and every material. Only the current World is serialized.
     // The private terrain cache, render interpolation and replay stay here.
     const void* World=Source().GetData();
     const FString Data=FBase64::Encode(ll_bytes(World),ll_state_size());
     const uint32 Check=StateHash();
     const FString Name=Frame.Seed==306?TEXT("Opal Deep"):Frame.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Frame.Seed);
-    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-3\",\"ops\":[],\"schema\":1763935520,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"first\":%d,\"origin\":\"%s\",\"checksum\":%u,\"last\":%u}"),
+    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-5\",\"ops\":[],\"schema\":50001,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"first\":%d,\"origin\":\"%s\",\"checksum\":%u,\"last\":%u}"),
         Frame.Seed,*Name,Frame.Tick,Frame.Tick,*Data,Check,Check);
     return Json;
 }
@@ -208,13 +228,6 @@ bool FLumeClock::ResumeLatest()
     FLumeClock Candidate;
     Candidate.Reset(Seed);
     if(Candidate.bShore!=bShore)return false;
-    const int32 Skip=FMath::Max(0,(Tick-4800)/160*160);
-    if(Skip>0)
-    {
-        ll_history_step(Candidate.Active.GetData(),Candidate.LiveNotes.Get(),Skip);
-        Candidate.Rewind.Reset();
-        Candidate.Store();
-    }
     Candidate.Seek(Tick);
     Candidate.Render();
     const FString Expected=Candidate.SnapshotJson();

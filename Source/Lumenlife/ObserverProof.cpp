@@ -46,7 +46,7 @@ void ALumeStage::WatchTest()
           case 103:Click(EKeys::Left);Check(Simulation.InPast()&&Simulation.Frame.Tick==11360,TEXT("rewind"));break;
           case 104:ShotOf(TEXT("22-replay"));Capture=131;break;
           case 131:Click(EKeys::End);Capture=105;break;
-          case 105:Check(!Simulation.InPast()&&Simulation.StateHash()==2962316894u,TEXT("rejoin"));Click(EKeys::F1);break;
+          case 105:Check(!Simulation.InPast()&&Simulation.StateHash()==1634034152u,TEXT("rejoin"));Click(EKeys::F1);break;
           case 106:Check(bHelp,TEXT("help"));ShotOf(TEXT("23-guide"));break;
           case 107:Click(EKeys::W);Check(bCalm,TEXT("calm"));Click(EKeys::W);Click(EKeys::F1);break;
           case 108:Click(EKeys::G);Click(EKeys::H);Check(bHiddenUI,TEXT("hide"));break;
@@ -57,7 +57,7 @@ void ALumeStage::WatchTest()
             const int32 Id=Simulation.Frame.Focus,Events=Simulation.Record().total;
             const int32 Best=Simulation.Record().bestTick;
             Act(EKeys::T);Act(EKeys::L);
-            Check(bFreeze&&Simulation.Frame.Focus==Id&&Simulation.StateHash()==2962316894u&&Simulation.Record().total==Events&&Simulation.Record().bestTick==Best,TEXT("resume record"));
+            Check(bFreeze&&Simulation.Frame.Focus==Id&&Simulation.StateHash()==1634034152u&&Simulation.Record().total==Events&&Simulation.Record().bestTick==Best,TEXT("resume record"));
             break;
           }
           case 112:ShotOf(TEXT("25-resumed"));Capture=133;break;
@@ -68,7 +68,7 @@ void ALumeStage::WatchTest()
           case 137:Act(EKeys::Y);Act(EKeys::G);break;
           case 138:Click(LumeBook::Key(LL_TENTH_GEN));break;
           case 139:Check(Simulation.InPast()&&!bJournal,TEXT("milestone replay"));ShotOf(TEXT("28-memory"));break;
-          case 140:Act(EKeys::R);Act(EKeys::End);Check(Simulation.StateHash()==2962316894u&&Simulation.Frame.Focus==116,TEXT("milestone returns to Nora"));Act(EKeys::T);Act(EKeys::Enter);Act(EKeys::J);
+          case 140:Act(EKeys::R);Act(EKeys::End);Check(Simulation.StateHash()==1634034152u&&Simulation.Frame.Focus==73,TEXT("milestone restores subject"));Act(EKeys::T);Act(EKeys::Enter);Act(EKeys::J);
             Check(Simulation.Frame.Focus==32,TEXT("family"));Act(EKeys::Left);Check(Simulation.Frame.Focus==6,TEXT("parent before birth"));
             Act(EKeys::End);Check(Simulation.Frame.Focus==32,TEXT("restore live child"));break;
           case 141:{
@@ -94,22 +94,22 @@ void ALumeStage::WatchTest()
         return;
     }
     // The world runs at 16 Hz. Cinematic sampling is finer than live play.
-    const float Step=Genesis>=0.||Film>=0.?.0625f:FMath::Min(.25f,float((11520.-Simulation.Cursor())/16.));
+    const float Step=Genesis>=0.||Film>=0.||AgeFilm>=0.?.0625f:FMath::Min(.25f,float((11520.-Simulation.Cursor())/16.));
     const int32 Before=Simulation.Frame.Focus;
     Advance(Step);DisplayGain=FMath::Min(1.f,DisplayGain+Step*.81f);
-    if(Genesis<0.&&Film<0.)Idle+=Step;
+    if(Genesis<0.&&Film<0.&&AgeFilm<0.)Idle+=Step;
     ObserveOcean(Step);
     const int32 Tick=Simulation.Frame.Tick;
     if(Before!=Simulation.Frame.Focus)
         UE_LOG(LogTemp,Display,TEXT("LUMEN_FOCUS tick=%d %d -> %d"),Tick,Before,Simulation.Frame.Focus);
-    if(Genesis>=0.||Film>=0.)return;
+    if(Genesis>=0.||Film>=0.||AgeFilm>=0.)return;
     static constexpr int32 At[]={300,477,729,1260,1877,2400,3197,3340,3560,4340,4922,5890,6210,6280,7060,7490,8750,10100,11120,11400};
     if(Capture<UE_ARRAY_COUNT(At)&&Tick>=At[Capture]){
         const FString Label=FString::Printf(TEXT("%02d-at-%05d"),Capture,Tick);
         ShotOf(*Label);Capture++;
     }
     if(Tick>=11520){
-        Check(Simulation.StateHash()==2962316894u && Simulation.Record().bestScore==92 && Simulation.Record().peakPopulation==50,TEXT("twelve minutes"));
+        Check(Simulation.StateHash()==1634034152u && Simulation.Record().bestScore==90 && Simulation.Record().peakPopulation==39,TEXT("twelve minutes"));
         Capture=100;NextCapture=0;Idle=0;
     }
 }

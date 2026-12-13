@@ -6,6 +6,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Engine/Font.h"
 #include "TideType.h"
+#include "WeaveType.h"
 #include "LumeNames.h"
 #include "JournalWords.h"
 
@@ -23,7 +24,7 @@ void ALandfallHUD::DrawHUD()
     auto Alpha=[](FLinearColor C,float V){C.A*=V;return C;};
     const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     auto Label=[&](const FString& Text,float X,float Y,float Px,FLinearColor Colour,float Align=0.f){
-        if(A->Genesis<0.&&A->Film<0.&&!A->bHelp)Colour.A*=A->DisplayGain;
+        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp)Colour.A*=A->DisplayGain;
         if(Colour.A<.004f)return;
         const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),
             Px>39.f ? FName(TEXT("Light")) : FName(TEXT("Regular")));
@@ -89,6 +90,7 @@ void ALandfallHUD::DrawHUD()
         if(A->bFreeze)Label(TEXT("PAUSED"),W*.5f,24*K,16,White,.5f);
         if(!A->bHelp)return;
     }
+#include "CivTitle.inl"
     if(A->Film>=0)
     {
         const float T=float(A->Film);
@@ -145,7 +147,7 @@ void ALandfallHUD::DrawHUD()
         if(Seconds>=3600)return FString::Printf(TEXT("%d:%02d:%02d"),Seconds/3600,Seconds/60%60,Seconds%60);
         return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
     };
-    if(A->Film<0&&A->Genesis<0)
+    if(A->Film<0&&A->Genesis<0&&A->AgeFilm<0.)
     {
         const float X0=28*K,Top=18*K,Dock=H-70*K;
         const bool Past=Sim.InPast();
@@ -159,8 +161,11 @@ void ALandfallHUD::DrawHUD()
         // Controls share geometry with their mouse targets. The centre
         // of the picture is left to the observed animal.
         Label(A->WorldLabel,X0,Top,27,White);
+        if(Sim.Sample().materials.firstSite)Label(TEXT("III    CIVILISATION"),X0,Top+59*K,14,Gold);
         Label(FString::Printf(TEXT("%d alive     /     Highest gen %d"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+34*K,17,Mint);
-        const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!A->bPanel&&!A->bHelp&&!A->bJournal;
+        const LLMaterials& Reeds=Sim.Sample().materials;
+        const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
+        const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!SidePanel&&!A->bHelp;
         const float Mid=W*.5f-225*K;
         if(!Quiet){
         Button(A->bFreeze?TEXT("Play"):TEXT("Pause"),Mid,Top+5*K,76,EKeys::SpaceBar,A->bFreeze);
@@ -186,7 +191,7 @@ void ALandfallHUD::DrawHUD()
             for(const FLumeBody& B:F.Bodies){
                 FVector2D P;
                 if(!PC->ProjectWorldLocationToScreen(B.Position+FVector::UpVector*.63*B.Radius,P))continue;
-                if(P.Y<89*K||P.Y>Dock-25*K||((A->bPanel||A->bJournal)&&P.X>W-410*K))continue;
+                if(P.Y<89*K||P.Y>Dock-25*K||(SidePanel&&P.X>W-410*K))continue;
                 const bool Selected=B.Id==F.Focus;
                 const float Size=K*(Selected?14.f:6.6f);
                 const FLinearColor C=Selected?White:Alpha(B.Colour*.76f+White*.24f,.67f);
@@ -198,7 +203,7 @@ void ALandfallHUD::DrawHUD()
                 if(Selected)Label(A->Subject(),FMath::Clamp(float(P.X),93*K,W-93*K),P.Y-41*K,18,White,.5f);
             }
         }
-        if(Kin&&Hero&&!A->bHelp&&!A->bJournal&&!A->bPanel&&A->Shot==0&&F.Time<36.f){
+        if(Kin&&Hero&&!A->bHelp&&!SidePanel&&A->Shot==0&&F.Time<36.f){
             FVector2D At,Watch;
             if(PC->ProjectWorldLocationToScreen(Kin->Position+FVector::UpVector*(Kin->Radius*.4f),At)
                 &&PC->ProjectWorldLocationToScreen(Hero->Position,Watch)
@@ -210,7 +215,7 @@ void ALandfallHUD::DrawHUD()
                 Box(KX-13*K,At.Y-50*K,26,1,Alpha(Mint,V));
             }
         }
-        if(A->DiscoveryLeft>0.f&&!A->bPanel&&!A->bJournal&&!A->bHelp&&!Past&&A->Shot<2){
+        if(A->DiscoveryLeft>0.f&&!SidePanel&&!A->bHelp&&!Past&&A->Shot<2){
             const float V=FMath::SmoothStep(0.f,.65f,A->DiscoveryLeft)*(1.f-FMath::SmoothStep(7.22f,7.80f,A->DiscoveryLeft));
             const float Left=X0, Y=(99.f+6.f*(1.f-V))*K;
             const float Card=FMath::Clamp(FMath::Max(TextWidth(A->Discovery,22),TextWidth(A->Observation,17))+45.f,299.f,502.f);
@@ -252,7 +257,7 @@ void ALandfallHUD::DrawHUD()
                 Box(X,Y-18*K*FMath::Max(V,0.f),15,1+18*FMath::Abs(V),V>0?Mint:FLinearColor(.69f,.51f,1.f));
             }
             const TCHAR* Labels[]={TEXT("Turn"),TEXT("Thrust"),TEXT("Exchange"),TEXT("Signal")};
-            Label(TEXT("Response"),PX+21*K,PY+371*K,17,Gray);
+            Label(TEXT("Base response"),PX+21*K,PY+371*K,17,Gray);
             Label(TEXT("Inherited"),PX+254*K,PY+371*K,17,Gray,1);
             Label(TEXT("Now"),PX+352*K,PY+371*K,17,Mint,1);
             int32 Changed=0;float Delta=0.f;
@@ -269,6 +274,7 @@ void ALandfallHUD::DrawHUD()
                 FString::Printf(TEXT("%s has shifted most since birth."),Labels[Changed]),PX+21*K,PY+536*K,17,332,White);
             Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
         }
+#include "FieldNotes.inl"
         const LLHistory& Hist=Sim.Record();
         const auto& Coast=Hist.marks[LL_LANDFALL];
         const FString Cove=LumeBook::Reach(Hist,F.Seed);
@@ -281,7 +287,7 @@ void ALandfallHUD::DrawHUD()
                 Local++;Roots.AddUnique(Hist.people[I].root);
             }
             Households=Roots.Num();
-            if(A->Shot>=2&&!A->bJournal&&!A->bPanel){
+            if(A->Shot>=2&&!SidePanel){
                 const FVector Site(Coast.x*10.,Coast.y*10.,F.Surface(Coast.x*10.,Coast.y*10.)+22.);
                 FVector2D Mark;
                 if(PC->ProjectWorldLocationToScreen(Site,Mark)&&Mark.Y>138*K&&Mark.Y<Dock-16*K){
@@ -293,7 +299,7 @@ void ALandfallHUD::DrawHUD()
                 }
             }
         }
-        if(A->Shot==3&&Coast.tick&&!A->bJournal&&!A->bPanel){
+        if(A->Shot==3&&Coast.tick&&!SidePanel){
             Box(X0,94*K,375,116,Panel);
             Fit(Cove,X0+20*K,104*K,24,329,Gold);
             Label(FString::Printf(TEXT("%d nearby    /    %d founding %s"),Local,Households,Households==1?TEXT("line"):TEXT("lines")),X0+20*K,139*K,18,White);
@@ -385,8 +391,20 @@ void ALandfallHUD::DrawHUD()
         }
         if(Quiet&&A->Shot!=3){
             const float End=W-28*K;
-            Fit(LumeBook::Next(Hist),End,Dock,18,420,White,1);
-            for(int32 I=0;I<LL_PAGES;I++)Box(End-(LL_PAGES-I)*21*K,Dock+32*K,17,3,Hist.marks[I].tick?Gold:Alpha(Gray,.35f));
+            if(Reeds.count){
+                const FString Line=Reeds.firstSite?
+                    FString::Printf(TEXT("Bonds now   %d     /     Shelter visits   %d"),Reeds.links,Reeds.uses):
+                    !Reeds.firstMove?TEXT("Will a Lume move a frond?"):
+                    !Reeds.firstTool?TEXT("Will a moved frond cast useful shade?"):
+                    !Reeds.firstBuild?TEXT("Will two wet fronds catch together?"):
+                    !Reeds.firstShared?TEXT("Will another Lume use the shade?"):
+                    TEXT("Will a shelter last across generations?");
+                Fit(Line,End,Dock-8*K,18,420,White,1);
+                Fit(FString::Printf(TEXT("Useful moves   %d     /     B    Field notes"),Reeds.useful),End,Dock+21*K,16,420,Gold,1);
+            }else{
+                Fit(LumeBook::Next(Hist),End,Dock,18,420,White,1);
+                for(int32 I=0;I<LL_PAGES;I++)Box(End-(LL_PAGES-I)*21*K,Dock+32*K,17,3,Hist.marks[I].tick?Gold:Alpha(Gray,.35f));
+            }
         }
         if(Hero){
             Box(X0,Dock-8*K,3,53,Hero->Energy<28.f?Gold:Mint);
@@ -399,6 +417,7 @@ void ALandfallHUD::DrawHUD()
         if(Hero)Button(TEXT("I   Inspect"),Left,Dock,116,EKeys::I,A->bPanel);
         if(Kin)Button(FString(TEXT("J   Follow "))+LumeName(Kin->Id,F.Seed),Left+119*K,Dock,181,EKeys::J);
         const float End=W-28*K;
+        if(Reeds.count||A->bWorks)Button(TEXT("B   Field notes"),End-518*K,Dock,166,EKeys::B,A->bWorks);
         Button(TEXT("V   View"),End-117*K,Dock,117,EKeys::V,A->Shot!=0);
         Button(TEXT("H   Hide"),End-232*K,Dock,112,EKeys::H);
         Button(TEXT("S   Save"),End-347*K,Dock,112,EKeys::S);
@@ -419,11 +438,26 @@ void ALandfallHUD::DrawHUD()
         Box(X,Y,700,638,Panel);Box(X,Y,700,2,Mint);
         Label(TEXT("Observe a world"),X+32*K,Y+21*K,32,White);
         Button(TEXT("Close"),X+590*K,Y+20*K,82,EKeys::F1);
-        const TCHAR* Keys[]={TEXT("Click   /   Tab   /   J"),TEXT("I   /   G   /   F   /   H"),TEXT("Right drag   /   Q E"),TEXT("Wheel   /   +  -"),TEXT("V   /   C   /   Y"),TEXT("Space   /   1 2 3 4"),TEXT("Left   /   Right   /   End"),TEXT("R   /   Enter"),TEXT("S   /   L"),TEXT("T   /   O   /   K   /   N"),TEXT("Esc")};
-        const TCHAR* Actions[]={TEXT("Follow a Lume, cycle or visit a living relative"),TEXT("Inspect, journal, family history or hide the display"),TEXT("Orbit the subject"),TEXT("Zoom in or out"),TEXT("Cycle views, orbit or revisit the first shore"),TEXT("Pause or play at ¼x, 1x, 3x or 10x"),TEXT("Back or forward 10 seconds, or return to live"),TEXT("Replay the first landing or skip a film"),TEXT("Save this moment or load the latest save"),TEXT("First Tide, Landfall, Sapphire or a fresh sea"),TEXT("Close a panel or film. Press twice in play to quit.")};
-        for(int32 J=0;J<UE_ARRAY_COUNT(Keys);J++){
-            Label(Keys[J],X+32*K,Y+(85+39*J)*K,18,Mint);
-            Fit(Actions[J],X+263*K,Y+(85+39*J)*K,18,411,White);
+        struct FGuideRow {const TCHAR* Keys;const TCHAR* Action;};
+        const FGuideRow Guide[]={
+            {TEXT("Click   /   Tab   /   J"),TEXT("Follow a Lume, cycle or visit a living relative")},
+            {TEXT("I   /   G   /   F   /   H"),TEXT("Inspect, journal, family history or hide the display")},
+            {TEXT("B   /   X"),TEXT("Open field notes or follow a recent frond carrier")},
+            {TEXT("Right drag   /   Q E"),TEXT("Orbit the subject")},
+            {TEXT("Wheel   /   +  -"),TEXT("Zoom in or out")},
+            {TEXT("V   /   C   /   Y"),TEXT("Cycle views, orbit or revisit the first shore")},
+            {TEXT("Space   /   1 2 3 4"),TEXT("Pause or play at ¼x, 1x, 3x or 10x")},
+            {TEXT("Left   /   Right   /   End"),TEXT("Back or forward 10 seconds, or return to live")},
+            {TEXT("R   /   U   /   Enter"),TEXT("Replay Landfall or Civilisation here, or skip a film")},
+            {TEXT("S   /   L"),TEXT("Save this moment or load the latest save")},
+            {TEXT("T   /   O   /   K   /   N"),TEXT("First Tide, Landfall, Sapphire or a fresh sea")},
+            {TEXT("D"),TEXT("Start a new Opal Deep at Civilisation")},
+            {TEXT("Esc"),TEXT("Close a panel or film. Press twice in play to quit.")}
+        };
+        for(int32 J=0;J<UE_ARRAY_COUNT(Guide);J++){
+            const float Row=Y+(76+34*J)*K;
+            Label(Guide[J].Keys,X+32*K,Row,18,Mint);
+            Fit(Guide[J].Action,X+263*K,Row,18,411,White);
         }
         Button(A->bCalm?TEXT("W    Clear skies"):TEXT("W    Landfall storm"),X+31*K,Y+527*K,207,EKeys::W,!A->bCalm);
         Button(A->bSilent?TEXT("M    Sound off"):TEXT("M    Sound on"),X+246*K,Y+527*K,166,EKeys::M,!A->bSilent);

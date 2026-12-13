@@ -14,9 +14,19 @@ struct FLumeBody
     float Angle=0, Radius=1, Energy=0, Signal=0, Ground=0, Stride=0, Flash=0;
     float Traits[6]={}; // speed, senses, size, learning, imitation, land affinity
     float Motor[4]={}, Memory[10]={}, Preference[4]={}, Inherited[4]={};
+    int32 Holding=0;
+    float Reach=0,Power=0,Grip=0;
     int32 TrailCount=0;
     FVector2D Trail[12]{};
     bool bOnLand=false;
+};
+struct FLumeFrond
+{
+    int32 Id=0,Owner=0,Maker=0,Generation=0,Builder=0,User=0,Uses=0,Shared=0,Returns=0,HeldSince=0;
+    int32 Links[3]{};
+    FVector Position=FVector::ZeroVector;
+    float Angle=0,Half=0,Width=0,Wet=0,Wear=0,GrabOffset=0,Age=0;
+    bool bSite=false;
 };
 struct FLumeFood
 {
@@ -30,6 +40,7 @@ struct FLumeFrame
     float Time=0, Daylight=1; // simulation seconds, 0 to 1 sunlight
     TArray<FLumeBody> Bodies;
     TArray<FLumeFood> Food;
+    TArray<FLumeFrond> Fronds;
     TArray<uint8> Height; // 181 x 118, 100 cm spacing along X, Y
     static constexpr float Width=18000.f, Depth=11700.f;
     float Elevation(double X,double Y) const

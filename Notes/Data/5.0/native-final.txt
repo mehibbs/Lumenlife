@@ -1,0 +1,22 @@
+LumenCore.c
+MSVC 14.44.35207 + SDK 10.0.26100.0 built LumenCore.lib
+Check.c
+Seed 306, tick 3500, landing 3500, pioneer 48, living 14, checksum 2260479629
+Pioneer 48, 6 legs, 7145.62 / 8321.36, 119 decisions, 12 trail points
+PASS replay and isolated worlds
+Coast.c
+3500->3501: n=14 walking toggles=0 max distance 4.280 max stance change 0.000 tide 162->162. Hal: speed 18.94->17.66 radius 11.80->11.80.
+3500 checksum 2260479629, 9600 checksum 539607571 Hal first water 6178 (+167.375s) final pop 18
+Origins.c
+PASS: Sorrel's first meal 237, Vali's birth 244, mutual exchange 245, handoff 277, first sustained landing 3500. Vali present through 1826.
+History.c
+PASS seed 306 tick 11520 hash 1634034152, score 90 best 90 @ 11180, population 35 peak 39 @ 2217, generation 11 births 81 shore 40 deaths 76 lessons 219 gifts 197 memories 741
+PASS seed 101 tick 11520 hash 2603918784, score 82 best 86 @ 7772, population 34 peak 48 @ 8580, generation 13 births 123 shore 68 deaths 119 lessons 415 gifts 263 memories 1182
+PASS seed 306 tick 4800 hash 961703361, score 55 best 70 @ 3052, population 11 peak 39 @ 2217, generation 4 births 23 shore 2 deaths 42 lessons 72 gifts 154 memories 358
+PASS independent observer (53660 bytes), exact core equivalence, ordered events, family succession, extinction and reseed
+Materials.c
+PASS geometry, cold start, grip/release, paid dose, visit identity, legitimate absence, break/repair, orphan owner, regrowth
+PASS interleaved replay seed 306 at t=8957 hash a2e6540e resumed from 4779
+PASS seed=306 minutes=120 world=2607084 elapsed=7.864 s peakHeld=21 replacements=181 grips=18921 useful=7934 uses=23969 shared=16392 returns=529 joints=2360 broken=2300 repairs=1998 site=8941 saved=3824.943
+Encounter.c
+PASS verified Hal and Zora, Vika and Alea

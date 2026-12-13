@@ -49,6 +49,7 @@ def build():
     import_wave("S_Water", True, 1152000)
     import_wave("S_Sea", True, 1152000)
     import_wave("S_FirstTide", False, 8640000)
+    import_wave("S_Weave", False, 1152000)
     ue.log("LUMEN_SOUND_OK")
 
 

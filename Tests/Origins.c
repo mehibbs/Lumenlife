@@ -17,7 +17,7 @@ int main(void){
     ll_step(w,236);
     assert(actor(6)->meals==0);
     ll_step(w,1);
-    assert(actor(6)->meals==1 && actor(6)->flash>0 && ll_hash(w)==2314257774u);
+    assert(actor(6)->meals==1 && actor(6)->flash>0 && ll_hash(w)==2910178298u);
     ll_step(w,6);
     assert(!actor(32));
     ll_step(w,1);
@@ -25,7 +25,7 @@ int main(void){
     ll_step(w,1);
     assert(actor(6)->gifts>0 && actor(32)->gifts>0);
     ll_step(w,32);
-    assert(s.tick==277 && actor(32) && actor(6) && ll_hash(w)==732466320u);
+    assert(s.tick==277 && actor(32) && actor(6) && ll_hash(w)==3970162592u);
     assert(ll_valid(w));
     int last=0;
     for(int k=278;k<=3500;k++){
@@ -33,7 +33,7 @@ int main(void){
         if(actor(32))last=k;
         if(k<3500)assert(s.firstLand==0);
     }
-    assert(s.firstLand==3500 && ll_hash(w)==883618809u);
+    assert(s.firstLand==3500 && ll_hash(w)==2260479629u);
     printf("PASS: Sorrel's first meal 237, Vali's birth 244, mutual exchange 245, handoff 277, first sustained landing 3500. Vali present through %d.\n",last);
     free(w);
     return 0;

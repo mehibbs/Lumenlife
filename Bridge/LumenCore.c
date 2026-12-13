@@ -1,4 +1,4 @@
-// Keep the learning rule and all world dynamics in the shared 3.0 C sources.
+// One native 5.0 context holds the animal policies, physiology and materials.
 #include "../Source/ThirdParty/Lumen/LumenCore.h"
 #ifdef _WIN32
 #include <xmmintrin.h>
@@ -16,8 +16,8 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #endif
 #define LL_DESKTOP 1
 #include "Core/engine.c"
-_Static_assert(sizeof(World)==2327864,"3.0 layout mismatch");
-_Static_assert(sizeof(Mote)==8944,"3.0 neural layout mismatch");
+_Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
+_Static_assert(sizeof(Mote)<11000,"5.0 per-body footprint");
 unsigned int ll_size(void){return (unsigned int)sizeof(LLContext);}
 unsigned int ll_state_size(void){return (unsigned int)sizeof(World);}
 void ll_init(void *ctx,unsigned int seed){
@@ -27,6 +27,7 @@ void ll_init(void *ctx,unsigned int seed){
 }
 void ll_init_shore(void *ctx,unsigned int seed){ll_init(ctx,seed);activeContext->livingShore=1;}
 void ll_step(void *ctx,int ticks){activeContext=(LLContext*)ctx;unsigned int saved=ll_fp_begin();advance(ticks);ll_fp_end(saved);}
+const LLMaterials *ll_materials(const void *ctx){return &((const LLContext*)ctx)->state.materials;}
 int ll_tick(const void *ctx){return ((const LLContext*)ctx)->state.tick;}
 int ll_nudge(void *ctx,int kind,float x,float y){activeContext=(LLContext*)ctx;unsigned int saved=ll_fp_begin();int accepted=influence(kind,x,y);ll_fp_end(saved);return accepted;}
 int ll_valid(void *ctx){activeContext=(LLContext*)ctx;return valid();}
@@ -39,6 +40,7 @@ unsigned int ll_hash(const void *ctx){
 void ll_map(const void *ctx,unsigned char *height){memcpy(height,((const LLContext*)ctx)->terrain,GW*GH);}
 void ll_view(void *ctx,LLPicture *out){
     activeContext=(LLContext*)ctx;
+    out->materials=s.materials;
     out->tick=s.tick;out->count=s.n;out->firstLanding=s.firstLand;
     out->pioneer=activeContext->pioneer;out->seed=activeContext->seed;
     out->level=level();out->daylight=daylight();out->generation=s.record;
@@ -56,6 +58,11 @@ void ll_view(void *ctx,LLPicture *out){
         // Use the collision radius throughout this world, including before the
         // crossing. This keeps bodies from popping smaller at the first step.
         if(activeContext->livingShore)b->radius=rBody(a);
+        b->holding=a->holding;b->handDecisions=a->palm.decisions;
+        b->grip=a->grip;b->assist=a->assist;b->reach=a->reach;b->power=a->power;
+        b->originReach=a->originReach;b->originPower=a->originPower;
+        b->handLearn=a->palm.distance;b->handInherited=a->palm.retained;
+        b->handNow=a->palm.now;b->handBirth=a->palm.atBirth;
         b->energy=a->energy;b->signal=a->calls[3];b->ground=a->stance;
         b->stride=a->walkCycle;b->flash=a->flash;b->hue=a->hue;
         memcpy(b->gene,a->gene,sizeof b->gene);memcpy(b->motor,a->motor,sizeof b->motor);

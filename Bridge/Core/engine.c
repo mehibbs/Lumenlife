@@ -16,6 +16,7 @@ typedef __SIZE_TYPE__ usize;
 #define API(name) __attribute__((export_name(#name)))
 #define OFF(t,m) __builtin_offsetof(t,m)
 #endif
+#include "material_types.h"
 #define MAX 256
 #define FOOD 320
 #define LOG 384
@@ -63,6 +64,12 @@ enum {START=1,BORN,DIED,PAIR,DRAIN,TAUGHT,GIFT,TRUCE,LAND,ASHORE,EXTINCT,FEUD,BR
 typedef struct {int type,start,end;float x,y;} Zone;
 typedef struct {int id; float value;} Trust;
 typedef struct {float x,y; int type,birth;} Light;
+enum { PALM_INPUTS=22, PALM_AXES=3 };
+typedef struct {
+  float policy[PALM_AXES][PALM_INPUTS],origin[PALM_AXES][PALM_INPUTS],elig[PALM_AXES][PALM_INPUTS];
+  float shown[PALM_AXES],atBirth,now,distance,retained,local[8];
+  int decisions;
+} LLPalm;
 typedef struct {int tick,type,a,ca,b,cb,detail;float x,y;} Event;
 typedef struct {
   int id,parent,clan,gen,birth,kids,lastKid,act,mentor,lessons,meals,joins,raids,gifts,shore,trailN;
@@ -85,6 +92,9 @@ typedef struct {
   float bornHidden[HID][F],hiddenTrace[HID][F];
   float input[DEPTH][F],slope[DEPTH][HID];
   float neural[6];
+  int holding;
+  float grip,reach,power,assist,originReach,originPower;
+  LLPalm palm;
 } Mote;
 typedef struct {
   int tick,n,serial,epoch,births,deaths,joins,raids,gifts,lessons,record,logN,firstLand,wipe;
@@ -97,6 +107,8 @@ typedef struct {
   float traces[2][60*39];
   int charges,recharge;
   Zone zones[MAX_ZONES];
+  LLMaterials materials;
+  int handControl;
 } World;
 #ifdef LL_DESKTOP
 // Each PIE session owns its simulation. All calls run on the game thread.
@@ -201,6 +213,8 @@ static void relate(Mote *a,Mote *b,float dv){
   }
 }
 #include "brain.h"
+static void materials_sense(Mote *a,float *f);
+#include "palm.h"
 static void spawn(Mote *a,Mote *p,int clan){
   memset(a,0,sizeof *a);
   a->id=++s.serial;a->clan=clan;a->gen=1;a->act=0;
@@ -246,7 +260,7 @@ static void spawn(Mote *a,Mote *p,int clan){
   a->ancestorClan=p?p->clan:clan;a->ancestorHue=p?p->hue:a->hue;
   a->groundBorn=a->walking=frontier()?(dryArea(a)>=.74f):land(a->x,a->y);a->stance=a->walking;
   if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
-  signals_birth(a,p);inherit(a,p);
+  signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
   if(a->gen>s.record)s.record=a->gen;
   a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
   a->breed=s.tick+mx(0,maturity(a)-(s.tick-a->birth));
@@ -258,9 +272,15 @@ static void gain(Mote *a,float amount){
   a->energy=mn(122,a->energy+amount);
   a->reward+=amount;a->flash=1;
   a->demo=s.tick+HZ*2;memcpy(a->shown,a->motor,sizeof a->shown);a->show=amount;
+  if(s.materials.count)a->palm.shown[0]=a->grip;
 }
+#include "materials.h"
 static void move(Mote *a){
-  if(a->think<=s.tick)decide(a);
+  if(a->think<=s.tick){
+    int seen=a->lessons;
+    decide(a);
+    if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);
+  }
   float x=a->x,y=a->y,pace=.93f+.67f*a->motor[1];
   float support=frontier()?dryArea(a):(float)land(x,y);
   int on=a->walking?support>.36f:support>=.74f;
@@ -276,6 +296,7 @@ static void move(Mote *a){
   float foot=a->gene[5],swift=a->gene[0],bulk=a->gene[2];
   float freeSpeed=(28+38*swift)*(1.08f-.19f*bulk)*pace;
   float speed=locomotion(a,freeSpeed,on,support);
+  if(s.materials.count)speed*=materials_drag(a);
   a->vx+=.31f*(cs(a->angle)*speed-a->vx);a->vy+=.31f*(sn(a->angle)*speed-a->vy);
   a->x=limit(x+a->vx/HZ,22,W-22);a->y=limit(y+a->vy/HZ,22,H-22);
   travel(a,x,y);
@@ -284,6 +305,7 @@ static void move(Mote *a){
   if(frontier())cost*=1-0.24f*a->stance;
   cost*=1-.68f*influenceAt(a->x,a->y,2);
   cost+=2.75f*influenceAt(a->x,a->y,3)/HZ;
+  if(s.materials.count)cost=materials_cost(a,cost);
   a->energy-=cost;a->reward-=cost;
   a->alarm*=.972f;a->boost*=.965f;a->injury*=.89f;a->flash*=.88f;
   if(!(s.tick%HZ))for(int i=0;i<EDGE;i++)a->ties[i].value*=.994f;
@@ -380,6 +402,7 @@ static void step(void){
   senseGrid();
   for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
   traces_step();
+  materials_begin();
   for(int i=0;i<s.n;i++)move(&s.life[i]);
   int offset=s.n?pick(s.n):0;
   for(int k=0;k<s.n;k++){
@@ -389,6 +412,7 @@ static void step(void){
       int t=a->trailN++%PATH;a->trail[t][0]=a->x;a->trail[t][1]=a->y;
     }
   }
+  if(s.materials.count)materials_end();
   for(int i=s.n-1;i>=0;i--){
     Mote *a=&s.life[i];
     if(a->energy<=0 || s.tick-a->birth>=a->ageLimit){
@@ -452,12 +476,12 @@ API(terrain) uint terrain(void){return (uint)(usize)topo;}
 API(level) int level(void){return coast();}
 API(calls) uint calls(void){return OFF(Mote,calls);}
 API(valid) int valid(void){
-  if(!habitat_valid()||!traces_valid()||s.charges<0||s.charges>3||s.recharge<0||s.recharge>=28*HZ)return 0;
+  if(!materials_valid()||!habitat_valid()||!traces_valid()||s.charges<0||s.charges>3||s.recharge<0||s.recharge>=28*HZ)return 0;
   for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];
-    if(!brain_valid(a))return 0;
+    if(!brain_valid(a)||!palm_valid(a))return 0;
     for(int j=0;j<4;j++)if(!(a->calls[j]>=-1 && a->calls[j]<=1))return 0;
     if(a->ancestorClan<0||a->ancestorClan>=K||!(a->walkCycle>=0&&a->walkCycle<1e6f&&a->stance>=0&&a->stance<=1))return 0;
     if(a->clan<0||a->clan>=K||a->light< -1||a->light>=FOOD||a->act<0||a->act>=ACT||

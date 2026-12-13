@@ -7,6 +7,7 @@
 #include "LumeClock.h"
 #include "LumeHabitat.h"
 #include "LumeShoal.h"
+#include "LumeWorks.h"
 #include "InputCoreTypes.h"
 #include "Landfall.generated.h"
 
@@ -59,7 +60,17 @@ public:
     virtual void Tick(float DeltaSeconds) override;
     FLumeClock Simulation;
     TArray<FObserverHit> Hits;
-    bool bJournal=false,bFamily=false;
+    bool bJournal=false,bFamily=false,bWorks=false;
+    double AgeFilm=-1.;
+    bool bCivQA=false;
+    int32 WeaveHand=0,WeaveGen=0,VisitGen=0,MovingStem=0;
+    bool bSecondGeneration=false;
+    void StartWeave(bool bReplay);
+    void SampleWeave(double Seconds);
+    void EndWeave();
+    void FollowCarrier();
+    void WeaveCamera(FVector& Aim,double& Distance,double& Heading,double& Altitude,double& Fov,double& Shift);
+    void WeaveTest();
     void OpenMemory(int32 Page);
     void VisitReach();
     bool ObserveStories(float Dt);
@@ -93,6 +104,10 @@ public:
 private:
     UPROPERTY(Transient) TObjectPtr<UCameraComponent> Lens;
     UPROPERTY(Transient) TObjectPtr<ALandfallController> Observer;
+    int32 WeaveShot=-1,BeforeWeave=0;
+    double ReturnTime=0.,BeforeRate=1.;
+    bool bBeforePause=false,bBeforeWorks=false,bReplayWeave=false;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Weave;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Crossing;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Shower;
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Surf;
@@ -115,6 +130,8 @@ private:
     void ShowDiscovery(const FString& Title,const FString& Detail);
     FLumeHabitat Habitat;
     FLumeShoal Shoal;
+    FLumeWorks Works;
+    int32 Featured=0;
     int32 Hero=0,First=0,Landing=0;
     double Yaw=0.,Pitch=19.,Zoom=8.25;
     FVector OrbitPoint=FVector::ZeroVector;

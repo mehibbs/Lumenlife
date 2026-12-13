@@ -40,6 +40,18 @@ try{
   if($LASTEXITCODE){throw "Observer test build failed"}
   & .\Intermediate\Native\History.exe
   if($LASTEXITCODE){throw "Observer regression"}
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Materials.obj /FeIntermediate\Native\Materials.exe Tests\Materials.c
+  if($LASTEXITCODE){throw "Materials test build failed"}
+  & .\Intermediate\Native\Materials.exe 306 120
+  if($LASTEXITCODE){throw "Materials regression"}
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Encounter.obj /FeIntermediate\Native\Encounter.exe Tests\Encounter.c
+  if($LASTEXITCODE){throw "Encounter test build failed"}
+  & .\Intermediate\Native\Encounter.exe | Set-Content -Encoding ascii Intermediate\Native\Encounter.csv
+  if($LASTEXITCODE){throw "Encounter regression"}
+  $actual=Get-Content Intermediate\Native\Encounter.csv
+  $reference=Get-Content Notes\Data\5.0\Encounter.csv
+  if(($actual -join '|') -cne ($reference -join '|')){throw "Encounter changed"}
+  Write-Output "PASS verified Hal and Zora, Vika and Alea" 
  }
  if($Survey){
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Gatherings.obj /FeIntermediate\Native\Gatherings.exe Tests\Gatherings.c

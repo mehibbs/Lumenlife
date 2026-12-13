@@ -71,7 +71,11 @@ try{
     $arg=if($Phase -eq 'Tour'){'-LumeTour'}else{"-Lume$Phase"}
     $captureBegan=[DateTime]::UtcNow
     Invoke-LumenEditor $Phase @('-game','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoVSync','-NoLoadingScreen',$arg)
-    if($Phase -eq 'Proof' -and $Extra -contains '-LumeWatch'){
+    if($Phase -eq 'Proof' -and $Extra -contains '-LumeCiv'){
+      $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Rise" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
+      if($frames.Count -lt 14 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WEAVE_DONE' -Quiet)){throw 'Missing Civilisation observations'}
+      $frames|Copy-Item -Destination $logs -Force
+    }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeWatch'){
       $watch=@(Get-ChildItem -LiteralPath "$root\Saved\Watch" -Filter '*.png' -File |Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
       if($watch.Count -lt 26 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WATCH_DONE' -Quiet)){throw 'Failed unattended observation'}
       $watch|Copy-Item -Destination $logs -Force

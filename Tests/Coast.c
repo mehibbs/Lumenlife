@@ -10,7 +10,7 @@ int main(void){
  LLPicture *a=calloc(1,sizeof(*a)),*b=calloc(1,sizeof(*b));
  ll_init(base,306);ll_init_shore(game,306);ll_step(base,3500);ll_step(game,3500);
  assert(!memcmp(ll_bytes(base),ll_bytes(game),ll_state_size()));
- assert(ll_hash(game)==883618809u); ll_view(game,a);
+ assert(ll_hash(game)==2260479629u); ll_view(game,a);
  assert(a->tick==3500&&a->pioneer==48);
  ll_step(base,1);ll_step(game,1);ll_view(game,b);
  float maxDistance=0,maxStance=0;int switches=0;
@@ -29,8 +29,8 @@ int main(void){
  ll_step(copy,9600-3501);
  assert(ll_valid(game)&&ll_valid(base)&&ll_valid(copy));
  assert(!memcmp(ll_bytes(game),ll_bytes(copy),ll_state_size()));
- printf("3500 checksum %u, 9600 checksum %u Hal first water %d (+%.3fs) final pop %d\n",883618809u,ll_hash(game),leave,(leave-3500)/16.f,b->count);
- assert(ll_hash(game)==1064241453u && leave==4499);
+ printf("3500 checksum %u, 9600 checksum %u Hal first water %d (+%.3fs) final pop %d\n",2260479629u,ll_hash(game),leave,(leave-3500)/16.f,b->count);
+ assert(ll_hash(game)==539607571u && leave==6178);
  free(a); free(b); free(game); free(copy); free(base);
  return 0;
 }

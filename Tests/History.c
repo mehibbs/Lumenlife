@@ -84,7 +84,7 @@ static void replay(unsigned seed,int ticks,int coastal){
             find_event(h,245,LL_TAUGHT,32,6,6);
             find_event(h,245,LL_GIFT,32,6,6);
             find_event(h,245,LL_GIFT,6,32,6);
-            assert(ll_hash(w)==732466320u);
+            assert(ll_hash(w)==3970162592u);
         }
         if(t==1827)assert(ll_successor(h,32,6,6,&rank)==6 && rank==LL_BOND_PARENT);
         if(t==3168){
@@ -97,24 +97,25 @@ static void replay(unsigned seed,int ticks,int coastal){
             assert(ll_successor(&expired,6,0,6,&rank)==36 && rank==LL_BOND_PUPIL);
         }
         if(t==3500){
-            assert(ll_hash(w)==883618809u);
+            assert(ll_hash(w)==2260479629u);
             find_event(h,3500,LL_ASHORE,48,0,28);
             assert(ll_successor(h,48,28,28,&rank)==47 && rank==LL_BOND_KIN);
         }
         if(t==6178){
-            find_event(h,6173,LL_LANDBORN,62,48,28);
-            assert(ll_successor(h,48,28,28,&rank)==62 && rank==LL_BOND_CHILD);
+            find_event(h,6070,LL_TAUGHT,61,48,15);
+            find_event(h,6178,LL_DIED,48,0,28);
+            assert(ll_successor(h,48,28,28,&rank)==61 && rank==LL_BOND_PUPIL);
         }
-        if(t==6229)find_event(h,6229,LL_TAUGHT,62,52,28);
-        if(t==9600)assert(ll_hash(w)==1064241453u);
+        if(t==8941)assert(s.materials.firstSite==t&&s.materials.sitePiece==41&&s.materials.siteUser==73);
+        if(t==9600)assert(ll_hash(w)==539607571u);
         if(t==11520){
-            assert(ll_hash(w)==2962316894u);
-            assert(h->localBorn==13&&h->localGifts==25&&h->localLessons==49);
+            assert(ll_hash(w)==1634034152u);
+            assert(h->localBorn==5&&h->localGifts==5&&h->localLessons==18);
             assert(h->marks[LL_LANDFALL].a==48&&h->marks[LL_LANDFALL].tick==3500);
-            assert(h->marks[LL_HARBOUR].tick==6656&&h->marks[LL_TENTH_GEN].tick==10765);
-            assert(h->bestScore==92&&h->bestTick==8594);
+            assert(h->marks[LL_HARBOUR].tick==10722&&h->marks[LL_TENTH_GEN].tick==10722);
+            assert(h->bestScore==90&&h->bestTick==11180);
             assert(h->scorePart[0]+h->scorePart[1]+h->scorePart[2]==h->score);
-            for(int k=0;k<LL_PAGES;k++)assert(h->marks[k].tick>0&&h->marks[k].tick<=t);
+            for(int k=0;k<LL_PAGES;k++)assert(k==LL_FORTY?h->marks[k].tick==0:(h->marks[k].tick>0&&h->marks[k].tick<=t));
         }
     }
     ll_step(reference,ticks);

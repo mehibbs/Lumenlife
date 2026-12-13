@@ -25,7 +25,7 @@ void ALumeStage::VisitReach()
 {
     if(!Simulation.Record().marks[LL_LANDFALL].tick){Note(TEXT("The shore is still unnamed"));return;}
     if(Shot==3){Shot=0;Choose(Simulation.Frame.Focus);}
-    else {Shot=3;bCoastCamera=false;bAutoCamera=false;bOpeningControls=false;DiscoveryLeft=0.f;bPanel=false;bJournal=false;}
+    else {Shot=3;bCoastCamera=false;bAutoCamera=false;bOpeningControls=false;DiscoveryLeft=0.f;bPanel=false;bJournal=false;bWorks=false;}
     bCut=true;Idle=0.f;bHiddenUI=false;
 }
 
@@ -36,7 +36,7 @@ bool ALumeStage::ObserveStories(float Dt)
     const int32 Previous=StoryTick;
     StoryTick=H.tick;
     StoryDelay-=Dt;
-    if(Previous<0||H.tick<=Previous||Simulation.InPast()||bHiddenUI||bPanel||bJournal||Shot==2||Shot==3)return false;
+    if(Previous<0||H.tick<=Previous||Simulation.InPast()||bHiddenUI||bPanel||bJournal||bWorks||AgeFilm>=0.||Shot==2||Shot==3)return false;
     const FLumeBody* Animal=F.Get(F.Focus);
     if(!Animal)return false;
     // The first child's arrival is already covered by the opening.
@@ -55,6 +55,28 @@ bool ALumeStage::ObserveStories(float Dt)
         const auto& M=H.marks[I];
         if(M.tick<=Previous||M.tick<=0||I==LL_LANDFALL)continue;
         Pick(5,LumeBook::Title(I,H,F.Seed),LumeBook::Detail(I,H,F.Seed));
+    }
+    // At high playback speeds several encounters can pass in one frame.
+    // Only attribute a first to a named Lume if that record still matches.
+    const LLMaterials& Reeds=Simulation.Sample().materials;
+    if(Reeds.firstMove>Previous&&Reeds.movePiece>0&&Reeds.movePiece<=Reeds.count){
+        const LLFrond& P=Reeds.pieces[Reeds.movePiece-1];
+        const FString Title=P.moveTick==Reeds.firstMove&&P.owner?
+            Name(P.owner)+TEXT(" moved a frond"):FString(TEXT("A frond has moved"));
+        Pick(6,Title,TEXT("Press B for field notes or X to follow a carrier."));
+    }
+    if(Reeds.firstTool>Previous)
+        Pick(7,TEXT("A patch of shade"),TEXT("A Lume spent less energy where a frond was moved."));
+    if(Reeds.firstBuild>Previous)
+        Pick(6,TEXT("The first bond"),TEXT("Two wet fronds caught together. Will the bond hold?"));
+    if(Reeds.firstRepair>Previous)
+        Pick(5,TEXT("Joined again"),TEXT("A frond from a broken bond has caught another."));
+    if(Reeds.firstShared>Previous&&Reeds.sharedPiece>0&&Reeds.sharedPiece<=Reeds.count){
+        const LLFrond& P=Reeds.pieces[Reeds.sharedPiece-1];
+        const FString Detail=P.foreignTick==Reeds.firstShared&&P.foreignUser&&P.maker?
+            Name(P.foreignUser)+TEXT(" found shade under a frond ")+Name(P.maker)+TEXT(" moved."):
+            FString(TEXT("Another Lume saved energy beneath a moved frond."));
+        Pick(8,TEXT("Shade for another"),Detail);
     }
     const int32 Id=F.Focus;
     const int32 Kin=Relative()?Relative()->Id:0;

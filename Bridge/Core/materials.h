@@ -1,0 +1,431 @@
+#ifndef LL_MATERIALS_H
+#define LL_MATERIALS_H
+// Reed rafts. The motor supplies grip pressure only. Translation, rotation,
+// friction, accidental loss, entanglement and shade follow local geometry.
+// No target direction, site preference or building command enters a brain.
+//
+// Transient spatial bins are rebuilt before every tick, like the food grid.
+// All durable values, even measuring instruments, are in the world snapshot.
+_Static_assert(MAT_VISITORS>=MAX,"One material visit record per living actor");
+static int matHead[CELLS],matNext[MAT_MAX];
+static float mat_unit(float v){return limit(v,0,1);}
+static float mat_random(uint *k){*k=hash(*k+0x9e3779b9u);return (*k>>8)*(1.f/16777216.f);}
+static int mat_degree(const LLFrond *p){return !!p->links[0]+!!p->links[1]+!!p->links[2];}
+static float mat_axis(float dx,float dy,float angle){return dx*cs(angle)+dy*sn(angle);}
+static float mat_dist2(float dx,float dy,float angle,float halfLength){
+    float c=cs(angle),v=sn(angle),along=limit(dx*c+dy*v,-halfLength,halfLength);
+    return sq(dx-c*along)+sq(dy-v*along);
+}
+static float mat_separation(float x,float y,const LLFrond *p){
+    return mat_dist2(x-p->x,y-p->y,p->angle,p->half);
+}
+static int mat_touch(const LLFrond *p,const LLFrond *q,float radius){
+    if(d2(p->x,p->y,q->x,q->y)>sq(p->half+q->half+radius))return 0;
+    float dx=q->x-p->x,dy=q->y-p->y;
+    float cx=cs(p->angle),cy=sn(p->angle),vx=cs(q->angle),vy=sn(q->angle);
+    float det=__builtin_fabsf(cx*vy-cy*vx);
+    if(det>.0001f && __builtin_fabsf(dx*vy-dy*vx)<p->half*det &&
+                       __builtin_fabsf(dx*cy-dy*cx)<q->half*det)return 1;
+    float r2=radius*radius;
+    for(int k=-1;k<=1;k+=2)
+        if(mat_separation(p->x+k*cx*p->half,p->y+k*cy*p->half,q)<=r2 ||
+           mat_separation(q->x+k*vx*q->half,q->y+k*vy*q->half,p)<=r2)return 1;
+    return 0;
+}
+
+static void mat_grow(LLFrond *p,int index){
+    // Debris beds depend only on geography and the era of deposition.
+    // One reed per loosely jittered bank site. Do not look for a creature.
+    uint rng=activeContext->seed^(0x73b480c9u+7817u*index+hash((uint)s.tick));
+    float x=0,y=0,best=-1;
+    for(int k=0;k<14;k++){
+        float u=40+mat_random(&rng)*(W-80);
+        float v=40+mat_random(&rng)*(H-80);
+        float height=elevation(u,v)-coast();
+        float bank=1.f/(1.f+.00075f*sq(height-5.f));
+        float value=bank*(.36f+.64f*mat_random(&rng));
+        if(height>0.f)value+=.24f*mat_random(&rng);
+        if(value>best){x=u;y=v;best=value;}
+    }
+    *p=(LLFrond){0};
+    p->originX=p->priorX=p->x=x;
+    p->originY=p->priorY=p->y=y;
+    p->originAngle=p->priorAngle=p->angle=TAU*mat_random(&rng)-PI;
+    p->width=6.f+4.f*mat_random(&rng);
+    p->half=14.f+13.f*mat_random(&rng);
+    p->wet=.62f+.38f*mat_random(&rng);
+    p->born=s.tick;
+}
+static void materials_begin(void){
+    LLMaterials *m=&s.materials;
+    if(!frontier() || s.tick<s.firstLand+40*HZ)return;
+    if(!m->count){
+        m->count=MAT_MAX;
+        for(int i=0;i<m->count;i++)mat_grow(m->pieces+i,i);
+    }
+    memset(matHead,-1,sizeof matHead);
+    for(int i=0;i<m->count;i++){
+        LLFrond *p=m->pieces+i;
+        if(p->wear>=1.f&&!p->owner&&!mat_degree(p))mat_grow(p,i);
+        int cell=grid(p->x,p->y);
+        matNext[i]=matHead[cell];matHead[cell]=i;
+        if((s.tick+i)%HZ==0){
+            // Drying is slower under woven canopies. Tidal water restores
+            // moisture. No worker identity enters the hydraulic calculation.
+            float high=elevation(p->x,p->y)-coast();
+            int n=mat_degree(p);
+            float damp=mat_unit(1.f-high*.032f);
+            float humid=mat_unit(.26f+.72f*damp+.12f*n+.12f*night);
+            p->wet=mat_unit(p->wet+(humid-p->wet)*(humid>p->wet?.18f:.018f));
+            p->wear=mat_unit(p->wear+(.00049f+.00054f*(1-p->wet))/(1+.67f*n));
+        }
+    }
+}
+
+static void mat_hand(const Mote *a,float *hx,float *hy){
+    float arm=rBody((Mote*)a)*(1.06f+.52f*a->reach);
+    *hx=a->x+arm*cs(a->angle);*hy=a->y+arm*sn(a->angle);
+}
+static int mat_nearest(Mote *a,float radius,float *dx,float *dy){
+    float x,y;mat_hand(a,&x,&y);
+    int z=grid(x,y),which=-1;
+    float best=sq(radius);
+    for(int cy=(int)mx(0,z/15-1);cy<=mn(9,z/15+1);cy++)
+    for(int cx=(int)mx(0,z%15-1);cx<=mn(14,z%15+1);cx++)
+    for(int i=matHead[cy*15+cx];i>=0;i=matNext[i]){
+        LLFrond *p=s.materials.pieces+i;
+        if(p->owner&&p->owner!=a->id)continue;
+        if(d2(x,y,p->x,p->y)>sq(radius+p->half))continue;
+        float rx=p->x-x,ry=p->y-y;
+        float c=cs(p->angle),v=sn(p->angle);
+        float s1=limit(-rx*c-ry*v,-p->half,p->half);
+        rx+=s1*c;ry+=s1*v;
+        float d=sq(rx)+sq(ry);
+        if(d<best){which=i;best=d;*dx=rx;*dy=ry;}
+    }
+    return which;
+}
+
+static void materials_sense(Mote *a,float *f){
+    for(int j=0;j<8;j++)f[j]=0;
+    if(!s.materials.count)return;
+    float dx=0,dy=0;
+    int i=mat_nearest(a,92.f,&dx,&dy);
+    if(i>=0){
+        LLFrond *p=s.materials.pieces+i;
+        float d=root(dx*dx+dy*dy)+.0001f;
+        f[0]=mat_unit(1-d/92.f);
+        f[1]=f[0]*mat_axis(dx,dy,a->angle)/d;
+        f[2]=f[0]*mat_axis(dy,-dx,a->angle)/d;
+        f[3]=p->wet*f[0];f[4]=mat_degree(p)/3.f;
+        f[6]=mat_unit(1-d/(6+9*a->reach));
+    }
+    if(a->holding>0&&a->holding<=s.materials.count){
+        LLFrond *p=s.materials.pieces+a->holding-1;
+        f[5]=1.f;
+        f[7]=mat_unit(.1f*root(sq(p->slipX)+sq(p->slipY))+.23f*mat_degree(p));
+    }
+}
+static float materials_drag(Mote *a){
+    LLMaterials *m=&s.materials;
+    if(!m->count||m->controls&MAT_NO_GRIP)return 1;
+    if(!a->holding&&a->grip>.15f){
+        float dx=0,dy=0;
+        int i=mat_nearest(a,6.f+9.f*a->reach,&dx,&dy);
+        if(i>=0){
+            LLFrond *p=m->pieces+i;
+            float x,y;mat_hand(a,&x,&y);
+            p->grabOffset=limit(mat_axis(x-p->x,y-p->y,p->angle),-p->half,p->half);
+            a->holding=i+1;p->owner=a->id;p->grabTick=s.tick;
+            p->liftX=p->x;p->liftY=p->y;p->liftAngle=p->angle;
+            p->moving=0;
+            ++m->grips;if(!m->firstCarry)m->firstCarry=s.tick;
+        }
+    }
+    if(!a->holding)return 1.f;
+    LLFrond *p=m->pieces+a->holding-1;
+    float load=(p->half*p->width/170.f+.74f*mat_degree(p))/(.57f+.92f*a->power);
+    return 1.f/(1+.135f*load);
+}
+
+// Thermal load is part of ordinary movement cost. The largest local shaded
+// fraction applies. A credit is only the positive, *incremental* cost saved
+// over replacing that reed at its last position or using the runner up.
+// No points are awarded to the owner. Prior reed hydration is held constant.
+static float mat_shade(float separation2,float depth,float wet,int joints,float wear){
+    return sq(mat_unit(1-separation2/sq(24.f+depth*.75f+4.f*joints)))*
+        (.16f+.30f*wet+.064f*joints)*(1.f-.56f*wear);
+}
+// Death compacts the life array from the end. Resolve the previous visit
+// by stable identity on a slot change, even when a replay begins mid-visit.
+static void mat_visit(Mote *a){
+    LLExposure *v=s.materials.visits+slot(a);
+    if(v->actor!=a->id){
+        *v=(LLExposure){0};v->actor=a->id;
+        for(int j=slot(a)+1;j<MAX;j++){
+            LLExposure *old=s.materials.visits+j;
+            if(old->actor==a->id){*v=*old;*old=(LLExposure){0};break;}
+        }
+    }
+    if(v->visited&&!v->away){
+        LLFrond *p=s.materials.pieces+v->visited-1;
+        if(d2(a->x,a->y,p->x,p->y)>sq(72.f))v->away=1;
+    }
+}
+static void mat_credit(Mote *a,int i,float saving){
+    LLMaterials *m=&s.materials;
+    LLFrond *p=m->pieces+i;
+    LLExposure *v=m->visits+slot(a);
+    p->saved+=saving;m->saved+=saving;a->assist=saving;
+    if(p->joined&&a->id!=p->maker)p->jointSaved+=saving;
+    if(v->piece!=i+1||v->revision!=p->revision||s.tick-v->tick>HZ){
+        v->piece=i+1;v->revision=p->revision;v->paid=0;v->energy=0;
+    }
+    v->tick=s.tick;v->energy+=saving;
+    if(v->paid||v->energy<.056f)return;
+    v->paid=1;
+    if(!p->paid){
+        p->paid=s.tick;m->useful++;
+        if(!m->firstTool){m->firstTool=s.tick;m->toolPiece=i+1;}
+    }
+    if(!m->firstUse)m->firstUse=s.tick;
+    if(v->visited==i+1&&v->away&&v->visitRevision==p->revision&&v->visitBorn==p->born&&
+       s.tick-v->visitTick>6*HZ){p->returns++;m->returns++;}
+    v->visited=i+1;v->visitRevision=p->revision;v->visitBorn=p->born;v->visitTick=s.tick;v->away=0;
+    p->user=a->id;p->userGen=a->gen;p->uses++;p->useTick=s.tick;m->uses++;
+    if(!p->toolTick)p->toolTick=s.tick;
+    if(p->maker!=a->id){
+        p->shared++;m->shared++;p->foreignTick=s.tick;p->foreignUser=a->id;p->foreignGen=a->gen;
+        if(!m->firstShared){m->firstShared=s.tick;m->sharedPiece=i+1;}
+    }
+    m->lastPiece=i+1;m->lastActor=p->maker;m->lastUser=a->id;
+}
+static float materials_cost(Mote *a,float cost){
+    LLMaterials *m=&s.materials;
+    a->assist=0;
+    if(!m->count)return cost;
+    mat_visit(a);
+    float effort=0.f;
+    if(!(m->controls&MAT_NO_GRIP)){
+        effort=.011f*sq(mx(0.f,a->grip))/HZ;
+        if(a->holding)effort+=(.028f+.022f*mat_degree(m->pieces+a->holding-1))/
+                             (HZ*(.66f+.58f*a->power));
+    }
+    if(m->controls&MAT_NO_COVER)return cost+effort;
+    int z=grid(a->x,a->y),best=-1;
+    float high=0.f,other=0.f;
+    for(int cy=(int)mx(0,z/15-1);cy<=mn(9,z/15+1);cy++)
+    for(int cx=(int)mx(0,z%15-1);cx<=mn(14,z%15+1);cx++)
+    for(int i=matHead[cy*15+cx];i>=0;i=matNext[i]){
+        LLFrond *p=m->pieces+i;
+        if(p->owner||d2(p->x,p->y,a->x,a->y)>sq(72.f))continue;
+        if((m->controls&MAT_WILD_COVER)&&p->revision)continue;
+        float cover=mat_shade(mat_separation(a->x,a->y,p),p->width,p->wet,mat_degree(p),p->wear);
+        if(cover>high){other=high;high=cover;best=i;}
+        else if(cover>other)other=cover;
+    }
+    if(best>=0){
+        LLFrond *p=m->pieces+best;
+        if(p->maker&&p->placed&&s.tick>p->placed){
+            float old=mat_dist2(a->x-p->priorX,a->y-p->priorY,p->priorAngle,p->half);
+            float previous=mat_shade(old,p->width,p->wet,mat_degree(p),p->wear);
+            // A later incidental bump must never earn a previous worker
+            // a benefit beyond that of the documented placement.
+            float settled=mat_dist2(a->x-p->settledX,a->y-p->settledY,p->settledAngle,p->half);
+            float cap=mat_shade(settled,p->width,p->wet,mat_degree(p),p->wear);
+            float saving=cost*(mn(high,cap)-mx(other,previous));
+            if(saving>.00001f)mat_credit(a,best,saving);
+        }
+    }
+    return cost*(1-high)+effort;
+}
+static void mat_unlink(int a,int b){
+    LLMaterials *m=&s.materials;
+    for(int k=0;k<3;k++){
+        if(m->pieces[a].links[k]==b+1)m->pieces[a].links[k]=0;
+        if(m->pieces[b].links[k]==a+1)m->pieces[b].links[k]=0;
+    }
+    if(!mat_degree(m->pieces+a)){m->pieces[a].joined=0;m->pieces[a].jointSaved=0;}
+    if(!mat_degree(m->pieces+b)){m->pieces[b].joined=0;m->pieces[b].jointSaved=0;}
+    m->pieces[a].broken=m->pieces[b].broken=s.tick;
+    m->links--;m->breaks++;
+}
+static void mat_bind(int index,Mote *a){
+    LLMaterials *m=&s.materials;
+    LLFrond *p=m->pieces+index;
+    for(int j=0;j<m->count;j++){
+        LLFrond *q=m->pieces+j;
+        if(index==j||q->owner||p->wet+q->wet<.50f)continue;
+        if(!mat_touch(p,q,(p->width+q->width)*.5f+2.f))continue;
+        int l=-1,r=-1,bond=0;
+        for(int k=0;k<3;k++){
+            if(!p->links[k])l=k;
+            if(!q->links[k])r=k;
+            if(p->links[k]==j+1)bond=1;
+        }
+        if(l<0||r<0||bond)continue;
+        p->links[l]=j+1;q->links[r]=index+1;
+        if(!p->builder)p->builder=a->id;
+        if(!q->builder)q->builder=a->id;
+        if(!p->joined)p->joined=s.tick;
+        if(!q->joined)q->joined=s.tick;
+        ++m->joins;++m->links;
+        if(!m->firstBuild){m->firstBuild=s.tick;m->buildPiece=index+1;}
+        if((p->broken>p->fixed&&p->broken<s.tick)||(q->broken>q->fixed&&q->broken<s.tick)){
+            p->fixed=q->fixed=s.tick;m->repairs++;
+            p->wear*=.79f;q->wear*=.79f;
+            if(!m->firstRepair){m->firstRepair=s.tick;m->repairPiece=index+1;}
+        }
+    }
+}
+static void mat_release(Mote *a,LLFrond *p){
+    LLMaterials *m=&s.materials;
+    int i=a->holding-1;
+    p->owner=0;a->holding=0;p->torque=p->slipX=p->slipY=0;
+    if(d2(p->liftX,p->liftY,p->x,p->y)<sq(10.f))return;
+    p->previousWorker=p->maker;p->maker=a->id;p->gen=a->gen;
+    p->priorX=p->liftX;p->priorY=p->liftY;p->priorAngle=p->liftAngle;
+    p->settledX=p->x;p->settledY=p->y;p->settledAngle=p->angle;
+    p->placed=s.tick;p->revision++;p->paid=0;p->foreignTick=0;p->jointSaved=0;
+    m->placements++;m->lastPiece=i+1;m->lastActor=a->id;
+    mat_bind(i,a);
+}
+static void mat_haul(Mote *a){
+    LLMaterials *m=&s.materials;
+    LLFrond *p=m->pieces+a->holding-1;
+    if(a->grip<-.14f||a->energy<=0||s.tick-a->birth>=a->ageLimit||m->controls&MAT_NO_GRIP){
+        mat_release(a,p);return;
+    }
+    float x,y;mat_hand(a,&x,&y);
+    float u=cs(p->angle),v=sn(p->angle);
+    float dx=x-p->x-p->grabOffset*u,dy=y-p->y-p->grabOffset*v;
+    float strain=sq(dx)+sq(dy);
+    if(strain>sq(22.f+25.f*a->power)){mat_release(a,p);return;}
+    int n=mat_degree(p);
+    float lever=p->grabOffset/p->half;
+    float spring=(.16f+.21f*a->power)/(1.f+1.48f*n);
+    p->torque=limit(.48f*p->torque+spring*lever*(u*dy-v*dx)/p->half,-.175f,.175f);
+    p->angle=diff(p->angle+p->torque);
+    p->slipX=.43f*p->slipX+spring*dx;p->slipY=.43f*p->slipY+spring*dy;
+    p->x=limit(p->x+p->slipX,p->half,W-p->half);p->y=limit(p->y+p->slipY,p->half,H-p->half);
+    p->wear=mat_unit(p->wear+.000018f*(1+strain*.011f));
+    if(!p->moving&&d2(p->x,p->y,p->liftX,p->liftY)>=sq(10.f)){
+        p->moving=1;p->moveTick=s.tick;m->moves++;
+        if(!m->firstMove){m->firstMove=s.tick;m->movePiece=a->holding;}
+    }
+}
+
+static int mat_distinct(int *ids,int n,int id){
+    if(!id)return n;
+    for(int i=0;i<n;i++)if(ids[i]==id)return n;
+    ids[n]=id;return n+1;
+}
+static void mat_sites(void){
+    LLMaterials *m=&s.materials;
+    if(m->firstSite||m->links<2||m->shared<2)return;
+    int queue[MAT_MAX],workers[MAT_MAX],users[MAT_MAX];
+    byte seen[MAT_MAX]={0};
+    for(int i=0;i<m->count;i++){
+        if(seen[i]||!mat_degree(m->pieces+i))continue;
+        int n=1,nw=0,nu=0,older=0,oldest=s.tick,most=0,youngest=0,worked=0,moving=0;
+        int used=-1,first=s.tick,last=0;
+        float x=0,y=0,paid=0;
+        queue[0]=i;seen[i]=1;
+        for(int k=0;k<n;k++){
+            LLFrond *p=m->pieces+queue[k];
+            x+=p->x;y+=p->y;
+            if(p->owner)moving=1;
+            if(p->joined<oldest)oldest=p->joined;
+            if(p->foreignTick>=p->joined&&p->foreignTick&&p->maker&&p->jointSaved>=.056f){
+                ++worked;
+                nw=mat_distinct(workers,nw,p->maker);
+                if(p->gen>youngest)youngest=p->gen;
+                if(p->gen<older||!older)older=p->gen;
+                nu=mat_distinct(users,nu,p->foreignUser);
+                if(p->foreignGen>most)most=p->foreignGen;
+                paid+=p->jointSaved;
+                if(p->foreignTick<first)first=p->foreignTick;
+                if(p->foreignTick>last){last=p->foreignTick;used=queue[k];}
+            }
+            for(int j=0;j<3;j++){
+                int b=p->links[j]-1;
+                if(b>=0&&!seen[b]){seen[b]=1;queue[n++]=b;}
+            }
+        }
+        // This is a camera trigger, never a reward, spawn or actuator.
+        if(n>=3&&!moving&&nw>=2&&nu>=2&&worked>=2&&last-first>=3*HZ &&
+           s.tick-oldest>=10*HZ && (most>older || youngest>older)){
+            const LLFrond *p=m->pieces+used;
+            m->firstSite=s.tick;m->sitePiece=used+1;
+            m->siteMaker=p->maker;m->siteUser=p->foreignUser;
+            m->siteCount=n;m->siteMakers=nw;m->siteUsers=nu;m->siteAge=s.tick-oldest;
+            m->siteGen=most;m->siteOldest=oldest;m->siteFirst=first;m->siteLast=last;
+            m->siteX=x/n;m->siteY=y/n;m->siteSaved=paid;
+            return;
+        }
+    }
+}
+static void materials_end(void){
+    LLMaterials *m=&s.materials;
+    if(!m->count)return;
+    byte handled[MAT_MAX]={0};
+    for(int i=0;i<s.n;i++){
+        Mote *a=s.life+i;
+        if(!a->holding)continue;
+        if(a->holding<1||a->holding>m->count||m->pieces[a->holding-1].owner!=a->id){a->holding=0;continue;}
+        handled[a->holding-1]=1;
+        mat_haul(a);
+    }
+    for(int i=0;i<m->count;i++){
+        LLFrond *p=m->pieces+i;
+        if(p->owner&&!handled[i])p->owner=0;
+        for(int k=0;k<3;k++){
+            int j=p->links[k]-1;
+            if(j<=i)continue;
+            LLFrond *q=m->pieces+j;
+            if(p->wear>=1||q->wear>=1||((handled[i]||handled[j])&&!mat_touch(p,q,(p->width+q->width)*.5f+5.f)))
+                mat_unlink(i,j);
+        }
+    }
+    mat_sites();
+}
+static int materials_valid(void){
+    LLMaterials *m=&s.materials;
+    if(m->count<0||m->count>MAT_MAX||s.n<0||s.n>MAX)return 0;
+    if(m->controls<0||m->controls>7||m->links<0||m->links>m->count*MAT_LINKS/2||
+       m->joins<m->links||m->joins-m->links!=m->breaks||!(m->saved>=0&&m->saved<1e12f))return 0;
+    if(m->firstSite&&(m->sitePiece<1||m->sitePiece>m->count||m->siteCount<3||
+        m->siteCount>m->count||m->siteMakers<2||m->siteUsers<2||m->siteSaved<=0))return 0;
+    byte held[MAT_MAX]={0};
+    for(int i=0;i<s.n;i++){
+        const Mote *a=s.life+i;
+        if(!a->holding)continue;
+        if(a->holding<1||a->holding>m->count)return 0;
+        int j=a->holding-1;
+        if(held[j]||m->pieces[j].owner!=a->id)return 0;
+        held[j]=1;
+    }
+    for(int i=0;i<MAT_VISITORS;i++){
+        const LLExposure *v=m->visits+i;
+        if(v->piece<0||v->piece>m->count||v->visited<0||v->visited>m->count)return 0;
+    }
+    int edges=0;
+    for(int i=0;i<m->count;i++){
+        const LLFrond *p=m->pieces+i;
+        if(!(p->x>=0&&p->x<=W&&p->y>=0&&p->y<=H&&p->angle>=-PI&&p->angle<=PI&&
+             p->wet>=0&&p->wet<=1&&p->wear>=0&&p->wear<=1&&p->saved>=0&&
+             p->width>=6&&p->width<=10&&p->half>=14&&p->half<=27&&
+             __builtin_fabsf(p->grabOffset)<=p->half&&held[i]==!!p->owner))return 0;
+        for(int k=0;k<3;k++){
+            if(!p->links[k])continue;
+            if(p->links[k]<1||p->links[k]>m->count||p->links[k]==i+1)return 0;
+            int j=p->links[k]-1;
+            int reciprocal=0;
+            for(int z=0;z<3;z++)reciprocal+=m->pieces[j].links[z]==i+1;
+            if(reciprocal!=1)return 0;
+            edges++;
+        }
+    }
+    return edges==m->links*2;
+}
+#endif

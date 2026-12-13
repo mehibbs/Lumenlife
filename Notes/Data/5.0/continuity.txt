@@ -1,0 +1,8 @@
+Continuity.c
+Continuity.c
+PASS tick 0, 327882 identical bytes
+PASS tick 237, 336826 identical bytes
+PASS tick 277, 345770 identical bytes
+PASS tick 3500, 184778 identical bytes
+PASS tick 4139, 166890 identical bytes
+Shared digests agree in ticks 0..4139. First different tick 4140.
