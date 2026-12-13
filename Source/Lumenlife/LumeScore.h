@@ -25,6 +25,10 @@ namespace LumeScore
 
         void Reset(unsigned Sea){*this=FSequence();Seed=Sea;}
 
+        // Allow an explicit request to shorten either a phrase or its rest.
+        // Keep the same history so skipping cannot repeat the last choice.
+        void Next(){Active=false;Remaining=.85;}
+
         int Choose(bool Below,float Light) const
         {
             // Open from one of the three concert pieces. A returning sea may

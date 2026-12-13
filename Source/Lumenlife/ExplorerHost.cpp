@@ -186,7 +186,7 @@ void ALumeStage::RestoreExplorer()
     Lens->PostProcessSettings.DepthOfFieldFocalDistance=S.FocalDistance;
     Lens->PostProcessSettings.DepthOfFieldFstop=S.Aperture;
     bCut=S.bCut;bExplorerClip=false;bHiddenUI=S.bHidden;bRefreshSea=true;
-    HeardTick=Simulation.Frame.Tick;
+    ClearContacts(Simulation.Frame.Tick);
     S.Model->Refresh();
     UpdateExplorer();
 }

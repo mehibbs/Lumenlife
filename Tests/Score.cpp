@@ -17,6 +17,11 @@ int main()
     assert(Director.Step(30,false,false,false,.1f,true)==EAction::Hold);
     assert(Director.Step(.1,false,false,false,.1f,false)==EAction::Start);
     assert(Director.Last!=Deep);
+    const int Before=Director.Last;
+    Director.Next();
+    assert(Director.Step(.4,false,false,false,.1f,false)==EAction::Hold);
+    assert(Director.Step(.5,false,false,false,.1f,false)==EAction::Start);
+    assert(Director.Last!=Before&&Director.Last!=Deep);
     assert(Offset[Satie]+PlayFor[Satie]<Offset[Bach]);
     assert(Offset[Bach]+PlayFor[Bach]<152.164f);
 

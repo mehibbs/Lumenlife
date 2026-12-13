@@ -6,11 +6,8 @@
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Misc/CommandLine.h"
-#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
-#include "Sound/SoundWave.h"
 #include "UnrealClient.h"
 
 namespace FirstTide
@@ -26,18 +23,10 @@ namespace FirstTide
         if(T<24.){const double U=T-20.68;return 244.+U*(4.+6.*U/3.32);}
         return 277.2+(T-24.)*16.;
     }
-    static float Ramp(float T,float A,float B){return FMath::SmoothStep(A,B,T);}
 }
 
 void ALumeStage::BuildOpening()
 {
-    if(!FParse::Param(FCommandLine::Get(),TEXT("nosound"))){
-        if(USoundWave* Wave=LoadObject<USoundWave>(nullptr,TEXT("/Game/Lumen/S_FirstTide.S_FirstTide"))){Wave->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;Prelude->SetSound(Wave);}
-        if(USoundWave* Depth=LoadObject<USoundWave>(nullptr,TEXT("/Game/Lumen/S_Sea.S_Sea"))){
-            Depth->bLooping=true;Depth->VirtualizationMode=EVirtualizationMode::PlayWhenSilent;
-            Undercurrent->SetSound(Depth);Undercurrent->SetVolumeMultiplier(0.f);Undercurrent->Play();
-        }
-    }
     Orbit=NewObject<UProceduralMeshComponent>(this,TEXT("OrbitalWindow"));
     AddInstanceComponent(Orbit);
     Orbit->SetMobility(EComponentMobility::Movable);
@@ -113,22 +102,6 @@ void ALumeStage::EndTide(bool bSkip)
     }
     Idle=0.f;bOpeningControls=true;DisplayGain=bSkip?1.f:0.f;
     UE_LOG(LogTemp,Display,TEXT("LUMEN_TIDE_HANDOFF tick=%d focus=%d state=%u"),Simulation.Frame.Tick,Simulation.Frame.Focus,Simulation.StateHash());
-}
-
-void ALumeStage::UpdateSeaSound(float Dt)
-{
-    using namespace FirstTide;
-    const float T=Simulation.Frame.Time;
-    const float Above=Ramp(T,157.f,180.f);
-    const bool HasCue=Film>=0. && !Simulation.Frame.bWild && Simulation.Frame.Seed==306 && Crossing->GetSound()!=nullptr;
-    const float Target=Above*(AgeFilm>=0.&&Weave->GetSound()?(.25f+.75f*Ramp(float(AgeFilm),22.f,24.f)):(HasCue?.25f:1.f));
-    // Restore the sea over the last 1.9s of the crossing cue. Unscored
-    // crossings keep the normal ambience. Mute never changes a playhead.
-    SurfGain=FMath::FInterpConstantTo(SurfGain,Target,Dt,Target<SurfGain?3.f:.75f/1.9f);
-    if(Surf)Surf->SetVolumeMultiplier(bSilent?0.f:SurfGain);
-    const float Below=(1.f-Above)*(Genesis>=0.?Ramp(float(Genesis),7.9f,10.7f):1.f);
-    if(Undercurrent)Undercurrent->SetVolumeMultiplier(bSilent?0.f:Below*.78f);
-    if(T>=180.f && !bClosingMusic && Prelude->IsPlaying()){Prelude->FadeOut(1.25f,0.f);bClosingMusic=true;}
 }
 
 const FLumeBody* ALumeStage::Relative() const

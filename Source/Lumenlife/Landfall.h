@@ -10,6 +10,7 @@
 #include "LumeWorks.h"
 #include "InputCoreTypes.h"
 #include "Wildlife.h"
+#include "LumeScore.h"
 #include "Landfall.generated.h"
 
 // Built from the same rectangles that actually drew this viewport.
@@ -21,6 +22,8 @@ struct FObserverHit
 
 class UCameraComponent;
 class UAudioComponent;
+class USoundWave;
+struct FLumeAudioProof;
 class ALumeStage;
 class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
@@ -120,6 +123,10 @@ public:
     FString GalleryData;
     void ApplyQuality();
     bool bCalm=false,bFreeze=false,bPanel=false,bHiddenUI=false,bSilent=false,bAutoCamera=false,bHelp=false;
+    bool bMixOpen=false;
+    int32 MixRow=0,MusicLevel=100,CreatureLevel=100,SeaLevel=100;
+    FString NowPlaying() const;
+    bool CanChangePiece() const;
     int32 Shot=0;
     FString Flash,WorldLabel;
     FString Discovery,Observation;
@@ -156,7 +163,6 @@ private:
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Orbit;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> OrbitalLight;
     bool bFirstQA=false,bOpeningControls=false,bCoastCamera=false;
-    float SurfGain=0.f;
     int32 OceanWarm=0,SeenEvents=0;
     bool bClosingMusic=false;
     void BuildOpening();
@@ -188,9 +194,28 @@ private:
     void AutoSave();
     bool bWildProof=false;
     void WildTest();
-    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Touch;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Score;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Drift;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Foam;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> Drizzle;
+    UPROPERTY(Transient) TArray<TObjectPtr<UAudioComponent>> Contacts;
+    UPROPERTY(Transient) TArray<TObjectPtr<USoundWave>> Gestures;
+    UPROPERTY(Transient) TArray<TObjectPtr<USoundWave>> Pieces;
+    UPROPERTY(Transient) TObjectPtr<USoundWave> HalCue;
+    UPROPERTY(Transient) TObjectPtr<USoundWave> RiseCue;
+    LumeScore::FSequence Sequence;
+    float SurfGain=0,DeepGain=0,DriftGain=0,FoamGain=0,RainGain=0;
+    float ScoreGain=1,DuckLeft=0,ContactWait=0;
+    bool bAudio=false,bAudioProof=false;
+    TSharedPtr<FLumeAudioProof> AudioProof;
+    void AudioTest(float Dt);
+    void BuildAudio();
+    void ResetAudio(uint32 Seed,int32 Tick);
+    void ClearContacts(int32 Tick);
+    void Levels();
+    void SaveMix() const;
+    bool MixInput(FKey Button);
     int32 HeardTick=0;
-    float SoundLeft=0.f;
     void HearContact(float Dt);
     void Replay(bool bFromViewer=false);
     void LeaveFilm(bool bFinish);

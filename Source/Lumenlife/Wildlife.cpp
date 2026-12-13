@@ -133,6 +133,7 @@ bool ALumeStage::WildInput(FKey Button)
             Simulation.Seek(Wild.Origin);
             F.Focus=Wild.Focus;
             Simulation.Render();
+            ClearContacts(F.Tick);
             Wild.Playback=Wild.Playing=false;bHiddenUI=false;
             OrbitPoint=Wild.Viewpoint;
             bCut=true;
@@ -152,7 +153,6 @@ bool ALumeStage::WildInput(FKey Button)
         else Sound();
         return true;
     }
-    if(Key(EKeys::M)){bSilent=!bSilent;Sound();}
     if(Key(EKeys::F2))Wild.Captions=!Wild.Captions;
     if(Wild.Playback){
         if(Key(EKeys::H))bHiddenUI=!bHiddenUI;
@@ -163,19 +163,25 @@ bool ALumeStage::WildInput(FKey Button)
         }
         if(Key(EKeys::R)){
             Simulation.Seek(Wild.Start);
+            ClearContacts(Wild.Start);
             Wild.Playing=true;bCut=true;
         }else if(Key(EKeys::SpaceBar)){
             if(Simulation.Cursor()>=Wild.Stop){
                 Simulation.Seek(Wild.Start);
+                ClearContacts(Wild.Start);
                 Wild.Playing=true;bCut=true;
-            }else Wild.Playing=!Wild.Playing;
+            }else{
+                Wild.Playing=!Wild.Playing;
+                    }
         }else if(Key(EKeys::Left)||Key(EKeys::Right)||Key(EKeys::One)){
             const int32 Where=Key(EKeys::One)?Wild.Choices[Wild.Index].Tick:F.Tick+(Key(EKeys::Left)?-1:1);
             Simulation.Seek(FMath::Clamp(Where,Wild.Start,Wild.Stop));
             Wild.Playing=false;
+            ClearContacts(int32(Simulation.Cursor()));
             bCut=true;
         }
         WildAdvance(0.f);
+        if(!Wild.Playing)ClearContacts(F.Tick);
         return true;
     }
     if(Key(EKeys::F4)){
@@ -373,6 +379,7 @@ void ALumeStage::StartClip(int32 Index)
         }
     }
     Simulation.Seek(Wild.Start);
+    ClearContacts(Wild.Start);
     WildAdvance(0.f);
 }
 

@@ -548,7 +548,7 @@ struct FSquall
             Rain=(.79f+.21f*Fade(0.f,3.7f,Clock))*(1.f-Fade(10.96f,13.98f,Clock));
             Light=Fade(10.24f,10.56f,Clock)*(1.f-Fade(10.56f,11.39f,Clock));
         }else if(!F.FirstLanding){
-            Rain=.79f*Fade(182.f,209.f,F.Time)*(1.f-Fade(244.f,270.f,F.Time));
+            Rain=F.ApproachingRain();
             Clock=F.Time;
         }
     }

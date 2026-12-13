@@ -47,5 +47,5 @@ if(A->AgeFilm>=0.){
     }
     if(T<4.f)Label(TEXT("ENTER   Skip"),W-28*K,H-38*K,15,Alpha(Gray,Fade(.5f,1.2f,3.1f,4.f)),1);
     if(A->bFreeze)Label(TEXT("PAUSED"),W*.5f,24*K,16,White,.5f);
-    if(!A->bHelp)return;
+    if(!A->bHelp&&!A->bMixOpen)return;
 }

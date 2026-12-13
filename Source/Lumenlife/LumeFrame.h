@@ -72,6 +72,11 @@ struct FLumeFrame
         return FMath::Lerp(FMath::Lerp(float(Height[I]),float(Height[I+1]),U-Col),
                            FMath::Lerp(float(Height[I+181]),float(Height[I+182]),U-Col),V-Row);
     }
+    // Shared by the visible squall and the rain bed before the film.
+    float ApproachingRain() const
+    {
+        return FirstLanding ? 0.f : .79f*FMath::SmoothStep(182.f,209.f,Time)*(1.f-FMath::SmoothStep(244.f,270.f,Time));
+    }
     float Bed(double X,double Y) const{return 8.7f*(Elevation(X,Y)-Level);}
     const TCHAR* HabitatAt(const FVector& P) const
     {

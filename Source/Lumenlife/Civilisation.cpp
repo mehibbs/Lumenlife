@@ -54,6 +54,7 @@ void ALumeStage::StartWeave(bool bReplay)
         bSecondGeneration=WeaveHand&&Guest->Parent==WeaveHand;
     }
     SampleWeave(0.);
+    ClearContacts(Simulation.Frame.Tick);
     Weave->Stop();Sound();
     // D may have just simulated several minutes on this thread. Start the
     // sound and the film clock together once the seek frame has passed.
@@ -99,6 +100,7 @@ void ALumeStage::EndWeave()
     AgeFilm=-1.;Featured=0;WeaveShot=-1;WarmFrames=0;
     if(Early)Weave->FadeOut(.24f,0.f);
     Simulation.Seek(ReturnTime);Simulation.Render();
+    ClearContacts(Simulation.Frame.Tick);
     const auto& F=Simulation.Frame;
     const auto& Site=Simulation.Site;
     int32 SubjectId=BeforeWeave;

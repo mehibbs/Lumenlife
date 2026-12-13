@@ -47,7 +47,18 @@ void ALumeStage::WatchTest()
           case 104:ShotOf(TEXT("22-replay"));Capture=131;break;
           case 131:Click(EKeys::End);Capture=105;break;
           case 105:Check(!Simulation.InPast()&&Simulation.StateHash()==1634034152u,TEXT("rejoin"));Click(EKeys::F1);break;
-          case 106:Check(bHelp,TEXT("help"));ShotOf(TEXT("23-guide"));break;
+          case 106:Check(bHelp,TEXT("help"));ShotOf(TEXT("23-guide"));Capture=160;break;
+          case 160:Click(EKeys::F9);Check(bMixOpen,TEXT("open sound mix"));break;
+          case 161:{
+            Click(EKeys::NumPadOne);Act(EKeys::Down);Act(EKeys::Home);Click(EKeys::NumPadSeven);
+            Check(MusicLevel==90&&CreatureLevel==0&&SeaLevel==90&&!bLibrary,TEXT("independent levels"));
+            Act(EKeys::Right);Click(EKeys::M);
+            Check(SeaLevel==100&&bSilent&&Simulation.Frame.Tick==11520,TEXT("mix input isolation"));
+            Click(EKeys::R);Click(EKeys::F9);
+            Check(!bMixOpen&&bHelp&&!bSilent&&MusicLevel==100&&CreatureLevel==100&&SeaLevel==100,TEXT("mix reset and return"));
+            Capture=107;
+            break;
+          }
           case 107:Click(EKeys::W);Check(bCalm,TEXT("calm"));Click(EKeys::W);Click(EKeys::F1);break;
           case 108:Click(EKeys::G);Click(EKeys::H);Check(bHiddenUI,TEXT("hide"));break;
           case 109:Check(Hits.Num()==0,TEXT("hidden hit target"));ShotOf(TEXT("24-hidden"));Capture=132;break;

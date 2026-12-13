@@ -18,14 +18,14 @@ void ALandfallHUD::DrawHUD()
     ALumeStage* A=PC?PC->Stage.Get():nullptr;
     if(!A||!Canvas||!GEngine)return;
     A->Hits.Reset();
-    if(A->bHiddenUI||A->bPhoto||A->bGallery||A->Exploring())return;
+    if((A->bHiddenUI&&!A->bMixOpen)||A->bPhoto||A->bGallery||A->Exploring())return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float K=FMath::Max(.20f,FMath::Min(W/1440.f,H/810.f));
     const FLinearColor White(.93f,.968f,1.f),Gray(.56f,.685f,.78f),Mint(.34f,.95f,.84f),Gold(1.f,.76f,.43f),Navy(.003f,.008f,.021f,.86f);
     auto Alpha=[](FLinearColor C,float V){C.A*=V;return C;};
     const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     auto Label=[&](const FString& Text,float X,float Y,float Px,FLinearColor Colour,float Align=0.f){
-        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp)Colour.A*=A->DisplayGain;
+        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen)Colour.A*=A->DisplayGain;
         if(Colour.A<.004f)return;
         const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),
             Px>39.f ? FName(TEXT("Light")) : FName(TEXT("Regular")));
@@ -89,7 +89,7 @@ void ALandfallHUD::DrawHUD()
         }
         if(T>1.3f&&T<6.f)Label(TEXT("ENTER    Skip"),W-31*K,H-42*K,15,Alpha(White,.78f*Reveal(1.3f,2.f,4.32f,6.f)),1);
         if(A->bFreeze)Label(TEXT("PAUSED"),W*.5f,24*K,16,White,.5f);
-        if(!A->bHelp)return;
+        if(!A->bHelp&&!A->bMixOpen)return;
     }
 #include "CivTitle.inl"
     if(A->Film>=0)
@@ -116,11 +116,11 @@ void ALandfallHUD::DrawHUD()
         }
         if(T<4.5f)Label(TEXT("ENTER   Skip"),W-28*K,H-36*K,15,Alpha(Gray,(1.f-FMath::SmoothStep(2.9f,4.5f,T))),1);
         if(A->bFreeze)Label(TEXT("PAUSED"),W*.5f,24*K,16,White,.5f);
-        if(!A->bHelp)return;
+        if(!A->bHelp&&!A->bMixOpen)return;
     }
     float MouseX=-1.f,MouseY=-1.f;
     PC->GetMousePosition(MouseX,MouseY);
-    const float FadeUI=A->bHelp?1.f:A->DisplayGain;
+    const float FadeUI=A->bHelp||A->bMixOpen?1.f:A->DisplayGain;
     const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
         DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
     };
@@ -178,6 +178,7 @@ void ALandfallHUD::DrawHUD()
         if(Seconds>=3600)return FString::Printf(TEXT("%d:%02d:%02d"),Seconds/3600,Seconds/60%60,Seconds%60);
         return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
     };
+#include "SoundPanel.inl"
 #include "LessonSheet.inl"
 #include "SeaLibrary.inl"
 #include "Wildlife.inl"
@@ -517,8 +518,9 @@ void ALandfallHUD::DrawHUD()
             Fit(Guide[J].Action,X+263*K,Row,18,411,White);
         }
         Button(A->bCalm?TEXT("W    Clear skies"):TEXT("W    Landfall storm"),X+31*K,Y+527*K,207,EKeys::W,!A->bCalm);
-        Button(A->bSilent?TEXT("M    Sound off"):TEXT("M    Sound on"),X+246*K,Y+527*K,166,EKeys::M,!A->bSilent);
-        Button(A->bFreeze?TEXT("Space    Play"):TEXT("Space    Pause"),X+420*K,Y+527*K,178,EKeys::SpaceBar,A->bFreeze);
+        Button(A->bSilent?TEXT("M    Sound off"):TEXT("M    Sound on"),X+246*K,Y+527*K,146,EKeys::M,!A->bSilent);
+        Button(A->bFreeze?TEXT("Space    Play"):TEXT("Space    Pause"),X+400*K,Y+527*K,142,EKeys::SpaceBar,A->bFreeze);
+        Button(TEXT("F9    Mix"),X+550*K,Y+527*K,122,EKeys::F9);
         Button(A->bNative?TEXT("P    Full detail"):TEXT("P    Auto detail"),X+31*K,Y+577*K,164,EKeys::P,A->bNative);
         Fit(FString::Printf(TEXT("%s    /    %d%% rendering     /     F8    Take photo"),
             A->bShowcase?TEXT("Showcase"):TEXT("Auto"),A->RenderScale),X+214*K,Y+585*K,17,454,Gold);
