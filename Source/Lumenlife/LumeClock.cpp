@@ -83,6 +83,21 @@ bool FLumeClock::Remember(int32 Id,int32 Tick,LLSocialView& View) const
     }
     return false;
 }
+bool FLumeClock::Encounters(const LLSocialView& View,LLFaceHistory& Out) const
+{
+    Out={};
+    if(!HasSocialMemory()||!Ledger.Complete()||View.seed!=Frame.Seed||
+        View.tick<Oldest()||View.tick>Record().tick)return false;
+    const int32 After=FMath::Max(Oldest(),View.tick-LL_FACE_TICKS);
+    for(int32 I=Rewind.Num()-1;I>=0;--I){
+        const FStamp& Stamp=Rewind[I];
+        if(Stamp.Tick>After)continue;
+        TArray<uint8> Scratch;
+        Scratch.SetNumUninitialized(ll_size());
+        return ll_faces(Stamp.Data.GetData(),Scratch.GetData(),After,&View,&Out)!=0;
+    }
+    return false;
+}
 void FLumeClock::ArchiveFounders()
 {
     // A newborn must live at least 23 seconds before reproducing. Sample
