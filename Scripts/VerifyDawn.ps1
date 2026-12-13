@@ -2,6 +2,7 @@
 [CmdletBinding(DefaultParameterSetName='Shipping')]
 param(
     [Parameter(ParameterSetName='Shipping')][string]$Windows,
+    [Parameter(ParameterSetName='Shipping')][switch]$Launcher,
     [Parameter(Mandatory,ParameterSetName='Editor')][switch]$Editor,
     [Parameter(ParameterSetName='Editor')][string]$Engine='C:\Program Files\Epic Games\UE_5.8',
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag='Dawn',
@@ -15,7 +16,8 @@ if($Editor){
     $flags=@(('"' + $root + '\Lumenlife.uproject"'),'-game','-NoLiveCoding','-NoP4','-ddc=InstalledNoZenLocalFallback')
 }else{
     if(!$Windows){$Windows="$root\Saved\Package\Windows"}
-    $exe=(Resolve-Path -LiteralPath "$Windows\Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe").Path
+    $entry=if($Launcher){'Lumenlife.exe'}else{'Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe'}
+    $exe=(Resolve-Path -LiteralPath (Join-Path $Windows $entry)).Path
     $working=Split-Path $exe -Parent
     $flags=@()
 }

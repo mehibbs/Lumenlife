@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stddef.h>
 #include <stdlib.h>
+#include <string.h>
 #include "../Bridge/LumenCore.c"
 
 static LLContext sea,saved,replay,plain;
@@ -144,7 +145,27 @@ static void extinction(void){
     assert(ll_valid(&sea));
     puts("PASS empty sea, new era and no prior recognition");
 }
+// Independent endpoints for the live benchmark. The renderer advances
+// 810 frames at 60 Hz, including 90 warm-up frames, from tick 9,600.
+static void benchmark(unsigned seed){
+    const int ticks[]={9654,9816,10248,11760};
+    for(int arm=0;arm<2;arm++){
+        if(arm)ll_init_social(&sea,seed);
+        else ll_init_wild(&sea,seed);
+        for(int i=0;i<4;i++){
+            ll_step(&sea,ticks[i]-ll_tick(&sea));
+            assert(ll_valid(&sea)&&ll_tick(&sea)==ticks[i]);
+            printf("%u,%d,%d,%u,%u,%u\n",seed,arm,ticks[i],
+                ll_hash(&sea),ll_tide_hash(&sea),ll_social_hash(&sea));
+        }
+    }
+}
 int main(int argc,char **argv){
+    if(argc>=3&&!strcmp(argv[1],"--bench")){
+        puts("seed,social,tick,world,tide,memory");
+        for(int i=2;i<argc;i++)benchmark((unsigned)strtoul(argv[i],NULL,10));
+        return 0;
+    }
     mechanisms();
     extinction();
     if(argc>1){observe((unsigned)atoi(argv[1]),1);return 0;}
