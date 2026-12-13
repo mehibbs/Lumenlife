@@ -1,5 +1,6 @@
 #include "LumeWorks.h"
 #include "LumeFrame.h"
+#include "LumeRings.h"
 #include "LumeMaterials.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/Actor.h"
@@ -9,7 +10,7 @@
 
 namespace LumeWeave
 {
-constexpr float Tau=6.28318530718f;
+using LumeRings::Tau;
 static const FVector Up(0,0,1);
 static float Sat(float X){return FMath::Clamp(X,0.f,1.f);}
 static FLinearColor Mix(const FLinearColor& A,const FLinearColor& B,float V)
@@ -85,6 +86,7 @@ template<class FCurve> static void Fibre(FPass& D,FCurve Curve,FLinearColor C,
 {
     FVector Guide=Up;
     FVector P=Curve(0.f),Prev=P;
+    const auto* Samples=LumeRings::UnitRing(Sides);
     for(int32 I=0;I<=Steps;I++){
         const float T=float(I)/Steps;
         const FVector Next=I<Steps?Curve(float(I+1)/Steps):P;
@@ -99,9 +101,7 @@ template<class FCurve> static void Fibre(FPass& D,FCurve Curve,FLinearColor C,
         const float End=Taper?FMath::Min(1.f,7.f*FMath::Min(T,1.f-T)):1.f;
         const float Radius=FMath::Lerp(Base,Tip,T)*(.015f+.985f*End*(2.f-End));
         for(int32 J=0;J<=Sides;J++){
-            const float U=float(J)/Sides;
-            float S,A;
-            FMath::SinCos(&S,&A,U*Tau);
+            const auto [U,S,A]=Samples?Samples[J]:LumeRings::FRingSample(J,Sides);
             const FVector Radial=Side*A-Guide*S;
             const FVector Normal=End<1.f?(Radial+Span*((T<.5f?-1.f:1.f)*(1.f-End))).GetSafeNormal():Radial;
             FLinearColor Shade=C*((.73f+.27f*float(Normal.Z))*(.46f+.54f*End));Shade.A=C.A;
