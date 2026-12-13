@@ -163,6 +163,8 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ### Within Reach
 
+![Tavi grips reed 51. A yellow dashed line and a solid mint line trace the reed and food light before and after a push in Sea 71028.](Notes/Images/Lumenlife-100-Tavi.png)
+
 Open **Home → V** to watch Tavi pull a reed past a food light. Press **→** to step forward, then click the reed to see where it started. Tavi eats on the next tick. On a [matched copy](Notes/ReedOutcomes.md) without the final push, the same light stays uneaten for six seconds. **Tab** shows two more encounters, including a near miss.
 
 **Home → W** starts a [Working Shore experiment](Notes/Guide.md#follow-a-reed). Reeds moved food out of their holders’ reach far more often than into it. [Across 48 seas](Notes/WorkingShore.md), the evidence for an overall feeding benefit remains inconclusive. Ordinary wild is still the default.
