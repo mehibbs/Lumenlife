@@ -2,7 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "LifeLedger.h"
-#include "LumeSocial.h"
+#include "LumeFaces.h"
 #include "LumeFrame.h"
 #include "LumeNames.h"
 #include "InputCoreTypes.h"
@@ -31,7 +31,7 @@ struct FLifePage
 };
 
 enum class ELifeAction : uint8 {
-    Redraw, Back, Close, Follow, View, Watch, Help, Live, Zoom, Motion, Social
+    Redraw, Back, Close, Follow, View, Watch, Help, Live, Zoom, Motion, Social, History
 };
 
 // A presentation snapshot. Rows and Beats only include information through State.Tick.
@@ -40,8 +40,11 @@ struct FLifeExplorer
 {
     FLifePage State;
     TSharedPtr<LLSocialView> Social;
-    bool bSocial=false;
+    TSharedPtr<LLFaceHistory> Faces;
+    bool bSocial=false, bHistory=false, bRepeated=false, bReverse=false;
     int32 SocialPeer=0, SocialPane=0;
+    const LLFacePair* HistoryFor(int32 Id) const;
+    bool SocialKey(FKey Key);
     TArray<FLifeRow> Rows;
     TArray<FLumeBeat> Beats; // oldest first, within replay and at the entry cursor
     TSet<int32> Tracked;

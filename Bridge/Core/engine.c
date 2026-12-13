@@ -441,6 +441,7 @@ static void meet(Mote *a,Mote *b){
 #ifdef LL_DESKTOP
     tide_attack(a,b,credited);
     if(activeContext->social.enabled)social_exchange(a,b,q,0);
+    if(watchFaces)ll_face_event(LL_FACE_DRAIN,a->id,b->id,credited,q);
 #endif
 #ifdef LL_LAB
     lab.taken+=q;
@@ -461,6 +462,7 @@ static void meet(Mote *a,Mote *b){
 #ifdef LL_DESKTOP
     tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);
     if(activeContext->social.enabled)social_exchange(a,b,q,1);
+    if(watchFaces)ll_face_event(LL_FACE_GIFT,a->id,b->id,q,q);
 #endif
     relate(a,b,.41f);relate(b,a,.48f);
     record(GIFT,a,b,(int)q);
@@ -525,6 +527,7 @@ static void contact(Mote *a){
         if(activeContext->social.enabled){
           social_meal(a,near,value);
           social_meal(near,a,otherValue);
+          if(watchFaces)ll_face_event(LL_FACE_MEAL,a->id,near->id,value,otherValue);
         }
         tide_beat(LL_SHARE,a,near->id,p->x,p->y,value);
 #endif
