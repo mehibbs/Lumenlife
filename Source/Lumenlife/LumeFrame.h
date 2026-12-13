@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "LumeShore.h"
 
 // Snapshots are read-only presentations of the live 16Hz C simulation.
 // Coordinates are centimetres in Unreal's X,Y plane. Water datum is Z=0.
@@ -21,11 +22,15 @@ struct FLumeBody
     float Reach=0,Power=0,Grip=0;
     int32 TrailCount=0;
     FVector2D Trail[12]{};
-    bool bOnLand=false;
+    // Completed tick in native XY, ten centimetres per unit. A free hand
+    // still has a binding and target. Only an active pair has a loaded point.
+    LLShoreGrip ShoreGrip{};
+    bool bOnLand=false,bHasShoreGrip=false;
 };
 struct FLumeFrond
 {
     int32 Id=0,Owner=0,Maker=0,Generation=0,Builder=0,User=0,Uses=0,Shared=0,Returns=0,HeldSince=0;
+    int32 Born=0,Revision=0,Placed=0;
     int32 Links[3]{};
     FVector Position=FVector::ZeroVector;
     float Angle=0,Half=0,Width=0,Wet=0,Wear=0,GrabOffset=0,Age=0;
@@ -51,10 +56,11 @@ struct FLumeRemains
 };
 struct FLumeFrame
 {
+    uint32 Rules=LL_RULE_UNKNOWN;
     bool bWild=false;
     TArray<FLumeBeat> Beats;
     TArray<FLumeRemains> Remains;
-    int32 Tick=0, FirstLanding=0, Pioneer=0, Focus=0, Level=256;
+    int32 Tick=0, Epoch=0, FirstLanding=0, Pioneer=0, Focus=0, Level=256;
     uint32 Seed=306;
     float Time=0, Daylight=1; // simulation seconds, 0 to 1 sunlight
     TArray<FLumeBody> Bodies;

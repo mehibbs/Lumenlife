@@ -36,6 +36,7 @@ struct FSeaSave
     FDateTime When;
     uint32 Seed=0;
     int32 Tick=0,Focus=0;
+    uint32 Rules=LL_RULE_UNKNOWN;
     bool bWild=false,bAuto=false,bSocial=false;
 };
 
@@ -43,6 +44,7 @@ struct FSeaSave
 // between neighbouring real ticks, including over wraps and slot compaction.
 class FLumeClock
 {
+    friend struct FReedSession;
     struct FStamp
     {
         int32 Tick=0;
@@ -71,7 +73,7 @@ class FLumeClock
     TMap<int32,FLumeBody> Portraits;
     int32 ArchivedThrough=0;
     void ArchiveFounders();
-    FString SnapshotJson() const;
+    FString SnapshotJson(int32 Focus) const;
     const TArray<uint8>& Source() const {return bPreview?Preview:Active;}
     bool bPreview=false;
     bool bShore=true;
@@ -86,7 +88,9 @@ public:
     TSharedPtr<struct FPlaceView> ReadPlaces() const;
     FLumeFrame Frame;
     FLifeLedger Ledger;
-    void Reset(uint32 Seed,bool Wild=false,bool Social=false);
+    // An unavailable rule leaves the current run and observer state intact.
+    bool ResetRules(uint32 Seed,uint32 Rules);
+    bool Reset(uint32 Seed,bool Wild=false,bool Social=false,bool Working=false);
     TArray<FLumeBody> Forebears(int32 Id) const;
     void Seek(double Tick);
     void Render(FLessonClip::FBranch* Footage=nullptr);
@@ -99,7 +103,12 @@ public:
     void ObserveSiblings(LumeSiblings::FGroup& Group) const;
     bool Mind(int32 Id,LLMind& Out) const{return ll_mind(Source().GetData(),Id,&Out)!=0;}
     bool HasSocialMemory() const{return ll_is_social(Source().GetData())!=0;}
+    bool IsWorkingShore() const{return Frame.Rules==LL_RULE_WORKING_SHORE_V1;}
+    // Caller-owned observation copies. Retain Ledger.RunId() with any results.
+    bool CopyShore(TArray<uint8>& Out) const;
+    bool CopyShoreAt(int32 Tick,TArray<uint8>& Out) const;
     uint32 SocialHash() const{return ll_social_hash(Source().GetData());}
+    bool ShoreHashes(LLShoreHashes& Out) const;
     bool Remember(int32 Id,int32 Tick,LLSocialView& View) const;
     bool Encounters(const LLSocialView& View,LLFaceHistory& Out) const;
     uint32 StateHash() const{return ll_hash(Source().GetData());}
@@ -112,7 +121,7 @@ public:
     }
     int32 Score() const;
     static constexpr int32 MaxReplayTicks=7*24*60*60*16;
-    bool CanResume() const{return Frame.Tick<=MaxReplayTicks;}
+    bool CanResume() const{return Frame.Tick>=0&&Frame.Tick<=MaxReplayTicks;}
     FString Export(bool Auto=false) const;
     TArray<FSeaSave> Library() const;
     bool Restore(const FSeaSave& Save);
