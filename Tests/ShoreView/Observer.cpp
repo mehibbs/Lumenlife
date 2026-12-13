@@ -97,6 +97,19 @@ static void Discontinuities()
     const auto F=Meal();
     const auto Miss=Read(Window,105,&P,&F);
     assert(Miss.Pass==EPass::NearMiss&&Miss.HasOutline()&&!Miss.EndTick&&Miss.Reach==EReach::Unknown);
+    FPanel Near;
+    assert(Near.View.Open(EEntry::Home,Window,&P,&F));
+    Near.View.Input(EKey::Right);
+    Near.HasContact=true;Near.OffMealTick=105;Near.OffEater=7;
+    ShoreCanvas::FCanvas Surface;
+    Surface.Draw(Near);
+    assert(Surface.Says(L"stayed in place")&&!Surface.Says(L"moved the light"));
+    Near.View.Input(EKey::F7);Surface.Draw(Near);
+    assert(!Surface.Says(L"Contact point")&&Surface.Says(L"Light before"));
+    Near.View.Input(EKey::Escape);
+    for(int I=0;I<5;I++)Near.View.Input(EKey::Right);
+    Surface.Draw(Near);
+    assert(!Surface.Says(L"Without this push")&&!Surface.Says(L"ate the light"));
     P.After.Pose=P.Before.Pose;
     assert(Read(Window,100,&P).Pass==EPass::Excluded); // stationary overlap
 }
@@ -142,6 +155,16 @@ static void Attribution()
     assert(See().End==EEnd::Unknown);
     F=Meal();F.Through=200;F.EndTick=197;
     assert(See().End==EEnd::Unknown);
+    FPanel Complete;
+    F=Meal();
+    assert(Complete.View.Open(EEntry::Home,Window,&Move,&F));
+    Complete.OffUneatenThrough=196;
+    Complete.View.Input(EKey::Space);Complete.View.Advance(1.);Complete.View.Advance(30.);
+    ShoreCanvas::FCanvas Surface;
+    Surface.Draw(Complete);
+    assert(Surface.Says(L"Without this push, no one ate"));
+    Complete.View.Input(EKey::Left);Surface.Draw(Complete);
+    assert(!Surface.Says(L"Without this push"));
 }
 
 int main()

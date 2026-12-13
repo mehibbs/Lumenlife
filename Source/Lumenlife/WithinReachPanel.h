@@ -52,7 +52,7 @@ struct FPanel
             // Frame both outlines before toggling the trace. Anchors must
             // stay still while comparing the two positions of the light.
             const FReading* Outline=R.HasOutline()&&R.Tick==View.Tick()?&R:nullptr;
-            const double Safe=.63-.17*(Scale()-1.);
+            const double Safe=.63-.25*(Scale()-1.);
             const auto W=View.VisibleWindow();
             Close=Frame(W,Scene,Aspect,Safe,false,&Close,Outline,&BeforeZ);
             Above=Frame(W,Scene,Aspect,Safe,true,&Above,Outline,&BeforeZ);
