@@ -1,8 +1,6 @@
-# Build, test and capture Lumenlife 5.0
+# Build, test and capture Lumenlife 6.0
 
-[Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Experiment design](Study5.md)
-
-Run these commands from the repository root. The packaged Windows game runs independently of the editor. Use matching saves for each release.
+[Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
 ## Build on Windows
 
@@ -13,11 +11,15 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ./Scripts/Build.ps1 -Phase Compile
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
 ./Scripts/Build.ps1 -Phase Package
+./Scripts/Build.ps1 -Phase Proof -Tag lesson -Extra @('-LumeLesson') -Width 1440 -Height 810
+./Scripts/Verify6.ps1
 ```
 
 The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The package lands in Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
 
 ## Checks
+
+- **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks. To add the launch shortcut to a new Windows package, copy Scripts/Watch Zora.cmd beside the packaged Lumenlife.exe.
 
 - **Opening** starts automatically on an ordinary launch. The benchmark and capture switches default to Landfall for comparison with prior builds. Add `-LumeBegin` to test the first act. For instance, `./Scripts/Build.ps1 -Phase Proof -Tag first -Extra @('-LumeBegin')` captures 26 observations from orbit through the first crossing. `-Phase Tour -Extra @('-LumeBegin')` writes 780 game frames to Saved/Overture, including two seconds after the title. Encode them with Scripts/EncodeOpening.ps1 and a local FFmpeg executable. The packaged build accepts the same `-LumeBegin` flag alongside `-LumeProof`, `-LumeBench` or `-LumeTour`.
 
@@ -33,7 +35,7 @@ The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Eng
 
 ## Layout
 
-The C core and neural controller are under Bridge/Core. The public ABI is Source/ThirdParty/Lumen/LumenCore.h. The history holds up to five minutes of simulated time. The game reconstructs a checked .lumen snapshot from its original seed under the matching rule set. A damaged or incompatible load leaves the current world intact. The simulator rebuilds up to seven simulated days. Longer histories are archival only. SiteMemory pins the shots from the first shared shelter independently of the five-minute timeline.
+The C core and neural controller are under Bridge/Core. The legacy ABI in Source/ThirdParty/Lumen/LumenCore.h is unchanged. LumeInquiry.h and Bridge/Inquiry.inc expose a separate versioned observation interface. LessonMemory.cpp checks the two paths and manages bookmarks. LessonControls.cpp and LessonSheet.inl drive the replay. SiteMemory keeps the first shared shelter independently of the five-minute timeline. Resume reconstructs a checked .lumen snapshot under the matching rules for up to seven simulated days. Longer histories are archival only.
 
 FirstTide handles the planet, descent, discovery captions and the lens handoff. The orbit and the bioluminescent water column use M_Orbit and M_Current. M_Stratus forms the cloud banks. The older M_Deep material remains available for comparison. TideType.h draws the engraved wordmark from the 3.0 contours. LumeClock drives simulation and replay. Bridge/History.inc mirrors the observation data at each tick alongside every checkpoint. LivingJournal.cpp chooses brief notices from that record. Landfall handles the camera, controls and capture. LumeShoal batches animated meshes. LumeHabitat builds the landscape, sea, lighting and sky. LumeHUD renders the observer controls. All geometry uses the simulation’s coordinate space. The shoreline material reads signed water depth from the displaced mesh. Clocks, camera motion, plant geometry and particle lighting never consume the simulation random stream.
 
