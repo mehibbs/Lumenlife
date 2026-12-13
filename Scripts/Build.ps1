@@ -124,7 +124,7 @@ try{
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
     & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
-    foreach($shortcut in 'Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
+    foreach($shortcut in 'Sound guide.txt','Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
     }
   }
