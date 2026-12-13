@@ -146,6 +146,7 @@ static void ReturnPath(const LumeReach::FWindow& Window,const LumeReach::FPass& 
         else{
             Frame(100.);assert(View.Tick()==100);
             Frame(100.);assert(View.Tick()==196&&!View.Enabled(EKey::Right));
+            Frame(2.7);assert(View.Current()==EPage::Reed&&View.Tick()==196);
         }
         Frame(.125);
         assert(View.Current()==EPage::Returning&&View.From()==From&&!View.Running());

@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <memory>
 #include <vector>
+#include "Canvas.h"
 
 extern "C" void observer_without(void* Copy,const void* Source,const LLShoreEffect* Effect);
 extern "C" int observer_single(const void* Source,LLShoreLight Id,float* X,float* Y);
@@ -58,6 +59,10 @@ static void Archive()
     const auto* Holder=std::find_if(P->actors,P->actors+P->count,[](const auto& A){return A.id==107;});
     assert(Holder!=P->actors+P->count&&Holder->birthTick==After.birth);
     FPanel Panel;
+    ShoreCanvas::FCanvas Surface;
+    Surface.Draw(Panel);
+    assert(Surface.Offers(ShoreCanvas::EKeys::Escape)&&Surface.Says(L"Finding"));
+    Panel.CanSwitch=true;
     Panel.HasContact=true;Panel.Contact={E.contactX,E.contactY};
     Panel.Parent=Holder->parent;Panel.Generation=Holder->gen;
     Panel.Scene.Current=Event.After;
@@ -111,20 +116,47 @@ static void Archive()
     assert(Panel.HasScene()&&Panel.Camera(16./9.).Valid()&&!Clasp(W,Lead,true).Pair);
     assert(!V.Facts().HasOutline()&&!V.Selected().Id&&!V.Enabled(EKey::F7));
     assert(!CanBlend(W,Lead.Current,Event.After));
+    Surface.Draw(Panel);
+    assert(Surface.Says(L"10868")&&!Surface.Says(L"107")&&!Surface.Says(L"absorbed"));
+    assert(!Surface.Offers(ShoreCanvas::EKeys::B)&&Surface.Offers(ShoreCanvas::EKeys::Tab));
     Panel.Scene=Current;
     V.Input(EKey::Right);
     const auto Close=Panel.Camera(16./9.);
     assert(Close.Valid()&&Panel.HasScene()&&!Panel.ShowOffMeal());
+    Surface.Draw(Panel);
+    const int Plain=Surface.Lines;
+    assert(Plain>0&&Surface.Says(L"Reed #27")&&Surface.Says(L"Light #270")&&!Surface.Says(L"10870"));
+    assert(Surface.Offers(ShoreCanvas::EKeys::B)&&Surface.Offers(ShoreCanvas::EKeys::F5));
+    assert(std::count_if(Surface.Hits.begin(),Surface.Hits.end(),[](auto H){return H.Key==ShoreCanvas::EKeys::B;})>2);
     V.Input(EKey::B);
     assert(V.Outline()&&Close.Distance==Panel.Camera(16./9.).Distance);
+    for(const auto Size:{std::pair{1280,720},std::pair{1920,1080},std::pair{3440,1440},std::pair{3840,2160}}){
+        Surface.W=float(Size.first);Surface.H=float(Size.second);
+        for(float Scale:{1.f,1.5f,2.f}){
+            Panel.TextScale=Scale;
+            Surface.Draw(Panel);
+            assert(Surface.Lines>Plain&&Surface.Says(L"Dashed")&&Surface.Says(L"WORKING SHORE"));
+            V.Input(EKey::F5);Surface.Draw(Panel);
+            assert(Surface.Says(L"FAMILY")&&Surface.Says(L"Parent")&&!Surface.Lines);
+            V.Input(EKey::F7);Surface.Draw(Panel);
+            assert(Surface.Says(L"Contact point")&&!Surface.Says(L"ate the light"));
+            V.Input(EKey::Escape);V.Input(EKey::Escape);
+            assert(V.Tick()==Tick&&V.Outline());
+        }
+    }
     V.Input(EKey::Right);
     Panel.Scene.Current.HeldAndVerified=false;
     assert(!Panel.HasScene()&&!V.Outline()&&V.Facts().HolderAte()&&V.Facts().Reach==EReach::Gained);
+    Surface.Draw(Panel);
+    assert(!Surface.Lines&&Surface.Says(L"13.58 energy")&&Surface.Says(L"Only the moved")&&!Surface.Says(L"10872"));
     assert(Panel.Camera(16./9.).Distance==Close.Distance);
     V.Input(EKey::V);assert(Panel.Camera(16./9.).Altitude>1.3);
     V.Input(EKey::Right);assert(!Panel.ShowOffMeal());
     V.Input(EKey::Right);assert(Panel.ShowOffMeal());
+    Surface.Draw(Panel);
+    assert(Surface.Says(L"Without this push")&&Surface.Says(L"10872")&&Surface.Says(L"Fixed reach"));
     V.Input(EKey::Left);assert(!Panel.ShowOffMeal());
+    Surface.Draw(Panel);assert(!Surface.Says(L"10872"));
     V.Input(EKey::B);assert(V.Tick()==Tick&&V.Outline()&&!V.Facts().Eater.Id);
     assert(Data==Snapshot&&ll_valid(Live));
     ll_step(Live,1);assert(Data==On);
