@@ -192,8 +192,11 @@ if(A->Mapping()){
         Button(TEXT("Right   Next visit"),XAt(1133),YAt(520),156,EKeys::Right);
     }else Text(TEXT("Only one recorded visit here"),975,529,18,308,Gray);
     Text(FString::Printf(TEXT("Location    %.1f, %.1f"),Site->Pin.X,Site->Pin.Y),975,576,18,310,Gray);
-    Text(TEXT("A return needs a trip beyond 72 units and visits over 6 seconds apart."),350,608,17,940,Gray);
+    Text(TEXT("A return needs a trip beyond 72 units and visits over 6 seconds apart."),350,608,17,629,Gray);
     const int32 N=int32(Journey.Presence.size());
+    // One final tick may be narrower than a pixel on the five-minute strip.
+    Text(FString::Printf(TEXT("Tick %d   ·   %s"),Site->Last,Journey.Presence.back()?TEXT("Lume nearby"):TEXT("No Lume nearby")),
+        1289,608,17,289,Journey.Presence.back()?Mint:Gray,1);
     Text(FString::Printf(TEXT("Mint marks any Lume within 72   ·   ticks %d – %d"),Use.Tick,Site->Last),350,652,18,461,White);
     if(Journey.EmptyTicks){
         Text(FString::Printf(TEXT("Longest gap   %.2f s    /    %d – %d"),Journey.EmptyTicks/16.,Journey.EmptyFirst,

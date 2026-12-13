@@ -98,7 +98,7 @@ void ALumeStage::PlaceTest()
         break;
     case 1:
         if(!Select(0,89,8290)||Places->Selection.Trip.Left!=8322||Places->Selection.Trip.Out!=8394||
-            Places->Selection.Trip.End!=8608||Places->Selection.Trip.EmptyTicks!=1084||
+            Places->Selection.Trip.End!=8608||Places->Selection.Trip.EmptyTicks!=1084||!Places->Selection.Trip.Presence.back()||
             FMath::Abs(Places->Selection.Trip.Distance-444.846192)>.001)return Fail(TEXT("Perry"));
         Snap(TEXT("Perry"));break;
     case 2:
@@ -169,6 +169,10 @@ void ALumeStage::PlaceTest()
         break;
     case 17:
         if(!Hit(EKeys::F7)||!Same())return Fail(TEXT("restored controls"));
+        Act(EKeys::F12);Act(EKeys::F7);
+        if(!Learning()||Mapping()||!Same())return Fail(TEXT("Learn lost input"));
+        Act(EKeys::Escape);
+        if(Learning()||bFreeze||!Same())return Fail(TEXT("Learn did not restore the live sea"));
         Snap(TEXT("Live"));break;
     case 18:
         if(!FFileHelper::SaveStringToFile(TEXT("LUMEN_PLACES_DONE seed=709 tick=9600 world=2582052840 tide=2560111041 memory=1353585997 frames=10"),
