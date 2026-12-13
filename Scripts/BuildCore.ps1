@@ -48,6 +48,10 @@ try{
   if($LASTEXITCODE){throw "Population test build failed"}
   & .\Intermediate\Native\Population.exe
   if($LASTEXITCODE){throw "Population regression"}
+  & "$bin\cl.exe" /nologo /std:c++17 /O2 /fp:strict /EHsc /MD /utf-8 /FoIntermediate\Native\Score.obj /FeIntermediate\Native\Score.exe Tests\Score.cpp
+  if($LASTEXITCODE){throw "Score sequence test build failed"}
+  & .\Intermediate\Native\Score.exe
+  if($LASTEXITCODE){throw "Score sequence regression"}
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Materials.obj /FeIntermediate\Native\Materials.exe Tests\Materials.c
   if($LASTEXITCODE){throw "Materials test build failed"}
   & .\Intermediate\Native\Materials.exe 306 120
