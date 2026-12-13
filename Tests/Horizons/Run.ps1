@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([string]$Root=(Join-Path $PSScriptRoot '../..'),[string]$Output,
-      [ValidateSet('Train','Transfer','Report','Bearing')][string]$Phase='Train',
+      [ValidateSet('Train','Transfer','Report','Bearing','Exchange')][string]$Phase='Train',
       [ValidateRange(1,4)][int]$Workers=2,[switch]$Smoke)
 $ErrorActionPreference='Stop'
 $Root=(Resolve-Path -LiteralPath $Root).Path
@@ -29,6 +29,13 @@ Push-Location -LiteralPath $dir
 try {
     $env:INCLUDE="$vc\include;$kits\Include\$sdk\ucrt;$kits\Include\$sdk\shared;$kits\Include\$sdk\um"
     $env:LIB="$vc\lib\x64;$kits\Lib\$sdk\ucrt\x64;$kits\Lib\$sdk\um\x64"
+    if($Phase -eq 'Exchange'){
+        & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$Root" /FoExchange.obj /FeExchange.exe "$PSScriptRoot/Exchange.c"
+        if($LASTEXITCODE){throw 'Exchange compilation failed'}
+        & ./Exchange.exe
+        if($LASTEXITCODE){throw 'Exchange replay failed'}
+        return
+    }
     & node "$PSScriptRoot/Prepare.cjs" $Root $dir $Phase
     if($LASTEXITCODE){throw 'Preparation failed'}
     $name=if($Phase -eq 'Bearing'){'Bearing'}else{'Horizons'}
