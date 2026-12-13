@@ -3,6 +3,7 @@
 #include "LifeQuery.h"
 #include "LifeStyle.h"
 #include "SLumeFamilyArt.h"
+#include "LumenCore.h"
 #include "Wildlife.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/Input/SButton.h"
@@ -17,6 +18,16 @@
 
 namespace LumeFamily
 {
+    class SFamilySearch final : public SEditableTextBox
+    {
+    public:
+        void Construct(const FArguments& Args)
+        {
+            SEditableTextBox::Construct(Args);
+            EditableText->SetHintTextOpacity(.86f);
+        }
+    };
+
     static FName TagId(const TCHAR* Stem,int32 Id)
     {
         return FName(*FString::Printf(TEXT("%s%d"),Stem,Id));
@@ -62,8 +73,8 @@ namespace LumeFamily
         {
             Model=InModel;
             const FLifePage& State=Model->State;
-            SAssignNew(Search,SEditableTextBox).Tag(TEXT("LifeSearch"))
-                .HintText(FText::FromString(TEXT("Search name or #ID    /")))
+            SAssignNew(Search,SFamilySearch).Tag(TEXT("LifeSearch"))
+                .HintText(FText::FromString(TEXT("Search name or #ID    /"))).ForegroundColor(White)
                 .Text(FText::FromString(State.Filter.Search)).Font(Font())
                 .MaximumLength(60).Padding(FMargin(9,6)).AllowContextMenu(false)
                 .RevertTextOnEscape(false).SelectAllTextWhenFocused(true)
@@ -109,7 +120,7 @@ namespace LumeFamily
         static constexpr int32 TierSize=3;
         TSharedPtr<FLifeExplorer> Model;
         FLifeQuery Query;
-        TSharedPtr<SEditableTextBox> Search;
+        TSharedPtr<SFamilySearch> Search;
         TSharedPtr<SBox> Directory,Branch,Card;
         TSharedPtr<SWidget> Centre,TrackButton;
         TArray<TSharedPtr<SWidget>> Rows;
@@ -463,12 +474,14 @@ namespace LumeFamily
             const int32 Count=Group.Num()-int32(Pinned);
             const int32 Last=MaxPage(Count,TierSize-int32(Pinned));
             const int32 Page=Pinned?Model->State.SiblingPage:Model->State.ChildPage;
-            const TCHAR* Kind=Pinned?TEXT("siblings"):TEXT("children");
+            const TCHAR* Kind=Pinned?(Count==1?TEXT("sibling"):TEXT("siblings")):(Count==1?TEXT("child"):TEXT("children"));
             int32 Hits=0;
             for(int32 Id:Group)if(!Pinned||Id!=Model->State.Selected)Hits+=Query.Matches[Id]+Query.MatchingBelow[Id];
-            const FString Label=FString::Printf(TEXT("%d %s   ·   %d in branches match"),Count,Kind,Hits);
-            if(!Last)return Text(Label,12,Muted);
-            return Key(FString::Printf(TEXT("%d %s    %d / %d   ›"),Count,Kind,Page+1,Last+1),[this,Pinned,Last]{
+            FString Label=FString::Printf(TEXT("%d %s"),Count,Kind);
+            if(Count&&Query.Results.Num()!=Model->Rows.Num())
+                Label+=FString::Printf(TEXT("   ·   %d %s"),Hits,Hits==1?TEXT("match"):TEXT("matches"));
+            if(!Last)return Text(Label,13,Muted);
+            return Key(Label+FString::Printf(TEXT("    %d / %d   ›"),Page+1,Last+1),[this,Pinned,Last]{
                 int32& P=Pinned?Model->State.SiblingPage:Model->State.ChildPage;
                 P=(P+1)%(Last+1);DrawBranch();
             },false,Pinned?TEXT("LifeMorePeers"):TEXT("LifeMoreChildren"));
@@ -543,7 +556,7 @@ namespace LumeFamily
 
         bool ShowingPath=false;
         TSharedPtr<SBox> Routes;
-        TSharedPtr<SEditableTextBox> PathInput;
+        TSharedPtr<SFamilySearch> PathInput;
         TArray<int32> Lineage;
         int32 PathPage=0;
         void AncestorList()
@@ -556,7 +569,7 @@ namespace LumeFamily
                 + SHorizontalBox::Slot().VAlign(VAlign_Center)[Text(TEXT("Ancestor path"),19,White,true)]
                 + SHorizontalBox::Slot().AutoWidth()[Key(TEXT("Back to tree"),[this]{CancelFilters();})]];
             List->AddSlot().AutoHeight().Padding(0,10)
-            [SAssignNew(PathInput,SEditableTextBox).Font(Font(14)).MaximumLength(60)
+            [SAssignNew(PathInput,SFamilySearch).Font(Font(14)).MaximumLength(60).ForegroundColor(White)
                 .HintText(FText::FromString(TEXT("Search ancestors by name or #ID")))
                 .OnTextChanged_Lambda([this](const FText&){PathPage=0;ShowPath();})];
             Model->SearchBox=PathInput;
@@ -616,7 +629,7 @@ namespace LumeFamily
             Pair->AddSlot().AutoWidth()[Number(FString::Printf(TEXT("%d%%"),Value),53,Mint)];
             if(Other){
                 Pair->AddSlot().AutoWidth()[Number(FString::Printf(TEXT("%d%%"),Ref),54,Gold)];
-                Pair->AddSlot().AutoWidth()[Number(FString::Printf(TEXT("%+d"),Value-Ref),49,Muted)];
+                Pair->AddSlot().AutoWidth()[Number(Value==Ref?TEXT("0"):FString::Printf(TEXT("%+d"),Value-Ref),49,Muted)];
             }
             return SNew(SButton).ButtonStyle(&Style()).ContentPadding(FMargin(7,5)).HAlign(HAlign_Fill)
                 .OnHovered_Lambda(Reveal).OnReceivedFocus_Lambda(Reveal)
@@ -686,13 +699,19 @@ namespace LumeFamily
             const int32 Compared=Model->State.Compare;
             const auto* Other=Model->Find(Compared!=Id&&Model->Tracked.Contains(Compared)?Compared:R->Parent);
             const int32 Ref=Other?Other->Id:0;
+            bool CanChange=Model->Find(R->Parent)&&R->Parent!=Ref;
+            for(int32 Marked:Model->Tracked)if(Marked!=Id&&Marked!=Ref&&Model->Find(Marked)){CanChange=true;break;}
+            const auto Header=SNew(SHorizontalBox);
+            Header->AddSlot().VAlign(VAlign_Center)[Text(TEXT("Inherited traits"),15,White,true)];
+            if(CanChange)
+                Header->AddSlot().AutoWidth()[Key(Other?Model->Label(Ref)+TEXT("  ›"):TEXT("Compare  ›"),
+                    [this,Ref]{ChangeReference(Ref);},false,TEXT("LifeCompare"))];
+            else if(Other)Header->AddSlot().AutoWidth().VAlign(VAlign_Center)[Text(Model->Label(Ref),14,Gold,true)];
+            const auto Guide=Other?(Ref==R->Parent?TEXT("Parent in gold. Difference in points."):
+                TEXT("Tracked Lume in gold. Difference in points.")):TEXT("Track another Lume to compare.");
             List->AddSlot().AutoHeight().Padding(0,0,0,5)
-            [SNew(SHorizontalBox)
-                + SHorizontalBox::Slot().VAlign(VAlign_Center)[Text(TEXT("Inherited traits"),15,White,true)]
-                + SHorizontalBox::Slot().AutoWidth()
-                [Key(Other?Model->Label(Ref)+TEXT("  ›"):TEXT("Compare  ›"),[this,Ref]{ChangeReference(Ref);},false,TEXT("LifeCompare"))]];
-            List->AddSlot().AutoHeight().Padding(0,0,0,5)
-                [Note(Other?TEXT("Gold marks the comparison. Change in points."):TEXT("Track another Lume to compare."),Other?Gold:Muted)];
+                [SNew(SBox).MinDesiredHeight(36)[Header]];
+            List->AddSlot().AutoHeight().Padding(0,0,0,5)[Note(Guide,Muted)];
             for(int32 I=0;I<5;++I)List->AddSlot().AutoHeight().Padding(0,1)[Trait(*R,Other,I)];
             List->AddSlot().AutoHeight().Padding(0,4,0,9)
             [SAssignNew(Explanation,STextBlock).Font(Font(12)).ColorAndOpacity(Muted).AutoWrapText(true)
@@ -703,16 +722,19 @@ namespace LumeFamily
 
         void DrawEvents(const TSharedRef<SVerticalBox>& List,const FLifeRow& Row)
         {
-            TArray<int32> Related;
+            TArray<int32> Related,Milestones;
             for(int32 I=Model->Beats.Num()-1;I>=0;--I){
                 const auto& Beat=Model->Beats[I];
                 if(Beat.Tick<Model->Oldest||Beat.Tick>Model->State.Tick)continue;
-                if(Beat.A==Row.Id||Beat.B==Row.Id)Related.Add(I);
+                if(Beat.A!=Row.Id&&Beat.B!=Row.Id)continue;
+                Related.Add(I);
+                if(Beat.Kind==LL_BUD||Beat.Kind==LL_LOSS)Milestones.Add(I);
             }
             auto Head=SNew(SHorizontalBox);
-            Head->AddSlot().VAlign(VAlign_Center)[Text(TEXT("Encounters"),15,White,true)];
+            const bool Highlights=!AllEvents&&Related.Num()>2;
+            Head->AddSlot().VAlign(VAlign_Center)[Text(Highlights?TEXT("Highlights"):TEXT("Encounters"),15,White,true)];
             if(Related.Num()>2)
-                Head->AddSlot().AutoWidth()[Key(AllEvents?TEXT("Recent"):FString::Printf(TEXT("All available  ·  %d"),Related.Num()),
+                Head->AddSlot().AutoWidth()[Key(AllEvents?TEXT("Highlights"):FString::Printf(TEXT("All available  ·  %d"),Related.Num()),
                     [this]{AllEvents=!AllEvents;EventPage=0;DrawCard();},false,TEXT("LifeEvents"))];
             List->AddSlot().AutoHeight().Padding(0,0,0,5)[Head];
             if(Related.IsEmpty()){
@@ -723,14 +745,25 @@ namespace LumeFamily
                     TEXT("No encounters remain in the available recording."))];
                 return;
             }
+            // Surface births and losses ahead of routine meals. The expanded
+            // list always retains the exact reverse-chronological order.
+            if(Highlights&&!Milestones.IsEmpty()){
+                for(int32 Index:Related)if(Milestones.Num()<2)Milestones.AddUnique(Index);
+                Related=MoveTemp(Milestones);
+            }
             const int32 Limit=AllEvents?6:2;
             const int32 First=EventPage*Limit;
             for(int32 I=First;I<First+Limit&&I<Related.Num();++I){
                 const int32 Index=Related[I];
                 const auto& Beat=Model->Beats[Index];
                 const int32 Peer=Beat.A==Row.Id?Beat.B:Beat.A;
-                FString Label=Model->Time(Beat.Tick)+TEXT("    ")+FWildlife::Kind(Beat.Kind);
-                if(Peer&&Model->Find(Peer))Label+=TEXT("   ·   ")+Model->Label(Peer);
+                FString Label=Model->Time(Beat.Tick)+TEXT("    ");
+                if(Beat.Kind==LL_BUD&&Model->Find(Peer))
+                    Label+=Beat.A==Row.Id?TEXT("Born to ")+Model->Label(Peer):TEXT("Birth of ")+Model->Label(Peer);
+                else{
+                    Label+=FWildlife::Kind(Beat.Kind);
+                    if(Peer&&Model->Find(Peer))Label+=TEXT("   ·   ")+Model->Label(Peer);
+                }
                 List->AddSlot().AutoHeight().Padding(0,2)
                     [Key(Label,[this,Index]{Model->Send(ELifeAction::Watch,Index);},false,TagId(TEXT("LifeWatch"),I-First))];
             }
