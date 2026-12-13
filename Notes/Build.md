@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 6.0
+# Build, test and capture Lumenlife 7.0
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -8,16 +8,23 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 
 ```powershell
 ./Scripts/BuildCore.ps1 -Test
+./Scripts/Wild.ps1 -Count 64
 ./Scripts/Build.ps1 -Phase Compile
 ./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
-./Scripts/Build.ps1 -Phase Package
+./Scripts/Build.ps1 -Phase Proof -Tag wild -Extra @('-LumeWild') -Width 1440 -Height 810
 ./Scripts/Build.ps1 -Phase Proof -Tag lesson -Extra @('-LumeLesson') -Width 1440 -Height 810
-./Scripts/Verify6.ps1
+./Scripts/Build.ps1 -Phase Package -Tag release7 -Archive "$PWD/Saved/Package7"
+./Scripts/Verify6.ps1 -Wild -Windows "$PWD/Saved/Package7/Windows" -Tag Release7
+./Scripts/Verify6.ps1 -Wild -Bench -Windows "$PWD/Saved/Package7/Windows" -Tag Release7
 ```
 
 The default installation path is C:\Program Files\Epic Games\UE_5.8. Use the Engine parameter of Build.ps1 to point at a different installation. The package lands in Saved/Package/Windows. The editor module depends on the static library built by BuildCore.ps1. Compile rebuilds the library automatically. The generated material and audio assets are included. To generate them in a new project copy, move its generated Content/Lumen assets out of Content before running the Assets phase after Compile. Keep any hand edits backed up. The material script intentionally preserves existing assets.
 
 ## Checks
+
+- **Wild shores** use `ll_init_wild`. Run `./Scripts/Wild.ps1 -CheckOnly` for the short mechanism and replay checks. The full command above produces `Saved/Wild/Wild-70001-64-12.csv`. Compare its lines to [the 64 archived results](Data/7.0/Wild.csv). See [simulation rules](Tide.md).
+- **Wild proof** starts with a fresh Sea 709 and advances to real encounters. It captures 17 views and verifies the atlas, single-tick controls, highlights, time limits, four automatic saves, restoration and a same-seed restart. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds7` directory. Use the supplied seed for the proof because arbitrary worlds may lack some encounters or a living family. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene now uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
+- **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. No network connection is needed.
 
 - **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks. To add the launch shortcut to a new Windows package, copy Scripts/Watch Zora.cmd beside the packaged Lumenlife.exe.
 

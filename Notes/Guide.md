@@ -1,6 +1,42 @@
-# Lumenlife 6.0 · What Zora kept
+# Lumenlife 7.0 · The Hungry Tide
 
-## Start with one encounter
+## Watch a new sea
+
+Launch **Lumenlife.exe**. Each opening gives you a fresh seed. The first Lume under the camera has five extra inherited traits. Watch for the curve of its feeding appendages, the bands across its back and its trailing fins. **Click** a neighbour to follow it, **I** closes the inspector, **J** visits a living relative and **A** compares ancestors.
+
+Look for a gold light flowing towards the mouth. Blue pearls feed two Lumes. A green stream shows a gift from one animal to another. A red stream shows energy being taken. Pink tissue stretches between a parent and a new bud, and violet light marks a meal from remains. A newborn cannot give or receive a drain for its first four seconds. It can receive gifts immediately.
+
+**F2** switches the short event captions on and off. These can show the meal and the birth together when they happen on one tick. At 10× the action may be over in a fraction of a second. Press **A** for the slower view.
+
+![Mara opens beside Sunny. A second caption records the gift that followed the birth.](Images/Lumenlife-7-Mara.png)
+
+In the atlas, unheld fronds near contact become nearly transparent so you can see the exchange. Press **H** during the close-up to clear the labels. These changes to the view leave the animals and their shade alone.
+
+### Wildlife atlas
+
+For a world with a history already recorded, launch **Explore the Tide.cmd** or use `-LumeAtlas`. Sea 709 opens at ten minutes. The five traits on the right describe the followed animal. Hover over them to see their costs. Gold marks show how they differed in an ancestor. The diagrams compare body features at a common scale. The intake bar counts energy actually absorbed, excluding gifts. A Lume can use all three sources.
+
+| In the atlas | Action |
+| --- | --- |
+| Tab | Filter to the current Lume or bring back all encounters. |
+| Left, Right | Compare up to five earlier generations. |
+| Up, Down, PgUp, PgDn | Browse the list. The first page gives different kinds of encounter priority. |
+| 1–6, Enter, click | Play a row at quarter speed. |
+| F3 | Play up to five highlights in time order. Also works from live play. During highlights F3 skips ahead. |
+| Space, R, 1 | Pause or resume, restart a clip or jump to the event tick. |
+| Left, Right during a clip | Step by a single tick. |
+| H during a clip | Hide or restore the overlay. |
+| Esc, A, End | Back one step, close the atlas, or return to live play. |
+
+The atlas draws from the latest 512 encounters within the five-minute rewind window. In a busy sea this can be much shorter. Opening it in the past limits the list and playback to that moment. Clips show what the animals actually did. **Pursuit** means one Lume closed on a moving neighbour over several decisions and then took energy. It cannot tell you why the Lume did so.
+
+### Worlds and saves
+
+**Home** opens the browser. Click a save or use Up, Down and Enter. **N** starts a fresh wild sea. **R inside the browser** restarts the current seed under wild rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under the two ecologies.
+
+Wild seas keep the last four automatic saves across all wild worlds. They are taken every two minutes of active play and on some transitions, such as opening the browser or starting a new sea, once ten simulated seconds have passed since the last automatic save. **S** keeps a separate permanent copy. Use it for a world you care about and before leaving a classic world. **L** tries recent saves, newest first. The browser loads the exact row selected. Both reopen paused.
+
+## Revisit a classic lesson
 
 **Open Watch Zora.cmd** beside the Windows executable to go straight to a lesson in Opal Deep. You can also launch Lumenlife.exe with `-LumeLesson`. The game runs the real shore from the beginning. It then pauses to compare one decision with a simulation on a copy. Allow a moment for the replay checks.
 
@@ -24,7 +60,7 @@ Mint shows the observed path. Gold shows a simulation on a copy. The two trails 
 
 ## Start from orbit
 
-Launch **Lumenlife.exe** in this folder. Keep the Engine and Lumenlife subfolders beside it. Sound starts on. Give the first 24 seconds room to play. The camera dives from orbit into Opal Deep and finds Sorrel Tide. When the title fades, the animal you see is already making its own decisions.
+Press **T** or launch with `-LumeBegin`. Give the first 24 seconds room to play. The camera dives from orbit into classic Opal Deep and finds Sorrel Tide. When the title fades, the animal you see is already making its own decisions.
 
 There is a single branching lightning strike during the first crossing. **W** switches the storm and thunder off. For clear skies from launch, use `-LumeCalm`. Weather is presentation only.
 
@@ -54,7 +90,7 @@ Leave the game running. The controls recede after ten seconds of stillness. Move
 
 Look for the second light near Sorrel. Press **J** after the opening to follow Vali, then J again while Sorrel is alive to return. J follows a living parent first, otherwise a living offspring. Press **I** to compare the same creature’s inherited and current responses. **H** clears the view. The camera gives you a wider look at the shoal until you change focus or move the lens yourself.
 
-The opening follows real events in a repeatable world. The camera changes the pace of those events. A fresh world from **N** has a new seed and starts in the ocean without the Opal Deep film. The creatures may share, compete, learn or disappear. A new population can emerge after an extinction.
+The classic opening follows real events in a repeatable world. The camera changes the pace of those events. A fresh world from **N** has a new seed and starts in the ocean without the Opal Deep film. The creatures may share, compete, learn or disappear. A new population can emerge after an extinction.
 
 ## Speed and picture quality
 
@@ -92,13 +128,13 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | B, X | Open Field notes or follow a current carrier |
 | J | Visit a living parent or offspring |
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
-| K, N | Visit Sapphire at 08:50, or seed a new sea at 3× |
-| S, L | Save this moment, load the latest compatible 6.0 save on pause |
+| K, N | Visit classic Sapphire at 08:50, or seed a new wild sea at 1× |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 7.0 save on pause |
 | M, F1 | Toggle audio, show the controls |
 | Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-**Press S before changing worlds or quitting. There is no autosave.** The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds6`. Leave each filename intact. L reconstructs the latest 6.0 save for the current rules and checks the entire brain and world state. Press Space to resume. For long histories the game can pause while reconstructing. If the latest file is damaged, move it aside and press L to try the previous one. Keep the 5.0 build for older worlds.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds7`. Leave each filename intact. Loading reconstructs the world from its seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Keep earlier builds to read their saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 
@@ -111,6 +147,8 @@ Native resume supports up to seven simulated days. Beyond that point S writes a 
 A Lume makes a new decision every six simulation ticks. There are 16 ticks per simulated second. An individual has 32 input channels including a bias, ten recurrent cells, four continuous motor outputs and a value estimate. Across these connections 630 weights can change. A separate 66-weight policy receives eight local material measurements, energy, body traits, a bias and the ten current memory values. It produces grip and two adjustments to steering and pace. The inspector shows base motor preferences. Field notes includes the new grip response. The memory bars show the current activations. The table gives both the inherited and the trained model the same observations and incoming memory. It shows preferences before the random variation in a movement. The world score combines population (35 points, full at 24 Lumes), diversity (30 points for a balanced mix of five colours) and generations (35 points, full at a mean living generation of six). The last two components scale down when the population is very small. The best score belongs to this world. It is never fed to a brain as reward.
 
 ## Audio
+
+In live wild play the camera picks up short water, snap and membrane sounds from the followed Lume. At high speed some sounds are skipped. Press **M** to mute.
 
 The First Tide carries over the 3.0 performances of Satie’s *Gymnopédie No. 1* (1888), Bach’s *Prelude in C major* (Kroll, 1866) and Beethoven’s *Piano Sonata No. 14* (Cappi, 1802). This three-minute sequence follows real time. It fades if the crossing arrives early. The underwater ambience gives way to surf as the water recedes.
 

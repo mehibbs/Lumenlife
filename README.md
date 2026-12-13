@@ -1,4 +1,30 @@
-# Lumenlife 6.0 · What Zora kept
+# Lumenlife 7.0 · The Hungry Tide
+
+**Watch a family grow. Follow the light from a meal into a newborn, or see who takes it away.**
+
+![Otto and Pavo during a pursuit in a wild sea. Red light traces the direction of an energy drain.](Notes/Images/Lumenlife-7-Otto.png)
+
+Start **Lumenlife.exe** for a new wild sea. Every Lume starts with its own mix of traits. A stronger bite makes grazing less efficient. A heavier shell slows its wearer. Staying dim can hide a slow swimmer, especially at night. The simulation never assigns a creature the job of hunting.
+
+For a quick tour, open **Explore the Tide.cmd** or launch with `-LumeAtlas`. In Sea 709, look for **Otto and Pavo**. Choose their pursuit to see what happened before contact. Try the birth of Mara next. Sunny and Mara shared a pearl a little later.
+
+![The atlas compares Dove with Willow and shows how much energy Dove got from food, drains and remains.](Notes/Images/Lumenlife-7-Atlas.png)
+
+| Key | While observing |
+| --- | --- |
+| **A** | Replay an encounter, compare inherited traits or see where a Lume got its energy. |
+| **F3** | Watch a short sequence of highlights from this world. |
+| **F2** | Toggle captions for the followed animal. |
+| **Home** | Browse saved worlds, try a fresh sea or restart this seed. |
+| **1 – 4** | Set speed from ¼× to 10×. Space pauses. |
+| **N** | Begin another wild sea. |
+| **T** | Watch the classic Opal Deep opening. |
+
+**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds7`. Use the build that made each earlier save.
+
+[Player guide](Notes/Guide.md) · [Wild shore rules and survey](Notes/Tide.md) · [Build and test](Notes/Build.md)
+
+## A classic encounter from 6.0 · What Zora kept
 
 **Hal took energy from Zora. Three ticks later she copied him. What happened when that one lesson was left out?**
 
@@ -10,7 +36,7 @@ Open **Watch Zora.cmd** in the Windows package or start the game with `-LumeLess
 
 [How the replay works](Notes/Intelligence6.md) · [Player guide](Notes/Guide.md) · [Trial results](Notes/Data/6.0/Intervals.csv) · [Build and test](Notes/Build.md)
 
-The new controller experiments stayed in the laboratory. No candidate met the criteria for use in ordinary worlds. Civilisation's ecology and learning rules remain intact. Version 6.0 saves use a separate folder.
+The 6.0 controller experiments stayed in the laboratory. No candidate met the criteria for use in ordinary worlds. The classic films still use Civilisation's ecology.
 
 ## From the first tide to Civilisation
 
@@ -30,9 +56,9 @@ The same C simulation powers the experiment and the game. Unreal Engine puts you
 
 ## Watch a world
 
-In **6.0 · What Zora kept**, you’re an observer. Each creature, called a Lume, steers itself. Some food lights take two bodies to open. A neighbour close enough to share a meal is also close enough to drain your energy. Calling out in the dark costs energy too.
+You’re an observer. Each creature, called a Lume, steers itself. Some food lights take two bodies to open. A neighbour close enough to share a meal is also close enough to drain your energy. Calling out in the dark costs energy too.
 
-Start a packaged Windows build with `Lumenlife.exe`, or [build from source](#build-and-run). The opening takes you from orbit into **Opal Deep**, a repeatable world with seed `306`. Leave the camera running to see who reaches land first. In a fresh world, the first pioneer might come from a different family.
+Press **T** to go from orbit into **Opal Deep**, a repeatable classic world with seed `306`. Leave the camera running to see who reaches land first. In a fresh world, the first pioneer might come from a different family.
 
 | To follow the story | Keys |
 | --- | --- |
@@ -43,7 +69,7 @@ Start a packaged Windows build with `Lumenlife.exe`, or [build from source](#bui
 | Replay the first shared shelter once it happens | **U** |
 | Restart Opal Deep at the shelter film or start a fresh world | **D** / **N** |
 
-**Save with S before restarting or quitting.** There’s no autosave. Keep saves with the version that made them. The [observer guide](Notes/Guide.md) covers replay, camera controls and weather, including how to disable the lightning during the crossing.
+**Save classic worlds with S before restarting or quitting.** The [observer guide](Notes/Guide.md) covers replay, camera controls and weather, including how to disable the lightning during the crossing.
 
 ![Hal on the shore in 4.0. The inspector compares turn, thrust, exchange and signal preferences at birth and now.](Notes/Images/Lumenlife-4-Hal.png)
 
@@ -132,6 +158,9 @@ On Windows x64, install Visual Studio 2022 with Desktop development with C++ and
 # Build the C core and test replay, the shore crossing, materials and encounters
 ./Scripts/BuildCore.ps1 -Test
 
+# Exercise wild traits and replay, then survey 64 seeded worlds
+./Scripts/Wild.ps1 -Count 64
+
 # Reproduce the single-tick shade comparison and learning checks
 ./Scripts/Study.ps1 -CheckOnly
 
@@ -178,3 +207,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v4.1` | The First Shore | Return to the named crossing and trace nearby births, gifts and lessons through the journal. |
 | `v5.0` | Civilisation | Lumes inherit reach and strength, drag materials and leave behind structures that can help another generation. |
 | `v6.0` | What Zora kept | Replay a lesson twice, omit the imitation update in one world and compare the paths, meals and descendants that follow. |
+| `v7.0` | The Hungry Tide | Watch inherited bodies change, follow predation and scavenging, and replay a wild world's highlights. |
