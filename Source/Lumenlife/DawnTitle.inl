@@ -14,14 +14,14 @@ if(Elapsed>5.48f&&Elapsed<20.48f){
     // then gathers back into a single light as the sun clears the horizon.
     struct FLine { float Start,End; const TCHAR* Words; };
     static constexpr FLine Lines[]={
-        {5.48f,8.16f,TEXT("Every world has its own story.")},
-        {8.16f,11.26f,TEXT("Will you watch, or explore another path?")},
-        {11.26f,14.42f,TEXT("What will the Lumes learn as they evolve?")},
-        {14.42f,17.99f,TEXT("Will they die out or build a civilisation?")},
+        {5.48f,8.58f,TEXT("From here, the sea looks empty.")},
+        {8.58f,11.18f,TEXT("Thirty Lumes swim below.")},
+        {11.18f,14.08f,TEXT("The young learn by watching.")},
+        {14.08f,17.64f,TEXT("Can a lesson outlive its teacher?")},
         {17.99f,20.48f,TEXT("Your world begins.")}
     };
     const float Span=FadeAt(Elapsed,5.48f,6.24f,19.81f,20.48f);
-    const float Branch=FadeAt(Elapsed,7.92f,9.7f,16.39f,18.97f);
+    const float Branch=FadeAt(Elapsed,Lines[1].Start-.24f,Lines[1].Start+1.54f,16.39f,18.97f);
     const float Arrival=FMath::SmoothStep(17.99f,19.82f,Elapsed);
     const float Mid=W*.5f,Base=H*.764f;
     const FLinearColor Amber(1.f,.74f,.38f);
