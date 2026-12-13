@@ -6,7 +6,7 @@
 
 ![The Lumenlife title and creator credit above the ocean at sunrise.](Images/Lumenlife-83-Orbit.png)
 
-Start **Lumenlife.exe** for a fresh wild sea or open **Meet Brin.cmd** for Sea 709. Watch the light split into two paths beneath the opening questions. When “Your world begins” fades, the camera descends from orbit to a swimmer. The animal you meet is already responding to its surroundings.
+Start **Lumenlife.exe** for a fresh wild sea or open **Meet Brin.cmd** for Sea 709. As you approach the planet, a single light splits in two. When “Your world begins” fades, the camera descends from orbit to a swimmer. The animal you meet is already responding to its surroundings.
 
 - **Follow the light.** The 32 points on the left represent the network's inputs, including a constant. Ten larger lights flank the swimmer, one for each memory cell. Smaller lights show what the cells held at the last decision. Four lights on the right show how the animal turns, propels itself, exchanges energy and signals.
 - **Watch for the return pulse.** Warm light runs back through selected connections. A brighter pulse reflects a larger prediction error. This compares the previous forecast with the reward received plus a discounted estimate of what comes next.
