@@ -14,7 +14,7 @@ svg{display:block;flex-shrink:0}
 #ocean{cursor:grab;touch-action:none}
 #ocean.drag{cursor:grabbing}
 #ocean.over{cursor:pointer}
-#veil{background:linear-gradient(180deg,#020711a6 0%,#02071100 15%,#02071100 80%,#0207117a 100%);pointer-events:none}
+#veil{background:linear-gradient(180deg,#020711dc 0%,#02071191 4%,#02071100 15%,#02071100 80%,#0207117a 100%);pointer-events:none}
 #bar,#bar>div,#meters>div,.wordmark,.audioBars,#viewTools,.tools,#playback,.speeds,#ruler,#live{display:flex;align-items:center}
 #bar{position:absolute;height:68px;top:0;left:0;right:0;padding:0 26px;justify-content:space-between;z-index:5;gap:20px}
 .brandGroup{gap:16px;min-width:0}

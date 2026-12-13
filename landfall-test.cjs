@@ -3,12 +3,12 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const read=f=>fs.readFileSync(__dirname+'/'+f),text=f=>read('src/'+f+'.js').toString();
 vm.runInThisContext([text('random'),text('names'),text('evolution')
  .replace('WASM_BASE64',read('src/engine.wasm').toString('base64'))
- .replace('LEGACY_BYTES',read('src/v1.wasm').toString('base64')),text('crossing')].join('\n'));
+ .replace('SHORE_BYTES',read('src/v2.wasm').toString('base64')).replace('LEGACY_BYTES',read('src/v1.wasm').toString('base64')),text('crossing')].join('\n'));
 const old=Timeline.unpack(JSON.parse(read('examples/First-Edition.lumen')));
 assert(old.upgraded);assert.equal(old.live.tick,8480);assert.equal(old.live.energyStock[0],3);
 assert.equal(old.first,old.live.tick);old.advance(58);
 assert.equal(check(Timeline.unpack(old.pack()).live.data),check(old.live.data));
-const w=new Timeline(91,'River');
+const w=new Timeline(306,'River');
 for(const at of [0,159,160,161,319,320,321,480,481,4942]){
  const t=new Timeline(17,'Test');t.advance(at);
  assert(!t.cast(1,-1,30));assert(!t.cast(0,34,22));
@@ -24,13 +24,13 @@ for(const at of [0,159,160,161,319,320,321,480,481,4942]){
  const replay=Timeline.unpack(t.pack(t.view));assert.equal(check(replay.live.data),before);
  replay.advance(28*HZ);assert.equal(check(replay.live.data),later);
 }
-w.advance(225*HZ);const evt=w.log.find(e=>e.type===10);assert.equal(evt.a,38);
-const first=w.live.get(evt.a);assert(first.onLand&&first.steps>0&&first.pairs===4&&first.parentBody.pairs===3);
+w.advance(225*HZ);const evt=w.log.find(e=>e.type===10);assert.equal(evt.a,48);
+const first=w.live.get(evt.a);assert(first.onLand&&first.steps>0&&first.pairs===3&&first.parentBody.pairs===2);
 const film=Object.assign(Object.create(Landfall.prototype),{event:evt,span:21.6,startTick:evt.t-6*HZ});
 let prev=-Infinity;
 for(let i=0;i<=216;i++){const tick=film.at(i*.1);assert(tick>=prev&&tick<=evt.t);prev=tick}
 assert.equal(film.at(21.6),evt.t);
-const sample=new Timeline(304,'Sapphire');sample.advance(530*HZ);
+const sample=new Timeline(101,'Sapphire');sample.advance(530*HZ);
 const json=JSON.stringify(sample.pack());assert(json.length<2400000);
 assert.equal(check(Timeline.unpack(JSON.parse(json)).live.data),check(sample.live.data));
 if(process.argv.includes('--examples')){

@@ -126,6 +126,7 @@ class WaterLight {
       im.data[4*j+3]=255*bright;
     }
     pen.putImageData(im,0,0);
+    this.fluxTile=tile;
     this.folds=ctx.createPattern(tile,'repeat');
     this.edge=makeCanvas(702,513);this.ctx=this.edge.getContext('2d');
     this.surf=this.ctx.createImageData(702,513);
@@ -238,7 +239,7 @@ class Scene {
   constructor(canvas){
     this.canvas=canvas;this.c=canvas.getContext('2d',{alpha:false});
     this.z=1;this.cx=W/2;this.cy=H/2;this.trails=true;this.bonds=false;
-    this.nutrients=true;this.signals=false;this.rich=false;this.names=false;this.afterglow=false;this.echo=makeCanvas(60,39);
+    this.oceanLight=true;this.nutrients=true;this.signals=false;this.rich=false;this.names=false;this.afterglow=false;this.echo=makeCanvas(60,39);
     this.points=[];this.dots=[];this.relief=null;this.fert=makeCanvas(12,8);
     this.select=0;this.hover=0;this.highlight=-1;this.follow=false;
     this.seed=null;
@@ -322,8 +323,12 @@ class Scene {
     // A modest parallax shift makes zooming feel like moving through water.
     const driftX=width*.024*(1+Math.sin(tm*.15))+(this.cx/W-.5)*.06*width;
     const driftY=height*.018*(1+Math.cos(tm*.135))+(this.cy/H-.5)*.04*height;
-    c.drawImage(this.bg,-.04*width-driftX,-.03*height-driftY,width*1.13,height*1.10);
-    if(!this.rich&&!this.afterglow)this.surface.scatter(this,tm);
+    const target=w.get(this.select);
+    if(target && this.follow){this.cx=target.x+target.f[18]*fraction/HZ;this.cy=target.y+target.f[19]*fraction/HZ}
+    if(!deepSea(this,w,tm)){
+      c.drawImage(this.bg,-.04*width-driftX,-.03*height-driftY,width*1.13,height*1.10);
+      if(!this.rich&&!this.afterglow)this.surface.scatter(this,tm);
+    }
     c.globalCompositeOperation='lighter';
     for(let i=0;i<42;i++){
       const [x,y,d,ph]=this.dots[i],depth=i%4===0?1.9:.8;
@@ -333,8 +338,6 @@ class Scene {
       glow(c,this.fleck,px,py,radius,(.088+.065*Math.sin(tm*.42+ph))*(1-.42*depth));
     }
     c.globalCompositeOperation='source-over';
-    let target=w.get(this.select);
-    if(target && this.follow){this.cx=target.x+target.f[18]*fraction/HZ;this.cy=target.y+target.f[19]*fraction/HZ}
     const tx=ox-this.cx*z*sx,ty=oy-this.cy*z*sy;
     c.save();c.translate(tx,ty);c.scale(sx*z,sy*z);
     this.terrain(w,tm);

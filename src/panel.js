@@ -71,6 +71,7 @@ class Observatory {
     const b=e.target.closest('[data-ob]');if(!b)return;
     const task=b.dataset.ob, v=b.dataset.v;
     if(task==='collapse')this.hooks.collapse();
+    if(task==='mind'){mindView(this.id);return}
     if(task==='guide')this.hooks.guide();
     if(task==='landfall'&&typeof witnessLandfall==='function')witnessLandfall();
     if(task==='notes'&&typeof notes==='function')notes();
@@ -552,6 +553,7 @@ class Observatory {
     }else if(this.mode==='Learning'){
       if(fresh){
         div.innerHTML='<div class="ob-block ob-learning">'+this.title('What experience changed',this.btn('guide','',this.icon('hint'),'ob-link','How learning works'))+
+          '<button type="button" data-ob="mind" class="mind-open"><svg viewBox="0 0 59 32" width="59" height="32" aria-hidden="true"></svg><span><b>Inside the mind</b><small></small></span>'+this.icon('right',15)+'</button>'+
           this.part('shift','ob-shift')+
           '<p class="ob-note">We compare the brain at birth with the brain now, giving both the same sensations and memory.</p>'+
           '<details class="ob-reveal"><summary>See all four signals</summary>'+
@@ -559,6 +561,7 @@ class Observatory {
           '<p class="ob-note">Signals run from −1 to +1. Used includes random exploration. On contact an exchange above +0.28 can draw energy, while a value below −0.28 can give it. Transfers need time to recharge.</p></details></div>'+
           '<div class="ob-block">'+this.title('Learning from others')+this.part('mentor')+'</div>';
       }
+      mindRibbon(div,a);
       const v=x=>(x>.005?'+':'')+x.toFixed(2).replace('-0.00','0.00');
       const changes=ACT.map((label,i)=>({label,i,d:a.prob[i]-a.prior[i]}));
       const {label,i,d}=changes.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d))[0];

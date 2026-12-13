@@ -2,12 +2,52 @@
 // including the path history needed to plant feet while turning. Drawing never
 // stores per-creature state, so scrubbing and switching cameras are reversible.
 class LumeBodies {
+  // A periodic microrelief map, generated once for the whole population. Each
+  // texel stores a slope, intercellular space and a pigment concentration.
+  // Filtering the slopes before the specular evaluation avoids a field of
+  // crawling white pixels as the camera pulls away from a single organism.
+  cuticle(){
+    const T=THREE,n=192,cells=18,data=new Uint8Array(n*n*4);
+    const s=new Stream('shell-facets');
+    const sites=Array.from({length:cells*cells},()=>[.14+.72*s.next(),.14+.72*s.next(),s.next()]);
+    for(let y=0,k=0;y<n;y++)for(let x=0;x<n;x++){
+      const u=x*cells/n,v=y*cells/n;
+      let first=16,second=16,dx=0,dy=0,pigment=0;
+      const i=Math.floor(u),j=Math.floor(v);
+      for(let oy=j-1;oy<=j+1;oy++)for(let ox=i-1;ox<=i+1;ox++){
+        const site=sites[(oy+cells)%cells*cells+(ox+cells)%cells];
+        const a=u-ox-site[0],b=v-oy-site[1],d=a*a+b*b;
+        if(d<first){second=first;first=d;dx=a;dy=b;pigment=site[2]}
+        else if(d<second)second=d;
+      }
+      const cleft=Math.max(0,1-6*(second-first));
+      const slope=(1-cleft)*(.46+.54*pigment);
+      data[k++]=128+122*dx*slope+27*(s.next()-.5);
+      data[k++]=128+122*dy*slope+27*(s.next()-.5);
+      data[k++]=255*cleft;
+      data[k++]=255*(.68*pigment+.32*s.next());
+    }
+    const texture=new T.DataTexture(data,n,n);
+    texture.wrapS=texture.wrapT=T.RepeatWrapping;
+    texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;
+    texture.generateMipmaps=true;texture.needsUpdate=true;
+    return texture;
+  }
+  // The shoreline owns the sun direction and day/night cycle. Share the
+  // uniform objects so camera cuts, previews and rewinds see the same light.
+  climate(u,software){
+    this.light.sunRay=u.sun;this.light.dayAmount=u.dawn;
+    if(software)for(const group of [this.large,this.small,this.plume,this.bones]){
+      group.obj.material.defines.SOFT_DEVICE=1;
+    }
+  }
   constructor(parentGroup){
     const T=THREE;
     this.root=new T.Group();this.root.name='Lumes';parentGroup.add(this.root);
     this.frustum=new T.Frustum();this.product=new T.Matrix4();
     this.sphere=new T.Sphere();this.tint=new T.Color();
     this.pool={};
+    this.light={sunRay:{value:new T.Vector3(.32,.14,-.945).normalize()},dayAmount:{value:1},tissue:{value:this.cuticle()}};
     const part=(geometry,params,order)=>{
       const material=new T.ShaderMaterial(params);
       const mesh=new T.Mesh(geometry,material);
@@ -50,10 +90,14 @@ class LumeBodies {
     for(const key of ['origin','pose','genes','state','dye','expression']){
       g.setAttribute(key,this.attribute(new Float32Array(4*256),4,true));
     }
+    g.setAttribute('emissionBand',this.attribute(new Float32Array(256),1,true));
     const obj=part(g,{
-      transparent:true,depthWrite:false,
+      transparent:true,depthWrite:false,uniforms:this.light,
+      defines:rows>30?{MACRO_SHELL:1}:{},
       vertexShader:`
       attribute vec4 origin,pose,genes,state,dye,expression;
+      attribute float emissionBand;
+      varying float beacon;
       varying vec3 c,n,v,place,view;
       varying vec4 body,mark,gaze;
       varying vec2 uvp;
@@ -87,7 +131,16 @@ class LumeBodies {
         // carrying the previous stride. Keep the shell and feet independent.
         strand.z+=.26*expression.x*lobe;
         strand.y+=.18*expression.y*lobe;
-        return mix(P,strand,.91*legs)*pump;
+        vec3 shape=mix(P,strand,.91*legs);
+        #ifdef MACRO_SHELL
+        // A cornea lifts clear of its socket and follows the closing lid.
+        vec2 orbit=vec2((a-(.525+.036*fold))*4.57,(cos(b)-.263)*2.24);
+        orbit.y=orbit.y*1.21+.055*orbit.x;
+        float width=.725+.097*senses+.059*expression.w;
+        float lift=1.-smoothstep(.04,1.36,dot(orbit,orbit)/(width*width));
+        shape+=vec3(.032,.008,.057*sign(z))*lift*(.38+.62*expression.z);
+        #endif
+        return shape*pump;
       }
       void main(){
         float a=position.x,b=position.y;
@@ -100,10 +153,15 @@ class LumeBodies {
         n=frame*tilt*N;v=cameraPosition-q;place=P;view=v*frame*tilt;
         c=dye.rgb;body=vec4(genes.y,genes.w,state.z,dye.w);gaze=expression;
         mark=vec4(state.y,state.x,state.w,genes.z);
+        beacon=emissionBand;
         uvp=vec2(a,b);
         gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);
       }`,
       fragmentShader:`
+      uniform vec3 sunRay;
+      uniform float dayAmount;
+      uniform sampler2D tissue;
+      varying float beacon;
       varying vec3 c,n,v,place,view;
       varying vec4 body,mark,gaze;
       varying vec2 uvp;
@@ -123,15 +181,24 @@ class LumeBodies {
         vec3 p=(ro-centre)*scale;
         return length(p-max(0.,dot(d,p))*d);
       }
+      // An approximation to single-bounce thin-film interference. Use three
+      // representative wavelengths, not a full spectral color integral.
+      vec3 lustre(float cosine,float thickness){
+        float path=2.*thickness*sqrt(1.39*1.39-1.+cosine*cosine);
+        return .5+.5*cos(path*vec3(.01013,.01142,.01366));
+      }
       void main(){
         vec3 N=normalize(n),V=normalize(v);
         float a=uvp.x,b=uvp.y,t=mark.x;
         float eyeCos=clamp(dot(N,V),0.,1.);
         float rim=pow(1.-eyeCos,2.)*(.48+.52*smoothstep(-.76,.12,place.y));
-        vec3 L=normalize(vec3(-.45,.84,-.33));
-        float grazing=dot(N,L)*.5+.5;
+        vec3 L=normalize(sunRay+vec3(0.,.19,0.));
+        float day=dayAmount;
+        vec3 keyLight=mix(vec3(.26,.59,1.),vec3(1.,.645,.367),day);
+        vec3 fill=vec3(.29,.74,.98);
+        float grazing=dot(N,L)*.48+.52;
         vec3 alt=c.gbr;
-        vec3 opal=mix(c*c,c,.31+.29*sin(a*3.+t*.5)*cos(b*2.));
+        vec3 opal=mix(c*c,c,.45+.37*sin(a*3.+t*.5)*cos(b*2.));
         float sweep=.28*sin(a*2.-t*.35+body.y*4.)+.22*cos(a*5.+b);
         float axial=b*float(4+int(body.x*5.))+sweep;
         float u=sin(axial);
@@ -149,46 +216,100 @@ class LumeBodies {
         float ring=trace(spots,.022)*smoothstep(.62,.89,key);
         float grain=randomCell(floor(cells*7.));
         float speck=smoothstep(.95,.99,grain)*(1.-smoothstep(.04,.23,length(fract(cells*7.)-.5)));
-        float spark=pow(max(0.,dot(reflect(-V,N),L)),158.);
         float power=body.z;
         vec3 lit=mix(c,vec3(.87,.98,1.),.51);
-        // Glints on the comb plates shift with view angle. The separate
-        // current travelling down the midrib is tied to body time.
-        vec3 iridescence=.5+.5*cos(vec3(0.,2.09,4.18)+12.8*eyeCos+3.1*flow-1.7*t);
+        // Use the angular chart of the bell for both tissue layers. Integral
+        // wraps in longitude close the seam on the dorsal surface.
+        vec4 grainMap=vec4(.5,.5,.21,.5);
+        vec3 polish=N;
+        float micro=0.;
+        #if defined(MACRO_SHELL) && !defined(SOFT_DEVICE)
+        vec2 chart=vec2(a*.98+.022*cos(5.*b+2.*a),b*.79577472+.08*sin(a*3.));
+        grainMap=texture2D(tissue,chart);
+        vec4 grain2=texture2D(tissue,chart*2.+.15*vec2(sin(b),cos(a*5.)));
+        micro=smoothstep(.18,.54,sin(a))*smoothstep(.01,.15,eyeCos);
+        vec3 axis=normalize(cross(vec3(.01,1.,.01),N)+vec3(.0002));
+        vec2 slopes=(grainMap.rg-.5)*.24+(grain2.rg-.5)*.12;
+        polish=normalize(N+micro*(slopes.x*axis+slopes.y*cross(N,axis)));
+        #endif
+        vec3 R=reflect(-V,polish);
+        float alignment=clamp(dot(R,L),0.,1.);
+        float spark=pow(alignment,152.);
+        vec3 iridescence=lustre(eyeCos,368.+102.*cos(2.*flow)+61.*sin(axial-t*.64)+27.*grainMap.a);
         iridescence*=iridescence;
         float train=1.-smoothstep(.09,.255,abs(u));
         float riblets=trace(sin(67.*a+.92*cos(8.*u)+1.4*sin(7.*a-t)),.36);
         float comb=train*riblets*smoothstep(.1,.56,sin(a));
         float edge=trace(abs(u)-.205,.017)*smoothstep(.18,.57,sin(a));
         float heartbeat=.5+.5*cos(3.*t);
-        vec3 dark=vec3(.003,.004,.018)+alt*.012+opal*(.009+.114*grazing*grazing);
-        vec3 color=dark*(.50+.50*band)+opal*rim*(1.0+power)
-          +lit*(.32*seams+.049*rings+.075*crest)*(.24+flash)
-          +lit*(.24*ring+.73*speck)*sin(a)
-          +lit*rim*rim*.84+vec3(.88,.99,1.)*spark*.98;
-        color+=opal*(.012*power+.075*mark.z)*(.8+.2*cos(3.*b-4.*a+t));
-        color+=iridescence*(.07*rim+.001)+(.064+.53*flash)*comb*(iridescence+.14*c)+lit*edge*.12;
-        float alpha=clamp(.65+.11*band+.28*rim+.16*comb+.12*ring+.33*spark,.45,.98);
+        // Wrapped direct light, thin tissue transillumination and dark veins
+        // remain separate from the wet, reflecting outer film.
+        float dorsal=smoothstep(-.53,.59,place.y);
+        float thick=eyeCos*(1.3+.54*band+.92*mark.w);
+        float scatter=exp(-1.65*thick)*(.28+.72*grazing);
+        float pigment=grainMap.a-.50;
+        float lace=grainMap.b-.21;
+        float dusk=.54+.46*day;
+        float transmitted=pow(max(0.,dot(V,-L)),3.)*exp(-1.12*thick);
+        vec3 gel=mix(opal,c,.44)*(.038+.124*grazing*grazing+.081*dorsal)*dusk;
+        gel*=.68+.32*band+micro*(.39*pigment-.18*lace);
+        vec3 color=vec3(.003,.007,.023)+gel+alt*.018
+          +mix(c,lit,.28)*scatter*(1.1+.72*power)
+          +transmitted*keyLight*(.29+.93*day)
+          +opal*(.024*power+.15*mark.z)*(.8+.2*cos(3.*b-4.*a+t));
+        float brow=smoothstep(.36,.98,a);
+        float surge=.5+.5*cos(7.*a-t*2.7+1.4*sin(b*3.));
+        color+=lit*brow*(.132*seams+.022*rings+.056*crest)*(.14+.95*flash)
+          +lit*(.12*ring+.48*speck)*sin(a);
+        color+=iridescence*(.149*rim+.025*dorsal)
+          +brow*((.057+.52*surge)*comb*(iridescence+.24*c)+lit*edge*.058);
+        vec3 sky=mix(vec3(.017,.068,.149),mix(vec3(.085,.174,.36),vec3(.39,.32,.52),day),smoothstep(-.13,.38,R.y));
+        sky+=mix(fill,keyLight,grazing)*(.24+.62*day)*exp(-9.*abs(R.y-.07));
+        float fresnel=.036+.79*rim*rim;
+        color+=sky*fresnel+lit*rim*.39+keyLight*day*(1.95*spark+.46*pow(alignment,19.));
+        color+=vec3(.72,.89,1.)*(.34*pow(max(0.,dot(R,vec3(-.41,.86,-.302))),50.));
+        color+=micro*lit*(.245*smoothstep(.81,.96,grainMap.a)*(.25+.75*surge)+.043*max(0.,lace)*grazing);
+        float alpha=clamp(.704+.097*band+.23*rim+.14*comb+.09*ring+.33*spark,.48,.996);
         // A warm, pulsing core, ringed in cooler lobes with their own
         // membranes. These use a bent ray to approximate a soft gel lens.
         vec3 ray=normalize(view);
         vec3 centre=vec3(.13,.13,0.);
-        ray=normalize(ray+.078*(place-centre));
+        ray=normalize(ray+.162*(place-centre));
         float r=chamber(place,ray,centre,vec3(1.92,3.05,2.55)*(1.+.106*heartbeat));
         float sheath=exp(-8.*abs(r-1.));
         float nucleus=exp(-3.*r*r);
         vec3 nucleusInk=opal*(.34+power)+vec3(1.,.65,.34)*.17;
-        color+=nucleusInk*(nucleus*.74+.084*sheath)+lit*(trace(r-.90,.016)*.32+trace(r-1.2,.009)*.19);
-        color+=lit*.56*exp(-18.*r*r);
+        color+=nucleusInk*(nucleus*.52+.098*sheath)+lit*trace(r-.913,.009)*.17;
+        color+=mix(lit,vec3(1.,.76,.46),.54)*1.08*exp(-33.*r*r);
+        #if defined(MACRO_SHELL) && !defined(SOFT_DEVICE)
+        // Project the visible half of the inner vesicle into the bent ray.
+        // The paired flow folds stay locked to the organ as the camera moves.
+        vec3 sc=vec3(1.92,3.05,2.55)*(1.+.106*heartbeat);
+        vec3 q0=(place-centre)*sc,qr=normalize(ray*sc);
+        vec3 pearl=q0-qr*(dot(q0,qr)-sqrt(max(0.,.97-r*r)));
+        float pulse=sin(6.*pearl.x+t*1.25)+.6*sin(7.*pearl.z-.84*t)+.27*sin(12.*pearl.y+t);
+        float f=sin(11.*pearl.y+2.5*pulse);
+        float mantle=1.-smoothstep(.83,1.,r);
+        float veins=trace(f,.057);
+        vec3 heart=mix(vec3(1.,.65,.32),lit,.41);
+        color+=mantle*(lit*(.048+.21*veins)+.23*heart*pow(max(0.,f),4.)*(.52+.48*band));
+        color+=heart*.31*exp(-12.*abs(r-.52-.076*pulse));
+        #endif
         float nodes=0.;
         for(int j=0;j<6;j++){
           float k=float(j),ang=k*1.047+sin(t*.76+k)*.086;
           vec3 q=vec3(.024+.61*cos(ang),.135+.15*sin(2.*ang+.25*t),.46*sin(ang));
           float radial=chamber(place,ray,q,vec3(7.,8.,9.));
-          nodes+=(.66+.34*cos(t*1.6+k))*(.25*exp(-10.*abs(radial-.87))+.92*exp(-14.*radial*radial));
+          nodes+=(.66+.34*cos(t*1.6+k))*(.38*exp(-10.*abs(radial-.87))+.95*exp(-14.*radial*radial));
         }
         color+=nodes*(lit*.27+alt*.74);
         color+=.058*opal*exp(-.67*r*r);
+        // The sign and strength here come from the two bands that neighbours
+        // actually sense. No invented answer or extra signalling event.
+        float strength=smoothstep(.17,.83,abs(beacon));
+        vec3 pulseTint=beacon>0.?vec3(.24,.80,1.):vec3(.95,.28,.97);
+        color+=strength*pulseTint*(.54*nodes+.32*sheath+
+          brow*(.34*comb+.16*train)*(.35+.65*surge));
         alpha=min(1.,alpha+.26*nucleus+.15*nodes);
         // A pool of dark pigment lies under each wet cornea. Its aperture
         // and the reflection move separately. Both eyes share a gaze.
@@ -197,26 +318,35 @@ class LumeBodies {
           vec2 eye=vec2((a-(.525+.036*body.y))*4.57,(cos(b)-.263)*2.24)/size;
           float side=sign(sin(b));
           eye.y=eye.y*1.21+.055*eye.x;float radius=length(eye);
-          vec2 pupil=eye-vec2(side*gaze.x-.033,gaze.y);
+          vec3 look=normalize(view);
+          vec2 shift=vec2(look.z*side*.5-look.x*.72,look.y);
+          vec2 pupil=eye-vec2(side*gaze.x-.033,gaze.y)
+            +.112*shift*(1.-smoothstep(.4,1.,radius));
           float glass=length(pupil);
-          float pupilSize=.573+.06*sin(t*.77)+.081*power;
+          float pupilSize=.597+.036*sin(t*.77)+.039*power+.086*(1.-day);
           float skin=1.-smoothstep(1.,1.46,radius);
           float wet=1.-smoothstep(.944,1.06,radius);
           float border=trace(radius-.996,.035);
           float lid=1.-smoothstep(.96,1.06,abs(eye.y+.092*eye.x*eye.x)/max(.037,gaze.z));
-          float ink=.32+.19*cos(21.*atan(pupil.y,pupil.x)+glass*7.);
-          vec3 sheen=mix(c,vec3(.14,.61,.77),.23);
-          vec3 iris=mix(vec3(.008,.021,.054),sheen*(ink+.17),clamp(.64-.7*eye.y,0.,1.));
-          iris*=1.-.68*smoothstep(.76,1.,radius);
-          vec3 deep=mix(vec3(.001,.002,.012),vec3(.014,.029,.061),smoothstep(-.22,.71,eye.y));
+          float az=atan(pupil.y,pupil.x+.0001);
+          float ink=.39+.105*cos(27.*az+glass*8.)+.087*cos(46.*az-3.*glass);
+          vec3 sheen=mix(c,vec3(.14,.61,.77),.16);
+          vec3 iris=mix(vec3(.006,.013,.026),sheen*ink,clamp(.66-.73*eye.y,0.,1.));
+          iris*=1.-.82*smoothstep(.78,1.,radius);
+          iris+=mix(lit,keyLight,.43)*.29*trace(glass-pupilSize-.052,.022)*max(.0,-eye.y);
+          vec3 deep=mix(vec3(.0007,.001,.007),vec3(.013,.036,.074),smoothstep(-.15,.71,eye.y));
           vec3 lens=mix(deep,iris,smoothstep(pupilSize-.04,pupilSize+.064,glass));
-          float glint=length(eye-vec2(-.25*side+.36*gaze.x,.328+.24*gaze.y));
-          float pin=length(eye-vec2(.21*side,-.213));
-          lens+=vec3(.96,.985,1.)*(1.22*(1.-smoothstep(.044,.169,glint))+.36*(1.-smoothstep(.027,.084,pin)));
-          lens+=lit*(.23*trace(radius-.866,.019)*max(0.,-eye.y)+.15*exp(-10.*glint));
-          color=mix(color,.21*color+.10*c+.006,skin*.80);
+          vec2 reflected=eye-vec2(-.23*side+.35*gaze.x,.32+.24*gaze.y)+.22*shift;
+          float glint=length(reflected*vec2(.88,1.26));
+          float pin=length(reflected+vec2(.19*side,-.028));
+          float arch=eye.y+.31*eye.x*eye.x-.31+.19*shift.y;
+          lens+=vec3(.96,.985,1.)*(1.6*(1.-smoothstep(.032,.154,glint))+.68*(1.-smoothstep(.008,.059,pin)));
+          lens+=mix(fill,keyLight,.43)*.078*exp(-9.*abs(arch))*(1.-smoothstep(.61,.97,radius));
+          lens+=lit*(.18*trace(radius-.864,.019)*max(0.,-eye.y)+.13*exp(-10.*glint));
+          lens+=(.14*keyLight*day+.04*fill)*pow(max(.0,dot(R,L)),7.);
+          color=mix(color,.115*color+.044*c+.006,skin*.92);
           color=mix(color,lens,wet*lid);
-          color+=border*(.113+.08*eye.y)*lit;
+          color+=border*(.068+.058*eye.y)*lit+lit*trace(radius-1.118,.019)*max(.0,-eye.y)*.098;
           alpha=mix(alpha,.997,wet);
 
           // Thin rows of sensory pores track the curvature of the mantle.
@@ -225,10 +355,10 @@ class LumeBodies {
             float i=float(j),ds=length(eye-vec2(1.29+.419*i,-.61-.068*i+.027*i*i+.085*sin(5.*body.x+i)));
             pores+=(1.-smoothstep(.025,.193-.023*i,ds))*step(i,2.+2.9*body.y);
           }
-          color+=lit*pores*.61;
+          color+=lit*pores*(.43+.18*flash);
         }
         float value=dot(color,vec3(.275,.605,.12));
-        color=mix(color,vec3(value)*vec3(.90,.94,.98),.26)*.83;
+        color=mix(color,vec3(value)*vec3(.90,.94,.98),.138)*.86;
         gl_FragColor=vec4(color,alpha*body.w);
         #include <colorspace_fragment>
       }`
@@ -240,7 +370,7 @@ class LumeBodies {
   // their tips turn towards the sky as the limb joints rotate downwards.
   sails(part,shell){
     const T=THREE,g=new T.InstancedBufferGeometry(),p=[],index=[];
-    const rows=16,cols=8;
+    const rows=22,cols=9;
     for(let j=0;j<4;j++)for(const side of [-1,1]){
       for(let u=0;u<=rows;u++)for(let v=0;v<=cols;v++){
         const i=p.length/3,k=i+cols+1;
@@ -251,10 +381,11 @@ class LumeBodies {
     g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(index);
     for(const key of ['origin','pose','genes','state','dye','expression'])g.setAttribute(key,shell.attributes[key]);
     const obj=part(g,{
-      transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+      transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,uniforms:this.light,
       vertexShader:`
       attribute vec4 origin,pose,genes,state,dye,expression;
       varying vec4 tint,pulse;
+      varying vec3 toEye;
       varying vec2 coords;
       void main(){
         float u=position.x,v=position.y,j=abs(position.z)-1.,side=sign(position.z);
@@ -294,14 +425,23 @@ class LumeBodies {
         q.y-=u*fold*.74;
         q.x-=u*u*fold*.7;
         q.z+=side*u*(.04+.075*sin(t*1.34+.41*j))*(.51+.49*release);
+        // Successive pleats trail the shoulder's motion like a flexible fin.
+        float pleat=sin(8.*v+5.*u+side*.45+1.65*t+j*.83);
+        q.y+=.014*pleat*taper*u;
+        q.z+=side*.047*u*u*taper*sin(5.71*t-6.5*u+j*1.28);
         vec3 w=origin.xyz+origin.w*frame*tilt*q;
+        toEye=cameraPosition-w;
         tint=dye;coords=position.xy;pulse=vec4(t,j,genes.y,state.z);
         float px=360.*origin.w*projectionMatrix[1][1]/max(1.,length(cameraPosition-origin.xyz));
         tint.a*=smoothstep(30.,42.,px);
         gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
       }`,
       fragmentShader:`
+      uniform vec3 sunRay;
+      uniform float dayAmount;
+      uniform sampler2D tissue;
       varying vec4 tint,pulse;
+      varying vec3 toEye;
       varying vec2 coords;
       float stroke(float d,float width){
         float fw=max(.0008,fwidth(d)*.69);
@@ -311,7 +451,8 @@ class LumeBodies {
         float u=coords.x,v=coords.y,j=pulse.y,t=pulse.x;
         float rim=abs(v);
         float wave=sin(10.*u-j*.67-2.*t)+.24*cos(t+j);
-        float veins=stroke(sin((u-.104*rim+.022*cos(4.*v))*(64.+29.*pulse.z)),.085);
+        float bands=(u-.11*rim+.022*cos(4.*v)+.012*wave)*(61.+34.*pulse.z);
+        float veins=stroke(sin(bands),.104);
         float stem=stroke(v,.035),edge=stroke(1.-rim,.03);
         float flute=stroke(v+.049*wave,.061)+.5*stroke(rim-.147,.03);
         float scale=.5+.5*sin(v*18.+wave);
@@ -319,16 +460,32 @@ class LumeBodies {
         vec3 ink=tint.rgb,hue=ink*ink;
         vec3 white=mix(ink,vec3(.89,.97,1.),.45);
         float energy=.8+.16*wave;
-        float lens=length(vec2((u-.746)*9.1,v*2.04));
+        float lens=length(vec2((u-.749)*10.6,v*2.16));
         float dotRing=stroke(lens-1.,.067);
         float spot=exp(-lens*lens*7.1);
-        vec3 col=vec3(.004,.008,.064)+ink*(.13*scale+.024)
-          +(.20*prism*prism+.09*hue)*u+white*(.14*stem+.51*edge)
-          +(.68*ink+.17*prism)*flute*energy+prism*(.25+.20*wave)*veins;
-        col+=white*spot*1.65+(prism+ink)*.29*dotRing;
-        col+=vec3(.9,.97,1.)*smoothstep(.89,.992,u);
-        float opacity=(.43+.14*rim+.34*flute+.55*edge+.16*veins+spot+.19*dotRing);
-        gl_FragColor=vec4(col*.84,clamp(opacity,0.,1.)*tint.a*smoothstep(.04,.30,u));
+        // A thin, two-sided fin backlights differently from the body. Use
+        // world-space surface derivatives so the glints follow actual bends.
+        vec3 V=normalize(toEye);
+        vec3 shellN=normalize(cross(dFdx(toEye),dFdy(toEye))+vec3(.000001));
+        float back=pow(max(.0,dot(-V,sunRay)),2.);
+        float face=abs(dot(shellN,V));
+        float glint=pow(max(.0,dot(reflect(-V,shellN),sunRay)),8.);
+        float rib=pow(.5+.5*cos(2.*bands-.74*wave),3.);
+        vec3 key=mix(vec3(.26,.59,1.),vec3(1.,.645,.367),dayAmount);
+        vec3 film=.5+.5*cos(vec3(12.55,14.49,17.68)*(.69+.14*face+.18*u+.056*scale));
+        vec3 col=vec3(.005,.011,.042)+ink*(.076*scale+.025)
+          +(.14*prism*prism+.054*hue)*u+white*(.13*stem+.42*edge)
+          +(.54*ink+.16*prism)*flute*energy+prism*(.23+.16*wave)*veins;
+        col+=white*spot*.84+(prism+ink)*.159*dotRing;
+        col+=key*(.27*glint+.58*back*(.22+.51*rim+.23*rib))*dayAmount;
+        col+=film*film*(.06+.22*rim+.15*rib+.14*veins)*(.36+.64*u);
+        #ifndef SOFT_DEVICE
+        vec4 membrane=texture2D(tissue,vec2(u*.97,v*.31+.056*wave));
+        col+=.065*white*membrane.b*(.42+rim)+.22*white*smoothstep(.76,.93,membrane.a)*u;
+        #endif
+        col+=vec3(.9,.97,1.)*smoothstep(.92,.999,u);
+        float opacity=(.40+.21*rim+.31*flute+.47*edge+.19*veins+spot+.17*dotRing+.17*glint);
+        gl_FragColor=vec4(col*.84,clamp(opacity,0.,1.)*tint.a*smoothstep(.07,.34,u));
         #include <colorspace_fragment>
       }`
     },4);
@@ -439,7 +596,7 @@ class LumeBodies {
     g.setAttribute('edge',this.attribute(new Float32Array(count*4),4));
     g.setIndex(new T.BufferAttribute(new Uint32Array(count*6),1).setUsage(T.DynamicDrawUsage));
     const obj=part(g,{
-      transparent:true,depthWrite:true,side:T.DoubleSide,forceSinglePass:true,
+      transparent:true,depthWrite:true,side:T.FrontSide,uniforms:this.light,
       vertexShader:`
        attribute vec4 dye;
        attribute vec4 edge;
@@ -454,27 +611,41 @@ class LumeBodies {
        varying vec3 n,v;
        varying vec4 c;
        varying vec4 tube;
+       uniform vec3 sunRay;
+       uniform float dayAmount;
+       uniform sampler2D tissue;
        void main(){
-         vec3 N=normalize(n),V=normalize(v),L=normalize(vec3(-.65,.91,-.38));
+         vec3 N=normalize(n),V=normalize(v),L=normalize(sunRay+vec3(.0,.22,.0));
          float rim=pow(max(0.,1.-abs(dot(N,V))),2.);
          float lit=.6+.4*dot(N,L);
          float spec=pow(max(0.,dot(reflect(-V,N),L)),21.);
          vec3 light=mix(c.rgb,vec3(.92,1.,1.),.29);
          vec3 iridescence=c.gbr*.20+c.rgb*.16;
-         vec3 shell=mix(vec3(.003,.008,.018),c.rgb*c.rgb,.049+.29*lit*lit);
+         vec3 shell=mix(vec3(.003,.008,.018),c.rgb*c.rgb,.09+.31*lit*lit);
          float joint=smoothstep(.28,.83,tube.x);
          float fibre=smoothstep(.15,.76,tube.y);
-         vec3 col=shell*(.36+.47*lit)+light*(.36*rim+.26*spec+.46*joint)+
-           iridescence*(.056+1.12*rim+c.b*.06)+(.19*light+.65*c.rgb)*fibre;
-         // Fine overlapping plates and longitudinal reflector strands.
+         vec3 key=mix(vec3(.26,.59,1.),vec3(1.,.645,.367),dayAmount);
+         vec3 col=shell*(.61+.39*lit)+light*(.31*rim+.44*joint)+
+           iridescence*(.058+.74*rim+c.b*.06)+(.055*light+.14*c.rgb)*fibre;
+         // Broader light under the skin, followed by a smaller surface glint.
          float m=tube.z;
          float fang=abs(dot(N,normalize(vec3(.39,.21,.65))));
-         float band=abs(sin(51.*m+.87*fang));
+         float band=abs(sin(45.*m+1.6*fang));
          float width=max(.018,fwidth(m)*14.);
          float bridge=(1.-smoothstep(.044,.044+width,band))*min(1.,.21/width);
          float detail=pow(.5+.5*cos(fang*24.-5.*m),8.);
-         col+=tube.w*((.86*light+.26*c.gbr)*bridge*(.15+rim)+.20*c.rgb*detail);
-         float transmitted=.69+.24*rim+.07*joint;
+         col+=tube.w*((.42*light+.18*c.gbr)*bridge*(.15+rim)+.23*c.rgb*detail);
+         float scatter=(.31+.69*rim)*(.28+.72*lit)*(.43+.57*dayAmount);
+         col+=key*(.47*spec*dayAmount+.34*scatter)+.091*c.rgb*lit;
+         col+=vec3(.079,.17,.25)*max(.0,-N.y)*(.58+.42*rim);
+         #ifndef SOFT_DEVICE
+         vec4 skin=texture2D(tissue,vec2(m*.7+fang*.1,N.y*.3+N.z*.24));
+         col+=tube.w*(.14*light*skin.b+.27*light*smoothstep(.73,.91,skin.a));
+         #endif
+         // Occlusion where a leg meets the bell, soft contact at the pad.
+         float leg=step(.20,tube.w)*(1.-step(.54,tube.w));
+         col*=mix(1.,(.66+.34*smoothstep(.03,.43,m))*(1.-.32*smoothstep(.72,1.,m)),leg);
+         float transmitted=.87+.10*rim+.03*joint;
          gl_FragColor=vec4(col,c.a*transmitted);
          #include <colorspace_fragment>
        }`
@@ -618,7 +789,10 @@ class LumeBodies {
       if(b>.001){
         // Unfurl from head to tail. The sole reaches the surface before the
         // bell lifts. A single lerp for both would pull every foot into the air.
-        const spread=this.stance-.064*(1-pos)-.019*j;
+        // The front pair reaches the waterline together. The rear pairs
+        // still stagger. This avoids a gap when the leading leg lifts at
+        // the exact instant its opposite foot should take the load.
+        const spread=this.stance-(.064+.0095*j)*(1-pos);
         reachOut=this.ramp(spread,.067,.407);
         plant=this.ramp(spread,.20,.447);
         const p=this.foot(phase,(.795+.24*a.g[0])*pos,side*(reach-.078*Math.abs(pos)),1.12);
@@ -666,22 +840,35 @@ class LumeBodies {
         make(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+sweep,a[2]+(b[2]-a[2])*t,width*w,glow);
 
       const hip=make(hipX,hipY,hipZ,w*.82,.13),knee=make(kneeX,kneeY,kneeZ,w*.93,.23),toe=make(toeX,toeY,toeZ,w*.48,.14);
-      const ankle=bone(knee,toe,.69,.56,.098,.008);
-      const mid=bone(hip,knee,.62,1.11,.13,.018);
+      const ankle=bone(knee,toe,.69,.58,.098,.008);
+      // Lift the shoulder inside the living tissue. The root widens under
+      // load so the leg seems to grow out of the body as the bell rises.
+      const shoulder=make(hipX*.93,hipY+.027+.131*flexion,hipZ*(1.-.29*flexion),w*.49,.10);
+      const mid=bone(hip,knee,.62,1.16,.13,.018);
       const post=bone(knee,toe,.31,.78,.11);
       const bend=(f,r)=>bone(bone(mid,knee,f,0,0),bone(knee,post,f,0,0),f,r,.13);
-      this.branch([hip,bone(hip,knee,.27,1.17,.12),mid,bend(.25,1.015),bend(.5,.93),bend(.75,.84),post,
-        ankle,bone(ankle,toe,.63,.53,.11),toe,make(toeX+.042,toeY-.036,toeZ,.003,.17)],high?13:6,.26);
+      this.branch([shoulder,hip,bone(hip,knee,.27,1.24,.12),mid,bend(.25,1.015),bend(.5,.93),bend(.75,.84),post,
+        ankle,bone(ankle,toe,.63,.59,.11),toe,make(toeX+.042,toeY-.036,toeZ,.003,.17)],high?13:6,.26);
       if(reachOut>.08){
+        // The pads rotate outward progressively from forefeet to hindfeet.
+        // Sample the terrain again under each lobe, including its heel, so
+        // steep terrain cannot slice the entire pad in half.
+        const fan=side*(.18+.31*(1.-pos))*reachOut;
+        const forward=Math.cos(fan),outward=Math.sin(fan);
+        const load=1.-raise*.66;
         for(let digit=-1;digit<=1;digit++){
-          const side=digit*.082*reachOut;
-          const front=reachOut*(.238-.064*Math.abs(digit));
-          const sx=footX+r*(cs*front-sn*side),sz=footZ+r*(sn*front+cs*side);
-          const bend=plant*(heightAt(sx,sz)-footY)/r;
-          this.branch([make(toeX-.036,toeY+.025,toeZ,.041,.10),make(toeX+.043,toeY+.012,toeZ+.42*side,.075,.05),
-             make(toeX+front*.67,toeY-.006+bend*.62,toeZ+side,.061,.24),
-             make(toeX+front*.92,toeY-.014+bend*.9,toeZ+side*1.25,.033,.27),
-             make(toeX+front,toeY-.036+bend,toeZ+side*1.29,.003,.46)],high?8:5,.48);
+          const spread=digit*(.079+.028*load)*reachOut;
+          const length=reachOut*(.256-.044*Math.abs(digit));
+          const dot=(fraction,base,width,glow)=>{
+            const along=fraction*length,lateral=fraction*spread;
+            const u=forward*along-outward*lateral,v=outward*along+forward*lateral;
+            const sx=footX+r*(cs*u-sn*v),sz=footZ+r*(sn*u+cs*v);
+            const slope=plant*(heightAt(sx,sz)-footY)/r;
+            const curl=.079*fraction*raise*raise;
+            return make(toeX+u,toeY+base+slope+curl,toeZ+v,width,glow);
+          };
+          this.branch([make(toeX-.031,toeY+.025,toeZ,.058,.10),dot(.22,.022,.082,.05),
+             dot(.63,.006,.069,.18),dot(.88,-.004,.053,.23),dot(1.,-.017,.008,.28)],high?9:5,.48);
         }
       }
     }
@@ -820,6 +1007,7 @@ class LumeBodies {
       attr.pose.setXYZW(n,cs,sn,lean,roll);
       attr.genes.setXYZW(n,a.g[0],a.g[1],a.g[2],a.g[4]);
       attr.state.setXYZW(n,b,t,Math.max(.1,Math.min(1,a.f[20]/104)),a.f[23]);
+      attr.emissionBand.setX(n,a.calls?.[3]||0);
       attr.dye.setXYZW(n,this.tint.r,this.tint.g,this.tint.b,opacity);
       // Only the close view needs to resolve a glance. Blend nearby movement
       // in the forward field with actual steering. This visual cue never
@@ -870,6 +1058,7 @@ class LumeBodies {
     }
   }
   dispose(){
+    this.light.tissue.value.dispose();
     this.terrain.dispose();
     for(const obj of this.root.children){
       obj.geometry.dispose();obj.material.dispose();

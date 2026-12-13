@@ -18,6 +18,7 @@ typedef __SIZE_TYPE__ usize;
 #define HID 10
 #define MOT 4
 #define F (IN+HID)
+#define DEPTH 4
 #define ACT 6
 #define EDGE 5
 #define GW 181
@@ -58,14 +59,19 @@ typedef struct {
   float prior[ACT],probs[ACT];
   Trust ties[EDGE];
   float trail[PATH][2];
-  // Hidden features evolve. Readout weights learn online. The eligibility
-  // matrix records how recent choices depended on the readout.
+  // The original neural block and everything through lightBirth keep the
+  // previous save layout. Both recurrent and output weights now learn online.
   float hidden[HID][F],base[MOT][F],brain[MOT][F],elig[MOT][F];
   float value[F],trace[F],memory[HID],motor[MOT],shown[MOT];
   int think,target,light,cool,guard,breed,demo,did,arrival,landTicks;
   float steerX,steerY,show,boost,injury;
   float calls[4];
   int lightBirth;
+  // Heritable initial weights, shared policy/value eligibility, and a small
+  // tape of recent transitions. Row 0 holds the last decision, newest first.
+  float bornHidden[HID][F],hiddenTrace[HID][F];
+  float input[DEPTH][F],slope[DEPTH][HID];
+  float neural[6];
 } Mote;
 typedef struct {
   int tick,n,serial,epoch,births,deaths,joins,raids,gifts,lessons,record,logN,firstLand,wipe;
@@ -366,9 +372,19 @@ API(init) void init(uint seed,int n){
 }
 API(advance) void advance(int ticks){for(int i=0;i<ticks;i++)step();}
 API(reseed) void reseed(uint key){s.rng=hash(s.rng^key);}
+// 1.x and 2.x hidden weights were fixed for life. Old per-action memories,
+// accumulated learning and readout traces stay intact on import.
+API(upgradeBrain) void upgradeBrain(void){
+  for(int i=0;i<s.n && i<MAX;i++){
+    Mote *a=s.life+i;
+    memset(a->bornHidden,0,sizeof(Mote)-OFF(Mote,bornHidden));
+    memcpy(a->bornHidden,a->hidden,sizeof a->hidden);
+  }
+}
 // One-way migration of version 1. The creature prefix was reserved
 // in that ABI. No random numbers are consumed during the conversion.
 API(upgrade) void upgrade(void){
+  upgradeBrain();
   s.charges=3;s.recharge=0;
   for(int i=0;i<s.n && i<MAX;i++){
     Mote *a=s.life+i;a->ancestorClan=a->clan;a->ancestorHue=a->hue;
@@ -377,6 +393,13 @@ API(upgrade) void upgrade(void){
 }
 API(landAge) uint landAge(void){return OFF(Mote,landTicks);}
 API(features) uint features(void){return F;}
+API(hidden) uint hidden(void){return OFF(Mote,hidden);}
+API(bornHidden) uint bornHidden(void){return OFF(Mote,bornHidden);}
+API(policy) uint policy(void){return OFF(Mote,brain);}
+API(memoryState) uint memoryState(void){return OFF(Mote,memory);}
+API(experience) uint experience(void){return OFF(Mote,input);}
+API(neural) uint neural(void){return OFF(Mote,neural);}
+API(think) uint think(void){return OFF(Mote,think);}
 API(motors) uint motors(void){return OFF(Mote,motor);}
 API(ptr) uint ptr(void){return (uint)(usize)&s;}
 API(bytes) uint bytes(void){return sizeof s;}
@@ -393,6 +416,7 @@ API(valid) int valid(void){
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];
+    if(!brain_valid(a))return 0;
     for(int j=0;j<4;j++)if(!(a->calls[j]>=-1 && a->calls[j]<=1))return 0;
     if(a->ancestorClan<0||a->ancestorClan>=K||!(a->walkCycle>=0&&a->walkCycle<1e6f&&a->stance>=0&&a->stance<=1))return 0;
     if(a->clan<0||a->clan>=K||a->light< -1||a->light>=FOOD||a->act<0||a->act>=ACT||

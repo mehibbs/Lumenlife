@@ -22,7 +22,7 @@ const record=()=>fs.writeFileSync(path.join(dest,'result.json'),JSON.stringify(r
   await p.goto(pathToFileURL(page).href);await p.waitForFunction(()=>typeof booted!=='undefined'&&booted);
   report.setup=await p.evaluate(async()=>{
     booted=false;firstLesson=false;endIntro();if(modal.open)modal.close();
-    const w=new Timeline(91,'Opal Deep');w.advance(16*6);
+    const w=new Timeline(306,'Opal Deep');w.advance(16*6);
     await install(w,'',false);panelVisible(false);cinema(true);play(false);
     window.focusWorld=()=>{
       if(!time.live.h[12])time.advance(225*HZ-time.live.tick);

@@ -61,6 +61,8 @@ const cellOptics = (() => {
       c.fillStyle=g;c.fillRect(0,0,128,128);return cv;
     }
     const p={h,accent:ink(h+62,68),highlight:ink(h-48,71),bright:ink(h,87),hue:ink(h,66),edge:ink(cold,66),dim:ink(cold,41),fade:ink(cold,45,0),
+      front:ink(h,32,.77),back:ink(cold,18,.77),cloud:ink(cold,54,.23),
+      silk:ink(h-39,71,.51),hot:ink(h+27,82,.67),
       shade:ink(cold,11,.72),gel:ink(h,46,.26),muted:ink(h,58,.13),
       light:halo([[0,ink(h,75)],[.16,ink(h,60,.63)],[.34,ink(h,54,.28)],[.68,ink(cold,49,.05)],[1,ink(cold,40,0)]]),
       spark:halo([[0,ink(h,100,.94)],[.16,ink(h,84,.72)],[.48,ink(h,60,.39)],[1,ink(cold,58,0)]]),
@@ -124,11 +126,12 @@ const cellOptics = (() => {
     const count=4+Math.floor(plasticity*6);
     for(let k=0;k<count;k++){
       const theta=TAU*k/count;
-      c.save();c.rotate(theta);c.scale(.92+.085*Math.sin(t*1.4+k),.96);
-      c.strokeStyle=k%3?p.highlight:'#fff3bd';c.globalAlpha=opacity*.74;
+      c.save();c.rotate(theta);c.scale(.85+.135*Math.sin(t*1.4+k),.96);
+      c.strokeStyle=k%3?p.highlight:'#fff3bd';c.globalAlpha=opacity*.52;
       c.beginPath();c.moveTo(.02,0);
-      c.bezierCurveTo(.16,.04+.06*Math.sin(t+k),.12,-.2,.29,-.04);
-      c.bezierCurveTo(.28,.09,.21,-.025,.06,.06);c.stroke();
+      c.bezierCurveTo(.16,.07+.09*Math.sin(t+k),.12,-.14,.31,-.041);
+      c.bezierCurveTo(.34,.13+.055*Math.sin(t*.66+k),.26,.075,.06,.06);
+      c.stroke();c.globalAlpha=opacity*.16;c.lineWidth=.067;c.stroke();
       const u=.158+.047*Math.sin(k+t),v=.047*Math.cos(t*.79+k);
       c.globalAlpha=opacity*.69;pearl(c,p.vacuole,u,v,.077);pearl(c,p.spark,u,v,.037);
       c.restore();
@@ -136,6 +139,42 @@ const cellOptics = (() => {
     c.globalAlpha=opacity*.8;pearl(c,p.spark,0,0,.22);c.fillStyle='#ffdcad';circle(c,0,0,.04);
     c.strokeStyle=p.bright;c.lineWidth=.011;c.beginPath();c.ellipse(0,0,.33,.316,.11*t,1.82,3.59);c.stroke();
     c.globalAlpha=opacity*.48;c.lineWidth=.006;c.beginPath();c.ellipse(0,0,.39,.372,-.13*t,0,TAU);c.stroke();
+    c.restore();
+  }
+  // A directional light skims the deforming surface. The trailing veil is on
+  // the shadow side. Only a few backlit folds catch a tight specular streak.
+  function mantle(c,p,nodes,theta,t,opacity,macro){
+    const dx=Math.cos(theta+.89),dy=-Math.sin(theta+.89);
+    const wash=c.createLinearGradient(-dx,-dy,dx,dy);
+    wash.addColorStop(0,p.hot);wash.addColorStop(.19,p.muted);
+    wash.addColorStop(.51,'#01061569');wash.addColorStop(.84,p.cloud);
+    wash.addColorStop(1,p.bright);
+    c.save();skin(c,nodes);c.clip();
+    c.globalCompositeOperation='source-over';c.globalAlpha=.54*opacity;
+    c.fillStyle=wash;c.fill();
+    c.globalCompositeOperation='lighter';c.strokeStyle=wash;
+    c.globalAlpha=.16*opacity;c.lineWidth=.26;c.stroke();
+    c.globalAlpha=.21*opacity;c.lineWidth=.088;c.stroke();
+    if(macro){
+      const len=nodes.length;
+      let nearest=0,max=-Infinity;
+      for(let i=0;i<len;i++){
+        const b=nodes[i],d=b.x*dx+b.y*dy;
+        if(d>max){max=d;nearest=i}
+      }
+      const q=nodes[nearest];
+      c.globalAlpha=.32*opacity;pearl(c,p.pearl,.83*q.x,.83*q.y,.46);
+      c.globalAlpha=.53*opacity;pearl(c,p.spark,.92*q.x,.92*q.y,.17);
+      c.globalAlpha=.36*opacity;c.strokeStyle=p.hot;c.lineWidth=.016;
+      c.beginPath();
+      for(let j=0;j<6;j++){
+        const k=(nearest+Math.floor(len*(j/6+.022*Math.sin(t*.89+j))))%len+len;
+        const a=nodes[(k-2)%len],b=nodes[k%len],d=nodes[(k+3)%len];
+        c.moveTo(a.x*.897,a.y*.897);
+        c.quadraticCurveTo(b.x*.974,b.y*.974,d.x*.932,d.y*.932);
+      }
+      c.stroke();
+    }
     c.restore();
   }
   function render(c,a,x,y,r,tm,opacity=1,detail=false){
@@ -147,9 +186,10 @@ const cellOptics = (() => {
     const lobes=3+Math.floor(7.5*senses),arms=Math.max(0,1.95*sym-.38);
     const aspect=.61+.91*speed, flares=.017+.255*arms, sweep=land*.58;
     const phase=(tm*HZ)%1;
-    c.save();c.translate(x,y);c.scale(rad,rad);c.rotate(a.f[21]+.085*a.motor[0]*phase);
+    const theta=a.f[21]+.085*a.motor[0]*phase;
+    c.save();c.translate(x,y);c.scale(rad,rad);c.rotate(theta);
     c.globalCompositeOperation='lighter';
-    c.globalAlpha=opacity*(fine?.25+.17*power+.18*lit+.028*breath:.38+.21*power+.19*lit+.04*breath);
+    c.globalAlpha=opacity*(fine?.20+.15*power+.17*lit+.024*breath:.30+.19*power+.19*lit+.04*breath);
     pearl(c,p.light,0,0,4.45+.28*pump);
     // A common contour spans smooth drops, threadlike gliders and fluted cells.
     for(let i=0;i<cnt;i++){
@@ -164,8 +204,9 @@ const cellOptics = (() => {
     c.globalAlpha=opacity;
     skin(c,nodes);
     const tissue=c.createRadialGradient(.26,-.21,.05,-.1,.12,1.33);
-    tissue.addColorStop(0,p.shade);tissue.addColorStop(.47,fine?"#020617de":p.shade);
-    tissue.addColorStop(.82,fine?"#071323bf":p.muted);tissue.addColorStop(1,p.shade);
+    tissue.addColorStop(0,p.back);tissue.addColorStop(.43,fine?"#020617de":p.shade);
+    tissue.addColorStop(.73,p.back);tissue.addColorStop(.84,p.front);
+    tissue.addColorStop(1,p.shade);
     c.fillStyle=tissue;c.fill();
     c.globalCompositeOperation='lighter';c.lineJoin='round';c.lineCap='round';
     const rim=c.createLinearGradient(-1,-1,.8,.85);
@@ -175,7 +216,7 @@ const cellOptics = (() => {
     c.globalAlpha=opacity*(fine ? .115 : .25);pearl(c,p.light,-.21-.16*pump,.32,1.6);
     c.globalAlpha=opacity*(fine ? .115 : .3);pearl(c,p.light,.43,-.24*breath,1.35);
     if(fine){
-      c.globalAlpha=opacity*.76;c.rotate(.16*Math.sin(t*.63)+a.clan*1.435);c.translate(.07*breath,.06*pump);
+      c.globalAlpha=opacity*.55;c.rotate(.16*Math.sin(t*.63)+a.clan*1.435);c.translate(.07*breath,.06*pump);
       c.drawImage(mist(a.clan),-1.67,-1.67,3.34,3.34);
     }
     c.restore();
@@ -224,8 +265,8 @@ const cellOptics = (() => {
       c.bezierCurveTo(.38*b.x+twist*b.v,.33*b.y-twist*b.u,
         .79*b.x-.33*twist*b.v,.71*b.y+.33*twist*b.u,b.x,b.y);
     }
-    c.lineWidth=thin*.65;c.strokeStyle=p.bright;c.globalAlpha=opacity*(fine ? .28 : .29);c.stroke();
-    if(fine){c.lineWidth=thin*2.7;c.globalAlpha=opacity*.09;c.stroke()}
+    c.lineWidth=thin*.65;c.strokeStyle=p.bright;c.globalAlpha=opacity*(fine ? .20 : .24);c.stroke();
+    if(fine){c.lineWidth=thin*2.7;c.globalAlpha=opacity*.07;c.stroke()}
     // Multiple luminous organelles with a slow current and a fast pulse.
     const seeds=1+Math.floor(3.95*plasticity);
     for(let j=0;j<seeds;j++){
@@ -293,6 +334,7 @@ const cellOptics = (() => {
         c.closePath();c.stroke();
       }
     }
+    if(fine)mantle(c,p,nodes,theta,t,opacity,macro);
     // The two dark lenses seen from above carry the same highlight and
     // family colour as the eyes in the walking view and the favourite card.
     if(a.groundBlend>.1&&r>10){
@@ -313,6 +355,11 @@ const cellOptics = (() => {
     if(Math.abs(signal)>.3){
       c.globalAlpha=opacity*(Math.abs(signal)-.3)*(macro?.21:.41);
       pearl(c,p.light,.45,0,1.7);
+      if(macro){
+        c.strokeStyle=signal>0?'#86e7ff':'#f992fc';
+        c.lineWidth=.025;c.globalAlpha=opacity*(Math.abs(signal)-.3)*.86;
+        c.beginPath();c.arc(cx,cy,.35+.035*pump,0,TAU);c.stroke();
+      }
     }
     c.restore();
   }
@@ -417,18 +464,19 @@ function appendages(c,a,x,y,r,t,opacity,detail){
       const depth=.62+.35*u[5]+ripple,macro=r>34,alpha=opacity*(1-b);
       c.scale(1,sign);c.lineWidth=macro?.011:.051;c.fillStyle=ink;c.strokeStyle=ink;
       if(macro){
-        const gel=c.createLinearGradient(.25,0,tip,depth);
-        gel.addColorStop(0,ink+'0c');gel.addColorStop(.45,ink+'65');
-        gel.addColorStop(.88,'#8782f839');gel.addColorStop(1,ink+'28');
+        const p=cellOptics.inks(a),gel=c.createLinearGradient(.25,0,tip,depth);
+        gel.addColorStop(0,ink+'14');gel.addColorStop(.32,p.cloud);
+        gel.addColorStop(.53,p.silk);gel.addColorStop(.67,p.back);
+        gel.addColorStop(.88,p.hot);gel.addColorStop(1,p.bright);
         c.fillStyle=gel;
       }
-      c.globalAlpha=alpha*(macro?.55:.32);
+      c.globalAlpha=alpha*(macro?.71:.32);
       c.beginPath();c.moveTo(.4,-.1);
       c.bezierCurveTo(.31,.96+ripple,tip+.17,depth-.14,tip,depth);
       c.bezierCurveTo(tip+.33,depth-.33,-.41,.19,-.43,-.13);c.closePath();c.fill();c.stroke();
       if(macro){
         c.save();c.clip();c.globalCompositeOperation='lighter';
-        c.strokeStyle=ink;c.lineWidth=.005;c.globalAlpha=alpha*.44;c.beginPath();
+        c.strokeStyle=ink;c.lineWidth=.008;c.globalAlpha=alpha*.29;c.beginPath();
         for(let k=0;k<=12;k++){
           const j=k/12+.014*Math.sin(2.77*k+.84*i);
           c.moveTo(.4-.81*j,-.11);
@@ -437,8 +485,16 @@ function appendages(c,a,x,y,r,t,opacity,detail){
         c.stroke();
         // Folded tissue is bright where it overlaps. Texture is pinned to
         // the fluke so the veins and the stroma turn and billow together.
-        c.globalAlpha=alpha*.61;
+        c.globalAlpha=alpha*.39;
         c.drawImage(cellOptics.mist(a.clan),tip,-.13,.43-tip,depth+.36);
+        const p=cellOptics.inks(a);
+        c.globalAlpha=alpha*.49;
+        c.drawImage(p.pearl,tip*.63-.24,depth*.78-.24,.48,.48);
+        c.drawImage(p.light,tip*.39-.38,depth*.57-.38,.76,.76);
+        c.globalAlpha=alpha*.58;
+        c.strokeStyle=p.bright;c.lineWidth=.013;c.beginPath();
+        c.moveTo(.05,-.08);c.bezierCurveTo(-.08,.58+ripple,tip+.35,depth-.25,tip,depth);
+        c.stroke();
         c.strokeStyle='#beefff';c.lineWidth=.006;c.globalAlpha=alpha*.23;
         c.beginPath();
         for(let k=1;k<=5;k++){

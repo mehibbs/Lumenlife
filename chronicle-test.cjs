@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const read=n=>fs.readFileSync(__dirname+'/src/'+n);
 vm.runInThisContext(['random.js','names.js','evolution.js'].map(n=>read(n).toString()).join('\n')
-  .replace('WASM_BASE64',read('engine.wasm').toString('base64')).replace('LEGACY_BYTES',read('v1.wasm').toString('base64')));
+  .replace('WASM_BASE64',read('engine.wasm').toString('base64')).replace('SHORE_BYTES',read('v2.wasm').toString('base64')).replace('LEGACY_BYTES',read('v1.wasm').toString('base64')));
 const rows=(t,until=t.view.tick)=>t.history.at(until).sort((a,b)=>a.key-b.key);
 const comparable=t=>[check(t.view.data),rows(t)];
 const test=t=>{

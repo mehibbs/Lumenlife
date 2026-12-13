@@ -15,6 +15,7 @@ const engineCode=from64('WASM_BASE64');
 const schema=check(engineCode);
 const engineModule=new WebAssembly.Module(engineCode);
 const oldCode=from64("LEGACY_BYTES");
+const shoreCode=from64("SHORE_BYTES");
 function landPairs(g){return 2+Math.floor(3*(.65*g[5]+.35*g[2]))}
 function buildBody(a,former=false){
   if(!former)return a;
@@ -27,9 +28,9 @@ function buildBody(a,former=false){
     pairs:landPairs(g),onLand:a.onLand,groundBlend:a.groundBlend,walkCycle:a.walkCycle,steps:0,landAge:0};
 }
 class Engine {
-  constructor(seed){
+  constructor(seed,module=engineModule){
     this.seed=seed;
-    const api=this.api=new WebAssembly.Instance(engineModule).exports;
+    const api=this.api=new WebAssembly.Instance(module).exports;
     api.init(seed,30);
     const buf=api.memory.buffer,p=api.ptr();
     this.data=new Uint8Array(buf,p,api.bytes());
@@ -47,7 +48,11 @@ class Engine {
     this.slots=Array.from({length:256},(_,i)=>{
       const base=p+api.body()+api.stride()*i;
       const f=new Float32Array(buf,base,api.stride()/4),n=new Int32Array(buf,base,f.length);
-      return {f,n,motor:new Float32Array(buf,base+api.motors(),4),g:f.subarray(32,38),ancestral:f.subarray(38,44),times:n.subarray(44,50),
+      const read=(off,count)=>new Float32Array(buf,base+off,count);
+      const mind=api.neural?{hidden:read(api.hidden(),420),born:read(api.bornHidden(),420),policy:read(api.policy(),168),
+        initial:read(api.policy()-672,168),memory:read(api.memoryState(),10),inputs:read(api.experience(),42),
+        stats:read(api.neural(),6),get tick(){return n[api.think()/4]-6}}:null;
+      return {f,n,mind,motor:new Float32Array(buf,base+api.motors(),4),g:f.subarray(32,38),ancestral:f.subarray(38,44),times:n.subarray(44,50),
         prior:f.subarray(50,56),prob:f.subarray(56,62),calls:new Float32Array(buf,base+api.calls(),4),
         get pairs(){return landPairs(this.g)},get onLand(){return !!n[48]},get groundBlend(){return f[22]},get steps(){return Math.floor(f[47]*2)},
         get walkCycle(){return f[47]},get landAge(){return n[landIndex]/HZ},get landBorn(){return !!n[49]},get parentBody(){return buildBody(this,true)},
@@ -76,9 +81,27 @@ class Engine {
     return result;
   }
   copy(){return this.data.slice()}
+  // Empty slots are always zeroed in the engine. Omitting them makes
+  // replay storage proportional to the size of the living population.
+  snapshot(reuse){
+    const api=this.api,bodyEnd=api.body()+api.stride()*this.count;
+    const size=bodyEnd+this.data.length-api.lights();
+    const bytes=reuse?.length===size?reuse:new Uint8Array(size);
+    bytes.set(this.data.subarray(0,bodyEnd));
+    bytes.set(this.data.subarray(api.lights()),bodyEnd);
+    return bytes;
+  }
   load(bytes){
-    if(bytes.length!==this.data.length)throw Error('Incompatible world');
-    this.data.set(bytes);
+    if(bytes.length===this.data.length)this.data.set(bytes);
+    else{
+      const api=this.api,n=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getInt32(4,true);
+      const bodyEnd=api.body()+api.stride()*n;
+      if(n<0||n>256||bytes.length!==bodyEnd+this.data.length-api.lights())throw Error('Incompatible world');
+      const tail=api.body()+api.stride()*this.count;
+      if(tail>bodyEnd)this.data.fill(0,bodyEnd,tail);
+      this.data.set(bytes.subarray(0,bodyEnd));
+      this.data.set(bytes.subarray(bodyEnd),api.lights());
+    }
     if(!this.api.valid())throw Error('Corrupted world');
   }
   advance(n){if(n>0)this.api.advance(n)}
@@ -208,9 +231,9 @@ class WorldScore {
   }
 }
 class Timeline {
-  constructor(seed=4846,name='Aurelia'){
+  constructor(seed=4846,name='Aurelia',module=engineModule){
     this.name=name;this.seed=seed;
-    this.live=new Engine(seed);this.past=new Engine(seed);
+    this.live=new Engine(seed,module);this.past=new Engine(seed,module);
     this.isPast=false;this.ops=[];this.frames=[];this.samples=[];this.log=[];this.nextEvent=0;
     this.history=new WorldHistory();this.scoreRecord=WorldScore.fresh();
     this.mark();this.observe();
@@ -218,8 +241,8 @@ class Timeline {
   get view(){return this.isPast?this.past:this.live}
   get first(){return Math.max(this.live.tick-ROLL,this.frames[0].t)}
   mark(){
-    const bytes=this.frames.length>=32?this.frames.shift().bytes:new Uint8Array(this.live.data.length);
-    bytes.set(this.live.data);this.frames.push({t:this.live.tick,bytes,records:this.scoreRecord});
+    const bytes=this.live.snapshot(this.frames.length>=32?this.frames.shift().bytes:null);
+    this.frames.push({t:this.live.tick,bytes,records:this.scoreRecord});
     if(this.frames.length>=32)this.history.trim(this.frames[0].t);
     while(this.ops.length&&this.ops[0][0]<=this.frames[0].t)this.ops.shift();
   }
@@ -228,7 +251,7 @@ class Timeline {
     const w=this.live;
     if(!w.api.influence(kind,x,y))return false;
     const f=this.frames.at(-1);
-    if(f.t===w.tick)f.bytes.set(w.data);
+    if(f.t===w.tick)f.bytes=w.snapshot(f.bytes);
     if(this.frames[0].t!==w.tick)this.ops.push([w.tick,kind,x,y]);
     this.observe();return true;
   }
@@ -332,27 +355,46 @@ class Timeline {
   }
   pack(at=this.live,binary=false){
     const frame=this.frames[0],now=at.data;
-    return {format:'lumen-2',ops:this.ops.filter(row=>row[0]>frame.t&&row[0]<=at.tick),schema,seed:this.seed,name:this.name,tick:at.tick,first:frame.t,
+    return {format:'lumen-3',ops:this.ops.filter(row=>row[0]>frame.t&&row[0]<=at.tick),schema,seed:this.seed,name:this.name,tick:at.tick,first:frame.t,
       history:this.history.pack(frame.t),scores:frame.records,origin:binary?frame.bytes.slice():to64(frame.bytes),checksum:check(frame.bytes),last:check(now)};
+  }
+  static upgradeFrom(old,seed,name,records,history){
+    // First replay the previous engine to the saved tick. Relocate only
+    // the live slots. Preserve their existing weights, memories and RNG.
+    const t=new Timeline(seed,name),w=t.live,api=w.api,src=old.api;
+    if(src.body()!==api.body()||src.stride()>api.stride()||old.count<0||old.count>256)throw Error('Legacy layout');
+    w.data.fill(0);w.data.set(old.data.subarray(0,src.body()));
+    for(let i=0;i<old.count;i++){
+      const start=src.body()+i*src.stride();
+      w.data.set(old.data.subarray(start,start+src.stride()),api.body()+i*api.stride());
+    }
+    w.data.set(old.data.subarray(src.lights()),api.lights());
+    if(src.stock)api.upgradeBrain();else api.upgrade();
+    if(!api.valid())throw Error('Upgrade failed');
+    t.history=history?new WorldHistory(history.from,history.at(w.tick)):new WorldHistory(w.tick);
+    t.scoreRecord=records||WorldScore.fresh(w.tick);
+    t.frames=[];t.samples=[];t.log=[];t.nextEvent=0;t.mark();t.observe(!w.tick&&!history);
+    if(w.tick)t.sample();
+    t.upgraded=true;return t;
   }
   static unpack(obj){
     const legacy=obj?.format==='lumen-1'&&obj.schema===check(oldCode);
-    if(!obj || (!legacy&&(obj.format!=='lumen-2'||obj.schema!==schema))||!Number.isInteger(obj.seed)||typeof obj.name!=='string'||
+    const previous=obj?.format==='lumen-2'&&obj.schema===check(shoreCode);
+    if(!obj || (!legacy&&!previous&&(obj.format!=='lumen-3'||obj.schema!==schema))||!Number.isInteger(obj.seed)||typeof obj.name!=='string'||
         !Number.isInteger(obj.tick)||!Number.isInteger(obj.first)||obj.first<0||obj.tick<obj.first||
-        obj.tick-obj.first>INTERVAL*32||!(obj.origin instanceof Uint8Array || typeof obj.origin==='string')||obj.origin.length>2100000)throw Error('Save format mismatch');
+        obj.tick-obj.first>INTERVAL*32||!(obj.origin instanceof Uint8Array || typeof obj.origin==='string')||obj.origin.length>4100000)throw Error('Save format mismatch');
     const data=obj.origin instanceof Uint8Array?obj.origin:from64(obj.origin);if(check(data)!==obj.checksum)throw Error('Damaged snapshot');
-    const t=new Timeline(obj.seed,obj.name.replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,32)||'Aurelia');
+    const name=obj.name.replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,32)||'Aurelia';
     if(legacy){
       const old=new WebAssembly.Instance(new WebAssembly.Module(oldCode)).exports;
-      old.init(obj.seed,30);if(old.bytes()!==data.length||old.bytes()!==t.live.api.stock())throw Error('Legacy format');
+      old.init(obj.seed,30);if(old.bytes()!==data.length)throw Error('Legacy format');
       const v=new Uint8Array(old.memory.buffer,old.ptr(),old.bytes());v.set(data);
-      if(!old.valid())throw Error('Legacy state');
+      const header=new Int32Array(v.buffer,v.byteOffset,2);
+      if(!old.valid()||header[0]!==obj.first)throw Error('Legacy state');
       old.advance(obj.tick-obj.first);if(check(v)!==obj.last)throw Error('Cannot read legacy world');
-      t.live.data.set(v);t.live.api.upgrade();if(!t.live.api.valid())throw Error('Upgrade failed');
-      t.history=new WorldHistory(t.live.tick);t.scoreRecord=WorldScore.fresh(t.live.tick);
-      t.frames=[];t.samples=[];t.log=[];t.nextEvent=0;t.mark();t.observe(!t.live.tick);if(t.live.tick)t.sample();
-      t.upgraded=true;return t;
+      return Timeline.upgradeFrom({api:old,data:v,count:header[1]},obj.seed,name);
     }
+    const t=new Timeline(obj.seed,name,previous?new WebAssembly.Module(shoreCode):engineModule);
     t.live.load(data);
     if(t.live.tick!==obj.first)throw Error('Bad timestamp');
     t.history=WorldHistory.read(obj.history,t.live);
@@ -366,6 +408,7 @@ class Timeline {
     }
     t.advance(obj.tick-t.live.tick);
     if(check(t.live.data)!==obj.last)throw Error('World verification failed');
+    if(previous)return Timeline.upgradeFrom(t.live,t.seed,t.name,t.scoreRecord,t.history);
     return t;
   }
 }

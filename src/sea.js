@@ -94,6 +94,46 @@ const shoreOcean=swellGL+`
    sea+=vec3(.17,.31,.264)*caustics*shallow*mid*.61;
    sea=sea*night+.21*gleam+vec3(.029,.15,.255)*(1.-dawn)*shallow;
    sea+=vec3(.073,.137,.167)*(.53*m.z+.34*n.z+.25*a.z-.56)*(.36+shallow);
+   #ifndef LOW_POWER
+   float disc=sunlit(wp);
+   float caster=transientShade(wp);
+   float daylight=disc*(1.-.86*caster);
+   // Follow the refracted eye ray into the shallow shelf. A second sample
+   // of the same physical heightfield corrects for slopes. The wet stone
+   // seen above the water continues below it through a coloured water column.
+   if(levelHere>-47.&&dist<1200.){
+     vec3 ray=refract(-view,normal,1./1.333);
+     float path=clamp(-levelHere/max(.55,-ray.y),0.,62.);
+     vec2 guess=p+ray.xz*path;
+     float second=(wp.y-.87*altitude(guess))/max(.55,-ray.y);
+     path=mix(path,clamp(second,.0,60.),.68);
+     vec2 bedUV=p+ray.xz*path;
+     vec4 pebbles=texture2D(shingle,bedUV*.0394);
+     vec4 rock=texture2D(shingle,mat2(.88,.475,-.475,.88)*bedUV*.0147);
+     vec4 deposits=texture2D(weather,bedUV*.0035);
+     vec3 sandTint=mix(vec3(.19,.183,.25),vec3(.674,.482,.379),deposits.g);
+     sandTint*=.59+.34*pebbles.w+.36*pebbles.z+.29*rock.z+.2*deposits.b;
+     vec3 bottomNormal=normalize(vec3(rock.x+pebbles.x-1.,1.12,rock.y+pebbles.y-1.));
+     // Project a moving caustic lattice back towards the low sun. Short
+     // paths have little focusing, deep paths lose the sharp detail.
+     vec2 lightUV=bedUV+sun.xz*path*.88;
+     vec4 lens=texture2D(waveData,lightUV*.009+current*.324);
+     vec4 lines=texture2D(waveData,lightUV*.022-current*.45+.052*lens.xy);
+     float arc=abs(lines.z+lens.z*.72-.82);
+     float net=exp(-22.*arc)*(1.-exp(-path*.72))*exp(-path*.072);
+     float flash=max(0.,dot(bottomNormal,normalize(sun+vec3(0.,.69,0.))));
+     vec3 tint=sandTint*(.52+.64*flash*daylight+.17*rock.g);
+     tint+=vec3(.36,.77,.606)*net*(.37+.79*flash)*daylight;
+     vec3 transmission=exp(-path*vec3(.195,.073,.056));
+     vec3 scatter=mix(vec3(.009,.412,.47),vec3(.004,.058,.171),smoothstep(3.,49.,path));
+     vec3 through=tint*transmission+scatter*(1.-transmission);
+     through=through*night+vec3(.014,.102,.173)*(1.-dawn)*shallow+.23*gleam;
+     through+=vec3(.063,.18,.144)*net;
+     float balance=(1.-smoothstep(460.,1200.,dist))*smoothstep(-47.,-23.,levelHere);
+     sea=mix(sea,through,.92*balance);
+   }
+   sea*=.67+.33*daylight;
+   #endif
    vec3 reflection=atmospheric(reflected);
    if(mirrorOn>.001){
      vec4 q=mirrorMatrix*vec4(p.x,0.,p.y,1.);
@@ -103,10 +143,23 @@ const shoreOcean=swellGL+`
      vec2 jitter=vec2(dot(gradient,vec2(view.z,-view.x)),dot(gradient,view.xz));
      uv+=clamp(jitter,vec2(-.067),vec2(.067))*vec2(.32,.84)*(.48+.52*c);
      float fade=smoothstep(.0,.016,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
+     #ifdef LOW_POWER
      reflection=mix(reflection,texture2D(mirrorMap,uv).rgb,fade*.94*mirrorOn);
+     #else
+     // Cap the blur on rough water. Implicit anisotropic footprints can
+     // span a complete tree reflection when a crest crosses the pixel.
+     vec2 qpx=uv*vec2(textureSize(mirrorMap,0));
+     vec2 du=dFdx(qpx),dv=dFdy(qpx);
+     float footprint=max(dot(du,du),dot(dv,dv));
+     float lod=clamp(.5*log2(max(1.,footprint))-.85,.0,2.4);
+     reflection=mix(reflection,textureLod(mirrorMap,uv,lod).rgb,fade*.94*mirrorOn);
+     #endif
    }else if(reflected.y>.035)reflection=giant(reflected,reflection,.009);
    float sp=max(0.,dot(reflected,sun));
    vec3 sunGold=vec3(1.,.678,.326)*dawn;
+   #ifndef LOW_POWER
+   sunGold*=daylight;
+   #endif
    sea=mix(sea,reflection,clamp(.088+.89*fres,0.,.98));
    sea+=sunGold*(.23*pow(sp,64.)+.64*pow(sp,610.+c*840.)+2.04*c*pow(sp,5310.));
    float flecks=clamp((.49*a.w+.36*grain.z+.15*n.z),0.,1.);
@@ -126,12 +179,22 @@ const shoreOcean=swellGL+`
    float shine=.12+.62*fres;
    bed=mix(bed*night,reflection,shine)+sunGold*.77*pow(sp,280.);
    float froth=.6+.4*sin(9.*depth-4.*retreat+3.75*grain.z);
-   sea=mix(sea,bed,clamp(wash*(.96-.25*a.z),0.,1.));
+   sea=mix(sea,bed,clamp(wash*(.52-.21*a.z),0.,1.));
    foam*=1.-wash*(.44+.37*froth);
    foam+=.19*wash*smoothstep(.41,.78,grain.z)*froth;
+   // Lace along the front of each shoaling wave. Distance to the shelf
+   // controls the direction, so the break travels up the local shore.
+   float breakLine=depth*.98+retreat*.79+1.5*grain.z;
+   float surf=pow(.5+.5*cos(1.65*breakLine+t*2.83),8.)*exp(-depth*.257);
+   float bubble=texture2D(shingle,p*.019+current*.18+.028*chop).z;
+   foam+=.74*surf*smoothstep(.17,.78,bubble+.29*grain.w+.43*a.z);
+   white*=mix(vec3(.56,.65,.8),vec3(1.),daylight);
    #endif
-   sea=mix(sea,white,foam*(.17+.76*aerosol));
+   sea=mix(sea,white,min(1.,foam*(.17+.76*aerosol)));
    sea+=gleam*.7;
+   #ifndef LOW_POWER
+   sea+=.56*bouncedLight(wp,normal);
+   #endif
    sea=influenceInk(sea,p);
    float mist=smoothstep(2780.,9100.,dist)*(1.-smoothstep(.30,.68,view.y));
    if(mist>.001)sea=mix(sea,coastalMist(-view),mist);
@@ -252,6 +315,8 @@ class TidalSurface{
     if(!s.software){
       this.spray=new TideSpray(s.stage);
       this.reflect=new T.WebGLRenderTarget(2,2);
+      this.reflect.texture.generateMipmaps=true;
+      this.reflect.texture.minFilter=T.LinearMipmapLinearFilter;
       this.cam=new T.PerspectiveCamera();this.cam.matrixAutoUpdate=false;
       this.cam.matrixWorldAutoUpdate=false;
       this.mirror=new T.Matrix4().makeScale(1,-1,1);

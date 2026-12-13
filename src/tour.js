@@ -119,7 +119,7 @@ class LivingTour {
         next='Explore learning';target='.ob-comparison,.ob-trait-block';break;
       case 3:
         heading='Learning lasts';
-        body='See how the same situation looks to the brain at birth and today. Young Lumes can copy adults and pass on some of what they learn.';
+        body='Compare the same decision at birth and today. After the tour, choose Inside the mind to replay it and see which senses mattered.';
         next='Learn to replay';target='.ob-learning';break;
       case 4:
         heading='Catch a missed encounter';

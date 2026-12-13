@@ -290,7 +290,7 @@ async function witnessLandfall(){
     // its own autosave. Never replace the previous timeline on a restart.
     if(!event||visit.first>event.t-6*HZ){
       if(visit)id='preview-opal-'+Date.now();
-      visit=new Timeline(91,'Opal Deep');
+      visit=new Timeline(306,'Opal Deep');
       visit.advance(HZ*225);
       event=visit.log.find(e=>e.type===10);
     }

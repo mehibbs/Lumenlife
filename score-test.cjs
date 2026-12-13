@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const read=file=>fs.readFileSync(__dirname+'/'+file);
 vm.runInThisContext(['random','names','evolution'].map(key=>String(read('src/'+key+'.js'))).join('\n')
   .replace('WASM_BASE64',read('src/engine.wasm').toString('base64'))
-  .replace('LEGACY_BYTES',read('src/v1.wasm').toString('base64')));
+  .replace('SHORE_BYTES',read('src/v2.wasm').toString('base64')).replace('LEGACY_BYTES',read('src/v1.wasm').toString('base64')));
 assert.deepEqual(WorldScore.grade(0,[0,0,0,0,0],0),[0,0,0]);
 assert.deepEqual(WorldScore.grade(25,[5,5,5,5,5],6),[35,30,35]);
 assert.deepEqual(WorldScore.grade(24,[24,0,0,0,0],1),[35,0,0]);

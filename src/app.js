@@ -249,7 +249,7 @@ function frame(){
 setInterval(()=>{if(booted&&performance.now()-lastClock>180)pump(performance.now())},245);
 function dbOpen(){
   return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('LumenlifeLandfall',1);
+    const req=indexedDB.open('LumenlifeLandfall3',1);
     req.onupgradeneeded=()=>req.result.createObjectStore('store');
     req.onerror=()=>reject(req.error);req.onsuccess=()=>resolve(req.result);
   });
@@ -326,8 +326,8 @@ async function install(next,id='',resume=true){
     const lens=id&&archive.find(item=>item.id===id)?.lens;
     activeSlot=id||'world-'+randomSeed().toString(16)+'-'+Date.now();
     lastSaveTick=-1;time=next;namingSeed=time.seed;fraction=0;
-    const background=scene.seed===time.seed?null:time.seed===91&&sampleTexture?sampleTexture:prepareTexture(time.seed);
-    if(time.seed===91)sampleTexture=null;
+    const background=scene.seed===time.seed?null:time.seed===306&&sampleTexture?sampleTexture:prepareTexture(time.seed);
+    if(time.seed===306)sampleTexture=null;
     // Set up the WebGL context under the launch veil, while a separate
     // worker builds the underwater texture. Both are reused on lens changes.
     if(!booted&&ensureShore(scene)){
@@ -344,7 +344,7 @@ async function install(next,id='',resume=true){
       scene.z=clamp(lens.z,1,12);scene.cx=lens.x;scene.cy=lens.y;scene.bound();
       if(lens.id&&time.view.get(lens.id)){scene.select=lens.id;scene.follow=true}
     }
-    document.title='Lumenlife · Landfall · '+time.name;
+    document.title='Lumenlife 3.0 · Landfall · '+time.name;
     hidePopup();panel.reset();if(scene.select)panel.inspect(scene.select);
     setRate(1);play(resume);renderNow=true;
     if(oldName)message('Opened '+time.name);
@@ -376,10 +376,10 @@ async function snapshot(){
 $('file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;e.target.value='';
   try{
-    if(f.size>2400000)throw Error('Not a supported save');
+    if(f.size>4200000)throw Error('Not a supported save');
     const loaded=Timeline.unpack(JSON.parse(await f.text()));
     await install(loaded,'',false);
-    message(loaded.upgraded?'First edition world imported · Replay begins at this moment':'World loaded and paused');
+    message(loaded.upgraded?'Earlier world imported · Replay starts here':'World loaded and paused');
   }catch{message('This file is damaged or from a different version of Lumenlife.')}
 };
 
@@ -423,7 +423,7 @@ function worlds(){
       showModal('Explore Sapphire','<p>Visit a recorded world at 8 minutes 50 seconds. Its ocean has receded and the first Lumes have reached land. Open Field notes to replay encounters between the survivors.</p><p>Return visits continue your saved copy. Your current world stays in Recent worlds when local saves are available.</p><div class="actions"><button class="primary" id="visit">Open Sapphire</button></div>');
       $('visit').onclick=async()=>{
         beforeModal=false;modal.close();
-        const t=new Timeline(304,'Sapphire');t.advance(530*HZ);
+        const t=new Timeline(101,'Sapphire');t.advance(530*HZ);
         try{await install(await previewWorld(t,'preview-sapphire'),'preview-sapphire',false);notes()}catch{message('Could not open Sapphire. Save your current world first.')}
       };
     }
@@ -438,7 +438,7 @@ function worlds(){
   };
 }
 const fields=[
-  ['discoveries','star','Discovery notices'],['film','camera','Cinematic lens in 3D'],['fullDetail','layers','Fine reflections · up to 4K'],['trails','trail','Motion trails'],['bonds','bond','Social bonds'],['signals','pulse','Light signals'],
+  ['discoveries','star','Discovery notices'],['oceanLight','wave','Light through water · 2D'],['film','camera','Cinematic lens in 3D'],['fullDetail','layers','Fine reflections · up to 4K'],['trails','trail','Motion trails'],['bonds','bond','Social bonds'],['signals','pulse','Light signals'],
   ['afterglow','star','Signal afterglow · 2D'],['nutrients','orbit','Motes and pearls'],['rich','layers','Food growth map · 2D'],['names','text','Lume names']
 ];
 function layers(refresh=false){
@@ -449,6 +449,7 @@ function layers(refresh=false){
   popup.onclick=e=>{
     let k=e.target.closest('button')?.dataset.layer;
     if(k==='discoveries'&&discoveries){discoveries.enabled=!discoveries.enabled;layers(true);return}
+    if(k==='oceanLight'&&(scene.noGL||scene.lightError||scene.shore?.software)){message('Water lighting requires hardware acceleration.');return}
     if(k==='fullDetail'){
       if(scene.noGL||scene.shore?.software){message('High detail requires a graphics processor.');return}
       try{localStorage.setItem('lumen-high-detail',scene.fullDetail?'0':'1')}catch{}
@@ -522,10 +523,10 @@ function guide(){
   <p>A pale <b>mote</b> feeds one Lume. A <b>pearl</b> is a cluster of three lights. It takes two Lumes to open one. A pink pulse marks energy taken and a mint pulse marks an exchange or a shared find. Open Layers to see signals, food growth and trust. Afterglow lingers in two colours, giving passing Lumes a trace to sense.</p>
   <p>Watch a pair meet again. Does either react differently? A green dashed line means one remembers a benefit. A red line means a loss. A single meeting cannot establish intent.</p>
   <h3>How learning works</h3>
-  <p>Every brain takes 32 local measurements and keeps ten recurrent memory values. It adjusts turn, thrust, energy exchange and light. Energy changes train a prediction of future rewards. When the result surprises it, a Lume adjusts the weights behind recent movements.</p>
-  <p>The Learning tab compares its inherited and current connections on exactly the same input. Used includes random exploration. Young Lumes can also copy the movements and light of nearby adults after an energy gain.</p>
+  <p>Every Lume has 32 inputs, including one constant, and ten recurrent memory cells. It adjusts turn, thrust, energy exchange and light. Energy changes train a prediction of future rewards. When the result surprises it, a Lume adjusts the connections behind recent actions, including those that shape its memory.</p>
+  <p>The Learning tab compares its inherited and current connections on exactly the same input. Used includes random exploration. Young Lumes can also copy the movements and light of nearby adults after an energy gain. Press <b>I</b> to replay recent decisions and try removing a sense in a copy of the brain.</p>
   <h3>Evolution and land</h3>
-  <p>Adults with 99 energy can divide. Offspring inherit a mutated body and brain, including roughly two thirds of the parent’s learned weight changes. Large mutations can start a new colour branch if a colour is vacant. Each colour identifies a branch. Its members can learn different behaviours.</p>
+  <p>Adults with 99 energy can divide. Offspring inherit a mutated body and brain, including 52% of the parent’s learned memory changes and 68% of its learned output changes before mutation and limits. Large mutations can start a new colour branch if a colour is vacant. Each colour identifies a branch. Its members can learn different behaviours.</p>
   <p>The tide starts falling after three simulated minutes. When a Lume spends three consecutive seconds on shore, the first sustained crossing plays in 3D. Swimming appendages unfold into four, six or eight legs. Slope, body size and land affinity all affect movement. Land food is richer. If all life dies out, a new population appears three seconds later.</p>
   <p>After landfall a day lasts six simulated minutes. Night favours the growth of food in the shallows. A flash of light can reach farther in the dark.</p>
   <p>Press <kbd>C</kbd> for a roaming camera that travels from one Lume to the next. Press it again to return to the controls. Open <b>Field notes → World history</b> for illustrated records that outlast the replay.</p>
@@ -713,7 +714,7 @@ window.addEventListener('keydown',e=>{
   if(e.altKey)return;
   const keys={' ':()=>play(!playing),'arrowleft':()=>jump(-10),'arrowright':()=>jump(10),end:goLive,
     c:roam,h:()=>cinema(!root.classList.contains('cinema')),l:()=>layers(),m:toggleAudio,
-    n:notes,f:full,g:openInfluence,d:lensFlip,q:()=>spinLens(-1),e:()=>spinLens(1),'?':guide,'+':()=>zoom(1.4),'=':()=>zoom(1.4),'-':()=>zoom(1/1.4),'0':()=>zoom(0),
+    i:()=>{const a=time.view.get(scene.select)||time.view.life.reduce((best,b)=>(b.mind?.stats[0]||0)>(best?.mind?.stats[0]||0)?b:best,null);if(a)mindView(a.id);else message('Wait for a Lume to make a decision.')},n:notes,f:full,g:openInfluence,d:lensFlip,q:()=>spinLens(-1),e:()=>spinLens(1),'?':guide,'+':()=>zoom(1.4),'=':()=>zoom(1.4),'-':()=>zoom(1/1.4),'0':()=>zoom(0),
     b:()=>panelVisible(root.classList.contains('closed'))};
   if(keys[key]){e.preventDefault();keys[key]()}
   if(/^[1-5]$/.test(key)){setRate([.25,1,3,10,30][Number(key)-1]);play(true)}
@@ -728,7 +729,7 @@ function showWelcome(hero=0){
     <div class="firstSpecimens">${CLANS.map((name,i)=>'<span style="--tint:'+COLORS[i]+'"><canvas aria-hidden="true" width="195" height="152"></canvas>'+name+'</span>').join('')}</div>
     <p>${chosen?'<b style="color:'+chosen.colour+'">'+chosen.fullName+'</b> is the Lume you just saw. ':''}Each Lume has its own <b>neural network</b>. It tries a movement and learns from the energy it gains or loses. That’s <b>reinforcement learning</b>.</p>
     <p>Lumes can turn, move, trade energy and flash signals. They learn how to use those abilities for themselves.</p>
-    <p>Watch for a youngster copying an adult. Its own offspring can inherit some of what it learns.</p>
+    <p>Press <b>I</b> to look inside a Lume’s brain. Its memories change with experience, and its offspring inherit some of what it learns.</p>
     <p>The tide starts falling at <b>03:00</b>. Stay for your world’s first steps on land, or watch another world make the crossing now.</p>
     <div class="actions welcomeActions"><button id="wander">Just watch</button><button id="firstShore">Witness landfall</button><button class="primary" id="firstTour">Show me how</button></div></div>`);
   if(chosen){
@@ -753,8 +754,8 @@ function showWelcome(hero=0){
   }
   specimens(0);
   // Prepare the optional preview while its invitation is on screen.
-  if(scene.seed!==91&&!sampleTexture){
-    const candidate=sampleTexture=prepareTexture(91);
+  if(scene.seed!==306&&!sampleTexture){
+    const candidate=sampleTexture=prepareTexture(306);
     setTimeout(()=>{if(candidate===sampleTexture){
       sampleTexture=null;candidate.then(image=>image?.close?.());
     }},75000);

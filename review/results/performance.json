@@ -1,0 +1,98 @@
+{
+  "mode": "performance",
+  "pass": "release",
+  "utc": "2026-12-13T01:56:12.991Z",
+  "bundle": "5f766bab9c76a56b94631e6ad848fdf5e74df2d9263fcda7438b075733869bf1",
+  "frames": {
+    "01-ocean": {
+      "hash": 3591552872,
+      "mean": 28.45,
+      "contrast": 19.533,
+      "clip": 0.003,
+      "medianDraw": 3.6,
+      "p95Draw": 4.4,
+      "p95Interval": 7,
+      "rafHz": 165,
+      "p95ChangeMs": 0
+    },
+    "02-cell": {
+      "hash": 3591552872,
+      "mean": 28.61,
+      "contrast": 13.071,
+      "clip": 0,
+      "medianDraw": 2.2,
+      "p95Draw": 2.8,
+      "p95Interval": 6.2,
+      "rafHz": 165.1,
+      "p95ChangeMs": 0
+    },
+    "03-shore-5.9": {
+      "hash": 2866832191,
+      "mean": 72.59,
+      "contrast": 42.125,
+      "clip": 0,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "apiError": 0,
+      "calls": 63,
+      "triangles": 580912,
+      "medianDraw": 1.8,
+      "p95Draw": 2.4,
+      "p95Interval": 6.3,
+      "rafHz": 162.2,
+      "p95ChangeMs": 0
+    },
+    "04-shore-8.5": {
+      "hash": 2866832191,
+      "mean": 76.08,
+      "contrast": 45.035,
+      "clip": 0,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "apiError": 0,
+      "calls": 63,
+      "triangles": 582880,
+      "medianDraw": 1.4,
+      "p95Draw": 1.8,
+      "p95Interval": 6.6,
+      "rafHz": 164.9,
+      "p95ChangeMs": 0.1
+    },
+    "05-shore-13.75": {
+      "hash": 2866832191,
+      "mean": 80.43,
+      "contrast": 61.518,
+      "clip": 0.113,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "apiError": 0,
+      "calls": 61,
+      "triangles": 552244,
+      "medianDraw": 1.7,
+      "p95Draw": 2.2,
+      "p95Interval": 6.5,
+      "rafHz": 164.9,
+      "p95ChangeMs": 0.3
+    },
+    "08-midnight": {
+      "hash": 3389826169,
+      "mean": 47.59,
+      "contrast": 23.37,
+      "clip": 0,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "apiError": 0,
+      "calls": 58,
+      "triangles": 620724,
+      "medianDraw": 1.4,
+      "p95Draw": 1.7,
+      "p95Interval": 6.3,
+      "rafHz": 159.6,
+      "p95ChangeMs": 0.1
+    }
+  },
+  "errors": [],
+  "setup": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"
+  },
+  "longestBefore3D": 84.60000000149012,
+  "warmupMs": 160.40000000037253,
+  "previous": "first",
+  "passChecks": true
+}

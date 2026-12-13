@@ -14,7 +14,7 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("Lumenlife Landfall")]
 [assembly: AssemblyProduct("Lumenlife Landfall")]
 [assembly: AssemblyDescription("An evolving world of light")]
-[assembly: AssemblyVersion("2.1.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
 
 namespace Lumenlife {
   internal static class Launcher {
@@ -72,7 +72,7 @@ namespace Lumenlife {
       if (Smoke && args.Length != 2) return 2;
       try {
         Root = Smoke ? Path.GetFullPath(args[1]) :
-          Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LumenlifeLandfall");
+          Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LumenlifeLandfall3");
         Directory.CreateDirectory(Root);
         AppDomain.CurrentDomain.AssemblyResolve += Resolve;
         Application.EnableVisualStyles();
@@ -80,7 +80,7 @@ namespace Lumenlife {
         Application.ThreadException += (sender, e) => { Fail(e.Exception); Application.ExitThread(); };
 
         // Only one process writes the autosave in a given desktop session.
-        string key = @"Local\LumenlifeLandfall." + WindowsIdentity.GetCurrent().User.Value;
+        string key = @"Local\LumenlifeLandfall3." + WindowsIdentity.GetCurrent().User.Value;
         if (Smoke) key += "." + Guid.NewGuid().ToString("N");
         bool first;
         using (var active = new EventWaitHandle(false, EventResetMode.AutoReset, key, out first)) {
@@ -124,7 +124,7 @@ namespace Lumenlife {
 
     internal Desktop() {
       AutoScaleMode = AutoScaleMode.None;
-      Text = "Lumenlife · Landfall";
+      Text = "Lumenlife 3.0 · Landfall";
       BackColor = Color.FromArgb(5, 9, 21);
       Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
       var bounds = Screen.FromPoint(Cursor.Position).WorkingArea;
@@ -297,7 +297,7 @@ namespace Lumenlife {
           var stage = await core.ExecuteScriptAsync(@"(() => {
             if(!booted || !time || !$('loading').hidden) return {ok:false};
             try {
-              const demo = new Timeline(91,'Opal Deep');
+              const demo = new Timeline(306,'Opal Deep');
               demo.advance(225*HZ);
               const e=demo.log.find(v=>v.type===10);
               demo.seek(e.t);
@@ -319,7 +319,7 @@ namespace Lumenlife {
                   error=gl.getError();mode=scene.shore.software?'software':'3D';
                   step=opening.contact;detail=scene.shore.detail;
                   endIntro();
-                  checked=!!step&&step.time===7.12&&scene.follow&&scene.select===e.a&&
+                  checked=!!step&&step.time>=5.8&&step.time<=8.5&&scene.follow&&scene.select===e.a&&
                       check(demo.live.data)===before&&demo.view.tick===e.t;
                 } finally {
                   if(opening)endIntro();
@@ -328,7 +328,7 @@ namespace Lumenlife {
                 }
               }
               if(modal.open) modal.close();
-              return {ok:checked && !!subject.onLand && subject.pairs===4 &&
+              return {ok:checked && !!subject.onLand && subject.pairs===3 && subject.id===48 && subject.mind.stats[0]>0 &&
                 check(restored.live.data)===stamp && error===0, mode, error,step,detail,
                 tick:e.t, clock:time.live.tick, seed:time.seed, audio:sound.ctx?.state,
                 background:scene.bg.constructor.name};

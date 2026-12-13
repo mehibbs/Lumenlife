@@ -1,4 +1,4 @@
-// A recurrent reservoir with heritable connectivity, and a lifetime actor-critic.
+// A leaky recurrent actor-critic learning online, including its hidden layer.
 // No navigation routines or action menu. Outputs are noisy continuous controls.
 // Inputs 0..31 are local sensations, 32..41 are the creature's private memory.
 #ifndef LUMEN_BRAIN
@@ -13,7 +13,15 @@ static float dot(const float *v,const float *w){
 static void inherit(Mote *a,Mote *p){
   for(int j=0;j<HID;j++)for(int i=0;i<F;i++){
     float r=noise();
-    a->hidden[j][i]=p?limit(.986f*p->hidden[j][i]+.055f*r,-1.25f,1.25f):r*(i>=IN?.29f:.32f);
+    float w=r*(i>=IN?.29f:.32f);
+    if(p){
+      // Partial inheritance of *changes*, independently of mutation. Never
+      // transfer a parent's hidden activations, critic or experience tape.
+      float retained=.52f*(p->hidden[j][i]-p->bornHidden[j][i]);
+      w=limit(.986f*(p->bornHidden[j][i]+retained)+.055f*r,-1.25f,1.25f);
+      a->neural[5]+=__builtin_fabsf(.986f*retained);
+    }
+    a->bornHidden[j][i]=a->hidden[j][i]=w;
   }
   for(int j=0;j<MOT;j++)for(int i=0;i<F;i++){
     float w=.155f*noise();
@@ -82,25 +90,90 @@ static Mote *sense(Mote *a,float *f){
   float wx=mx(0,1-x/95)-mx(0,1-(W-x)/95),wy=mx(0,1-y/95)-mx(0,1-(H-y)/95);
   f[22]=wx*dx+wy*dy;f[23]=wy*dx-wx*dy;
   f[24]=a->motor[0];f[25]=a->motor[1];
-  for(int j=0;j<HID;j++)f[IN+j]=a->memory[j];
-  for(int j=0;j<HID;j++){
-    float alpha=.18f+.55f*(j/(float)HID);
-    a->memory[j]+=alpha*(sat(dot(a->hidden[j],f))-a->memory[j]);
-  }
-  for(int j=0;j<HID;j++)f[IN+j]=a->memory[j];
   return teacher;
 }
-static void decide(Mote *a){
-  float f[F]={0};
-  Mote *teacher=sense(a,f);
-  float v=dot(a->value,f);
-  // Temporal-difference error, accumulating critic and policy eligibility traces.
-  // Costs and gains are measured at contact, independently of the motor outputs.
-  float delta=limit(a->reward/11+.96f*v-a->baseline,-1.5f,1.5f);
+static float leak(int j){return .18f+.055f*j;}
+// noise() sums three independent uniforms on [-1,1]. Its location score
+// -d log p(e)/de is piecewise, not Gaussian. Cap tails near |e|=3. The
+// constant 1/SIGMA is absorbed into the learning rate. Saturation of the
+// sampled motor is monotone, so its Jacobian is independent of policy weights.
+static float score(float e){
+  float u=__builtin_fabsf(e);
+  if(u<=1)return e/(1.5f-.5f*e*e);
+  return (e<0?-2.f:2.f)/mx(.8f,3-u);
+}
+
+// Differentiate one decision through its last four recurrent transitions.
+// Historical states and activation slopes are cached, with the current
+// recurrent matrix used in the reverse pass. This is a truncated online
+// approximation. Previously emitted motors in the sensory stream are fixed
+// observations, not differentiable links through the world.
+static void assign_hidden(Mote *a,float *g){
+  for(int d=0;d<DEPTH;d++){
+    if(a->neural[0]<=d)break;
+    float dz[HID],next[HID];
+    for(int j=0;j<HID;j++){
+      dz[j]=g[j]*a->slope[d][j];
+      next[j]=g[j]*(1-leak(j));
+    }
+    for(int j=0;j<HID;j++){
+      float *e=a->hiddenTrace[j];
+      const float *x=a->input[d];
+      if(d==0)for(int i=0;i<F;i++)e[i]=.84f*e[i]+dz[j]*x[i];
+      else for(int i=0;i<F;i++)e[i]+=dz[j]*x[i];
+      for(int i=0;i<HID;i++)next[i]+=dz[j]*a->hidden[j][IN+i];
+    }
+    for(int j=0;j<HID;j++)g[j]=next[j];
+  }
+}
+static void learn_hidden(Mote *a,float step){
+  // A single large surprise must not erase a lifetime of learning. Bound
+  // the norm of the whole trace update as well as each weight.
+  float size=0,change=0,distance=0;
+  for(int j=0;j<HID;j++)size+=dot(a->hiddenTrace[j],a->hiddenTrace[j]);
+  if(step*step*size>.09f*.09f)step=(step<0?-.09f:.09f)/root(size);
+  for(int j=0;j<HID;j++)for(int i=0;i<F;i++){
+    float old=a->hidden[j][i],birth=a->bornHidden[j][i];
+    float w=limit(old+step*a->hiddenTrace[j][i]+.00025f*(birth-old),-1.25f,1.25f);
+    change+=__builtin_fabsf(w-old);
+    distance+=__builtin_fabsf(w-birth);
+    a->hidden[j][i]=w;
+  }
+  a->neural[2]=change;a->neural[3]=distance;
+}
+// Sensors are supplied exclusively by sense() during play. Keeping the
+// learning step separate also lets a test inject an arbitrary sensory task.
+static void respond(Mote *a,float *sensors,Mote *teacher){
+  float f[F],origin[F];
+  for(int d=DEPTH-1;d>0;d--){
+    memcpy(a->input[d],a->input[d-1],sizeof a->input[d]);
+    memcpy(a->slope[d],a->slope[d-1],sizeof a->slope[d]);
+  }
+  float *x=a->input[0];
+  for(int i=0;i<IN;i++)origin[i]=f[i]=x[i]=sensors[i];
+  for(int j=0;j<HID;j++)x[IN+j]=a->memory[j];
+  // Estimate the value of arriving here BEFORE applying any updates. The
+  // previous decision's traces receive credit, not the upcoming action.
+  for(int j=0;j<HID;j++){
+    float h=x[IN+j];
+    f[IN+j]=h+leak(j)*(sat(dot(a->hidden[j],x))-h);
+  }
+  float delta=limit(a->reward/11+.96f*dot(a->value,f)-a->baseline,-1.5f,1.5f);
   float rate=.014f+.054f*a->gene[3];
+  a->neural[0]+=1;a->neural[1]=a->reward;
+  learn_hidden(a,.75f*rate*delta);
+  // Reevaluate from the SAME prior state after learning. The birth policy
+  // sees the same 32 sensations and the same ten incoming memory values.
+  for(int j=0;j<HID;j++){
+    float h=x[IN+j],z=dot(a->hidden[j],x),inv=1/root(1+z*z);
+    f[IN+j]=a->memory[j]=h+leak(j)*(z*inv-h);
+    a->slope[0][j]=leak(j)*inv*inv*inv;
+    origin[IN+j]=h+leak(j)*(sat(dot(a->bornHidden[j],x))-h);
+  }
+  float norm=1/(1+.29f*dot(f,f));
   for(int i=0;i<F;i++){
-    a->value[i]=limit(a->value[i]+.013f*delta*a->trace[i],-2,2);
-    a->trace[i]=.67f*a->trace[i]+f[i];
+    a->value[i]=limit(a->value[i]+.022f*delta*a->trace[i],-2,2);
+    a->trace[i]=.67f*a->trace[i]+norm*f[i];
   }
   int imitate=teacher && s.tick-a->birth<maturity(a) && rnd()<.12f+.64f*a->gene[4];
   if(imitate){
@@ -108,8 +181,12 @@ static void decide(Mote *a){
     a->arrival=teacher->demo;a->mentor=teacher->id;
     record(TAUGHT,a,teacher,0);
   }
-  a->baseline=v;a->credit+=__builtin_fabsf(delta)*rate;a->reward=0;
-  float norm=1/(1+.29f*dot(f,f));
+  a->baseline=dot(a->value,f);a->credit+=__builtin_fabsf(delta)*rate;a->reward=0;
+  // Shared hidden layer receives the policy score plus a smaller critic
+  // semi-gradient, both evaluated at the actual post-update decision.
+  float g[HID];
+  for(int j=0;j<HID;j++)g[j]=.35f*norm*a->value[IN+j];
+  float distance=0;
   for(int k=0;k<MOT;k++){
     float *w=a->brain[k],*el=a->elig[k];
     for(int i=0;i<F;i++){
@@ -119,11 +196,39 @@ static void decide(Mote *a){
       float err=teacher->shown[k]-sat(dot(w,f));
       for(int i=0;i<F;i++)w[i]=limit(w[i]+.044f*err*a->gene[4]*norm*f[i],-2,2);
     }
-    float mu=dot(w,f),eps=noise(),sample=sat(mu+SIGMA*eps);
-    a->prior[k]=sat(dot(a->base[k],f));a->probs[k]=sat(mu);
-    a->motor[k]=sample;
-    for(int i=0;i<F;i++)el[i]=.84f*el[i]+eps*f[i]*norm;
+    float mu=dot(w,f),eps=noise(),direction=score(eps)*norm;
+    a->prior[k]=sat(dot(a->base[k],origin));a->probs[k]=sat(mu);
+    a->motor[k]=sat(mu+SIGMA*eps);
+    for(int i=0;i<F;i++){
+      el[i]=.84f*el[i]+direction*f[i];
+      distance+=__builtin_fabsf(w[i]-a->base[k][i]);
+    }
+    for(int j=0;j<HID;j++)g[j]+=direction*w[IN+j];
   }
-  a->probs[4]=delta;a->probs[5]=v;a->think=s.tick+6;
+  assign_hidden(a,g);
+  a->neural[4]=distance;
+  a->probs[4]=delta;a->probs[5]=a->baseline;a->think=s.tick+6;
+}
+static void decide(Mote *a){
+  float sensors[IN]={0};
+  Mote *teacher=sense(a,sensors);
+  respond(a,sensors,teacher);
+}
+static int bounded(const float *p,int count,float bound){
+  for(int i=0;i<count;i++)if(!(__builtin_fabsf(p[i])<=bound))return 0;
+  return 1;
+}
+static int brain_valid(const Mote *a){
+  if(!(a->neural[0]>=0&&a->neural[0]<=1000000.f)||
+     !bounded(a->neural,6,1000000.f)||!bounded(a->memory,HID,1.01f)||
+     !bounded(a->trace,F,16)||!bounded(a->value,F,2)||
+     !bounded(a->motor,MOT,1.01f)||!bounded(a->shown,MOT,1.01f)||
+     !(__builtin_fabsf(a->baseline)<1e5f&&__builtin_fabsf(a->reward)<1e5f))return 0;
+  for(int j=0;j<HID;j++)if(!bounded(a->hidden[j],F,1.25f)||
+    !bounded(a->bornHidden[j],F,1.25f)||!bounded(a->hiddenTrace[j],F,1000))return 0;
+  for(int k=0;k<MOT;k++)if(!bounded(a->base[k],F,2)||
+    !bounded(a->brain[k],F,2)||!bounded(a->elig[k],F,32))return 0;
+  for(int d=0;d<DEPTH;d++)if(!bounded(a->input[d],F,16)||!bounded(a->slope[d],HID,1))return 0;
+  return 1;
 }
 #endif

@@ -21,6 +21,52 @@ uniform float t,level,dawn;
 uniform vec3 sun,planet;
 uniform sampler2D terrainMap;
 uniform vec3 zone[4];
+#ifndef LOW_POWER
+uniform sampler2D sunHorizon,shingle,weather;
+uniform highp sampler2DShadow casterDepth;
+uniform mat4 casterClip;
+uniform float casterWeight;
+uniform vec2 climatePhase;
+uniform vec4 glowPos[6],glowHue[6];
+vec3 bouncedLight(vec3 p,vec3 n){
+ vec3 flux=vec3(0.);
+ for(int i=0;i<6;i++){
+   vec4 source=glowPos[i];
+   if(source.w<.001)break;
+   vec3 ray=source.xyz-p;
+   float d2=dot(ray,ray);
+   if(d2<source.w*source.w*7.84){
+     float attenuation=max(0.,1.-.128*d2/(source.w*source.w));
+     float cosine=max(0.,dot(ray,n)*inversesqrt(max(1.,d2)));
+     flux+=glowHue[i].rgb*glowHue[i].a*attenuation*attenuation*(.29+.71*cosine);
+   }
+ }
+ return flux*(.32-.19*dawn);
+}
+// A fixed solar bearing lets one map store the swept height of the
+// sun-facing skyline. A moving tide can sample it above or below the land.
+float sunlit(vec3 p){
+ vec2 uv=(p.xz+5.)/vec2(1810.,1180.);
+ float outside=max(abs(uv.x-.5),abs(uv.y-.5));
+ float shade=texture2D(sunHorizon,uv).r*255.-level-p.y/.87;
+ float amount=(1.-smoothstep(.48,.53,outside))*smoothstep(.48,6.5,shade);
+ return 1.-.77*amount;
+}
+// The caster pass uses the moving vertices from the current tick.
+// A five-point tent over the footprint of the emitter softens the contact.
+float transientShade(vec3 p){
+ if(casterWeight<=.0)return 0.;
+ vec3 clip=(casterClip*vec4(p,1.)).xyz;
+ float edge=max(abs(clip.x),abs(clip.y));
+ if(edge>.991)return 0.;
+ vec3 uv=clip*.5+.5;
+ uv.z-=.00012;
+ vec3 a=vec3(1.43,.48,0.)/1024.,b=vec3(-a.y,a.x,0.);
+ float cover=2.*texture(casterDepth,uv)+texture(casterDepth,uv+a)+texture(casterDepth,uv-a)
+               +texture(casterDepth,uv+b)+texture(casterDepth,uv-b);
+ return (1.-cover/6.)*casterWeight*(1.-smoothstep(.60,.99,edge));
+}
+#endif
 float altitude(vec2 p){
  vec2 ext=vec2(1800.,1170.);
  vec2 over=max(abs(p-ext*.5)-ext*.5,vec2(0.));
@@ -66,18 +112,30 @@ vec3 giant(vec3 d,vec3 sky,float ripple){
    #ifndef LOW_POWER
    // A curl in the upper storm belt and narrower jets catch the low sun.
    vec2 eddy=(q-vec2(-.29,.143))*vec2(1.,2.24);
-   float arc=length(eddy),jet=exp(-arc*arc*17.);
-   float curl=jet*3.9;
+   float arc=length(eddy),jet=exp(-arc*arc*14.);
+   float curl=jet*4.84;
    vec2 turn=mat2(cos(curl),sin(curl),-sin(curl),cos(curl))*eddy;
    float detail=cloud(vec2(8.*q.x+.77*turn.x,105.*lat+turn.y*16.));
-   belts+=.096*(detail-.5)+.054*jet*cos(96.*arc+detail*6.);
+   float spiral=jet*(.41+.59*sin(55.*length(turn)+4.*atan(turn.y,turn.x+.00001)+detail*5.));
+   belts+=.153*(detail-.5)+.073*jet*cos(96.*arc+detail*6.)-.151*spiral;
    #endif
    float halfDay=clamp(.47*cr-.74*q.x+.23*lat+.10*veil+belts,0.,1.);
    vec3 face=mix(vec3(.031,.046,.165),mix(vec3(.34,.62,.94),vec3(.96,.55,.41),dawn),halfDay);
    face+=vec3(.34,.62,.9)*pow(1.-cr,3.)*.75;
    face*=1.-.22*smoothstep(.0,.045,lat+.19)*(1.-smoothstep(-.075,-.046,lat));
+   #ifndef LOW_POWER
+   // The rings intercept oblique sunlight. Bend their umbra along the
+   // visible hemisphere and let the planet itself occlude the far arcs.
+   float shadowLatitude=lat+.18*cr+.063*q.x;
+   float eclipse=smoothstep(-.32,-.292,shadowLatitude)*(1.-smoothstep(-.15,-.127,shadowLatitude));
+   face*=1.-eclipse*vec3(.364,.313,.261)*halfDay;
+   face+=vec3(1.,.72,.55)*halfDay*pow(1.-cr,2.)*.326;
+   #endif
    sky=mix(sky,face,edge*.94*smoothstep(-.06,.17,d.y));
  }
+ #ifndef LOW_POWER
+ rings*=1.-.72*smoothstep(.073,.22,ring.x)*smoothstep(-.017,.03,ring.y);
+ #endif
  sky+=glint*rings*(ring.y<0.?.69:.60*(1.-edge));
  return sky+vec3(.165,.36,.65)*exp(-44.*abs(r-rad))*.62;
 }
@@ -106,6 +164,57 @@ vec3 influenceInk(vec3 base,vec2 p){
 `;
 const shoreSky=`
 varying vec3 ray;
+#ifndef LOW_POWER
+// Integrate a thin curved layer. An oblique eye crosses more vapour than a
+// vertical one. Surfaces are shared between the direct and reflected views.
+// The weather atlas carries independent low and high frequency fields.
+float vapour(vec3 p){
+  vec2 uv=p.xz+vec2(.00058,-.00027)*t+climatePhase;
+  vec4 base=textureLod(weather,uv+vec2(.09,.06)*p.y,.38);
+  vec4 cut=textureLod(weather,mat2(.69,.84,-.84,.69)*uv*2.38-p.y*vec2(.27,-.15)-.00053*t,.78);
+  float billow=dot(base,vec4(.47,.28,.17,.08));
+  float erosion=dot(cut,vec4(.19,.37,.29,.15));
+  float profile=max(0.,1.-abs(11.*(p.y-.14)));
+  return clamp((billow-.60+.33*(erosion-.5)+.134*profile)*6.1,0.,1.)*min(1.,profile*3.3);
+}
+vec3 throughClouds(vec3 d,vec3 sky,float s){
+  float latitude=smoothstep(.04,.13,d.y)*(1.-smoothstep(.5,.94,d.y));
+  if(latitude<.001)return sky;
+  float orbit=smoothstep(.14,.44,length(d-planet));
+  float clear=(.09+.91*orbit)*(.14+.86*smoothstep(.072,.4,length(d-sun)));
+  float air=1.;
+  vec3 haze=vec3(0.);
+  float thickness=.160*inversesqrt(d.y*d.y+.027);
+  vec3 stepDir=vec3(d.xz*thickness*.418,.16).xzy/13.;
+  vec3 pos=vec3(stepDir.x*16.75,.06,stepDir.z*16.75)+stepDir*.5;
+  // Gently warp the whole sample column. Curved rows of vapour then
+  // retain their structure as the camera orbits a subject on shore.
+  vec4 gust=textureLod(weather,d.xz*.36+d.y*vec2(.31,-.58)+climatePhase+.00047*t,.3);
+  pos.xz+=.047*(gust.rg-.5)+.016*(gust.ba-.5);
+  vec3 edge=mix(vec3(.236,.472,.764),vec3(1.,.617,.371),dawn);
+  vec3 floorTint=mix(vec3(.025,.049,.124),vec3(.207,.132,.269),dawn);
+  float halo=.14+.552*pow(s,4.)+.42*pow(s,46.);
+  // Front-to-back extinction. Two density probes in the solar direction
+  // approximate self-shadowing and forward scattering on sunward edges.
+  for(int i=0;i<13;i++){
+    float rho=vapour(pos);
+    if(rho>.01){
+      float lit=vapour(pos+.026*sun)+.83*vapour(pos+.072*sun);
+      float beam=exp(-1.83*lit);
+      float skyLight=.25+.72*smoothstep(.04,.204,pos.y);
+      float scatter=beam*(.86+halo)+.11*exp(-.64*lit);
+      float alpha=1.-exp(-rho*thickness*.737*clear);
+      vec3 ink=floorTint*(.63+skyLight)+edge*(.10*skyLight+scatter*halo*(.24+.76*dawn));
+      ink+=vec3(.13,.21,.33)*skyLight*beam;
+      ink+=edge*.311*halo*skyLight*dawn;
+      haze+=air*alpha*ink;
+      air*=1.-alpha;
+    }
+    pos+=stepDir;
+  }
+  return mix(sky,air*sky+haze,.802*latitude);
+}
+#endif
 void main(){
  vec3 d=normalize(ray);float y=max(0.,d.y);
  vec3 sky=atmospheric(d);
@@ -127,6 +236,15 @@ void main(){
    vec2 ang=normalize(d.xz+1e-6);
    float wave=.19+.28*cloud(ang*3.+t*.006);
    float beam=valueNoise(ang*151.+t*.019)*.37+.63*valueNoise(ang*32.-t*.036);
+   #ifndef LOW_POWER
+   // Two sheared curtains read independently of the slow layer below.
+   wave=.156+.255*cloud(ang*3.+t*.005);
+   vec2 mag=ang+vec2(.81,.59)*(y-.12)*.228;
+   float shimmer=texture2D(weather,mag*1.43+.0013*t).w;
+   beam*=.68+.69*shimmer;
+   float curtain=exp(-abs(y-wave+.107)*18.)*beam*max(.0,.61-dawn);
+   sky+=vec3(.045,.739,.886)*curtain*smoothstep(.082,.148,y);
+   #endif
    float arc=smoothstep(wave-.154,wave-.069,y)*exp(-abs(y-wave+.069)*8.)*beam*max(0.,.62-dawn);
    sky+=mix(vec3(.1,1.,.75),vec3(.53,.29,1.),smoothstep(wave-.093,wave+.14,y))*arc;
  }
@@ -135,7 +253,12 @@ void main(){
  float cover=smoothstep(.43,.835,haze+.22*(silk-.50))*smoothstep(.0,.11,y)*(1.-smoothstep(.41,.67,y));
  vec3 cloudColour=mix(vec3(.123,.119,.286),vec3(.695,.394,.50),dawn*.57+.38*silk);
  cloudColour+=dawn*pow(s,7.)*vec3(.716,.50,.339)*(.9+.46*silk-.6*cover);
+ #ifdef LOW_POWER
  sky=mix(sky,cloudColour,.65*cover);
+ #else
+ sky=mix(sky,cloudColour,.32*cover);
+ sky=throughClouds(d,sky,s);
+ #endif
  float disc=1.-smoothstep(.027,.029,length(d-sun));
  sky+=dawn*dawn*vec3(1.,.764,.458)*(disc+.20*pow(s,540.));
  // Four overlapping silhouettes, with a differently eroded sun-facing wall
@@ -167,6 +290,15 @@ void main(){
    float valley=exp(-max(.0,y-.009)*29.);
    float fade=clamp(.25-.086*z+.53*valley+.19*farLight,.0,.94);
    vec3 fog=mix(vec3(.108,.268,.416),mix(vec3(.46,.329,.57),vec3(1.,.579,.394),farLight),dawn);
+   #ifndef LOW_POWER
+   // Fine gullies near the crest break up the broad faces. The ridges
+   // occlude more sunlight where two walls overlap.
+   float crag=texture2D(weather,cuts*vec2(.089,.027)+.15*stone).g;
+   float ice=smoothstep(.078,.157,y+.05*(crag-.5)+.017*facets)*exp(-10.*depth);
+   rock*=.74+.5*crag;
+   rock+=vec3(.304,.266,.352)*ice*(.35+.65*dawn);
+   fog*=.89+.15*clamp(2.*f,0.,1.);
+   #endif
    sky=mix(sky,mix(rock,fog,fade),1.-smoothstep(ridge-.00097,ridge+.00092,d.y));
   }
   float shelf=cloud(az*18.+t*.003);
@@ -175,7 +307,25 @@ void main(){
   float ribbon=exp(-abs(y-.027*shelf-.011*wisp)*163.)*.39*smoothstep(.14,.75,wisp);
   sky=mix(sky,coastalMist(d),clamp(veil+(1.-smoothstep(-.018,.0,d.y))*.89+ribbon,0.,1.));
  }
- sky+=dawn*smoothstep(.0,.081,y)*(vec3(.18,.075,.018)*pow(s,53.)+vec3(.36,.211,.085)*pow(s,389.));
+ #ifndef LOW_POWER
+ // A thin shaft of light in the mountain haze, sampled along rays from
+ // the solar disc. It fades below the fog floor and outside the aureole.
+ if(d.y>.0&&s>.77){
+   vec2 delta=vec2(dot(d,normalize(vec3(sun.z,0.,-sun.x))),d.y-sun.y);
+   float bearing=atan(delta.y,delta.x+1.e-6);
+   vec4 shafts=texture2D(weather,.36*vec2(cos(bearing),sin(bearing))+.00054*t);
+   float grain=dot(shafts,vec4(.28,.29,.32,.11));
+   float rayleigh=smoothstep(.32,.77,grain)*exp(-length(delta)*5.)*smoothstep(.0,.046,y)*smoothstep(.04,.118,length(delta));
+   sky+=dawn*vec3(.352,.242,.129)*rayleigh;
+ }
+ #endif
+ sky+=dawn*smoothstep(.0,.081,y)*(vec3(.13,.052,.018)*pow(s,53.)+vec3(.30,.19,.065)*pow(s,389.));
+ #ifndef LOW_POWER
+ // Reserve highlights for the disc. A soft shoulder keeps a warm, readable
+ // aureole in the finite-range reflection and colour buffers.
+ vec3 high=max(sky-.77,vec3(0.));
+ sky=sky-high+.267*(1.-exp(-high*3.745));
+ #endif
  gl_FragColor=vec4(sky,1.);
 }
 `;
@@ -188,7 +338,9 @@ void main(){
  vec3 view=normalize(cameraPosition-wp);
  float distanceToEye=length(wp-cameraPosition);
  float g=wp.y;
- if(cameraPosition.y<0.&&g<0.)discard;
+ // The lowest possible trough is below the datum by .926 world units.
+ // A deeper fragment cannot reach the eye through this opaque water pass.
+ if(g< -1.||(cameraPosition.y<0.&&g<0.))discard;
  vec2 p=wp.xz;
  vec3 n=normalize(nm);
  float strata=cloud(p*.018);
@@ -220,6 +372,13 @@ void main(){
  float vein=1.-smoothstep(.023,.11,abs(pores-.42));
  c*=cover*(.76+pores*.44+.067*vein);
  #ifndef LOW_POWER
+ float light=sunlit(wp);
+ float blocker=transientShade(wp);
+ float direct=light*(1.-.90*blocker);
+ // Lighting separates the warm, low disc from cool sky fill. In shadow
+ // the direct component alone vanishes, keeping the ground readable.
+ c*=mix(vec3(.61,.73,.88),vec3(1.03,.99,.98),direct);
+ c+=vec3(.27,.142,.052)*direct*max(.0,dot(n,sun))*dawn;
  // Close to the water, a thin draining film catches the sky on the ridges.
  // Mip filtering the grain keeps it still when the camera climbs.
  float close=1.-smoothstep(176.,480.,distanceToEye);
@@ -238,24 +397,182 @@ void main(){
          smoothstep(.0,.14,landWake.w)*(1.-smoothstep(.64,1.84,landWake.w)));
    }
    pool=clamp((pool+.36*(1.-smoothstep(.0,7.6,tide)))*(1.-tooth),0.,1.);
-   vec3 normal=normalize(n+vec3(.22*lo.x+.14*hi.x,0.,.22*lo.y+.14*hi.y));
+   vec2 substrate=p+vec2(.42*g+.23*strata,.23*g-.26*strata);
+   vec4 nearPebble=texture2D(shingle,substrate*.0394);
+   vec4 farPebble=texture2D(shingle,mat2(.88,.475,-.475,.88)*substrate*.0147);
+   float beach=clamp(.65+.5*sand+.21*strata-.19*meadow,.2,1.);
+   float star=clamp(.44+.63*gritA.z-.54*farPebble.z,.05,.92);
+   vec4 pebble=mix(farPebble,nearPebble,star);
+   vec2 relief=(pebble.xy-.5)*(.63+.84*beach);
+   vec2 slope=.23*lo+.14*hi+relief;
+   vec3 normal=normalize(n+vec3(slope.x,0.,slope.y));
    vec3 ray=reflect(-view,normal);
    float glint=max(0.,dot(ray,sun));
    float film=pow(1.-clamp(dot(view,normal),0.,1.),3.);
-   vec3 rock=c*(1.+.25*tooth+.055*silt+.11*dot(lo+hi,sun.xz)-.084*pool);
-   rock=mix(rock,atmospheric(ray),pool*(.028+.38*film));
-   rock+=vec3(1.,.69,.44)*(.027+.35*pool)*dawn*pow(glint,190.);
+   float micro=clamp(.63+.31*pebble.w+.79*pebble.z,.57,1.46);
+   float catchLight=max(.0,dot(normal,sun));
+   vec3 rock=c*(.94+.25*tooth+.055*silt+.11*dot(lo+hi,sun.xz)-.084*pool)*mix(.98,micro,beach);
+   rock+=vec3(1.,.591,.347)*(.38*direct*dawn*catchLight);
+   rock=mix(rock,atmospheric(ray),(.02+.43*film)*(.18+.82*pool)*(.67+.33*light));
+   rock+=vec3(1.,.69,.44)*(.133+.72*pool)*direct*dawn*pow(glint,122.+pool*164.);
+   // A broad cool grazing reflection keeps shadow-facing facets alive.
+   rock+=vec3(.057,.172,.235)*film*(.38+.62*pebble.w);
+   rock+=vec3(.052,.093,.15)*max(.0,dot(normal,vec3(-.87,.22,.32)))*pebble.z;
    c=mix(c,rock,close);
  }
  #endif
  c*=mix(vec3(.28,.39,.65),vec3(1.),dawn);
- c+=vec3(.051,.226,.307)*vein*meadow*(1.-dawn);
+ c+=vec3(.052,.162,.232)*vein*meadow*(1.-dawn);
+ #ifndef LOW_POWER
+ // Pockets of luminous growth follow the exposed strata.
+ vec4 specks=texture2D(shingle,p*.0321);
+ float suture=(1.-smoothstep(.0,.042,abs(pores-.408+.062*(specks.z-.4))))*meadow;
+ c+=vec3(.036,.229,.345)*suture*(1.-dawn)*(.26+specks.z);
+ c+=bouncedLight(wp,n);
+ #endif
  c=influenceInk(c,p);
  float fog=1.-exp(-pow(distanceToEye*.00066,1.35));
  gl_FragColor=vec4(mix(c,atmospheric(-view)*.85,fog),1.);
 }
 `;
 
+// Two periodic micro-surfaces. Build and mip them once. The first packs
+// four independent scales of billow noise. The second packs the derivatives,
+// pore depth and roughness of small wind-polished stones in wet silt.
+function shoreSurfaces(u){
+  const T=THREE,N=256,n=N*N,rng=new Stream('Arches in the surf');
+  const texture=data=>{
+    const m=new T.DataTexture(data,N,N,T.RGBAFormat);
+    m.magFilter=T.LinearFilter;m.minFilter=T.LinearMipmapLinearFilter;
+    m.wrapS=m.wrapT=T.RepeatWrapping;m.generateMipmaps=true;m.needsUpdate=true;
+    return {value:m};
+  };
+  const noise=new Float32Array(n),pack=new Uint8Array(n*4);
+  for(let k=0;k<4;k++){
+    const size=[8,16,32,64][k],step=N/size;
+    for(let j=0;j<size*size;j++)noise[j]=rng.next();
+    for(let j=0;j<N;j++){
+      const y=j/step|0,lo=y*size,hi=((y+1)%size)*size;
+      let v=j/step-y;v=v*v*(3-2*v);
+      for(let i=0;i<N;i++){
+        const x=i/step|0,q=(x+1)%size;
+        let f=i/step-x;f=f*f*(3-2*f);
+        pack[(j*N+i)*4+k]=255*lerp(lerp(noise[lo+x],noise[lo+q],f),lerp(noise[hi+x],noise[hi+q],f),v);
+      }
+    }
+  }
+  u.weather=texture(pack);
+  noise.fill(0);
+  const rocks=new Uint8Array(n*4);
+  for(let k=0;k<2550;k++){
+    const x=rng.int(N),y=rng.int(N),a=1.3+12*rng.next()**6,b=a*rng.range(.56,.95);
+    const grit=rng.int(217)+22,angle=rng.range(-1,1),cs=Math.cos(angle),sn=Math.sin(angle),m=Math.ceil(a);
+    const lift=rng.range(.45,1)*Math.sqrt(a*.1);
+    for(let j=-m;j<=m;j++)for(let i=-m;i<=m;i++){
+      const dx=(cs*i-sn*j)/a,dz=(sn*i+cs*j)/b,q=1-dx*dx-dz*dz;
+      if(q<0)continue;
+      const p=((y+j)&255)*N+((x+i)&255),h=lift*Math.sqrt(q);
+      if(h<=noise[p])continue;
+      noise[p]=h;rocks[4*p+3]=grit;
+    }
+  }
+  for(let k=0;k<n;k++){
+    const x=k&255,y=k&65280;
+    rocks[4*k]=clamp(128+275*(noise[y+((x-1)&255)]-noise[y+((x+1)&255)]),1,255);
+    rocks[4*k+1]=clamp(128+275*(noise[(k-N)&65535]-noise[(k+N)&65535]),1,255);
+    rocks[4*k+2]=Math.min(255,noise[k]*222);
+  }
+  u.shingle=texture(rocks);
+}
+// Transient blockers use a tightly cropped view from the solar disc.
+// The terrain itself casts via a separate, precomputed world-space sweep.
+// Reuse the exact live vertex programs and buffers to keep the wind, gaze,
+// foot phase and tide aligned in the main, reflected and shadow views.
+class CoastalSun {
+  constructor(s){
+    const T=THREE,u=s.uniforms;
+    this.skyline=new T.DataTexture(new Uint8Array(181*118),181,118,T.RedFormat);
+    this.skyline.magFilter=this.skyline.minFilter=T.LinearFilter;
+    u.sunHorizon={value:this.skyline};
+    u.climatePhase={value:new T.Vector2()};
+    u.glowPos={value:Array.from({length:6},()=>new T.Vector4(0,0,0,0))};
+    u.glowHue={value:Array.from({length:6},()=>new T.Vector4())};
+    this.nearby=[];
+    this.stage=new T.Scene();this.cam=new T.OrthographicCamera(-210,210,210,-210,10,1810);
+    this.target=new T.WebGLRenderTarget(1024,1024,{
+      depthTexture:new T.DepthTexture(1024,1024,T.UnsignedIntType),depthBuffer:true
+    });
+    this.target.depthTexture.compareFunction=T.LessEqualCompare;
+    this.target.depthTexture.minFilter=this.target.depthTexture.magFilter=T.LinearFilter;
+    // The opening starts at high altitude with the local pass culled.
+    // WebGL still validates the active shadow sampler in this wider shot.
+    const r=s.renderer,prev=r.getRenderTarget();
+    try{r.setRenderTarget(this.target);r.clearDepth()}
+    finally{r.setRenderTarget(prev)}
+    u.casterDepth={value:this.target.depthTexture};
+    u.casterWeight={value:0};u.casterClip={value:new T.Matrix4()};
+    this.anchor=new T.Vector3();this.pairs=[];
+    const a=s.actors;
+    const geometry=[a.large.obj,a.small.obj,a.bones.obj,a.plume.obj];
+    if(s.garden)for(const item of s.garden.root.children)
+      if(item.geometry?.attributes?.rootPlant)geometry.push(item);
+    for(const obj of geometry){
+      const m=obj.material;
+      const cast=new T.Mesh(obj.geometry,new T.ShaderMaterial({
+        vertexShader:m.vertexShader,uniforms:m.uniforms,defines:m.defines,side:T.DoubleSide,
+        colorWrite:false,fragmentShader:'void main(){gl_FragColor=vec4(0.);}'
+      }));
+      cast.frustumCulled=false;
+      this.stage.add(cast);this.pairs.push({obj,cast});
+    }
+  }
+  sweep(topography,sun){
+    // Walk back from the sunward edge of the map. Each previous row
+    // contributes both its peaks and the longer shadows passing over it.
+    const out=this.skyline.image.data,fx=-sun.x/sun.z,fall=-10*sun.y/(.87*sun.z);
+    const heights=new Float32Array(182);
+    for(let j=0;j<118;j++)for(let i=0;i<181;i++){
+      const k=j*181+i;
+      const horizon=lerp(heights[i],heights[i+1],fx)-fall;
+      heights[i]=Math.max(horizon,topography[k]);
+      out[k]=Math.round(heights[i]);
+    }
+    this.skyline.needsUpdate=true;
+  }
+  cast(s,focus,show,sc,w,frac){
+    const g=s.renderer,u=s.uniforms,c=this.cam;
+    const track=focus&&(sc.follow||show),p=this.anchor.copy(s.center);
+    if(track)p.set(focus.x,s.heightAt(focus.x,focus.y),focus.y);
+    const amount=1.-ease(p.distanceTo(s.camera.position),380,760);
+    u.casterWeight.value=amount;
+    for(const pos of u.glowPos.value)pos.w=0;
+    if(!amount)return;
+    // The six nearest emitters illuminate the wet rock. Locality bounds
+    // cost even in very old worlds. No render data goes to the controller.
+    const nearby=this.nearby;nearby.length=0;
+    const dist=a=>(a.x-p.x)**2+(a.y-p.z)**2;
+    for(let i=0;i<w.count;i++)if(dist(w.slots[i])<225*225)nearby.push(w.slots[i]);
+    if(nearby.length>6)nearby.sort((a,b)=>dist(a)-dist(b));
+    for(let i=0;i<Math.min(nearby.length,6);i++){
+      const a=nearby[i],tint=s.trailInk[a.clan],size=bodyRadius(a,u.t.value);
+      const x=a.x+a.f[18]*frac/HZ,z=a.y+a.f[19]*frac/HZ;
+      const power=(.52+.45*Math.abs(a.calls[3])+.46*Math.min(1,a.f[23]))*amount;
+      u.glowPos.value[i].set(x,s.heightAt(x,z)+size*(.49+.45*a.groundBlend),z,size);
+      u.glowHue.value[i].set(tint.r,tint.g,tint.b,power*(1.-ease(dist(a),130*130,225*225)));
+    }
+    const pitch=420/1024;
+    // Snap the projected window in light space to prevent subpixel crawl.
+    c.position.copy(u.sun.value).multiplyScalar(910);c.lookAt(0,0,0);c.updateMatrixWorld();
+    p.applyMatrix4(c.matrixWorldInverse);
+    p.x=Math.round(p.x/pitch)*pitch;p.y=Math.round(p.y/pitch)*pitch;
+    p.applyMatrix4(c.matrixWorld);
+    c.position.add(p);c.updateMatrixWorld();
+    u.casterClip.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);
+    for(const item of this.pairs)item.cast.visible=item.obj.visible&&item.obj.parent.visible;
+    try{g.setRenderTarget(this.target);g.render(this.stage,c)}
+    finally{g.setRenderTarget(null)}
+  }
+}
 // Scene assets are generated once. Changes of level displace the same mesh.
 class Shore {
   constructor(){
@@ -265,7 +582,7 @@ class Shore {
     // our render targets so Three can reuse the same GPU programs.
     this.renderer.outputColorSpace=T.LinearSRGBColorSpace;
     const gl=this.renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
-    this.software=!!(ext&&/swiftshader|llvmpipe|basic render/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)));
+    this.software=!this.renderer.capabilities.isWebGL2||!!(ext&&/swiftshader|llvmpipe|basic render/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)));
     this.stage=new T.Scene();this.camera=new T.PerspectiveCamera(50,1,.8,14000);
     // Materials use their own daylight and sun uniforms.
     this.group=new T.Group();this.stage.add(this.group);
@@ -285,6 +602,8 @@ class Shore {
     this.uniforms={t:{value:0},level:{value:256},dawn:{value:1},terrainMap:{value:this.map},
       sun:{value:new T.Vector3(.32,.14,-.945).normalize()},planet:{value:new T.Vector3(-.30,.223,-.91).normalize()},
       zone:{value:Array.from({length:4},()=>new T.Vector3())}};
+    this.actors.climate?.(this.uniforms,this.software);
+    if(!this.software){this.solar=new CoastalSun(this);shoreSurfaces(this.uniforms)}
     const material=(vertexShader,fragment)=>new T.ShaderMaterial({defines:this.software?{LOW_POWER:1}:{},uniforms:this.uniforms,vertexShader,fragmentShader:coastLib+fragment});
     this.sky=new T.Mesh(new T.SphereGeometry(12400,48,20),material(`
       varying vec3 ray;
@@ -324,6 +643,7 @@ class Shore {
     // Link the terrain, fauna and optical passes before the first 3D shot.
     // Nothing is drawn to the observer's canvas during this preparation.
     const ready=[g.compileAsync(this.stage,this.camera)];
+    if(this.solar)ready.push(g.compileAsync(this.solar.stage,this.solar.cam));
     if(lens){
       for(const m of [lens.diffuse,lens.grade]){
         lens.quad.material=m;
@@ -337,6 +657,11 @@ class Shore {
     if(this.seed===w.seed)return;
     this.seed=w.seed;
     this.map.image.data.set(w.topo);this.map.needsUpdate=true;
+    this.solar?.sweep(w.topo,this.uniforms.sun.value);
+    if(this.solar){
+      const wind=new Stream('Upper winds '+w.seed);
+      this.uniforms.climatePhase.value.set(wind.range(-.17,.17),wind.range(-.17,.17));
+    }
     const mesh=this.rock.geometry,pos=mesh.attributes.position;
     for(let i=0;i<pos.count;i++)pos.setY(i,this.altitude(pos.getX(i),pos.getZ(i)));
     pos.needsUpdate=true;mesh.computeVertexNormals();
@@ -455,7 +780,7 @@ class Shore {
     // The desktop edition can render at the monitor's physical resolution
     // through UHD. Keep the cheaper path for integrated and software GPUs.
     this.detail=!!(sc.fullDetail||sc.filmCapture)&&!this.software;
-    const budget=this.software?198000:this.detail?3840*2160:2350000;
+    const budget=this.software?160000:this.detail?3840*2160:2350000;
     const scale=Math.min(sc.dpr,Math.sqrt(budget/basePixels));
     const width=Math.round(sc.w*scale),height=Math.round(sc.h*scale);
     if(renderer.domElement.width!==width||renderer.domElement.height!==height)renderer.setSize(width,height,false);
@@ -480,13 +805,20 @@ class Shore {
       this.garden.update(w,tm,this.heightAt,cam,this.uniforms.level.value);
     }
     this.actors.update(w,frac,sceneId,this.surfaceAt,cam,sc.highlight,show?.isCrossing?show.pose:undefined);
+    this.solar?.cast(this,focus,show,sc,w,frac);
     this.sea.update(this,w,frac,focus,show);
     if(this.optics&&sc.film!==false){
       try{this.optics.paint(this,sc,focus,frac,tm,show?.roving)}
       catch(err){console.warn('Lens bypassed',err);renderer.setRenderTarget(null);this.optics=null;renderer.render(this.stage,cam)}
     }else renderer.render(this.stage,cam);
     ctx.setTransform(sc.dpr,0,0,sc.dpr,0,0);ctx.globalAlpha=1;
+    // A full opaque scene replaces the previous image. Some software GL
+    // backends preserve foliage alpha on transfer even on an opaque target,
+    // so source-over would leave the last frame under each moving leaf.
+    const blend=ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation='copy';
     ctx.drawImage(renderer.domElement,0,0,sc.w,sc.h);
+    ctx.globalCompositeOperation=blend;
     sc.points.length=0;
     if(show)return true;
     for(const a of w.life){

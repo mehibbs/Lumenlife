@@ -1,14 +1,22 @@
-# Lumenlife · Landfall
+# Lumenlife 3.0 · Landfall
 
 In a world of thirty lights, each learns to move, signal and live alongside the others. Stay with one family as the sea recedes.
 
 ## First visit
 
-Launch **Lumenlife-Landfall.exe** on x64 Windows with WebView2 and .NET Framework 4.x. It is an unsigned, self-contained desktop application. **Lumenlife-Landfall.html** is the standalone browser edition. Both play offline. WebGL 2 with hardware acceleration gives the full shore, reflections and cinematic lens. A software renderer uses reduced detail. Without WebGL the world and the walking animation continue in the overhead view.
+Launch **Lumenlife-3.exe** on x64 Windows with WebView2 and .NET Framework 4.x. It is an unsigned, self-contained desktop application. **Lumenlife-3.html** is the standalone browser edition. Both play offline. WebGL 2 with hardware acceleration gives the full shore, reflections and cinematic lens. A software renderer uses reduced detail. Without WebGL the world and the walking animation continue in the overhead view.
 
 Sound starts enabled on a first visit. Your last listening preferences are kept on the device. If the browser blocks autoplay, choose **Enable sound**. The opening focuses on one member of the new population. Take the guided tour to meet that same Lume. Reopening an autosave goes directly to the world. Choose the world name and **Watch opening** to see the intro again. Reduced motion turns off automatic films.
 
-**Witness landfall** opens Opal Deep, a separate simulated world. The first crossing is recorded at 03:39. Izzy Ember has eight legs and its parent Nao had six. Let time run and look for the first birth on land. Press **C** for a roaming view that moves between living subjects on its own.
+**Witness landfall** opens Opal Deep, a separate simulated world. The first crossing is recorded at 03:38.75. Hal Bloom has six legs and its parent had four. Let time run and look for the first birth on land. Press **C** for a roaming view that moves between living subjects on its own.
+
+## Inside the mind
+
+Press **I** while watching a Lume, or select **Learning → Inside the mind**. With no selection the shortcut opens the brain of a living Lume with the most decisions. Step through up to 48 decisions on a separate copy of the replay. The timeline below the graph shows the size of each reward prediction error. The white ticks compare the bars to the values in the first numeric column. Select **Food**, **Light calls**, **Memory** or another group to measure how the last response would change if those inputs were zero. Close the window to resume where you left off.
+
+Every Lume trains its own 630 weights. Four recent recurrent transitions contribute to the update, and eligibility traces let later energy changes affect earlier decisions. The critic estimates future personal reward. It never receives the world's score. See [experiments and limitations](neural/README.md), [creature rendering](organisms/README.md) and [environment rendering](atmosphere/COAST.md).
+
+3.0 has its own local profile. To continue a world from 2.1, save it there and open the .lumen file in 3.0 with Ctrl O. The old engine reconstructs and verifies that instant, then the new engine takes over. Only later history is replayable. The decision counter starts again for imported creatures. Keep your old save for 2.1.
 
 ## Stay with one Lume
 
@@ -48,6 +56,7 @@ Each component is rounded to the nearest point. Scoring samples the simulation e
 | Scroll, + / −, drag, 0 | Zoom up to 12×, pan, fit |
 | D, Q / E, Shift-drag | Switch between 2D and 3D, orbit, adjust angle |
 | C or Roam | Automatic camera. Use C or Esc to return |
+| I | Examine a decision and test one input in a copy |
 | B, H, F | Toggle sidebar, hide controls, full screen |
 | N, L, ? | Field notes, layers, field guide |
 | G, Esc | Choose a nudge, cancel placement |
@@ -56,17 +65,17 @@ Each component is rounded to the nearest point. Scoring samples the simulation e
 
 ## Saving and replay
 
-The Windows profile is under `%LOCALAPPDATA%\LumenlifeLandfall`. The browser and first release use separate storage. The ten most recent personal worlds stay in the local list. The two latest Opal Deep examples and the Sapphire example have separate slots. Watching an existing crossing uses its replay. When a crossing has left the replay window, a new Opal example starts. Use the world menu to return to your previous personal world. The 3D camera and current follow choice are saved locally.  The application autosaves the live world every 15 seconds and requests a final transaction before the desktop window closes. Keep portable files of important worlds. Browser profiles can be cleared. Save before leaving if local storage is unavailable.
+The Windows profile is under `%LOCALAPPDATA%\LumenlifeLandfall3`. The browser and first release use separate storage. The ten most recent personal worlds stay in the local list. The two latest Opal Deep examples and the Sapphire example have separate slots. Watching an existing crossing uses its replay. When a crossing has left the replay window, a new Opal example starts. Use the world menu to return to your previous personal world. The 3D camera and current follow choice are saved locally.  The application autosaves the live world every 15 seconds and requests a final transaction before the desktop window closes. Keep portable files of important worlds. Browser profiles can be cleared. Save before leaving if local storage is unavailable.
 
 Replay holds the live world still. **Save** exports the displayed moment including available replay. **Branch from here** keeps its creatures, weights, memories, charges and history, and changes the random stream from that moment. A fresh run of this version with the same seed and identical timed nudges reproduces the same world. New seeds are random. A save also captures much more than the seed alone.
 
-A portable first-edition `.lumen` file is checked with the embedded original engine, then upgraded at the saved tick. The new replay and illustrated history start from that moment. Keep the old file to return to the original simulation. Examples include First-Edition, Opal-Deep and Sapphire. Opening an example creates a separate world.
+A portable 1.0 or 2.1 `.lumen` file is checked with the embedded original engine, then upgraded at the saved tick. The new replay and illustrated history start from that moment. Keep the old file to return to the original simulation. Examples include First-Edition, Opal-Deep and Sapphire. Opening an example creates a separate world.
 
 Leave the app open to keep the world running. Browser background policies may throttle updates. Each update catches up at most five real seconds. Closing the app or putting the computer to sleep suspends the world.
 
 ## What a Lume can learn
 
-The simulation runs at 16 steps per simulated second in a C core compiled to WebAssembly. Each Lume has 32 local inputs, ten recurrent memory units and four continuous outputs. Every six ticks it samples a change in turn, propulsion, energy exchange and light. An actor–critic learning rule trains the motor connections from reward prediction errors, tracing credit back to recent decisions. Juveniles can copy a successful adult's signals and movements. Offspring inherit mutations and roughly two thirds of the parent's learned changes before clipping. Their private memories and trust scores start fresh.
+The simulation runs at 16 steps per simulated second in a C core compiled to WebAssembly. Each Lume has 32 inputs including a constant, ten recurrent memory units and four continuous outputs. Every six ticks it samples a change in turn, propulsion, energy exchange and light. An actor–critic learning rule trains the hidden and motor connections from reward prediction errors, tracing credit back to recent decisions. Juveniles can copy a successful adult's signals and movements. Offspring inherit mutations and 52% of the learned memory weight changes and 68% of the learned action changes before damping, mutation and clipping. Their private memories and trust scores start fresh.
 
 Evolution acts on six body and learning traits and the inherited network. The fixed senses, motors, energy rules and anatomy define what is possible. Swimming appendages unfold into four, six or eight legs according to inherited traits. A controller learns how to behave with the body it has. The simulator does not design new organs. The habitat supports up to 256 Lumes. If every Lume dies, a new population appears after three simulated seconds.
 
@@ -85,6 +94,8 @@ node chronicle-test.cjs
 node score-test.cjs
 node landfall-test.cjs --worlds
 node code-review/learning-proof.cjs
+node neural/live-test.cjs
+node qa/compat.cjs
 ```
 
 Open `dist/index.html`. To recompile the simulation, use the [Zig 0.14.1 compiler](https://ziglang.org/download/) and then rebuild the page.
@@ -98,13 +109,15 @@ For the desktop build, see [windows/README.md](windows/README.md). The optional 
 
 Use `node sound-review/steps.cjs` to check the contact effects and `node sound-review/calls.cjs` to test the voice toggle, call selection and replay state. These diagnostics mute speaker output.
 
-The repeatable graphics and performance review is in [review/RALPH.md](review/RALPH.md). Run the graphics stage before the performance stage. The command line checks work without a model or a network connection.
+The repeatable graphics and performance review is in [review/VERSION3.md](review/VERSION3.md). Run the graphics stage before the performance stage. The command line checks work without a model or a network connection.
 
 ## Extension points
 
 | File | Purpose |
 | --- | --- |
 | src/engine.c | State layout, fixed steps, contacts, lifetimes, ancestry, terrain and exports |
+| src/mind.js | Decision replay, read-only network visualisation and input experiments |
+| src/pelagic.js | Real-time light and absorption using the world heightfield |
 | src/brain.h | Local senses, recurrent memory, actor–critic traces, imitation and weight inheritance |
 | src/habitat.h | Moving, depletable resource field |
 | src/signals.h and src/traces.h | Live signals, diffusion and local environmental memory |
