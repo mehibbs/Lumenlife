@@ -118,9 +118,10 @@ namespace LumePopulation
             const float Right=Width-Margin,Top=14,Base=Height-33;
             if(Right<=Margin||Base<=Top)return Layer;
             const int End=Series->Through;
-            const int Step=FMath::Max(1,(Series->Peak+3)/4);
+            const int Step=Series->PopulationStep();
+            const int Levels=FMath::Max(1,(Series->Peak+Step-1)/Step);
             const auto X=[&](int Tick){return Margin+float(double(Tick)/FMath::Max(End,1))*(Right-Margin);};
-            const auto Y=[&](int Count){return Base-(Base-Top)*Count/(Step*4);};
+            const auto Y=[&](int Count){return Base-(Base-Top)*Count/(Step*Levels);};
             const auto FontInfo=Font(13);
             const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
             const auto* Brush=FCoreStyle::Get().GetBrush("WhiteBrush");
@@ -138,18 +139,20 @@ namespace LumePopulation
                 FSlateDrawElement::MakeText(Out,Layer+1,Slice,Value,FontInfo,ESlateDrawEffect::None,Muted);
             };
 
-            for(int I=0;I<=4;++I)
+            for(int I=0;I<=Levels;++I)
             {
                 const float V=Y(I*Step);
                 Rect(Margin,V,Right-Margin,1,Edge);
                 Caption(FString::FromInt(I*Step),Margin-9,V-11,1);
             }
-            const int Labels=FMath::Min(End/16,FMath::Clamp(int((Right-Margin)/166),1,8));
-            for(int I=0;I<=Labels;++I)
+            const int Interval=Series->TimeStep(int((Right-Margin)/124));
+            Caption(FLifeExplorer::Time(0),Margin,Base+5,.5f);
+            for(int64 T=Interval;T<End;T+=Interval)
             {
-                const int T=int(int64(End)*I/FMath::Max(Labels,1));
-                Caption(FLifeExplorer::Time(T),X(T),Base+5,.5f);
+                if(Right-X(int(T))<112.f)break;
+                Caption(FLifeExplorer::Time(int(T)),X(int(T)),Base+5,.5f);
             }
+            if(End>=16)Caption(FLifeExplorer::Time(End),Right,Base+5,.5f);
 
             const int Columns=FMath::Max(1,int(Right-Margin));
             if(Columns!=PaintedWidth)
@@ -458,8 +461,8 @@ namespace LumePopulation
         const auto Search=SNew(SEditableTextBox).Tag(TEXT("LifeLineSearch"))
             .Font(Font(13)).Padding(FMargin(8,5))
             .Text(FText::FromString(Model->State.FounderSearch))
-            .HintText(FText::FromString(TEXT("Founder name or #ID")))
-            .SelectAllTextWhenFocused(true).MaximumLength(48)
+            .ForegroundColor(White).FocusedForegroundColor(White)
+            .SelectAllTextWhenFocused(true).MaximumLength(48).AllowContextMenu(false)
             .OnTextChanged_Lambda([Model,Data,Lines](const FText& Value){
                 Model->State.FounderSearch=Value.ToString();
                 Model->State.LinePage=0;
@@ -489,6 +492,8 @@ namespace LumePopulation
             +SVerticalBox::Slot().AutoHeight().Padding(0,5)
             [
                 SNew(SHorizontalBox)
+                +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,10,0)
+                    [Text(TEXT("Name or #ID    /"),13,Muted)]
                 +SHorizontalBox::Slot().FillWidth(1)[Search]
                 +SHorizontalBox::Slot().AutoWidth().Padding(5,0)
                     [Button(TEXT("Clear"),[Search](){Search->SetText(FText::GetEmpty());},false,13)]
