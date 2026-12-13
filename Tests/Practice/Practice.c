@@ -11,6 +11,7 @@
 _Static_assert(WINDOW+0==LL_SHORE_OUTCOME_TICKS&&CHOICES==16,"Check decision and feeding windows");
 static LLContext off,plain;
 static LLShoreTick counter;
+#include "History.h"
 
 // Fixed-input calibration only. Compare with the same loaded movement while
 // suppressing every displacement, and with legal empty-handed travel.
@@ -57,5 +58,6 @@ int main(void){
     for(int r=INWARD;r<=DIRECT;r++)for(int side=-1;side<=1;side+=2)for(int rot=0;rot<2;rot++)
         calibrate((Lane){r,side,rot,0});
     puts("PASS matched hauls, empty hands and observation parity");
+    practice();
     return 0;
 }
