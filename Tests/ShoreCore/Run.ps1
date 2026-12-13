@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([ValidateRange(1,2147483647)][int[]]$Compare)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $out=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore100A").FullName
@@ -21,6 +21,14 @@ try {
     if($LASTEXITCODE){throw 'Shore contract compilation failed'}
     & "$out/Core.exe"
     if($LASTEXITCODE){throw 'Shore contract regression'}
+    if($Compare){
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/Fo$out/Compare.obj" "/Fe$out/Compare.exe" "$PSScriptRoot/Compare.c"
+        if($LASTEXITCODE){throw 'Comparison compilation failed'}
+        foreach($seed in $Compare){
+            & "$out/Compare.exe" $seed > "$out/Compare-$seed.csv"
+            if($LASTEXITCODE){throw "Comparison failed in sea $seed"}
+        }
+    }
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib

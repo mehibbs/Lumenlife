@@ -140,9 +140,9 @@ typedef struct {
   float value[LL_SOCIAL_INPUTS],trace[LL_SOCIAL_INPUTS];
 } SocialBody;
 typedef struct {int enabled; SocialBody bodies[MAX];} SocialState;
-// Reserved native state, separate from the historical hashes. Pair keys
+// Working Shore state, separate from the historical hashes. Pair keys
 // belong to living slots. Allocation counters belong to fixed light slots.
-// No rule currently activates either. Require every disabled byte to be zero.
+// Require every disabled byte to be zero.
 typedef struct {uint rules; byte pair[MAX]; uint generation[FOOD];} ShoreState;
 static int shore_disabled(const ShoreState *state){
   static const ShoreState empty={0};
@@ -153,6 +153,7 @@ typedef struct {
   Tide tide; SocialState social; ShoreState shore;
 } LLContext;
 static LLContext *activeContext;
+static LLShoreTick *shoreRecord;
 #define s (activeContext->state)
 #define topo (activeContext->terrain)
 #else
@@ -236,7 +237,11 @@ static void spawnLight(int type,float x,float y){
       if(rnd()<.26f && !land(x,y)){x=32+rnd()*(W-64);y=32+rnd()*(H-64);}
       habitat_site(&x,&y);
     }
-    s.lights[i]=(Light){x,y,type,s.tick};return;
+    s.lights[i]=(Light){x,y,type,s.tick};
+#ifdef LL_DESKTOP
+    if(activeContext->shore.rules)activeContext->shore.generation[i]++;
+#endif
+    return;
   }
 }
 #include "influence.h"
@@ -312,6 +317,7 @@ static void spawn(Mote *a,Mote *p,int clan){
   if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
 #ifdef LL_DESKTOP
   tide_birth(a,p);
+  if(activeContext->shore.rules)activeContext->shore.pair[slot(a)]=1;
   if(activeContext->social.enabled)social_birth(a,p);
 #endif
   signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
@@ -369,6 +375,15 @@ static void tide_scavenge(Mote *a,float radius){
 }
 #endif
 #include "materials.h"
+#ifdef LL_DESKTOP
+#include "working_shore.h"
+#endif
+static void materials_end(void){
+#ifdef LL_DESKTOP
+  if(activeContext->shore.rules){shore_end();return;}
+#endif
+  mat_finish();
+}
 static void move(Mote *a){
   if(a->think<=s.tick){
     int seen=a->lessons;
@@ -508,6 +523,9 @@ static void contact(Mote *a){
       }
     }
   }
+#ifdef LL_DESKTOP
+  if(shoreRecord)shoreRecord->mouth[shoreRecord->mouths++]=(LLShoreMouth){a->id,a->x,a->y,radius+7};
+#endif
   for(int cy=mx(0,cell/15-1);cy<=mn(9,cell/15+1);cy++)
   for(int cx=mx(0,cell%15-1);cx<=mn(14,cell%15+1);cx++)
     for(int i=lightHead[cy*15+cx];i>=0;i=lightNext[i]){
@@ -525,6 +543,8 @@ static void contact(Mote *a){
         float value=gain(a,nutrition,1,0);a->meals++;p->type=0;
 #ifdef LL_DESKTOP
         tide_beat(LL_FEED,a,0,p->x,p->y,value);
+        if(shoreRecord)shoreRecord->meal[shoreRecord->meals++]=(LLShoreMeal){
+            {i+1,p->birth,activeContext->shore.generation[i]},a->id,p->x,p->y,value};
 #endif
       }else if(p->type==2 && d<sq(radius+21) && (near=partner(a,p,near))){
         habitat_used(p->x,p->y,2);
@@ -598,6 +618,10 @@ static void step(void){
 #ifdef LL_DESKTOP
       tide_death(a);
       tide_remove(i,s.n-1);
+      if(activeContext->shore.rules){
+        byte *pair=activeContext->shore.pair;
+        pair[i]=pair[s.n-1];pair[s.n-1]=0;
+      }
       if(activeContext->social.enabled)social_remove(i,s.n-1);
       if(!wild_sea())
 #endif
@@ -664,7 +688,7 @@ API(valid) int valid(void){
   for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
 #ifdef LL_DESKTOP
-  if(!tide_valid()||!social_valid()||!shore_disabled(&activeContext->shore))return 0;
+  if(!tide_valid()||!social_valid()||!shore_valid())return 0;
 #endif
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];

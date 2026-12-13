@@ -13,8 +13,8 @@ enum {
 };
 enum { LL_SHORE_ABI=100001, LL_SHORE_HZ=16, LL_SHORE_OUTCOME_TICKS=96 };
 
-// As for ll_init, supply ll_size() bytes. Unsupported rules (including the
-// reserved Working Shore rule) return zero and leave the destination intact.
+// As for ll_init, supply ll_size() bytes. Unsupported rules return zero
+// and leave the destination intact.
 int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules);
 unsigned int ll_rules(const void *ctx);
 
@@ -75,6 +75,28 @@ typedef struct {
     int revision,holder,pair,contenders;
     float fraction,contactX,contactY,fromX,fromY,toX,toY;
 } LLShoreEffect;
+
+// Mouth positions are sampled after separation, just before the food loop,
+// in contact order. A full animal can consume a light and absorb zero.
+typedef struct { int id; float x,y,radius; } LLShoreMouth;
+typedef struct {
+    LLShoreLight light;
+    int eater;
+    float x,y,absorbed;
+} LLShoreMeal;
+typedef struct {
+    LLShoreScope scope;
+    int mouths,meals,hauls,effects,blocked,unresolved;
+    LLShoreMouth mouth[256];
+    LLShoreMeal meal[320];
+    LLShoreHaul haul[192];
+    LLShoreEffect effect[320];
+} LLShoreTick;
+
+// Advance a Working Shore copy by exactly one tick. Only entries below
+// each count are defined. A consumer must check scope.complete as well.
+int ll_shore_step(void *ctx,LLShoreTick *out);
+int ll_shore_grip(void *ctx,int id,LLShoreGrip *out);
 
 #ifdef __cplusplus
 }

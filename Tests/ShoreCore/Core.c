@@ -40,11 +40,13 @@ static void rules_and_resets(void){
         disabled(&first,rules[i]);
         ll_step(&first,12);
         copy=first;
-        assert(!ll_init_rules(&first,306,LL_RULE_WORKING_SHORE_V1));
+        assert(!ll_init_rules(&first,306,LL_RULE_WORKING_SHORE_V1+1));
         assert(!ll_init_rules(&first,306,LL_RULE_UNKNOWN));
         assert(!ll_init_rules(&first,306,LL_SHORE_ABI));
         assert(!memcmp(&first,&copy,sizeof first));
         first.shore.rules=LL_RULE_WORKING_SHORE_V1;
+        assert(!ll_valid(&first));
+        first.shore.rules++;
         rejected(&first);
         first=copy;
         first.shore.pair[MAX-1]=1;
@@ -116,10 +118,72 @@ static void controls(void){
     puts("PASS 306 reference and shore, alternating 709 wild and social hashes at 9600, exact 160-tick replay");
 }
 
+static LLShoreTick recordTick;
+static void working(void){
+    assert(ll_init_rules(&first,709,LL_RULE_WORKING_SHORE_V1));
+    assert(ll_valid(&first)&&ll_rules(&first)==LL_RULE_WORKING_SHORE_V1);
+    ll_init_wild(&second,709);
+    assert(!ll_shore_step(&second,&recordTick)&&!recordTick.scope.complete&&!ll_tick(&second));
+    assert(ll_hash(&first)==ll_hash(&second)&&ll_tide_hash(&first)==ll_tide_hash(&second));
+    LLShoreHashes a,b;
+    assert(ll_shore_hashes(&first,&a)&&a.rules&&a.body&&a.lights);
+    copy=first;
+    first.shore.pair[0]=0;
+    assert(!ll_valid(&first));
+    first.shore.pair[0]=2;
+    assert(ll_valid(&first)&&ll_shore_hashes(&first,&b)&&b.body!=a.body&&b.lights==a.lights);
+    first=copy;
+    for(int i=0;i<FOOD;i++){
+        first.state.lights[i]=(Light){100,100,2,0};
+        first.shore.generation[i]=1;
+    }
+    first.state.lights[FOOD-1].type=1;
+    assert(ll_nudge(&first,3,100,100)&&ll_nudge(&first,1,100,100));
+    assert(first.shore.generation[FOOD-1]==2&&ll_valid(&first));
+    first.shore.generation[FOOD-1]=0;
+    assert(!ll_valid(&first));
+    first=copy;
+    first.state.life[29].breed=0;
+    first.state.life[29].energy=140;
+    first.state.life[5].ageLimit=0;
+    ll_step(&first,1);
+    assert(first.state.life[5].id==31&&first.shore.pair[5]==1&&ll_valid(&first));
+    for(int i=0;i<first.state.n;i++)first.state.life[i].ageLimit=0;
+    ll_step(&first,48);
+    assert(!first.state.n&&ll_valid(&first));
+    ll_step(&first,1);
+    assert(first.state.epoch==2&&first.state.n==30&&ll_valid(&first));
+    first=copy;
+    int effects=0,hauls=0;
+    for(int t=1;t<=9600;t++){
+        assert(ll_shore_step(&first,&recordTick)&&recordTick.scope.complete);
+        assert(recordTick.scope.tick==t&&recordTick.scope.rules==LL_RULE_WORKING_SHORE_V1);
+        hauls+=recordTick.hauls;
+        for(int j=0;j<recordTick.effects;j++){
+            const LLShoreEffect *e=recordTick.effect+j;
+            int i=e->light.slot-1;
+            assert(i>=0&&i<FOOD&&(!j||recordTick.effect[j-1].light.slot<e->light.slot));
+            const Light *p=first.state.lights+i;
+            assert(p->type==1&&p->birth==e->light.born&&first.shore.generation[i]==e->light.generation);
+            assert(p->x==e->toX&&p->y==e->toY&&e->pair==1);
+            LLShoreGrip grip;
+            assert(ll_shore_grip(&first,e->holder,&grip)&&grip.activePair==1&&grip.reed.slot==e->reed.slot);
+            effects++;
+        }
+        if(!(t%160))assert(ll_valid(&first));
+    }
+    ll_step(&copy,9600);
+    assert(hauls&&effects&&!memcmp(&first,&copy,sizeof first));
+    printf("PASS Working Shore 709, %d hauls, %d moves, identical unobserved replay, hashes %u %u\n",
+           hauls,effects,ll_hash(&first),ll_tide_hash(&first));
+    ll_init_wild(&first,709);
+    disabled(&first,LL_RULE_WILD);
+}
 int main(void){
     rules_and_resets();
     lifecycle();
     controls();
+    working();
     assert(ll_size()==sizeof(LLContext)&&ll_state_size()==sizeof(World));
     size_t added=ll_size()-OLD_CONTEXT;
     printf("Context %u (+%zu), history %zu, %d rewind payloads %zu (+%zu) bytes\n",
