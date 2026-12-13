@@ -429,6 +429,7 @@ inline void DrawLumeWordmark(UCanvas* Canvas,float CentreX,float CentreY,float T
     {
         FCanvasUVTri& Tri=Batch.AddDefaulted_GetRef();
         Tri.V0_Pos=A;Tri.V1_Pos=B;Tri.V2_Pos=C;
+        Tri.V0_UV=Tri.V1_UV=Tri.V2_UV=FVector2D::ZeroVector;
         Tri.V0_Color=CA;Tri.V1_Color=CB;Tri.V2_Color=CC;
     };
     const auto RingLight=[&](FVector2D P,float RX,float RY,FLinearColor Ink,int32 Sides=32)

@@ -67,13 +67,13 @@ void ALumeStage::UpdateOpeningView(float Fov)
     if(OrbitalLight)OrbitalLight->SetScalarParameterValue(TEXT("LumeTime"),float(Genesis));
 }
 
-void ALumeStage::BeginTide()
+void ALumeStage::BeginTide(bool bUseWild,uint32 Seed)
 {
-    Visit(306,0,false);
+    Visit(Seed,0,false,bUseWild);
     Shot=0;bHiddenUI=false;Hints=0.;Genesis=0.;PrimeLeft=0;
-    Choose(6);
-    // The founder, including its hidden activations, belongs to the same
-    // simulation that the player can inspect when the lens stops moving.
+    // Visit has already chosen the wild founder. Only the classic Opal
+    // Deep story needs Sorrel, the parent in the first observed birth.
+    if(!bUseWild)Choose(6);
     SampleTide(0.);
     OceanWarm=bProof||bWalkthrough||bBench?0:18;
     Sound();bCut=true;
@@ -84,23 +84,40 @@ void ALumeStage::SampleTide(double ScreenTime)
     Genesis=ScreenTime;
     Simulation.Seek(FirstTide::WorldTick(ScreenTime));
     Simulation.Render();
-    Simulation.Frame.Focus=6;
+    FLumeFrame& F=Simulation.Frame;
+    if(!F.Get(F.Focus)){
+        // Use the oldest surviving ID so a skip and a full descent agree
+        // even if the original swimmer or a successor dies on the way.
+        F.Focus=0;
+        for(const FLumeBody& Body:F.Bodies)
+            if(!F.Focus||Body.Id<F.Focus)F.Focus=Body.Id;
+        bCut=true;
+    }
 }
 void ALumeStage::EndTide(bool bSkip)
 {
     SampleTide(24.);
     Genesis=-1.;OceanWarm=0;
-    Shot=0;Pitch=68.;Yaw=18.;Zoom=24.;Hints=9.;
-    if(const FLumeBody* Body=Simulation.Frame.Get(6)){
+    const FLumeFrame& F=Simulation.Frame;
+    Shot=0;Pitch=68.;Yaw=18.;Zoom=F.bWild?12.:24.;Hints=9.;
+    if(const FLumeBody* Body=F.Get(F.Focus)){
         PreviousAim=Body->Position+FVector::UpVector*(Body->Radius*.42f);
-        if(const FLumeBody* Kin=Relative();Kin && Kin->Parent==Body->Id)PreviousAim+=(Kin->Position-Body->Position)*.46;
+        if(const FLumeBody* Kin=Relative();!F.bWild&&Kin&&Kin->Parent==Body->Id)PreviousAim+=(Kin->Position-Body->Position)*.46;
     }
     if(bSkip){
         bCut=true;bFreeze=false;
-        if(Prelude->GetSound())Prelude->Play(24.f);
+        if(!F.bWild&&Prelude->GetSound())Prelude->Play(24.f);
         Sound();
     }
-    Idle=0.f;bOpeningControls=true;DisplayGain=bSkip?1.f:0.f;
+    if(F.bWild){
+        // Release the film before the live selector starts. Do not play
+        // old contacts when the viewer jumps directly to the swimmer.
+        if(Prelude->IsPlaying())Prelude->FadeOut(.35f,0.f);
+        Sequence.Reset(F.Seed);
+        ClearContacts(F.Tick);
+        bAutoCamera=true;
+    }
+    Idle=0.f;bOpeningControls=!F.bWild;DisplayGain=bSkip?1.f:0.f;
     UE_LOG(LogTemp,Display,TEXT("LUMEN_TIDE_HANDOFF tick=%d focus=%d state=%u"),Simulation.Frame.Tick,Simulation.Frame.Focus,Simulation.StateHash());
 }
 

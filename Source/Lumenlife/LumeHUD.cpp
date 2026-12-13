@@ -38,8 +38,8 @@ void ALandfallHUD::DrawHUD()
     if(const float Cover=A->IntroCover();Cover>0.f)
     {
         DrawRect(FLinearColor(.0015f,.0045f,.011f,Cover),0,0,W,H);
-        Label(TEXT("L U M E N L I F E"),.5f*W,.47f*H-20*K,37,Alpha(White,Cover),.5f);
-        Label(TEXT("Imagined by Matt Hibbs"),.5f*W,.47f*H+44*K,16,Alpha(Mint,Cover),.5f);
+        DrawLumeWordmark(Canvas,.5f*W,.46f*H,FMath::Min(.62f*W,1.15f*H),Cover,2.7f);
+        Label(TEXT("Created by Matt Hibbs"),.5f*W,.585f*H,25.f,Alpha(White,Cover),.5f);
         return;
     }
     const FLumeClock& Sim=A->Simulation;
@@ -50,45 +50,34 @@ void ALandfallHUD::DrawHUD()
         const auto Reveal=[T](float Start,float Attack,float Hold,float End){
             return FMath::SmoothStep(Start,Attack,T)*(1.f-FMath::SmoothStep(Hold,End,T));
         };
-        const float Title=Reveal(10.62f,12.35f,16.19f,17.94f);
-        const float Width=FMath::Min(W*.366f,H*.633f);
-        const float CY=H*.684f;
-        if(Title>.001f){
-            for(int32 J=0;J<70;J++){
-                const float V=(J+.5f)/70;
-                const float Top=FMath::RoundToFloat(H*(.49f+J*(.51f/70.f)));
-                DrawRect(Alpha(Navy,Title*.67f*FMath::Square(FMath::Sin(PI*.84f*V))),0,Top,W,
-                    FMath::RoundToFloat(H*(.49f+(J+1)*(.51f/70.f)))-Top);
-            }
-            DrawLumeWordmark(Canvas,.5f*W,CY,Width,Title,T);
-            const float Sub=Reveal(11.67f,13.26f,16.04f,17.51f);
-            Label(TEXT("T H E    F I R S T    T I D E"),W*.5f,CY+Width*.094f,17,Alpha(Mint,Sub),.5f);
-            const float Credit=Reveal(12.83f,13.91f,16.14f,17.1f);
-            Label(TEXT("I M A G I N E D   B Y"),W*.5f,H*.865f,12,Alpha(Gray,Credit),.5f);
-            Label(TEXT("Matt Hibbs"),W*.5f,H*.886f,21,Alpha(White,Credit),.5f);
-        }
-        const float Name=Reveal(17.82f,18.82f,20.18f,20.94f);
-        if(Name>0.f&&Hero){
-            Label(A->Subject(),W*.275f,H*.618f,33,Alpha(White,Name),1.f);
-            Label(TEXT("F O U N D E R"),W*.275f,H*.692f,14,Alpha(Mint,Name),1.f);
-        }
-        const float Birth=Reveal(20.88f,21.79f,23.34f,24.f);
-        if(Birth>0.f&&Hero){
+#include "DawnTitle.inl"
+#include "FirstMind.inl"
+#include "FirstDecision.inl"
+        const float Portrait=Reveal(20.73f,21.44f,23.38f,24.f);
+        if(Portrait>.001f&&Hero){
+            const FString Name=LumeName(Hero->Id,F.Seed);
             const FLumeBody* Young=A->Relative();
-            if(Young&&Young->Parent==Hero->Id){
+            // The birth at tick 244 belongs only to Sorrel's story.
+            const bool Born=!F.bWild&&Young&&Young->Parent==Hero->Id&&Young->Birth==244;
+            FString Title=TEXT("Meet ")+Name;
+            FString Line=TEXT("Some of what ")+Name+TEXT(" learns can pass to the next generation.");
+            if(Born){
+                const FString Child=LumeName(Young->Id,F.Seed);
+                Title=Child+TEXT(" is born");
+                Line=Child+TEXT(" inherits part of ")+Name+TEXT("\u2019s neural network.");
                 FVector2D Spot;
                 if(PC->ProjectWorldLocationToScreen(Young->Position+FVector::UpVector*(Young->Radius*.37f),Spot)){
                     const float TagX=FMath::Clamp(float(Spot.X)+38*K,W*.51f,W-85*K);
                     const float TagY=FMath::Clamp(float(Spot.Y)-55*K,H*.22f,H*.66f);
-                    DrawRect(Alpha(Mint,Birth*.76f),TagX-12*K,TagY+24*K,30*K,K);
-                    Label(LumeName(Young->Id,F.Seed),TagX-12*K,TagY,16,Alpha(Mint,Birth));
+                    DrawRect(Alpha(Mint,Portrait*.76f),TagX-12*K,TagY+24*K,30*K,K);
+                    Label(Child,TagX-12*K,TagY,16,Alpha(Mint,Portrait));
                 }
-                Label(LumeName(Young->Id,F.Seed)+TEXT(" is born"),W*.5f,H*.758f,30,Alpha(White,Birth),.5f);
-                Label(TEXT("Generation 2    /    Child of ")+A->Subject(),W*.5f,H*.819f,16,Alpha(Mint,Birth),.5f);
             }
+            Label(Title,W*.5f,H*.757f,39,Alpha(White,Portrait),.5f);
+            Label(Line,W*.5f,H*.833f,23,Alpha(Mint,Portrait),.5f);
         }
-        if(T>1.3f&&T<6.f)Label(TEXT("ENTER    Skip"),W-31*K,H-42*K,15,Alpha(White,.78f*Reveal(1.3f,2.f,4.32f,6.f)),1);
-        if(A->bFreeze)Label(TEXT("PAUSED"),W*.5f,24*K,16,White,.5f);
+        const float Skip=Reveal(.8f,1.56f,4.54f,5.5f);
+        if(Skip>0.f)Label(TEXT("ENTER    Skip"),W-31*K,H-42*K,16,Alpha(White,.83f*Skip),1);
         if(!A->bHelp&&!A->bMixOpen)return;
     }
 #include "CivTitle.inl"

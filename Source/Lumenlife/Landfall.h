@@ -162,15 +162,16 @@ private:
     UPROPERTY(Transient) TObjectPtr<UAudioComponent> Undercurrent;
     UPROPERTY(Transient) TObjectPtr<UProceduralMeshComponent> Orbit;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> OrbitalLight;
-    bool bFirstQA=false,bOpeningControls=false,bCoastCamera=false;
+    bool bFirstQA=false,bDawnProof=false,bOpeningControls=false,bCoastCamera=false;
     int32 OceanWarm=0,SeenEvents=0;
     bool bClosingMusic=false;
     void BuildOpening();
     void UpdateOpeningView(float Fov);
-    void BeginTide();
+    void BeginTide(bool bUseWild=false,uint32 Seed=306u);
     void SampleTide(double ScreenTime);
     void EndTide(bool bSkip);
     void OpeningTest();
+    void DawnTest();
     void UpdateSeaSound(float Dt);
     void ObserveOcean(float Dt);
     void ShowDiscovery(const FString& Title,const FString& Detail);

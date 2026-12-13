@@ -17,9 +17,14 @@ if(T>11.5f && T<20.8f && Hero){
         const FLinearColor Lilac(.55f,.55f,1.f);
         const float CX=.5f*W;
         const float CY=FMath::Clamp(float(Centre.Y),.34f*H,.46f*H);
+        // Unfold from the swimmer and gather back into it at the handoff.
+        // Hold the graph still between these motions so the pulses read.
+        const float Open=Reveal(11.48f,12.88f,19.8f,20.82f);
         // Leave the middle clear even when a wide lens enlarges the animal.
         const float Spread=FMath::Lerp(1.f,1.23f,FMath::SmoothStep(1.78f,2.39f,W/H));
-        const auto Point=[&](float X,float Y){return FVector2D(CX+X*K*Spread,CY+Y*K);};
+        const auto Point=[&](float X,float Y){
+            return FMath::Lerp(Centre,FVector2D(CX+X*K*Spread,CY+Y*K),double(Open));
+        };
 
         FCanvasTriangleItem Ink(FVector2D::ZeroVector,FVector2D::ZeroVector,FVector2D::ZeroVector,GWhiteTexture);
         Ink.BlendMode=SE_BLEND_Translucent;
@@ -47,6 +52,14 @@ if(T>11.5f && T<20.8f && Hero){
         const FLinearColor Deep=Alpha(Navy,.89f*Sea),Air=Alpha(Navy,0.f);
         const FVector2D TL(0.,.56f*H),TR(W,.56f*H),BL(0.,H),BR(W,H);
         Tri(TL,TR,BL,Air,Air,Deep);Tri(BL,TR,BR,Deep,Air,Deep);
+        // In a wild sea a second swimmer can pass directly under the fan.
+        // Attenuate only the wings, leaving the central portrait untouched.
+        for(int32 Side:{-1,1}){
+            const float Outer=Side<0?0.f:W,Inner=CX+Side*163.f*K*Spread;
+            const FLinearColor Shade=Alpha(Navy,.65f*Sea);
+            Tri({Outer,0},{Outer,H},{Inner,H},Shade,Shade,Air);
+            Tri({Outer,0},{Inner,H},{Inner,0},Shade,Air,Air);
+        }
 
         // A six-tick decision sends light through the fan. In the second
         // beat a warm pulse travels back, scaled by the prediction error.
@@ -137,18 +150,18 @@ if(T>11.5f && T<20.8f && Hero){
 
         const TCHAR* Controls[]={TEXT("Turn"),TEXT("Thrust"),TEXT("Exchange"),TEXT("Signal")};
         for(int32 I=0;I<4;I++)
-            Label(Controls[I],float(Motor[I].X)+20*K,float(Motor[I].Y)-10*K,19,Alpha(White,.91f*Sea));
+            Label(Controls[I],float(Motor[I].X)+20*K,float(Motor[I].Y)-10*K,19,
+                Alpha(White,.96f*Sea*FMath::SmoothStep(.64f,.98f,Open)));
         if(!A->bFreeze){
             const float Sense=Reveal(11.65f,12.42f,15.56f,16.08f);
             const float Reinforce=Reveal(16.08f,16.61f,20.f,20.75f);
-            const FString Animal=LumeName(Hero->Id,F.Seed);
             if(Sense>.001f){
-                Label(TEXT("Recurrent neural network"),CX,.755f*H,42,Alpha(White,Sense),.5f);
-                Label(Animal+TEXT(" steers with 32 inputs and 10 memory cells."),CX,.829f*H,24,Alpha(Mint,Sense),.5f);
+                Label(TEXT("Every Lume has its own neural network"),CX,.755f*H,42,Alpha(White,Sense),.5f);
+                Label(TEXT("32 inputs and 10 memory cells shape each move."),CX,.829f*H,24,Alpha(Mint,Sense),.5f);
             }
             if(Reinforce>.001f){
                 Label(TEXT("Reinforcement learning"),CX,.755f*H,42,Alpha(White,Reinforce),.5f);
-                Label(Animal+TEXT(" learns from the gap between predicted and actual rewards."),CX,.829f*H,24,Alpha(Gold,Reinforce),.5f);
+                Label(TEXT("The network adjusts when rewards differ from its predictions."),CX,.829f*H,24,Alpha(Gold,Reinforce),.5f);
             }
         }
     }

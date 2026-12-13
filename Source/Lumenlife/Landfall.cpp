@@ -120,14 +120,16 @@ void ALumeStage::Enter(ALandfallController* Controller)
     AddTickPrerequisiteActor(Controller);
     bAudioProof=FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof"));
     bWatch=FParse::Param(FCommandLine::Get(),TEXT("LumeWatch"));
-    bProof=bWatch||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
+    bDawnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeDawnProof"));
+    bProof=bWatch||bDawnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
     bLiveTrial=bBench && FParse::Param(FCommandLine::Get(),TEXT("LumeLive"));
     bWalkthrough=FParse::Param(FCommandLine::Get(),TEXT("LumeTour"));
     bCivQA=FParse::Param(FCommandLine::Get(),TEXT("LumeCiv"));
     bLessonQA=FParse::Param(FCommandLine::Get(),TEXT("LumeLesson"));
-    bFirstQA=bWatch||FParse::Param(FCommandLine::Get(),TEXT("LumeBegin"));
+    const bool WildTour=bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
+    bFirstQA=bWatch||WildTour||FParse::Param(FCommandLine::Get(),TEXT("LumeBegin"));
     bGallery=FParse::Param(FCommandLine::Get(),TEXT("LumeCapture"));
     bShowcase=bGallery||FParse::Param(FCommandLine::Get(),TEXT("LumeShowcase"));
     if(bGallery){
@@ -158,6 +160,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Genesis"):TEXT("Overture")),true);
     uint32 Seed=FGuid::NewGuid().A;
     const bool ExplicitSeed=FParse::Value(FCommandLine::Get(),TEXT("LumeSeed="),Seed);
+    const bool OpenMix=!bBench&&!bProof&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeMix"));
+    if(!ExplicitSeed&&(bDawnProof||WildTour))Seed=709u;
     bExplorerProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeExplorer"));
     bOpenFamily=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
     if(bExplorerProof||bOpenFamily){
@@ -191,15 +195,18 @@ void ALumeStage::Enter(ALandfallController* Controller)
         Shot=0;Rate=10.;bPanel=true;bAutoCamera=true;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace3")))Rate=3.;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace1")))Rate=1.;
-    }else if(bFirstQA||FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"))){
+    }else if((bFirstQA&&!WildTour)||FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"))){
         BeginTide();
-    }else if(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing"))){
-        BeginWild(Seed);
+    }else if(bDawnProof||WildTour||(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing")))){
+        // The mixer opens in live water. A normal launch, including an
+        // explicit wild seed, descends into that very same simulation.
+        if(OpenMix||bAudioProof||FParse::Param(FCommandLine::Get(),TEXT("LumeSkipIntro")))BeginWild(Seed);
+        else BeginTide(true,Seed);
     }else{
         Visit(306,3500,true);
         if(!bBench&&!bWalkthrough)PrimeLeft=56;
     }
-    bMixOpen=!bBench&&!bProof&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeMix"));
+    bMixOpen=OpenMix;
     ApplyQuality();Camera(.016f);
     Shoal.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),QualityTier);
     Habitat.Draw(Simulation.Frame,Lens->GetComponentLocation(),Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads());
@@ -328,8 +335,10 @@ void ALumeStage::Advance(float DeltaSeconds)
             if(--OceanWarm==0 && Prelude->GetSound())Prelude->Play();
             return;
         }
-        SampleTide(Genesis+DeltaSeconds);
-        if(Genesis>=24.)EndTide(false);
+        // A slow frame must never advance the live sea past the handoff
+        // and turn the last sample into a rewind.
+        if(Genesis+DeltaSeconds>=24.)EndTide(false);
+        else SampleTide(Genesis+DeltaSeconds);
         return;
     }
     if(Film>=0.)
@@ -639,9 +648,9 @@ void ALumeStage::Camera(float DeltaSeconds)
         const double Settle=Ease(Genesis,16.55,18.65);
         Heading=-9.-23.*Approach-12.*Glide+10.*ShoalWide+52.*Ease(Genesis,16.45,24.);
         Altitude=81.-18.*Approach-11.*Glide+16.*ShoalWide;
-        Distance=R*(2.65+6.55*Approach+1.7*Glide+13.1*ShoalWide);
+        Distance=R*(2.65+6.55*Approach+1.7*Glide+(F.bWild?1.1:13.1)*ShoalWide);
         Fov=60.-7.*Glide+4.*ShoalWide;
-        // Leave room below the founder for the title and its reflection.
+        // Leave room below the swimmer for the live neural activity.
         Shift=-5.52*(Approach-Settle)-1.43*(Settle-ShoalWide);
     }
     else if(Shot==1){
@@ -683,7 +692,7 @@ void ALumeStage::Camera(float DeltaSeconds)
     }
     // At the first birth keep the two real bodies in frame. Roll gently
     // back towards the parent as the camera begins its wider survey.
-    if((bOpeningControls||Genesis>=0.) && A && F.Time>15.20f && F.Time<23.f){
+    if(!F.bWild&&(bOpeningControls||Genesis>=0.) && A && F.Time>15.20f && F.Time<23.f){
         if(const FLumeBody* Kin=Relative(); Kin && Kin->Parent==A->Id){
             const double Blend=Ease(F.Time,15.25,15.74)*(1.-Ease(F.Time,18.72,23.));
             Aim+=(Kin->Position-A->Position)*(.46*Blend);
@@ -709,7 +718,7 @@ void ALumeStage::Camera(float DeltaSeconds)
             if(Weight<=BestWeight)continue;
             if(const FLumeBody* Other=F.Get(E.A==A->Id?E.B:E.A)){
                 BestWeight=Weight;
-                PairBlend=Blend;
+            PairBlend=Blend*Ease(DisplayGain,0.,1.);
                 Partner=Other;
             }
         }
@@ -800,6 +809,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
     FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     const bool MenuFrame=Exploring();
+    const bool OpeningFrame=Genesis>=0.;
     if(MenuFrame)UpdateExplorer();
     if(bOpenFamily){bOpenFamily=false;OpenExplorer(Simulation.Frame.Focus,false);}
     if(!bProof&&!bBench&&!bWalkthrough){
@@ -820,9 +830,9 @@ void ALumeStage::Tick(float DeltaSeconds)
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Study/title.png"))),false,false);
         Prime(56-PrimeLeft);
         --PrimeLeft;
-    }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn)Advance(Dt);
+    }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(Dt);
     ApplyQuality();
-    if(!Exploring())Camera(QuietReturn?0.f:Dt);
+    if(!Exploring())Camera(QuietReturn||bDawnProof?0.f:Dt);
     const FVector Eye=Lens->GetComponentLocation();
     if(!bProof&&!bWalkthrough&&(!bBench||bLiveTrial)&&!QuietReturn)HearContact(Dt);
     UpdateSeaSound(Dt);
@@ -831,7 +841,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         DisplayGain=FMath::Min(1.f,DisplayGain+Dt*.81f);
         if(!Wild.Open&&!bLibrary&&!Simulation.Review){
             ObserveOcean(Dt);
-            if(!bFreeze&&!Simulation.InPast()&&Simulation.Frame.bWild&&Film<0.&&AgeFilm<0.){
+            if(!bFreeze&&!Simulation.InPast()&&Simulation.Frame.bWild&&Genesis<0.&&Film<0.&&AgeFilm<0.){
                 AutoElapsed+=Dt;
                 if(AutoElapsed>=120.f){AutoSave();AutoElapsed=0.f;}
             }
@@ -922,6 +932,7 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bDawnProof){DawnTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}
     if(bWildProof){WildTest();return;}

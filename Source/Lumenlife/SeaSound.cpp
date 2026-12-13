@@ -192,7 +192,7 @@ void ALumeStage::HearContact(float Dt)
     const int32 From=HeardTick;
     HeardTick=F.Tick;
     if(!F.bWild||bSilent||CreatureLevel==0||F.Tick<=From||F.Tick-From>40||
-        Simulation.Review||Film>=0.||AgeFilm>=0.||Exploring()||bLibrary)return;
+        Simulation.Review||Genesis>=0.||Film>=0.||AgeFilm>=0.||Exploring()||bLibrary)return;
     const FLumeBeat* Selected=nullptr;
     if(Wild.Playback&&Wild.Choices.IsValidIndex(Wild.Index)){
         // A moving clip owns its sound even while the parent world is frozen.
@@ -307,7 +307,7 @@ bool ALumeStage::MixInput(FKey Button)
 bool ALumeStage::CanChangePiece() const
 {
     const auto& F=Simulation.Frame;
-    return bAudio&&!bSilent&&MusicLevel>0&&F.bWild&&!bFreeze&&Film<0.&&AgeFilm<0.
+    return bAudio&&!bSilent&&MusicLevel>0&&F.bWild&&!bFreeze&&Genesis<0.&&Film<0.&&AgeFilm<0.
         &&(F.FirstLanding||F.Time<180.f||F.Time>270.f);
 }
 
@@ -319,7 +319,8 @@ FString ALumeStage::NowPlaying() const
     if(Crossing->IsPlaying())
         return Crossing->GetSound()==RiseCue.Get()?TEXT("Debussy    /    The Sunken Cathedral · Rise"):TEXT("Debussy    /    Clair de lune");
     if(Weave->IsPlaying())return TEXT("Beethoven    /    Moonlight Sonata");
-    if(Prelude->IsPlaying())return TEXT("The First Tide    /    Satie, Bach and Beethoven");
+    if(Prelude->IsPlaying())return Simulation.Frame.bWild?TEXT("First Light    /    Satie · Gymnopédie No. 1"):
+        TEXT("The First Tide    /    Satie, Bach and Beethoven");
     static const TCHAR* Titles[]={
         TEXT("Debussy    /    The Sunken Cathedral"),
         TEXT("Grieg    /    Morning Mood"),
