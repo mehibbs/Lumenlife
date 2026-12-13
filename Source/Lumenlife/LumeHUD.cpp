@@ -25,7 +25,7 @@ void ALandfallHUD::DrawHUD()
     auto Alpha=[](FLinearColor C,float V){C.A*=V;return C;};
     const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     auto Label=[&](const FString& Text,float X,float Y,float Px,FLinearColor Colour,float Align=0.f){
-        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen)Colour.A*=A->DisplayGain;
+        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen&&!A->Learning())Colour.A*=A->DisplayGain;
         if(Colour.A<.004f)return;
         const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),
             Px>39.f ? FName(TEXT("Light")) : FName(TEXT("Regular")));
@@ -45,6 +45,33 @@ void ALandfallHUD::DrawHUD()
     const FLumeClock& Sim=A->Simulation;
     const FLumeFrame& F=Sim.Frame;
     const FLumeBody* Hero=F.Get(F.Focus);
+    float MouseX=-1.f,MouseY=-1.f;
+    PC->GetMousePosition(MouseX,MouseY);
+    const float FadeUI=A->bHelp||A->bMixOpen||A->Learning()?1.f:A->DisplayGain;
+    const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
+        DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
+    };
+    const auto Target=[&](float X,float Y,float L,float Tall,FKey Key){
+        const FBox2D Area(FVector2D(X,Y),FVector2D(X+K*L,Y+K*Tall));
+        A->Hits.Add(FObserverHit{Area,Key});
+        return Area.IsInside(FVector2D(MouseX,MouseY));
+    };
+    const auto TextWidth=[&](const FString& Text,float Px){
+        const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),FName(TEXT("Regular")));
+        return float(Metrics->Measure(FText::FromString(Text),Font).X)/K;
+    };
+    const auto Fit=[&](const FString& Text,float X,float Y,float Px,float Max,FLinearColor Colour,float Align=0.f){
+        const float Actual=TextWidth(Text,Px);
+        Label(Text,X,Y,Px*FMath::Min(1.f,Max/FMath::Max(Actual,1.f)),Colour,Align);
+    };
+    const FLinearColor Panel(.003f,.012f,.026f,.937f),Petrol(.016f,.096f,.112f,.93f);
+    const auto Button=[&](const FString& Caption,float X,float Y,float Span,FKey Key,bool Active=false){
+        const bool Hot=Target(X,Y,Span,38,Key);
+        Box(X,Y,Span,38,Active?Petrol:Hot?FLinearColor(.029f,.14f,.17f,.95f):Alpha(Navy,.84f));
+        if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
+        Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
+    };
+#include "LearnSheet.inl"
     if(A->Genesis>=0.){
         const float Elapsed=float(A->Genesis),T=float(A->TideTime());
         const auto FadeAt=[](float At,float Start,float Attack,float Hold,float End){
@@ -110,32 +137,6 @@ void ALandfallHUD::DrawHUD()
         if(A->bFreeze)Label(TEXT("PAUSED"),W*.5f,24*K,16,White,.5f);
         if(!A->bHelp&&!A->bMixOpen)return;
     }
-    float MouseX=-1.f,MouseY=-1.f;
-    PC->GetMousePosition(MouseX,MouseY);
-    const float FadeUI=A->bHelp||A->bMixOpen?1.f:A->DisplayGain;
-    const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
-        DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
-    };
-    const auto Target=[&](float X,float Y,float L,float Tall,FKey Key){
-        const FBox2D Area(FVector2D(X,Y),FVector2D(X+K*L,Y+K*Tall));
-        A->Hits.Add(FObserverHit{Area,Key});
-        return Area.IsInside(FVector2D(MouseX,MouseY));
-    };
-    const auto TextWidth=[&](const FString& Text,float Px){
-        const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),FName(TEXT("Regular")));
-        return float(Metrics->Measure(FText::FromString(Text),Font).X)/K;
-    };
-    const auto Fit=[&](const FString& Text,float X,float Y,float Px,float Max,FLinearColor Colour,float Align=0.f){
-        const float Actual=TextWidth(Text,Px);
-        Label(Text,X,Y,Px*FMath::Min(1.f,Max/FMath::Max(Actual,1.f)),Colour,Align);
-    };
-    const FLinearColor Panel(.003f,.012f,.026f,.937f),Petrol(.016f,.096f,.112f,.93f);
-    const auto Button=[&](const FString& Caption,float X,float Y,float Span,FKey Key,bool Active=false){
-        const bool Hot=Target(X,Y,Span,38,Key);
-        Box(X,Y,Span,38,Active?Petrol:Hot?FLinearColor(.029f,.14f,.17f,.95f):Alpha(Navy,.84f));
-        if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
-        Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
-    };
     // Transport and shortcuts sit on a continuous surface. Only the active
     // command and the item under the pointer need a block of colour.
     const auto Bar=[&](float X,float Y,float Span){
@@ -212,6 +213,8 @@ void ALandfallHUD::DrawHUD()
             RailButton(TEXT("G   Journal"),Menu+102*K,At,119,EKeys::G,A->bJournal);
             RailButton(TEXT("Home  Worlds"),Menu+221*K,At,135,EKeys::Home);
             RailButton(TEXT("F1   Help"),Menu+356*K,At,86,EKeys::F1,A->bHelp);
+            if(Hero&&!SidePanel&&!A->bHelp)
+                Button(TEXT("F12   Learn more…"),W-207*K,At+43*K,179,EKeys::F12);
         }else{
             Label(Clock(F.Tick/16)+TEXT("     /     ")+A->RateText(),W*.5f,Top+11*K,18,Gray,.5f);
             Label(FString::Printf(TEXT("World score   %d      /      Best   %d"),Sim.Score(),Sim.Record().bestScore),W-X0,Top+5*K,19,White,1);
@@ -285,7 +288,8 @@ void ALandfallHUD::DrawHUD()
             Field(201,TEXT("Meals  /  Gifts"),FString::Printf(TEXT("%d   /   %d"),Hero->Meals,Hero->Gifts),White);
             Field(230,TEXT("Lessons received"),FString::FromInt(Hero->Lessons),White);
             Rule(268);
-            Field(284,TEXT("Neural decisions"),FString::FromInt(Hero->Decisions),Mint);
+            Fit(FString::Printf(TEXT("%d neural decisions"),Hero->Decisions),PX+21*K,PY+284*K,18,165,Mint);
+            Button(TEXT("F12   Learn more…"),PX+190*K,PY+276*K,163,EKeys::F12,true);
             Label(TEXT("Memory"),PX+21*K,PY+325*K,17,Gray);
             for(int32 J=0;J<10;J++){
                 const float V=Hero->Memory[J],X=PX+(135+22*J)*K,Y=PY+336*K;
@@ -514,7 +518,8 @@ void ALandfallHUD::DrawHUD()
         Button(A->bFreeze?TEXT("Space    Play"):TEXT("Space    Pause"),X+400*K,Y+527*K,142,EKeys::SpaceBar,A->bFreeze);
         Button(TEXT("F9    Mix"),X+550*K,Y+527*K,122,EKeys::F9);
         Button(A->bNative?TEXT("P    Full detail"):TEXT("P    Auto detail"),X+31*K,Y+577*K,164,EKeys::P,A->bNative);
-        Fit(FString::Printf(TEXT("%s    /    %d%% rendering     /     F8    Take photo"),
-            A->bShowcase?TEXT("Showcase"):TEXT("Auto"),A->RenderScale),X+214*K,Y+585*K,17,454,Gold);
+        Button(TEXT("F12   Learn more…"),X+204*K,Y+577*K,181,EKeys::F12,true);
+        Fit(FString::Printf(TEXT("%s   /   %d%%    /    F8   Photo"),
+            A->bShowcase?TEXT("Showcase"):TEXT("Auto"),A->RenderScale),X+401*K,Y+585*K,17,270,Gold);
     }
 }

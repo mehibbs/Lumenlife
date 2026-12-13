@@ -14,7 +14,21 @@ Start **Lumenlife.exe** for a fresh wild sea or open **Meet Brin.cmd** for Sea 7
 
 **Enter** or **Escape** skips to the same point you would reach by watching all 39 seconds. Press **I** once play begins to compare inherited and current responses. For a direct start at tick zero, launch with `-LumeSkipIntro` or press **N** for a new sea. The family, atlas, pursuit, lesson and sound shortcuts still open directly.
 
-[See how the network learns](../README.md#inside-a-lume)
+### Learn more in the development build
+
+Click **Learn more…** or press **F12**. The first topic depends on what you were looking at.
+
+| Where you open it | What you can try |
+| --- | --- |
+| Live sea, **F1** help or the paused neural view | Set a connection’s weight to zero. Will the sum rise or fall? |
+| **I** inspector | Clear the previous memory for a single calculation. |
+| **A** atlas or the paused reward view | Raise the forecast and see the same meal give a negative prediction error. |
+| **Z** lesson replay, once verified | Apply or omit the imitation update at the teaching decision. |
+| **F4** pursuit log | Match 50,342 pairs of replays to find the ones that changed. |
+
+Use **1–6** or the tabs to jump to any topic. Try **4** to delay a meal and see how much credit an earlier turn can still receive. **Space** applies or undoes a change in the diagram. **Esc** closes it and restores the previous pause state. The animal keeps its real weights and memory.
+
+[How to read the diagrams and check their sources](Learn.md) · [See how the network learns](../README.md#inside-a-lume)
 
 ## Explore the records
 

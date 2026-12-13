@@ -71,6 +71,10 @@ try{
   if($Phase -in 'Proof','Bench','Tour','Gallery'){
     $arg=if($Phase -eq 'Gallery'){'-LumeCapture'}else{"-Lume$Phase"}
     $captureBegan=[DateTime]::UtcNow
+    if($Phase -eq 'Proof' -and $Extra -contains '-LumeLearnProof'){
+      $userDir=Join-Path $logs ('Learn-'+[guid]::NewGuid().ToString('N').Substring(0,10))
+      $Extra+=('-UserDir="'+$userDir+'"')
+    }
     Invoke-LumenEditor $Phase @('-game','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoVSync','-NoLoadingScreen',$arg)
     if($Phase -eq 'Gallery'){
       $index=Get-ChildItem -LiteralPath "$root\Saved\Gallery" -File -Recurse -Filter Gallery.csv |
@@ -80,6 +84,11 @@ try{
       }
       & "$PSScriptRoot\CheckGallery.ps1" -Gallery $index.DirectoryName -Width $Width -Height $Height
       Get-ChildItem -LiteralPath $index.DirectoryName -File | Copy-Item -Destination $logs -Force
+    }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeLearnProof'){
+      if(!(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_LEARN_DONE topics=6 frames=22' -Quiet)){
+        throw 'Incomplete learning panel proof'
+      }
+      & "$PSScriptRoot/CheckLearn.ps1" -UserDir $userDir -Since $captureBegan -Width $Width -Height $Height
     }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeExplorer'){
       $folder=Join-Path $root 'Saved/Explorer'
       & "$PSScriptRoot/CheckExplorer.ps1" -Folder $folder -Since $captureBegan -Width $Width -Height $Height

@@ -29,6 +29,8 @@ class UProceduralMeshComponent;
 class UMaterialInstanceDynamic;
 struct FLifeSession;
 
+enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
+
 UCLASS()
 class ALandfallMode : public AGameModeBase
 {
@@ -81,6 +83,10 @@ public:
     static constexpr int32 SeaRows=5;
     float Welcome=0.f;
     TArray<FObserverHit> Hits;
+    ELearnTopic LearnTopic=ELearnTopic::None;
+    bool bLearnTry=false;
+    bool Learning() const{return LearnTopic!=ELearnTopic::None;}
+    static FKey LearnKey(int32 Index);
     bool bJournal=false,bFamily=false,bWorks=false;
     double AgeFilm=-1.;
     bool bCivQA=false;
@@ -142,6 +148,9 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    bool bLearnPaused=false,bLearnProof=false;
+    void LearnInput(FKey Button);
+    void LearnTest();
     TSharedPtr<FLifeSession> Explorer;
     TSharedPtr<struct FExplorerSample> LifeTiming;
     FGuid TrackedRun;
