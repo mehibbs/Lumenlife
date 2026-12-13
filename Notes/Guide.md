@@ -1,4 +1,16 @@
-# Lumenlife 7.1 · The Long Watch
+# Lumenlife 8.0 · Living Light
+
+## Take a photograph
+
+**F8** takes one picture of the game world at the window’s output resolution. The interface disappears for that frame and returns automatically. The photograph goes under `%LOCALAPPDATA%\Lumenlife\Saved\Gallery\Photos` in a packaged game. The filename contains the sea and tick. Use **S** for a resumable world.
+
+Try a close-up. Open the atlas with **A**, replay a birth, press **1** to jump to the event and step forward with the right arrow. Look for the new membrane pulling away from its parent. A mint pulse records a separate gift. Press **F8** when the two bodies are clear of one another.
+
+![The pink bud beside Sunny, with the birth and gift identified separately.](Images/Lumenlife-8-Mara.png)
+
+To photograph a live animal, pause with **Space**, orbit with the right mouse button and use the wheel for distance. Give the light a moment to settle after a big camera change. Press **H** to compose with the controls hidden. **F8** also works while moving.
+
+**Capture the tide in 4K.cmd** builds a gallery of nine native 3840 × 2160 PNGs in a new folder under `Saved\Gallery`. The command opens the gallery folder when finished. The accompanying CSV records each camera and the state of the world it observed. Capture runs silently and exits on its own. It starts with a fresh copy of Sea 709 and switches to classic Opal Deep for the first crossing. Your current saves stay separate.
 
 ## Watch the pursuer become the target
 
@@ -115,6 +127,8 @@ The classic opening follows real events in a repeatable world. The camera change
 
 ## Speed and picture quality
 
+**Showcase.cmd** opens a 2560 × 1440 window with extra shoreline growth, stones, finer wake rings and more samples for light and shadow. The same mode is available at other resolutions with `-LumeShowcase`. It takes more rendering time. The ordinary launch uses the same animal materials, foot contacts and exchange cues.
+
 Automatic detail starts on. **P** locks full quality at every speed, and P again restores automatic detail. Open F1 to check the setting and render percentage. It applies for the current session. The interface stays at display resolution.
 
 | Mode | Scene resolution per axis | Creature geometry |
@@ -142,6 +156,7 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | Z | Open the lesson review from live play or a panel |
 | W | Switch between storm and clear weather |
 | P | Toggle automatic detail or full quality at all speeds |
+| F8 | Save one photograph without the controls |
 | 1, 2, 3, 4 | Set ¼×, 1×, 3× or 10× |
 | Left and right arrows, End | Move by ten seconds in the replay, return to live |
 | R, U | Rewatch a recent crossing or the first shared shelter |
@@ -150,12 +165,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | J | Visit a living parent or offspring |
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
 | K, N | Visit classic Sapphire at 08:50, or seed a new wild sea at 1× |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 7.1 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 8.0 save on pause |
 | M, F1 | Toggle audio, show the controls |
 | Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds71`. Leave each filename intact. Loading reconstructs the world from its seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Version 7.0 keeps its own `Worlds7` folder. Keep earlier builds to read their saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds8`. Leave each filename intact. Loading reconstructs the world from its seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Versions 7.0 and 7.1 retain their own `Worlds7` and `Worlds71` folders. Keep earlier builds to read their saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

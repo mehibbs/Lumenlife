@@ -37,8 +37,10 @@ for($i=0;$i -lt $shots.Count;$i++){
         if($w -ne $Width -or $h -ne $Height){throw "Wrong output dimensions for $name"}
     } finally {$stream.Dispose()}
     if($Reference){
-        foreach($key in 'frame','seed','tick','cursor','focus','world','tide'){
-            if($row.$key -ne $previous[$i].$key){throw "$name diverged at $key"}
+        foreach($key in 'frame','seed','tick','cursor','focus','world','tide','x','y','z','pitch','yaw','fov'){
+            if([string]::IsNullOrWhiteSpace($row.$key) -or $row.$key -ne $previous[$i].$key){
+                throw "$name diverged at $key"
+            }
         }
     }
 }

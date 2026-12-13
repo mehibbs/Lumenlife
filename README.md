@@ -1,4 +1,24 @@
-# Lumenlife 7.1 · The Long Watch
+# Lumenlife 8.0 · Living Light
+
+**A bead of light slips through a swimmer’s bell. On the shore, the same animal folds its fins and puts weight on its toes.**
+
+![Hal climbing the rain-darkened shore of Opal Deep under the first storm.](Notes/Images/Lumenlife-8-Rain.png)
+
+Start **Lumenlife.exe** for a new wild sea. Watch the light move across the inner chambers, follow a swimmer’s wake and look for a pair exchanging energy. Press **Space** to pause and **F8** to take a photograph without the controls. You can also take a picture in the middle of a replay.
+
+| To see | Try |
+| --- | --- |
+| Sea 709 from the very beginning | Launch with `-LumeSeed=709` to follow Brin. |
+| A birth and a gift | Open **Explore the Tide.cmd** and replay Mara’s birth. Follow the pink tissue and the green gift separately. |
+| The first crossing from orbit to the wet rock | Press **T**. Press **W** to disable the storm. |
+| Denser shore plants, finer wakes, lighting and shadows | Run **Showcase.cmd** for a 2560 × 1440 window. |
+| Nine full-resolution pictures of the deep, the family and the coast | Run **Capture the tide in 4K.cmd** to render a silent gallery. |
+
+[Photographs and controls](Notes/Guide.md) · [Build and verification](Notes/Build.md) · [The wild survey](Notes/Tide.md)
+
+The graphics use the current observation and its simulation clock. Animations, shadows, speed settings and camera choices leave the underlying world and learning rules unchanged. Keep the previous builds for their saves.
+
+## The Long Watch
 
 **Tara chased Eos. Just 6.75 seconds later, Eos chased Tara. At both contacts, each took energy from the other.**
 
@@ -33,7 +53,7 @@ For a quick tour, open **Explore the Tide.cmd** or launch with `-LumeAtlas`. In 
 | **N** | Begin another wild sea. |
 | **T** | Watch the classic Opal Deep opening. |
 
-**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds71`. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play rotates four autosaves in `Worlds8`. Use the build that made each earlier save.
 
 [Player guide](Notes/Guide.md) · [Wild shore rules and survey](Notes/Tide.md) · [Build and test](Notes/Build.md)
 
@@ -185,7 +205,7 @@ The full run writes `Saved/Study5/Study5.csv` and compares it with the committed
 
 ### Play in Unreal Engine
 
-The 5.0 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 8.0 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -222,3 +242,4 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v6.0` | What Zora kept | Replay a lesson twice, omit the imitation update in one world and compare the paths, meals and descendants that follow. |
 | `v7.0` | The Hungry Tide | Watch inherited bodies change, follow predation and scavenging, and replay a wild world's highlights. |
 | `v7.1` | The Long Watch | See both sides of a pursuit and compare learning, two-way drains and family histories across generations. |
+| `v8.0` | Living Light | Watch a tide-lit bell and a wet shoreline, follow both sides of an exchange, and photograph a life in the wild. |
