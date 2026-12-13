@@ -38,21 +38,23 @@ void ALumeStage::LearnTest()
         return LearnTopic==Topic&&bLearnTry==Tried&&bFreeze;
     };
     const FLumeFrame& F=Simulation.Frame;
-    static uint32 World=0,Tide=0;
+    static uint32 World=0,Tide=0,Memory=0;
     static int32 Focus=0;
     static double Cursor=0.,Position=0.;
     const auto Remember=[&](){
         World=Simulation.StateHash();Tide=Simulation.TideHash();
+        Memory=Simulation.SocialHash();
         Cursor=Simulation.Cursor();Focus=F.Focus;
     };
     const auto Unchanged=[&](){
-        return Simulation.Cursor()==Cursor&&F.Focus==Focus&&Simulation.StateHash()==World&&Simulation.TideHash()==Tide;
+        return Simulation.Cursor()==Cursor&&F.Focus==Focus&&Simulation.StateHash()==World&&Simulation.TideHash()==Tide&&
+            Simulation.SocialHash()==Memory;
     };
     if(Learning()){
         if(Hits.Num()!=10||!Hit(EKeys::SpaceBar)||!Hit(EKeys::Escape)||!Hit(EKeys::Left)||!Hit(EKeys::Right))
             return Fail(TEXT("missing or leaked controls"));
         for(int32 I=0;I<6;I++)if(!Hit(LearnKey(I)))return Fail(TEXT("tab hit test"));
-        Act(EKeys::N);Act(EKeys::F5);Act(EKeys::F9);Act(EKeys::S);Act(EKeys::H);
+        Act(EKeys::N);Act(EKeys::F5);Act(EKeys::F10);Act(EKeys::F9);Act(EKeys::S);Act(EKeys::H);
         if(!Unchanged()||!bFreeze||Exploring()||bMixOpen||bHiddenUI)return Fail(TEXT("input reached the sea"));
     }
 
@@ -119,7 +121,9 @@ void ALumeStage::LearnTest()
         if(!Simulation.InPast()||!bPanel)return Fail(TEXT("inspect history"));
         Remember();
         break;
-      case 31:ShotOf(TEXT("Inspect"));break;
+      case 31:
+        if(Simulation.HasSocialMemory()&&!Hit(EKeys::F10))return Fail(TEXT("missing social memory link"));
+        ShotOf(TEXT("Inspect"));break;
       case 32:
         if(!Click(EKeys::F12)||!Page(ELearnTopic::Memory))return Fail(TEXT("inspector link"));
         break;

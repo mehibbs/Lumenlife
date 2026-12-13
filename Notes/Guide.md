@@ -14,7 +14,7 @@ In the Windows package, start **Lumenlife.exe** for a fresh wild sea or open **M
 
 **Enter** or **Escape** skips to the same point you would reach by watching all 39 seconds. Press **I** once play begins to compare inherited and current responses. For a direct start at tick zero, launch with `-LumeSkipIntro` or press **N** for a new sea. The family, atlas, pursuit, lesson and sound shortcuts still open directly.
 
-### Learn more in the development build
+### Learn more with F12
 
 Click **Learn more…** or press **F12**. The first topic depends on what you were looking at.
 

@@ -44,7 +44,7 @@ A minute later both have eaten six meals. The Zora who copied Hal has **less ene
 
 ## Inside a Lume
 
-**Try it in the development build.** Choose **Learn more…** or press **F12** while watching a Lume. Predict what happens if you silence one connection, then press **Space** to see the result. The [six interactive diagrams](Notes/Learn.md) also cover memory, reward, delayed credit, imitation and paired experiments. **Esc** returns to the same moment.
+**Try it in the simulation.** Choose **Learn more…** or press **F12** while watching a Lume. Predict what happens if you silence one connection, then press **Space** to see the result. The [six interactive diagrams](Notes/Learn.md) also cover memory, reward, delayed credit, imitation and paired experiments. **Esc** returns to the same moment.
 
 The first Lumes in a sea start with randomly initialised networks. Each makes a decision every **375 milliseconds** of simulated life, or six ticks at 16 Hz. The same C code runs in a headless experiment and under the Unreal Engine camera.
 

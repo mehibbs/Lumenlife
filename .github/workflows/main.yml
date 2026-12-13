@@ -56,11 +56,17 @@ jobs:
           persist-credentials: false
       - name: Compile Unreal Editor target
         run: ./Scripts/Build.ps1 -Phase Compile -Tag CI
+      - name: Check lessons in ordinary and social worlds
+        run: |
+          ./Scripts/Build.ps1 -Phase Proof -Tag Learn -Extra @('-LumeLearnProof') -Width 1280 -Height 720
+          ./Scripts/Build.ps1 -Phase Proof -Tag LearnSocial -Extra @('-LumeLearnProof','-LumeSocial') -Width 1920 -Height 1080
       - name: Build and cook Win64 Shipping
         run: ./Scripts/Build.ps1 -Phase Package -Tag Shipping
       - name: Verify packaged opening, explorer, lighting and simulation
         run: |
           ./Scripts/VerifyDawn.ps1 -Tag Dawn
+          ./Scripts/VerifyDawn.ps1 -Social -Tag SocialDawn
+          ./Scripts/VerifySocial.ps1 -Tag Memory
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light
       - name: Verify packaged audio

@@ -95,6 +95,10 @@ The switch gain was 8.55%. The new setting stayed in the lab. There is also unce
 
 [Paired analysis](../Tests/Paired.cjs) · [Intervals and sign counts](Data/6.0/Intervals.csv) · [Other controller and social experiments](Intelligence6.md#evidence-and-release-decision)
 
+## Earlier simulation studies
+
+The [historical studies](EarlierStudies.md) cover pursuit costs, inheritance, partner recognition, imitation, shelter use and feeding. Their reproduction guide uses the original simulation and identifies experiments that shared the same seas.
+
 ## Reproduce a result
 
 With Node.js, run `node Scripts/ResearchFigures.cjs` from the repository root. It checks the archived episode counts and both generated SVGs. Use `--write` to regenerate them from the archive. The [figure script](../Scripts/ResearchFigures.cjs) has no package dependencies.

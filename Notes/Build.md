@@ -53,14 +53,15 @@ Launch **Start Second Nature.cmd** or add `-LumeSocial` to a normal launch. The 
 
 ## Learn more
 
-After compiling the development branch, run the interactive diagram checks with sound disabled.
+After compiling the editor, check the six diagrams in both ordinary and Second Nature seas. These checks run with sound disabled.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Proof -Tag Learn720 -Extra @('-LumeLearnProof') -Width 1280 -Height 720
+./Scripts/Build.ps1 -Phase Proof -Tag LearnSocial -Extra @('-LumeLearnProof','-LumeSocial') -Width 1920 -Height 1080
 ./Scripts/Build.ps1 -Phase Proof -Tag LearnWide -Extra @('-LumeLearnProof') -Width 2560 -Height 1080
 ```
 
-[LearnProof.cpp](../Source/Lumenlife/LearnProof.cpp) uses the HUD's hit rectangles and the stage's key handler. It checks opening, switching topics, undoing an experiment, closing and returning to a paused decision, fast live play, rewind, the atlas, research and a playing lesson. The proof compares the world and tide hashes, the focused Lume and the cursor. The lesson replay has its own playback clock.
+[LearnProof.cpp](../Source/Lumenlife/LearnProof.cpp) uses the HUD's hit rectangles and the stage's key handler. It checks opening, switching topics, undoing an experiment, closing and returning to a paused decision, fast live play, rewind, the atlas, research and a playing lesson. The proof compares the world, tide and social memory hashes, the focused Lume and the cursor. In a Second Nature sea it also checks that the inspector offers F10 and that F10 cannot open social memory while a diagram is active. The lesson replay has its own playback clock.
 
 [CheckLearn.ps1](../Scripts/CheckLearn.ps1) requires 22 fresh captures, checks the dimensions, compares the diagram region of each experiment before and after and rejects world saves. Inspect the pictures under `Saved/Checks/<tag>/Learn-<run>/Saved/Learn`. The [lesson guide](Learn.md) links the examples to their data and references.
 
@@ -340,6 +341,6 @@ See Bridge/Audio/README.md, Weave.md and FirstTide.md for the public-domain edit
 
 1. Prepare a dedicated, isolated Windows x64 runner with a short work path, Git, PowerShell 7, Node.js, Unreal 5.8 in the default location and the C++ tools above. Install the .NET Framework SDK (4.6 or newer) for the Unreal SwarmInterface module. If using a separate Unreal AutoSDK kit, set `UE_SDKS_ROOT` in the runner environment to the directory containing `HostWin64` before starting the runner. Run it in a session with a working GPU and audio device for the packaged checks. Use a disposable machine without personal credentials, access to private networks or unrelated files. A workflow can execute code on the runner. Review [GitHub’s runner security guidance](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners) before connecting it, especially for a public repository.
 2. In **Settings → Actions → Runners**, register the runner with its default labels plus `lumen-ue58`. Keep the runner updated. In **Settings → Secrets and variables → Actions → Variables**, set the repository variable `LUMEN_SHIPPING` to `true`. Leave it unset to run only the hosted checks. An enabled job will queue if the runner is offline.
-3. After the checks pass, the runner compiles the editor, packages Win64 Shipping and verifies the packaged opening, explorer, lighting, simulation and mixer. Download the ZIP from the successful run’s **Artifacts** section within one day. Extract the whole archive before launching `Lumenlife.exe`. People with repository read access can download it. Check the account’s artifact storage budget before enabling uploads.
+3. After the checks pass, the runner compiles the editor, checks lessons in both modes, packages Win64 Shipping and verifies both openings, social memory, the explorer, lighting, simulation and mixer. Download the ZIP from the successful run’s **Artifacts** section within one day. Extract the whole archive before launching `Lumenlife.exe`. People with repository read access can download it. Check the account’s artifact storage budget before enabling uploads.
 
 The workflow has read-only repository access. It creates no tags or GitHub Releases. Keep any verified release archive separately before the artifact expires.

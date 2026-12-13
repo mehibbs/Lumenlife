@@ -167,7 +167,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bExplorerProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeExplorer"));
     bOpenFamily=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
     const bool Social=FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
-    bSocialProof=bProof&&!bDawnProof&&Social;
+    bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
     if(bSocialProof||bOpenMemory){
         // Only the viewpoint is selected. The two animals meet on their own.
