@@ -95,6 +95,13 @@ namespace LumeFamily
             ];
             Left->AddSlot().AutoHeight()[Search.ToSharedRef()];
             Left->AddSlot().AutoHeight().Padding(0,8,0,0)[SAssignNew(Directory,SBox)];
+            if(Model->Zoom>0){
+                Branch=SNew(SBox);
+                Card=SNew(SBox);
+                Rebuild();
+                CompactLayout(Left);
+                return;
+            }
             ChildSlot
             [
                 SNew(SHorizontalBox)
@@ -122,6 +129,7 @@ namespace LumeFamily
         FLifeQuery Query;
         TSharedPtr<SFamilySearch> Search;
         TSharedPtr<SBox> Directory,Branch,Card;
+        TSharedPtr<SBox> CompactBody;
         TSharedPtr<SWidget> Centre,TrackButton;
         TArray<TSharedPtr<SWidget>> Rows;
         TMap<int32,TSharedPtr<SWidget>> Nodes;
@@ -130,6 +138,67 @@ namespace LumeFamily
         FLifeFilter Draft;
         TSharedPtr<SEditableTextBox> Low[6],High[6],Founder;
         TSharedPtr<STextBlock> Error,Explanation;
+
+        // At large type sizes attach a single pane. Off-screen controls then
+        // cannot take tab focus, and the tabs remain visible while scrolling.
+        void SwitchPane(int32 Pane,bool FocusSearch=false)
+        {
+            auto& State=Model->State;
+            if(State.Pane!=Pane)Model->Push();
+            State.Pane=Pane;
+            State.FocusRegion=Pane==2?3:FocusSearch?2:Pane;
+            Model->Refresh();
+        }
+        void ShowCompact(TSharedRef<SWidget> Content,bool CentreSelection)
+        {
+            const auto ScrollArea=SNew(SScrollBox)
+                .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
+                .NavigationDestination(CentreSelection?EDescendantScrollDestination::Center:EDescendantScrollDestination::IntoView)
+                .ScrollBarThickness(FVector2f(9,9)).ScrollBarAlwaysVisible(true)
+                .AnimateWheelScrolling(false)
+                + SScrollBox::Slot().Padding(0,0,7,0)[Content];
+            CompactBody->SetContent(Box(ScrollArea, CentreSelection?Navy:Panel, FMargin(12,8,4,8)));
+            if(CentreSelection&&Centre)ScrollArea->ScrollDescendantIntoView(Centre,false,EDescendantScrollDestination::Center);
+        }
+        void CompactLayout(TSharedRef<SWidget> DirectoryPane)
+        {
+            const auto& State=Model->State;
+            const int32 Pane=State.Pane;
+            ChildSlot
+            [
+                SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().Padding(0,0,0,3)
+                [
+                    SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().AutoWidth()
+                    [Key(TEXT("Directory"),[this]{SwitchPane(1,true);},Pane==1,TEXT("LifeDirectoryTab"))]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(5,0)
+                    [Key(TEXT("Branch"),[this]{SwitchPane(0);},Pane==0,TEXT("LifeBranchTab"))]
+                    + SHorizontalBox::Slot().AutoWidth()
+                    [Key(TEXT("Life card"),[this]{SwitchPane(2);},Pane==2,TEXT("LifeCardTab"))]
+                    + SHorizontalBox::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0,0,8,0)
+                    [Text(Model->Find(State.Selected)?Model->Label(State.Selected):TEXT("All Lumes"),14,Mint,true)]
+                ]
+                + SVerticalBox::Slot().FillHeight(1)[SAssignNew(CompactBody,SBox)]
+            ];
+            if(Pane==1){
+                ShowCompact(DirectoryPane,false);
+                Model->PreferredFocus=Search;
+                if(State.FocusRegion==1&&!Rows.IsEmpty()){
+                    const int32 At=Query.Results.IndexOfByKey(State.Selected)-State.Page*PageSize;
+                    Model->PreferredFocus=Rows.IsValidIndex(At)?Rows[At]:Rows[0];
+                }
+            }else{
+                Model->SearchBox.Reset();
+                if(Pane==2){
+                    ShowCompact(Card.ToSharedRef(),false);
+                    Model->PreferredFocus=TrackButton;
+                }else{
+                    ShowCompact(Branch.ToSharedRef(),true);
+                    Model->PreferredFocus=Centre;
+                }
+            }
+        }
 
         FReply OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Event) override
         {
@@ -171,11 +240,15 @@ namespace LumeFamily
             Model->Push();
             Model->State.Filter=Filter;
             Model->State.Page=0;
+            if(Model->Zoom>0)Model->State.Pane=1;
             Model->State.FocusRegion=1;
             Model->Refresh();
         }
         bool Handle(FKey Code)
         {
+            if(Code==EKeys::Slash&&CompactBody&&!Model->SearchBox.IsValid()){
+                SwitchPane(1,true);return true;
+            }
             if(ShowingPath&&Code==EKeys::Escape){CancelFilters();return true;}
             if(Editing){
                 if(Code==EKeys::Escape){CancelFilters();return true;}
@@ -189,7 +262,8 @@ namespace LumeFamily
             if(HasFocus(Search)){
                 if(Code==EKeys::Escape){
                     Search->SetText(FText::GetEmpty());
-                    FSlateApplication::Get().SetKeyboardFocus(Centre);
+                    if(CompactBody)SwitchPane(0);
+                    else FSlateApplication::Get().SetKeyboardFocus(Centre);
                     return true;
                 }
                 if(Code==EKeys::Down&&!Rows.IsEmpty()){
@@ -390,11 +464,16 @@ namespace LumeFamily
                 + SHorizontalBox::Slot().HAlign(HAlign_Right).Padding(0,0,8,0)[Key(TEXT("Cancel"),[this]{CancelFilters();})]
                 + SHorizontalBox::Slot().AutoWidth()[Key(TEXT("Apply filters"),[this]{Apply();},true,TEXT("LifeApply"))]];
             Branch->SetContent(Form);
+            if(CompactBody){
+                Model->SearchBox.Reset();
+                ShowCompact(Branch.ToSharedRef(),false);
+            }
             FSlateApplication::Get().SetKeyboardFocus(Founder,EFocusCause::Navigation);
         }
         void CancelFilters()
         {
             Editing=ShowingPath=false;
+            if(CompactBody){SwitchPane(Model->State.Pane,true);return;}
             Model->SearchBox=Search;
             DrawBranch();
             FSlateApplication::Get().SetKeyboardFocus(Centre,EFocusCause::Navigation);
