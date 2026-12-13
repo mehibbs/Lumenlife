@@ -377,7 +377,7 @@ namespace LumeAnatomy
             if (!Frame.Fronds.IsEmpty())
             {
                 const auto* Piece=B.Holding>0&&Frame.Fronds.IsValidIndex(B.Holding-1)?&Frame.Fronds[B.Holding-1]:nullptr;
-                const auto Hand=LumeReach::HandFor(B,Piece);
+                const auto Hand=LumeReach::HandFor(B,Piece,Frame);
                 HandPair=Hand.Pair;
                 HandMorph=Ease(B.Ground,.22f,.66f);
                 if (Hand.Loaded&&Piece)
@@ -389,7 +389,7 @@ namespace LumeAnatomy
                     float ReedSin,ReedCos; FMath::SinCos(&ReedSin,&ReedCos,Reed.Angle);
                     const FVector Along(ReedCos,ReedSin,0);
                     const float Offset=FMath::Clamp(Reed.GrabOffset,-Reed.Half,Reed.Half);
-                    Grasp=B.bHasShoreGrip?FVector(10.*Hand.X,10.*Hand.Y,Reed.Position.Z):
+                    Grasp=Hand.UseSample?FVector(10.*Hand.X,10.*Hand.Y,Reed.Position.Z):
                         Reed.Position+Along*Offset;
                     FingerSpan=Along*((Along|Side)*FMath::Min(.17f*R,Reed.Half-FMath::Abs(Offset)));
                     SpineClearance=FMath::Clamp(.11f*Reed.Width/R,.04f,.10f);

@@ -125,7 +125,7 @@ public:
         // Present both the pass and the last verified frame even on a hitch.
         const bool Approaching=Tick()<Pass.After.Tick;
         const int Limit=Approaching?Pass.After.Tick:Last;
-        MoveTo(std::min(double(Limit),Position+Seconds*LL_SHORE_HZ*(Slow?.25:1.)));
+        MoveTo(std::min(double(Limit),Position+Seconds*double(LL_SHORE_HZ)*(Slow?.25:1.)));
         // A comparison through all 96 ticks first becomes visible at Last.
         if(Tick()==Last)Hold=2.75;
         else if(Approaching&&Tick()==Limit)Hold=1.75;

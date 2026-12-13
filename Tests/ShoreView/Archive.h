@@ -17,21 +17,30 @@ static void Binding(void* Copy,const LLShoreGrip& G)
     using namespace LumeReach;
     struct FBody {int Id,Birth,Pairs,Holding;bool bHasShoreGrip;LLShoreGrip ShoreGrip;};
     struct FReed {int Id,Born,Owner;};
+    struct FTime {unsigned Rules;int Tick;float Time;};
+    FTime Frame{LL_RULE_WORKING_SHORE_V1,10869,10869.f/16.f};
     FBody B{G.id,G.birth,G.pairs,G.reed.slot,true,G};
     FReed R{G.reed.slot,G.reed.born,G.id};
-    assert(HandFor(B,&R).Pair==1&&HandFor(B,&R).Loaded);
+    const auto Hand=[&](){return HandFor(B,&R,Frame);};
+    assert(Hand().Pair==1&&Hand().Loaded&&Hand().UseSample);
     assert(G.pairs>1&&observer_rebind(Copy,G.id,G.pairs,&B.ShoreGrip));
-    const auto Other=HandFor(B,&R);
+    const auto Other=Hand();
     assert(Other.Loaded&&Other.Pair==G.pairs&&Other.X==G.loadedX&&Other.Y==G.loadedY);
     assert(B.ShoreGrip.handX!=Other.X||B.ShoreGrip.handY!=Other.Y);
-    ++R.Born;assert(!HandFor(B,&R).Loaded);--R.Born;
-    ++R.Owner;assert(!HandFor(B,&R).Loaded);--R.Owner;
-    ++B.Holding;assert(!HandFor(B,&R).Loaded);--B.Holding;
-    ++B.Birth;assert(!HandFor(B,&R).Pair);--B.Birth;
+    Frame.Time+=.5f/16;
+    assert(Hand().Loaded&&!Hand().UseSample&&Hand().Pair==G.pairs);
+    ++R.Born;assert(!Hand().Loaded);--R.Born;
+    ++R.Owner;assert(!Hand().Loaded);--R.Owner;
+    ++B.Holding;assert(!Hand().Loaded);--B.Holding;
+    ++B.Birth;assert(!Hand().Pair);--B.Birth;
     B.ShoreGrip.activePair=0;
-    assert(!HandFor(B,&R).Loaded&&HandFor(B,&R).Pair==G.pairs);
+    assert(!Hand().Loaded&&Hand().Pair==G.pairs);
     B.bHasShoreGrip=false;
-    assert(HandFor(B,&R).Pair==1&&HandFor(B,&R).Loaded);
+    assert(!Hand().Pair&&!Hand().Loaded);
+    for(unsigned Rule:{LL_RULE_REFERENCE,LL_RULE_SHORE,LL_RULE_WILD,LL_RULE_SOCIAL}){
+        Frame.Rules=Rule;
+        assert(Hand().Pair==1&&Hand().Loaded&&!Hand().UseSample);
+    }
 }
 
 static void Archive()
