@@ -28,9 +28,9 @@ namespace LumePopulation
             [SNew(SBorder).Padding(0).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(Colour)];
     }
 
-    static FControl Action(FControl Contents,FName Tag,TFunction<void()> Do,bool Chosen=false)
+    static FControl Action(FControl Contents,FName Tag,TFunction<void()> Do,bool Chosen=false,float Inset=7.f)
     {
-        return SNew(SButton).Tag(Tag).ButtonStyle(&Style(Chosen)).ContentPadding(FMargin(7,4))
+        return SNew(SButton).Tag(Tag).ButtonStyle(&Style(Chosen)).ContentPadding(FMargin(Inset,4))
             .HAlign(HAlign_Fill).VAlign(VAlign_Fill)
             .OnClicked_Lambda([Do=MoveTemp(Do)](){Do();return FReply::Handled();})[Contents];
     }
@@ -229,16 +229,25 @@ namespace LumePopulation
         Count(TEXT("Alive"),Data->Alive,FString::Printf(TEXT("Peak %d at %s"),Data->Peak,*FLifeExplorer::Time(Data->PeakTick)),TEXT("LifeAlive"),Alive);
         Count(TEXT("Births"),Data->Births,TEXT("Excludes founders"),TEXT("LifeBirths"),Born);
         Count(TEXT("Deaths"),Data->Deaths,FString::Printf(TEXT("%d lives recorded"),Data->Alive+Data->Deaths),TEXT("LifeDeaths"),Dead);
+        const auto First=Row;
+        if(Model->Zoom)Row=SNew(SHorizontalBox);
         Count(TEXT("Founders"),int(Data->Lines.size()),FString::Printf(TEXT("%d lines still living"),Data->LivingLines),TEXT("LifeFounders"),Founders);
         Count(TEXT("Highest generation"),Data->Highest,Data->Alive?FString::Printf(TEXT("Living high   %d"),Data->HighestAlive):TEXT("No living Lumes"),TEXT("LifeHighest"),Highest);
+        if(Model->Zoom)
+        {
+            Count(TEXT("All Lumes"),Data->Alive+Data->Deaths,TEXT("Every era through now"),TEXT("LifeAll"),{});
+            return SNew(SVerticalBox)
+                +SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Bottom).Padding(0,4)[First]
+                +SVerticalBox::Slot().FillHeight(1).VAlign(VAlign_Top).Padding(0,4)[Row];
+        }
         return Row;
     }
 
-    static FControl ChangeCells(const TArray<FString>& Cells,bool Header)
+    static FControl ChangeCells(const TArray<FString>& Cells,bool Header,bool Compact)
     {
         auto Strip=SNew(SHorizontalBox);
         for(int32 I=0;I<Cells.Num();++I)
-            Strip->AddSlot().FillWidth(I==2?1.6f:1.f).HAlign(HAlign_Center)
+            Strip->AddSlot().FillWidth(Compact?(I<2?1.5f:1.f):(I==2?1.6f:1.f)).HAlign(HAlign_Center)
             [Text(Cells[I],13,Header?Muted:I==2?Mint:I==3?Gold:White,Header)];
         return Strip;
     }
@@ -248,16 +257,18 @@ namespace LumePopulation
         constexpr int PageSize=4;
         const int Count=int(Data->Changes.size());
         const int Pages=(Count+PageSize-1)/PageSize;
+        const bool Compact=Model->Zoom>0;
         auto& Page=Model->State.ChartPage;
         Page=FMath::Clamp(Page,0,Pages-1);
         auto Results=SNew(SVerticalBox);
         Results->AddSlot().AutoHeight().Padding(7,1)
-        [ChangeCells({TEXT("Tick"),TEXT("Time"),TEXT("Sea alive"),TEXT("Line alive"),TEXT("Founders in"),TEXT("Born"),TEXT("Died")},true)];
+        [ChangeCells({TEXT("Tick"),TEXT("Time"),Compact?TEXT("Alive"):TEXT("Sea alive"),
+          Compact?TEXT("Line"):TEXT("Line alive"),Compact?TEXT("Founders"):TEXT("Founders in"),TEXT("Born"),TEXT("Died")},true,Compact)];
         for(int I=Count-1-Page*PageSize;I>=0 && I>=Count-(Page+1)*PageSize;--I)
         {
             const auto& C=Data->Changes[I];
             const auto Cells=ChangeCells({FString::FromInt(C.Tick),FLifeExplorer::Time(C.Tick),FString::FromInt(C.Alive),
-                FString::FromInt(C.InLine),FString::FromInt(C.Founders),FString::FromInt(C.Births),FString::FromInt(C.Deaths)},false);
+                FString::FromInt(C.InLine),FString::FromInt(C.Founders),FString::FromInt(C.Births),FString::FromInt(C.Deaths)},false,Compact);
             Results->AddSlot().AutoHeight().Padding(0,1)[Action(Cells,FName(*FString::Printf(TEXT("LifeChange%d"),C.Tick)),
                 [Model,Tick=C.Tick](){ProposeTime(Model,Tick);},C.Tick==CursorTick(Model))];
         }
@@ -271,7 +282,8 @@ namespace LumePopulation
         Results->AddSlot().AutoHeight()
         [
             SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)[Text(TEXT("Select a change to view the sea through that tick."),13,Muted)]
+            +SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+            [Text(Compact?TEXT("Select a change to view that tick."):TEXT("Select a change to view the sea through that tick."),13,Muted)]
             +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Newer"),[Flip](){Flip(-1);},false,13)]
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16,0)
                 [Text(FString::Printf(TEXT("%d / %d"),Page+1,Pages),13)]
@@ -304,12 +316,41 @@ namespace LumePopulation
             Display=Plot;
         }
 
-        auto Top=SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Text(TEXT("Living population"),18,White,true)]
-            +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(22,0,12,0)[Text(TEXT("Whole sea"),14,Mint,true)]
-            +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
-             [Text(FString::Printf(TEXT("  – –   %s’s line"),*Model->Label(Data->Root)),14,Gold)]
-            +SHorizontalBox::Slot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(8,0,18,0)
+        const bool Compact=Model->Zoom>0;
+        auto Top=SNew(SHorizontalBox);
+        auto Actions=SNew(SHorizontalBox);
+        if(Compact)
+        {
+            Top->AddSlot().AutoWidth().VAlign(VAlign_Center)
+            [
+                SNew(STextBlock).Font(Font(14,true)).ColorAndOpacity(Mint)
+                .Text_Lambda([Model,Data](){
+                    return FText::FromString(FString::Printf(TEXT("Sea   %d alive"),Data->At(CursorTick(Model)).Alive));
+                })
+            ];
+            Top->AddSlot().FillWidth(1).Padding(20,0).VAlign(VAlign_Center)
+            [
+                SNew(STextBlock).Font(Font(14)).ColorAndOpacity(Gold)
+                .Text_Lambda([Model,Data,Name=Model->Label(Data->Root)](){
+                    return FText::FromString(FString::Printf(TEXT("– –   %s’s line   %d"),*Name,Data->At(CursorTick(Model)).InLine));
+                })
+            ];
+            Actions->AddSlot().FillWidth(1).VAlign(VAlign_Center)
+            [
+                SNew(STextBlock).Font(Font(13)).ColorAndOpacity(White)
+                .Text_Lambda([Model](){
+                    const int T=CursorTick(Model);
+                    return FText::FromString(FString::Printf(TEXT("%s   /   Tick %d"),*FLifeExplorer::Time(T),T));
+                })
+            ];
+        }
+        else
+        {
+            Top->AddSlot().AutoWidth().VAlign(VAlign_Center)[Text(TEXT("Living population"),18,White,true)];
+            Top->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(22,0,12,0)[Text(TEXT("Whole sea"),14,Mint,true)];
+            Top->AddSlot().AutoWidth().VAlign(VAlign_Center)
+             [Text(FString::Printf(TEXT("  – –   %s’s line"),*Model->Label(Data->Root)),14,Gold)];
+            Top->AddSlot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(8,0,18,0)
              [
                 SNew(STextBlock).Font(Font(14)).ColorAndOpacity(White)
                 .Text_Lambda([Model,Data](){
@@ -318,13 +359,12 @@ namespace LumePopulation
                     return FText::FromString(FString::Printf(TEXT("%s    /    Tick %d    /    %d alive    /    %d in line"),
                         *FLifeExplorer::Time(T),T,C.Alive,C.InLine));
                 })
-             ]
-            +SHorizontalBox::Slot().AutoWidth()[Toggle];
-
-        auto Actions=SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
+             ];
+            Actions->AddSlot().FillWidth(1.f).VAlign(VAlign_Center)
             [Text(Table?TEXT("Counts include all eras. Events at the same tick share a row."):
                 TEXT("Click to inspect    /    Left and right step between changes    /    Enter selects"),13,Muted)];
+        }
+        Top->AddSlot().AutoWidth()[Toggle];
         if(Data->FirstEmpty>=0)
             Actions->AddSlot().AutoWidth().Padding(4,0)[Button(TEXT("First extinction"),[Model,Data](){ProposeTime(Model,Data->FirstEmpty);},false,13)];
         Actions->AddSlot().AutoWidth().Padding(4,0)[Button(TEXT("View peak"),[Model,Data](){ProposeTime(Model,Data->PeakTick);},false,13,TEXT("LifePeak"))];
@@ -333,13 +373,13 @@ namespace LumePopulation
                 FLifeFilter Filter;Filter.Status=1;Model->Results(Filter);
             },false,13,TEXT("LifeSeeAlive"))];
         else if(Data->LastLost)
-            Actions->AddSlot().AutoWidth().Padding(4,0)[Button(TEXT("Last alive   ")+Model->Label(Data->LastLost),
+            Actions->AddSlot().AutoWidth().Padding(4,0)[Button(Compact?FString(TEXT("Last alive")):TEXT("Last alive   ")+Model->Label(Data->LastLost),
                 [Model,Data](){Model->Select(Data->LastLost);},false,13,TEXT("LifeLast"))];
 
         return Box(SNew(SVerticalBox)
             +SVerticalBox::Slot().AutoHeight()[Top]
             +SVerticalBox::Slot().FillHeight(1.f).Padding(0,4)[Display]
-            +SVerticalBox::Slot().AutoHeight()[Actions],Panel,FMargin(15,8));
+            +SVerticalBox::Slot().AutoHeight()[Actions],Panel,Compact?FMargin(9,3):FMargin(15,8));
     }
 
     static FControl Histogram(FModel Model,FData Data)
@@ -358,7 +398,7 @@ namespace LumePopulation
         for(int I=0;I<10;++I)
         {
             const int Lo=FSeries::Low(I),Hi=FSeries::High(I);
-            const float Height=MaxBin?80.f*Bins[I]/MaxBin:0;
+            const float Height=MaxBin?(Model->Zoom==1?160.f:80.f)*Bins[I]/MaxBin:0;
             const auto Column=SNew(SVerticalBox)
                 +SVerticalBox::Slot().FillHeight(1.f)[SNew(SSpacer)]
                 +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Text(FString::FromInt(Bins[I]),13,White,true)]
@@ -370,7 +410,7 @@ namespace LumePopulation
                     FLifeFilter Filter;
                     Filter.Status=1;Filter.Min[Trait]=Lo;Filter.Max[Trait]=Hi;
                     Model->Results(Filter);
-                })
+                },false,Model->Zoom?3.f:7.f)
             ];
         }
         return Box(SNew(SVerticalBox)
@@ -432,6 +472,7 @@ namespace LumePopulation
             [
                 Action(Contents,FName(*FString::Printf(TEXT("LifeLine%d"),L.Id)),[Model,Id=L.Id](){
                     Model->State.Line=Id;
+                    Model->State.GraphPane=0;
                     Model->Refresh();
                 },Selected)
             ];
@@ -505,6 +546,30 @@ namespace LumePopulation
             +SVerticalBox::Slot().FillHeight(1)[Lines],Panel,FMargin(13,8));
     }
 
+    // At 150% and 200% the same controls get one section at a time. Each
+    // section fits the viewport, including keyboard navigation and paging.
+    static FControl Enlarged(FModel Model,FData Data)
+    {
+        const int Pane=FMath::Clamp(Model->State.GraphPane,0,3);
+        const TCHAR* Names[]={TEXT("Population graph"),TEXT("Traits"),TEXT("Founder lines"),TEXT("Totals")};
+        auto Tabs=SNew(SHorizontalBox);
+        for(int I=0;I<4;++I)
+        {
+            const auto Tab=Button(Names[I],[Model,I](){
+                if(Model->State.GraphPane==I)return;
+                Model->State.GraphPane=I;
+                Model->Refresh();
+            },Pane==I,13,FName(*FString::Printf(TEXT("LifeGraphPane%d"),I)));
+            Tabs->AddSlot().FillWidth(1).Padding(2,0)[Tab];
+            if(Pane==I)Model->PreferredFocus=Tab;
+        }
+        const FControl Content=Pane==0?History(Model,Data):Pane==1?Histogram(Model,Data):
+                               Pane==2?Ranking(Model,Data):Summary(Model,Data);
+        return Box(SNew(SVerticalBox)
+            +SVerticalBox::Slot().AutoHeight().Padding(0,2,0,4)[Tabs]
+            +SVerticalBox::Slot().FillHeight(1)[Content],Navy,FMargin(2));
+    }
+
     static FControl Population(FModel Model)
     {
         if(Model->Rows.IsEmpty())
@@ -517,6 +582,7 @@ namespace LumePopulation
         if(Data->Lines.empty())
             return Box(Text(TEXT("Founder records unavailable. Population counts are incomplete."),18,Gold));
         Model->State.Line=Data->Root;
+        if(Model->Zoom>0)return Enlarged(Model,Data);
         const auto Dashboard=SNew(SVerticalBox)
             +SVerticalBox::Slot().AutoHeight().Padding(0,4,0,2)[Summary(Model,Data)]
             +SVerticalBox::Slot().FillHeight(1).Padding(3,4)[History(Model,Data)]
