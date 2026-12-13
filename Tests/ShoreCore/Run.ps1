@@ -17,10 +17,12 @@ $oldLib=$env:LIB
 try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/Fo$out/Core.obj" "/Fe$out/Core.exe" "$PSScriptRoot/Core.c"
-    if($LASTEXITCODE){throw 'Shore contract compilation failed'}
-    & "$out/Core.exe"
-    if($LASTEXITCODE){throw 'Shore contract regression'}
+    foreach($test in 'Core','Match'){
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/Fo$out/$test.obj" "/Fe$out/$test.exe" "$PSScriptRoot/$test.c"
+        if($LASTEXITCODE){throw "Shore $test compilation failed"}
+        & "$out/$test.exe"
+        if($LASTEXITCODE){throw "Shore $test regression"}
+    }
     if($Compare){
         & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/Fo$out/Compare.obj" "/Fe$out/Compare.exe" "$PSScriptRoot/Compare.c"
         if($LASTEXITCODE){throw 'Comparison compilation failed'}
