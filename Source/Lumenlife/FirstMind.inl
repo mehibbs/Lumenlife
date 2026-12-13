@@ -156,13 +156,13 @@ if(T>11.5f && T<20.8f && Hero){
             const float Sense=Reveal(11.65f,12.42f,15.56f,16.08f);
             const float Reinforce=Reveal(16.08f,16.61f,20.f,20.75f);
             if(Sense>.001f){
-                Label(TEXT("Every Lume has its own neural network"),CX,.755f*H,42,Alpha(White,Sense),.5f);
-                Label(Sim.HasSocialMemory()?TEXT("10 memory cells and four social cues shape each move."):
-                    TEXT("32 inputs and 10 memory cells shape each move."),CX,.829f*H,24,Alpha(Mint,Sense),.5f);
+                Label(TEXT("A Lume\u2019s neural network"),CX,.755f*H,42,Alpha(White,Sense),.5f);
+                Label(Sim.HasSocialMemory()?TEXT("10 memory cells and four social cues guide each turn."):
+                    TEXT("32 inputs and 10 memory cells guide each turn."),CX,.829f*H,24,Alpha(Mint,Sense),.5f);
             }
             if(Reinforce>.001f){
                 Label(TEXT("Reinforcement learning"),CX,.755f*H,42,Alpha(White,Reinforce),.5f);
-                Label(TEXT("The network adjusts when rewards differ from its predictions."),CX,.829f*H,24,Alpha(Gold,Reinforce),.5f);
+                Label(TEXT("A turn that leads to food can become a habit."),CX,.829f*H,24,Alpha(Gold,Reinforce),.5f);
             }
         }
     }

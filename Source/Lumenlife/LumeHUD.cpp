@@ -63,7 +63,7 @@ void ALandfallHUD::DrawHUD()
             // The birth at tick 244 belongs only to Sorrel's story.
             const bool Born=!F.bWild&&Young&&Young->Parent==Hero->Id&&Young->Birth==244;
             FString Title=TEXT("Meet ")+Name;
-            FString Line=TEXT("Some of what ")+Name+TEXT(" learns can pass to the next generation.");
+            FString Line=TEXT("What ")+Name+TEXT(" learns may live on.");
             if(Born){
                 const FString Child=LumeName(Young->Id,F.Seed);
                 Title=Child+TEXT(" is born");
