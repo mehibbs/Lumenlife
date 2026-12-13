@@ -78,7 +78,7 @@ function checkClock(job,frames,native,end){
     const first=job.first,last=end.tick;
     assert(frames.length>0&&frames.length<=8192&&last===frames.at(-1).tick,'incomplete frames');
     assert.equal(native.length,last-first+1,'incomplete native ticks');
-    let raw=0,dt=0,wall=0,maxError=0,clamps=0,hauls=0,effects=0,examples=0;
+    let raw=0,dt=0,step=0,wall=0,maxError=0,clamps=0,hauls=0,effects=0,examples=0;
     const ms=[],population=[],held=[];
     native.forEach((n,i)=>{
         assert.equal(n.tick,first+i,'native order');
@@ -90,11 +90,15 @@ function checkClock(job,frames,native,end){
     frames.forEach((f,i)=>{
         assert.equal(f.frame,i,'frame order');
         assert(f.raw>0&&f.dt>0&&f.wall>0&&Math.abs(f.dt-Math.max(.0001,Math.min(.25,f.raw)))<1e-8,'invalid dt');
-        raw+=f.raw;dt+=f.dt;wall+=f.wall;clamps+=+(f.raw!==f.dt);
+        // Older traces predate stall recovery. Always keep the raw engine
+        // delta, the presentation cap and real wall time independently.
+        const expectedStep=i&&f.dt>=.25&&f.wall>.25&&f.wall<=2?Math.fround(f.wall):f.dt;
+        if('step' in f)assert(Math.abs(f.step-expectedStep)<1e-7,'incorrect stall recovery');
+        raw+=f.raw;dt+=f.dt;step+=f.step??f.dt;wall+=f.wall;clamps+=+(f.raw!==f.dt);
         const n=native[f.tick-first];
         assert(n&&f.tick===Math.floor(f.cursor)&&f.steps===f.tick-first,'missing step');
-        assert(Math.abs(f.cursor-first-160*dt)<1e-5,'cursor drift');
-        maxError=Math.max(maxError,Math.abs(f.steps-160*raw));
+        assert(Math.abs(f.cursor-first-160*step)<1e-5,'cursor drift');
+        maxError=Math.max(maxError,Math.abs(f.steps-160*('step' in f?step:raw)));
         same(f,n,['pop','held','rng','decisions','sequence']);
         ms.push(f.wall*1000);population.push(f.pop);held.push(f.held);
     });
@@ -106,7 +110,7 @@ function checkClock(job,frames,native,end){
     const pct=p=>rounded(ms[Math.floor(p*ms.length)]);
     return {first,last,ticks,frames:frames.length,raw:rounded(raw),dt:rounded(dt),wall:rounded(wall),
         ticksPerGameSecond:rounded(ticks/raw),ticksPerWallSecond:rounded(ticks/wall),
-        gameError:rounded(gameError),wallError:rounded(wallError),maxGameError:rounded(maxError),clamps,
+        gameError:rounded(gameError),wallError:rounded(wallError),step:rounded(step),maxStepError:rounded(maxError),clamps,
         decisions:frames.at(-1).decisions,sequence:frames.at(-1).sequence,
         minPop:Math.min(...population),maxPop:Math.max(...population),maxHeld:Math.max(...held),hauls,effects,
         meanMs:rounded(1000*wall/ms.length),p50:pct(.50),p95:pct(.95),p99:pct(.99),
@@ -190,6 +194,26 @@ function selfTest(){
     }
     frames[0].wall+=.01;events[2].ms+=10;
     assert.equal(verify().pass,0);
+    frames[0].wall-=.01;events[2].ms-=10;
+    // Replace twelve 125 ms frames by one genuine 1.5 s gap. Unreal
+    // supplied 400 ms to the game. The observer used 250 ms for the HUD.
+    frames.splice(1,11);
+    frames.forEach((f,i)=>{f.frame=i;f.step=f.dt;});
+    Object.assign(frames[1],{raw:.4,dt:.25,step:1.5,wall:1.5});
+    // Extend the fixture so even the clamped clock covers 30 seconds.
+    for(let j=1;j<=12;j++){
+        for(let k=0;k<20;k++){
+            const i=native.length;
+            native.push({...native.at(-1),tick:first+i,decisions:i*7,sequence:i});
+        }
+        const n=native.at(-1);
+        frames.push({...n,frame:frames.length,raw:.125,dt:.125,step:.125,wall:.125,cursor:n.tick,steps:n.tick-first});
+    }
+    events[2]=state(native.at(-1),'finish',31500);
+    assert.equal(verify().pass,1);
+    frames[1].step=.25;
+    assert.throws(verify,/incorrect stall recovery/);
+    frames[1].step=1.5;
     frames.pop();assert.throws(verify);
     console.log('PASS synthetic 30 s schedule, step, decision order, hash, population, contact and wall-drift checks');
 }

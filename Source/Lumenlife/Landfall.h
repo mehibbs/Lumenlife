@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "LumeClock.h"
+#include "FastClock.h"
 #include "LumeHabitat.h"
 #include "LumeShoal.h"
 #include "LumeWorks.h"
@@ -71,6 +72,7 @@ public:
     bool Exploring() const{return Explorer.IsValid()&&!bExplorerClip;}
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
+    FLumeFastClock FastClock;
     FWildlife Wild;
     bool WildInput(FKey Button);
     void StartClip(int32 Index);

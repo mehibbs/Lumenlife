@@ -849,6 +849,10 @@ void ALumeStage::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     if(!Observer)return;
     bPhoto=false;
+    const double FrameStart=FPlatformTime::Seconds();
+    const bool WasFast=Rate==10.&&!bFreeze&&!Simulation.InPast();
+    const auto RunAtEntry=Simulation.Ledger.RunId();
+    float SeaStep=0.f;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
     const bool ReedFrame=Reach.IsValid();
@@ -867,6 +871,11 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
+        !Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Reach&&!MenuFrame&&!Exploring()&&
+        !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
+        Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
+    SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
     if(ReedFrame||Reach){
         if(Reach)UpdateReed(Dt);
         UpdateSeaSound(Dt);
@@ -892,7 +901,7 @@ void ALumeStage::Tick(float DeltaSeconds)
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Study/title.png"))),false,false);
         Prime(56-PrimeLeft);
         --PrimeLeft;
-    }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(Dt);
+    }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(SeaStep);
     ApplyQuality();
     if(!Exploring())Camera(QuietReturn||bDawnProof?0.f:Dt);
     const FVector Eye=Lens->GetComponentLocation();

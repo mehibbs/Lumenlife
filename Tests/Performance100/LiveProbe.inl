@@ -3,7 +3,7 @@
 // The regular Tick path below advances the live clock using the real Dt.
 const bool LiveProbe100=FParse::Param(FCommandLine::Get(),TEXT("LumeLiveCheck"));
 struct FLiveRow100 {
-    double Raw,Dt,Wall,Cursor;
+    double Raw,Dt,Step,Wall,Cursor;
     int32 Tick,Population,Held;
     uint32 RNG;
     Live100Counts Counts;
@@ -17,7 +17,7 @@ struct FLiveRun100 {
     bool Done=false;
 };
 static FLiveRun100 Probe100;
-const double Enter100=FPlatformTime::Seconds();
+const double Enter100=FrameStart;
 const auto File100=[](const TCHAR* Name){return FPaths::Combine(FPaths::ProjectSavedDir(),Name);};
 const auto Fail100=[&](const TCHAR* Message){
     Probe100.Done=true;
@@ -134,18 +134,18 @@ ON_SCOPE_EXIT {
        Probe100.Rows.Num()>=8192||Enter100-Probe100.Start>45.)return Fail100(TEXT("live continuity"));
     int32 Held100=0;
     for(const auto& Body100:Simulation.Frame.Bodies)Held100+=Body100.Holding>0;
-    Probe100.Rows.Add(FLiveRow100{DeltaSeconds,Dt,Enter100-Probe100.Previous,Simulation.Cursor(),
+    Probe100.Rows.Add(FLiveRow100{DeltaSeconds,Dt,SeaStep,Enter100-Probe100.Previous,Simulation.Cursor(),
         Simulation.Frame.Tick,Simulation.Frame.Bodies.Num(),Held100,live100_rng(Simulation.ProbeSource100()),live100_counts()});
     Probe100.Previous=Enter100;
     Probe100.Seconds+=Dt;Probe100.Raw+=DeltaSeconds;
     if(Probe100.Seconds<30.||Probe100.Raw<30.||Enter100-Probe100.Start<30.)return;
     bBench=true;
     if(!State100(TEXT("finish"),1000.*(Enter100-Probe100.Start)))return Fail100(TEXT("end state"));
-    FString Times100=TEXT("frame,raw,dt,wall,cursor,tick,pop,held,rng,steps,decisions,sequence\n");
+    FString Times100=TEXT("frame,raw,dt,step,wall,cursor,tick,pop,held,rng,steps,decisions,sequence\n");
     int32 Index100=0;
     for(const auto& R100:Probe100.Rows)
-        Times100+=FString::Printf(TEXT("%d,%.12f,%.12f,%.12f,%.12f,%d,%d,%d,%u,%u,%u,%u\n"),
-            Index100++,R100.Raw,R100.Dt,R100.Wall,R100.Cursor,R100.Tick,R100.Population,R100.Held,R100.RNG,
+        Times100+=FString::Printf(TEXT("%d,%.12f,%.12f,%.12f,%.12f,%.12f,%d,%d,%d,%u,%u,%u,%u\n"),
+            Index100++,R100.Raw,R100.Dt,R100.Step,R100.Wall,R100.Cursor,R100.Tick,R100.Population,R100.Held,R100.RNG,
             R100.Counts.ticks,R100.Counts.decisions,R100.Counts.sequence);
     if(!Write100(TEXT("LiveFrames.csv"),Times100))return Fail100(TEXT("write trace"));
     Finish100();
