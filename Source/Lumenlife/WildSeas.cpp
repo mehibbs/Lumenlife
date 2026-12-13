@@ -2,9 +2,9 @@
 #include "LumeNames.h"
 #include "Components/AudioComponent.h"
 
-void ALumeStage::BeginWild(uint32 Seed,bool Social)
+void ALumeStage::BeginWild(uint32 Seed,bool Social,bool Working)
 {
-    Visit(Seed,0,false,true,Social);
+    Visit(Seed,0,false,true,Social,Working);
     bHiddenUI=false;Shot=0;Yaw=29.;Pitch=63.;Zoom=9.;Rate=1.;
     bAutoCamera=true;
     Welcome=5.6f;
@@ -67,6 +67,7 @@ bool ALumeStage::LibraryInput(FKey Button)
     }else{
         if(Key(EKeys::N))Next=EKeys::N;
         if(Key(EKeys::B))Next=EKeys::B;
+        if(Key(EKeys::W))Next=EKeys::W;
         if(Key(EKeys::T))Next=EKeys::T;
         if(Key(EKeys::R))Next=EKeys::R;
         if(Key(EKeys::D))Next=EKeys::D;
@@ -93,8 +94,8 @@ bool ALumeStage::LibraryInput(FKey Button)
         bLibrary=false;bFreeze=false;
         if(Next==EKeys::T)BeginTide();
         else if(Next==EKeys::D){Visit(306,8941,false);StartWeave(false);}
-        else if(Next==EKeys::R)BeginWild(Simulation.Frame.Seed,Simulation.HasSocialMemory());
-        else BeginWild(FGuid::NewGuid().A,Next==EKeys::B);
+        else if(Next==EKeys::R)BeginWild(Simulation.Frame.Seed,Simulation.HasSocialMemory(),Simulation.IsWorkingShore());
+        else BeginWild(FGuid::NewGuid().A,Next==EKeys::B,Next==EKeys::W);
     }
     return true;
 }
