@@ -126,7 +126,7 @@ Two observations prompted [additional runs](Data/9.4/Cognition/Repeat.csv) on th
 
 **Try the comparison.** Open Family with **F5**, select a Lume and choose **Siblings** on its life card, or press **S** on the branch. The selected Lume stays in the first column. Left and Right page through the other children of that parent in birth order. Directory filters stay in place and do not hide relatives. At double size each page pairs the selected Lume with one sibling. Use Page Up and Page Down to scroll.
 
-The time controls move the family record. A later birth stays out of sight until it happens. Stepping back before the selected Lume joined returns to the tree. **Esc** goes back one step and **F5** closes Family. Opening the comparison makes no change to the sea.
+The time controls move the family record. Check the ecology above the tick, since ordinary wild and Second Nature can have different families in the same numbered sea. A later birth stays out of sight until it happens. Stepping back before the selected Lume joined returns to the tree. **Esc** goes back one step and **F5** closes Family. Opening the comparison makes no change to the sea.
 
 **Explore Willa** opens the ordinary version of Sea 709. Select child #104 to compare the three siblings below. Move the cursor to tick 8,923. The second child's count is zero and the third child has yet to appear. One tick earlier only #104 is present.
 
@@ -155,6 +155,8 @@ The [comparison](../Source/Lumenlife/SiblingComparison.h) reads only rows visibl
 Run `./Tests/Cognition/Run.ps1 -Phase Siblings` for the [standalone test](../Tests/Cognition/Siblings.cpp). It checks 42 fixture records against exact pictures, including ticks kept only in the test archive, plus classic Sea 306, stream mismatches and continuation. With the 9.1 core, grouping 150,000 synthetic rows took 0.54 ms at p95 over 100 samples. Copying a checkpoint, advancing 159 ticks and reading the group took 11.75 ms in ordinary Sea 709 and 10.29 ms in Second Nature at p95 over 20 samples each. Every copy matched the original at tick 9,600 after one more step. These are shared-machine timings without rendering.
 
 With a compiled editor module, run `./Scripts/VerifySiblings.ps1 -Editor -Width 1280 -Height 720`. For a packaged game use `./Scripts/VerifySiblings.ps1 -Windows <package folder>`. The [offscreen test](../Source/Lumenlife/SiblingProof.inl) uses the actual recording limit, pointer and keyboard controls, all three sizes, opening from rewind, two ecologies, the sound cursor and an isolated save directory. Audio output is disabled.
+
+The editor passed all nine views at 960 × 540, 1280 × 720, 1920 × 1080 and 3440 × 1440. At normal text size the full comparison fits without scrolling, including the explanation for missing readings. After closing Siblings, opening and closing Places and cancelling a quit through Settings preserved the original focus, speed and cursor at tick 9,600.25. None of the four runs wrote a world save.
 
 ## Reproduce
 

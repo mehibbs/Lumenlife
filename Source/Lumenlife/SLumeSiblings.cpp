@@ -53,24 +53,33 @@ namespace LumeSiblings
             }
             const auto Headings=SNew(SHorizontalBox);
             const FString AtTick=FString::Printf(TEXT("Through tick %d"),G.Tick);
+            const TCHAR* Ecology=G.Social?TEXT("Second Nature"):G.Wild?TEXT("Ordinary wild"):TEXT("Classic");
             Headings->AddSlot().AutoWidth().VAlign(VAlign_Center)
-                [SNew(SBox).WidthOverride(LabelWidth())[Text(AtTick,Compact?13:16,Muted,true)]];
+                [SNew(SBox).WidthOverride(LabelWidth())[SNew(SVerticalBox)
+                    +SVerticalBox::Slot().AutoHeight()[Text(Ecology,Compact?12:14,Mint,true)]
+                    +SVerticalBox::Slot().AutoHeight()[Text(AtTick,Compact?13:16,Muted,true)]]];
             for(const auto& Member:Columns)Headings->AddSlot()[Identity(Member,Member.Id==Columns[0].Id)];
 
             const auto Body=SNew(SVerticalBox);
-            if(!Peers)Body->AddSlot().AutoHeight().Padding(0,5,0,10)[Note(G.Parent?
-                TEXT("No other child of this parent appears through this tick."):
-                TEXT("Founders have no recorded parent. Other founders are not known siblings."))];
+            if(!Peers)Body->AddSlot().AutoHeight().Padding(0,5,0,8)[Note(G.Parent?
+                TEXT("This is the only recorded child of this parent so far."):
+                TEXT("Founders have no recorded parent, so we cannot tell whether they are siblings."))];
             AddRow(Body,G.Parent?TEXT("Birth tick"):TEXT("Arrival tick"),[](const FMember& M){return FString::FromInt(M.Entered);});
-            AddRow(Body,TEXT("Age or age at death"),[&](const FMember& M){
+            const bool AnyDeath=Columns.ContainsByPredicate([](const FMember& M){return M.Death!=0;});
+            AddRow(Body,AnyDeath?TEXT("Age or age at death"):TEXT("Age"),[&](const FMember& M){
                 return FString::Printf(TEXT("%.2f s"),((M.Death?M.Death:G.Tick)-M.Birth)/16.);
             });
             AddRow(Body,TEXT("Children"),[](const FMember& M){return FString::FromInt(M.Children);});
-            Section(Body,TEXT("Inherited traits"));
+            Section(Body,G.Parent?TEXT("Inherited traits"):TEXT("Traits at arrival"));
             AddRow(Body,TEXT("Learning rate"),[](const FMember& M){return FString::Printf(TEXT("%.5f"),M.Step());});
             AddRow(Body,TEXT("Imitation chance"),[](const FMember& M){return FString::Printf(TEXT("%.2f%%"),100.*M.CopyChance());});
-            Body->AddSlot().AutoHeight().Padding(0,5,0,4)[Note(TEXT("The rate scales weight changes. Imitation chance applies when a young Lume has an eligible example."))];
-            Section(Body,TEXT("Observed through this tick"));
+            Body->AddSlot().AutoHeight().Padding(0,5,0,4)[Note(TEXT("The rate sets the size of a learning step. Imitation chance applies when a young Lume can copy a neighbour."))];
+            const TCHAR* Gap=nullptr;
+            if(Columns.ContainsByPredicate([](const FMember& M){return !M.Observed;})){
+                Gap=G.Tick<Model->Oldest?TEXT("Dashes mark a tick outside the recording. Only the family record remains."):
+                    TEXT("A dash means there is no reading for this tick. Zero is an observed count.");
+            }
+            Section(Body,TEXT("Observed through this tick"),Gap);
             AddRow(Body,TEXT("Decisions"),[](const FMember& M){return M.Observed?FString::FromInt(M.Decisions):FString(TEXT("—"));});
             AddRow(Body,TEXT("Lessons copied"),[](const FMember& M){return M.Observed?FString::FromInt(M.Lessons):FString(TEXT("—"));});
             AddRow(Body,TEXT("Last turn"),[](const FMember& M){
@@ -78,15 +87,10 @@ namespace LumeSiblings
                 if(!M.HasTurn())return FString(TEXT("No decision yet"));
                 return FString::Printf(TEXT("%+.4f   /   %+.4f"),M.Preference,M.Command);
             });
-            Body->AddSlot().AutoHeight().Padding(0,6,0,0)[Note(TEXT("Each lesson counts one act of copying. Last turn shows preference / command after exploration and any hand adjustment."))];
-            if(Columns.ContainsByPredicate([](const FMember& M){return !M.Observed;})){
-                Body->AddSlot().AutoHeight().Padding(0,5,0,0)[Note(G.Tick<Model->Oldest?
-                    TEXT("This tick is outside the recording. The ledger keeps births and deaths, but no decision counts."):
-                    TEXT("A dash means no living record at this tick. Zero means the count was observed."),Gold)];
-            }
+            Body->AddSlot().AutoHeight().Padding(0,6,0,0)[Note(TEXT("Last turn shows the preferred turn first, then the command after exploration and any adjustment near materials."))];
             ChildSlot[Box(SNew(SVerticalBox)
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,Compact?4:14)[Header]
-                +SVerticalBox::Slot().AutoHeight().Padding(0,0,14,3)[Headings]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,0,Compact?4:9)[Header]
+                +SVerticalBox::Slot().AutoHeight().Padding(0,0,18,3)[Headings]
                 +SVerticalBox::Slot().FillHeight(1.f)
                     [SAssignNew(Scroll,SScrollBox).Tag(TEXT("SiblingRows")).AnimateWheelScrolling(!Model->bReduced)
                         .ScrollBarThickness(FVector2f(8,8)).ScrollBarAlwaysVisible(true)
@@ -94,7 +98,7 @@ namespace LumeSiblings
                 +SVerticalBox::Slot().AutoHeight().Padding(0,6,0,0)
                     [Text(Pages>1?TEXT("Left / Right   Siblings      ·      PgUp / PgDn   Scroll      ·      Esc   Back"):
                         TEXT("Page Up / Page Down   Scroll      ·      Esc   Back"),13,Muted)],
-                Navy,Compact?FMargin(16,10):FMargin(62,20))];
+                Navy,Compact?FMargin(16,10):FMargin(62,14))];
         }
         bool SupportsKeyboardFocus() const override {return true;}
         FReply OnMouseButtonDown(const FGeometry&,const FPointerEvent&) override
@@ -139,17 +143,20 @@ namespace LumeSiblings
             const FString Status=M.Death?FString::Printf(TEXT("Died at %d"),M.Death):TEXT("Alive");
             const auto Badge=SNew(SHorizontalBox)
                 +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,Compact?5:12,0)
-                    [SNew(LumeFamily::SLifePortrait).Life(*Person).Size(Compact?42.f:72.f)]
+                    [SNew(LumeFamily::SLifePortrait).Life(*Person).Size(Compact?42.f:60.f)]
                 +SHorizontalBox::Slot().VAlign(VAlign_Center)
                     [SNew(SVerticalBox)
                         +SVerticalBox::Slot().AutoHeight()[Text(Model->Label(M.Id),Compact?14:18,Selected?Mint:White,true)]
                         +SVerticalBox::Slot().AutoHeight()[Text(Status,Compact?12:14,M.Death?Gold:Muted)]];
             return Box(Badge,Selected?Active:Panel,FMargin(Compact?6:10));
         }
-        void Section(TSharedRef<SVerticalBox> List,const TCHAR* Caption) const
+        void Section(TSharedRef<SVerticalBox> List,const TCHAR* Caption,const TCHAR* Hint=nullptr) const
         {
-            List->AddSlot().AutoHeight().Padding(0,Compact?9:16,0,5)
-                [Text(Caption,Compact?15:18,Mint,true)];
+            auto Line=SNew(SHorizontalBox);
+            Line->AddSlot().AutoWidth()[Text(Caption,Compact?15:18,Mint,true)];
+            if(Hint&&!Compact)Line->AddSlot().VAlign(VAlign_Center).Padding(18,0,0,0)[Note(Hint,Gold)];
+            List->AddSlot().AutoHeight().Padding(0,Compact?9:12,0,5)[Line];
+            if(Hint&&Compact)List->AddSlot().AutoHeight().Padding(0,0,0,4)[Note(Hint,Gold)];
         }
         template<class Format>
         void AddRow(TSharedRef<SVerticalBox> List,const TCHAR* Label,Format Value) const
@@ -160,7 +167,7 @@ namespace LumeSiblings
             for(const auto& Member:Columns){
                 const bool Selected=Member.Id==Columns[0].Id;
                 Row->AddSlot()[Box(Text(Value(Member),Compact?15:17,Selected?Mint:White,true),
-                    Selected?Rail:Panel,FMargin(Compact?12:20,Compact?4:5))];
+                    Selected?Rail:Panel,FMargin(Compact?12:20,4))];
             }
             List->AddSlot().AutoHeight().Padding(0,1)[Row];
         }
