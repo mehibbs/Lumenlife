@@ -1,4 +1,4 @@
-Lumenlife 9.2   /   The Way Back
+Lumenlife 9.3   /   A Moment Ahead
 
 Open Start Second Nature.cmd for a new sea with social memory.
 In the game use Home, then B. Lumenlife.exe and N start ordinary seas.
@@ -53,5 +53,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds92. Open older worlds in the
+This version keeps its own saves in Worlds93. Open older worlds in the
 version that saved them.
