@@ -44,9 +44,61 @@ function checkLoad(jobs){
         assert.equal(r.overlap===0,i===jobs.length-1,'retry whole contaminated block');
     });
 }
-function audit(windows,held,replay){
-    assert.equal(windows.length,96);
+function checkHeld(held,controls,method){
     assert.equal(held.length,16);
+    assert.deepEqual(controls.map(c=>c.seed),seeds);
+    assert(method===1||method===2);
+    for(const [i,r] of held.entries()){
+        const scene=Math.floor(i/8),round=i%8+1;
+        assert.deepEqual([r.seed,r.round,r.contactFirst],[seeds[scene],round,(round+1+scene)%2]);
+        assert(state.every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=4294967295));
+        assert(r.tick===11760&&r.rules===89986737&&r.memory===0);
+        same(r,controls[scene],state);
+        assert(r.heldTicks>=0&&r.heldTicks<=2160&&r.heldReeds>=r.heldTicks&&r.heldReeds<=192*r.heldTicks);
+        assert(r.moved>=0&&r.moved<=320*r.heldTicks);
+        same(r,held[scene*8],['heldTicks','heldReeds','moved']);
+        if(method===2){
+            assert.equal(r.callsPerArm,2*r.heldTicks);
+            assert(r.emptySumUs>=0);
+            if(r.heldTicks)assert(r.baseSumUs>0&&r.contactSumUs>0);
+            else assert(r.baseSumUs===0&&r.contactSumUs===0&&r.emptySumUs===0);
+        }else assert(r.baseUs>=0&&r.contactUs>=0);
+    }
+}
+function heldSummary(held){
+    return seeds.map(seed=>{
+        const rows=held.filter(r=>r.seed===seed);
+        const {heldTicks,heldReeds,moved,callsPerArm}=rows[0];
+        // Two intervals per arm per held tick, including the empty arm.
+        // Subtract common overhead from the totals. It cancels in the paired
+        // difference, even if a timer interval is longer than a short call.
+        const delta=r=>r.contactSumUs-r.baseSumUs;
+        const result={seed,heldTicks,heldReeds,moved,deltaPerWindowTickUs:median(rows.map(delta))/(2*2160)};
+        if(!heldTicks)return result;
+        const perCall=(value,sample=rows)=>median(sample.map(value))/callsPerArm;
+        return {...result,emptyUs:perCall(r=>r.emptySumUs),
+            baseUs:perCall(r=>r.baseSumUs-r.emptySumUs),contactUs:perCall(r=>r.contactSumUs-r.emptySumUs),
+            deltaPerHeldTickUs:perCall(delta),
+            baseFirstUs:perCall(delta,rows.filter(r=>!r.contactFirst)),
+            contactFirstUs:perCall(delta,rows.filter(r=>r.contactFirst))};
+    });
+}
+function printHeld(dir,held){
+    const rows=heldSummary(held);
+    const keys=[...new Set(rows.flatMap(Object.keys))];
+    const lines=[keys.join(','),...rows.map(r=>keys.map(k=>r[k]??'').join(','))];
+    fs.writeFileSync(path.join(dir,'HeldSummary.csv'),lines.join('\n')+'\n');
+    console.log('Same-address haul in us per held tick, common empty bracket removed. Signed differences retained.');
+    for(const r of rows){
+        if(!r.heldTicks){console.log(r.seed,'no held ticks');continue;}
+        console.log(r.seed,'held ticks/reeds/moves',r.heldTicks,r.heldReeds,r.moved,
+            'empty/base/contact',fmt(r.emptyUs),fmt(r.baseUs),fmt(r.contactUs),
+            'delta',fmt(r.deltaPerHeldTickUs),'base-first/contact-first',fmt(r.baseFirstUs),fmt(r.contactFirstUs),
+            'delta per window tick',fmt(r.deltaPerWindowTickUs));
+    }
+}
+function audit(windows,held,replay,method=2){
+    assert.equal(windows.length,96);
     assert.equal(replay.length,110);
     const seen=new Map();
     function checkState(r,seed,arm,tick){
@@ -80,16 +132,7 @@ function audit(windows,held,replay){
             if(cell<2&&order===2)same(r,windows[index-2],['bodies','min','max']);
         }
     }
-    for(const [i,r] of held.entries()){
-        const scene=Math.floor(i/8),round=i%8+1;
-        assert.deepEqual([r.seed,r.round,r.contactFirst],[seeds[scene],round,(round+1+scene)%2]);
-        checkState(r,r.seed,'working',11760);
-        assert(r.heldTicks>=0&&r.heldTicks<=2160&&r.heldReeds>=r.heldTicks&&r.heldReeds<=192*r.heldTicks);
-        assert(r.moved>=0&&r.moved<=320*r.heldTicks);
-        if(r.heldTicks)assert(r.baseUs>0&&r.contactUs>0);
-        else assert.equal(r.baseUs+r.contactUs,0);
-        same(r,held[scene*8],['heldTicks','heldReeds','moved']);
-    }
+    checkHeld(held,windows.filter(r=>r.arm==='working'&&r.round===1),method);
     index=0;
     for(const round of [1,2])for(let order=1;order<=5;order++){
         const arm=arms[round===1?order-1:5-order];
@@ -129,8 +172,16 @@ function report(folder){
     const jobs=read(folder,'NativeJobs');
     checkLoad(jobs);
     const dir=path.join(folder,'Trial'+jobs.length);
-    const windows=read(dir,'Windows'),held=read(dir,'Held'),replay=read(dir,'Replay');
-    audit(windows,held,replay);
+    const held=read(dir,'Held'),method=build.heldMethod??1;
+    if(build.heldOnly){
+        assert.equal(method,2);
+        checkHeld(held,read(dir,'Control'),method);
+        printHeld(dir,held);
+        console.log('PASS supplemental held measurements and clean endpoints. No total-cost gates rerun.');
+        return;
+    }
+    const windows=read(dir,'Windows'),replay=read(dir,'Replay');
+    audit(windows,held,replay,method);
     const results=gate(windows);
     const lines=[Object.keys(results[0]).join(','),...results.map(r=>Object.values(r).join(','))];
     fs.writeFileSync(path.join(dir,'Gate.csv'),lines.join('\n')+'\n');
@@ -144,18 +195,15 @@ function report(folder){
             console.log(seed,cell,arm,...['rawUs','historyUs','p50Us','p95Us','p99Us','maxUs','copyUs','replay159Us']
                 .map(k=>fmt(mid(rows,k))),rows[0].min,rows[0].max,fmt(rows[0].bodies/2160));
         }
-        const rows=held.filter(r=>r.seed===seed),h=rows[0];
-        const delta=median(rows.map(r=>r.contactUs-r.baseUs));
-        console.log(seed,'held ticks/reeds/moves',h.heldTicks,h.heldReeds,h.moved,
-            'same-state extra us per held tick',h.heldTicks?fmt(delta/h.heldTicks):'unavailable',
-            'per window tick',fmt(delta/2160));
     }
+    if(method===2)printHeld(dir,held);
+    else console.log('Original held diagnostic used different context addresses. Withhold its cost estimate.');
     console.log('Working Shore and ordinary populations can diverge. The total-cost gate includes that difference.');
     console.log('Sea 709 native history replay ms at 9600 and 115200, rewind to 115199, continuation to 116080 checked');
     for(const arm of arms)console.log(arm,...[9600,115200,115199].map(tick=>
         fmt(mid(replay.filter(r=>r.arm===arm&&r.tick===tick),'us')/1000)));
     assert(results.every(r=>r.pass),'At least one paired native increase exceeded 20%');
-    console.log('PASS 12 paired gates, archived endpoints, history, matched contacts and long replay');
+    console.log('PASS 12 paired gates, archived endpoints, history and long replay');
 }
 function selfTest(){
     // In-memory synthetic numbers only. No trial files or measurements.
@@ -171,8 +219,20 @@ function selfTest(){
                 rawUs:arm.endsWith('97')?10:12,historyUs:10,p50Us:1,p95Us:2,p99Us:3,maxUs:4,copyUs:2,replay159Us:3,bodies:12345});
         }
         held.push({...synthetic(seed,'working',11760),round,contactFirst:(round+1+scene)%2,
-            heldTicks:scene,heldReeds:scene,moved:scene,baseUs:scene,contactUs:2*scene});
+            heldTicks:scene,heldReeds:scene,moved:scene,callsPerArm:2*scene,
+            baseSumUs:4*scene,contactSumUs:6*scene,emptySumUs:scene});
     }
+    const controls=windows.filter(r=>r.arm==='working'&&r.round===1);
+    checkHeld(held,controls,2);
+    const [quiet,busy]=heldSummary(held);
+    assert(!quiet.heldTicks&&quiet.deltaPerWindowTickUs===0);
+    assert(busy.baseUs===1.5&&busy.contactUs===2.5&&busy.deltaPerHeldTickUs===1);
+    assert(busy.deltaPerWindowTickUs===1/2160&&busy.baseFirstUs===1&&busy.contactFirstUs===1);
+    const noisy=held.map(r=>({...r,contactSumUs:r.heldTicks,emptySumUs:3*r.heldTicks}));
+    assert.equal(heldSummary(noisy)[1].deltaPerHeldTickUs,-1.5);
+    assert.throws(()=>checkHeld(held.slice(1),controls,2));
+    assert.throws(()=>checkHeld(held.map(r=>({...r,callsPerArm:r.heldTicks})),controls,2));
+    assert.throws(()=>checkHeld(held,controls.map(r=>({...r,history:2})),2));
     for(const round of [1,2])for(let order=1;order<=5;order++){
         const arm=arms[round===1?order-1:5-order];
         for(const tick of [9600,115200,...Array(8).fill(115199),116080]){
@@ -196,7 +256,7 @@ function selfTest(){
     const job={attempt:1,polls:10,overlap:1,peakWS:2,maxPrivate:3,exitCode:0};
     assert.throws(()=>checkLoad([job]));
     checkLoad([job,{...job,attempt:2,overlap:0}]);
-    console.log('PASS synthetic report, 20% boundary, overrun, drift, order, coverage and contaminated trials');
+    console.log('PASS synthetic report, 20% boundary, drift, order, coverage, signed overhead correction and contaminated trials');
 }
 if(process.argv[2]==='--self-test')selfTest();
 else report(process.argv[2]);
