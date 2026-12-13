@@ -12,6 +12,12 @@ In the Second Nature version of Sea 709, Bela gives Otis energy and also takes s
 
 *Hal comes ashore in Opal Deep. A little over two and a half minutes later, a young Lume called Zora will copy him.*
 
+## The First Neighbours
+
+What happens after the last visitor leaves a shelter? Press **F7**, choose **Q** for shelters, select a visit and press **R**. Follow that spot through repairs, quiet intervals and the arrival of new visitors, even if the original fronds have gone.
+
+[Follow a place through time and examine the evidence for settlement](Notes/Continuity9.md)
+
 ## A Light Between Us
 
 Press **F12**, then **7**. Predict Esme’s next turn. Press **Space** to compare the recorded turn with a replay that hides one neighbour’s light. In one encounter the turn reverses. Does that help her find food?
@@ -176,7 +182,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 
 ## Watch a world
 
-**Lumenlife 9.5 · A Light Between Us** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
+**Lumenlife 9.6 · The First Neighbours** runs on Windows. Start **Lumenlife.exe** for a fresh wild sea, or [build from source](#build-and-run). You’re an observer. You can slow time, inspect a decision and follow a family without choosing where anyone goes.
 
 ![Brin swimming between sensory inputs and motor outputs, with ten memory cells lit around the bell.](Notes/Images/Lumenlife-83-Brin.png)
 
@@ -220,7 +226,7 @@ The harder question is whether learning helps Lumes build. A shared shelter need
 | **U** | Replay the first shared shelter. |
 | **F8** | Take a clean photograph, even during a replay. |
 
-**S keeps a permanent save.** Wild play keeps four autosaves per rule set in `Worlds95`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a permanent save.** Wild play keeps four autosaves per rule set in `Worlds96`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 For a particular sea, launch with `-LumeSeed=709`. **Showcase.cmd** opens a 2560 × 1440 window with denser shore plants and finer wakes. **Capture the tide in 4K.cmd** renders nine silent views. **W** switches off the storm in the classic crossing.
 
@@ -277,7 +283,7 @@ Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` 
 
 ### Play in Unreal Engine
 
-The 9.5 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 9.6 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -331,5 +337,6 @@ The simulation uses a fixed step and strict floating-point arithmetic. Camera mo
 | `v9.1` | Familiar Faces | Trace real separations, returns, meals and transfers from both animals’ perspectives. |
 | `v9.2` | The Way Back | Follow visitors and see gaps in activity at shelters, feeding places and crossings. |
 | `v9.3` | A Moment Ahead | Choose a persistent resolution and explore two recorded forecasts for Bela in the research guide. |
+| `v9.6` | The First Neighbours | Follow the history of a shelter site through changes of material and visitors. |
 | `v9.5` | A Light Between Us | Replay three turns with and without one neighbour’s light. |
 | `v9.4` | The Cost of Thought | Compare siblings’ inherited tendencies and the decisions and lessons recorded in their lifetimes. |

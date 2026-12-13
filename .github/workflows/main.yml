@@ -38,6 +38,7 @@ jobs:
           ./Tests/Landmarks/Run.ps1 -Study Places
           ./Tests/Cognition/Run.ps1 -Phase Siblings
           ./Tests/Transmission/Run.ps1 -Smoke -Check
+          ./Tests/Continuity9/Run.ps1 -Phase Timeline
       - name: Check learning and ecology
         run: |
           ./Scripts/Intelligence.ps1 -Test Probe
@@ -81,6 +82,7 @@ jobs:
           ./Scripts/VerifyPlaces.ps1 -Tag Places
           ./Scripts/VerifyDisplay.ps1
           ./Scripts/VerifySiblings.ps1 -Tag Siblings
+          ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light
       - name: Verify packaged audio

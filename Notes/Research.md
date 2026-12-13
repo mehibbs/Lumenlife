@@ -101,6 +101,10 @@ In [Familiar Faces](Adaptation.md), giving a Lume a second, shorter record impro
 
 The [shelter replay](ShelterTiming.md) traces all 1,024 earlier world pairs. The largest differences arose as guests benefited from more than one mover’s work in the same structure. The original uncertainty remains, so ordinary wild seas stay the default.
 
+## The First Neighbours
+
+The [continuity study](Continuity9.md) follows a fixed location through changes of material and visitors. A child could use a structure after an empty interval, and a former guest could move a frond. No site passed the full settlement test. The timeline shows the recorded events without assigning roles to Lumes or changing their incentives.
+
 ## A Light Between Us
 
 The [light and teaching experiments](Transmission.md) isolated one sender at a time. Masking its pulse reversed 176 of 5,719 ordinary turns and 199 of 5,705 Second Nature turns. The six-second food comparison showed no reliable advantage in either ecology. A separate experiment found no reliable transmission of a useful route across two lessons. The learner stays unchanged.

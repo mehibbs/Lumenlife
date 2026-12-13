@@ -37,8 +37,8 @@ if(A->Mapping()){
     const TCHAR* Names[]={TEXT("Q    Shelters"),TEXT("W    Feeding places"),TEXT("E    Crossings")};
     for(int32 I=0;I<3;I++)
         Button(FString::Printf(TEXT("%s   ·   %d"),Names[I],int32(Book.Pages[I].size())),XAt(30+I*222),YAt(77),214,Tabs[I],Choice.Tab==I);
-    Text(FString::Printf(TEXT("Recorded ticks %d – %d    /    16 ticks per second"),Book.Start,Book.Through),
-        1290,85,19,568,Gray,1);
+    Text(FString::Printf(TEXT("Ticks %d – %d    /    16 per second"),Book.Start,Book.Through),
+        1290,85,19,385,Gray,1);
     const auto& Indices=Book.Pages[Choice.Tab];
     const int32 Count=int32(Indices.size());
     const auto* Site=Choice.Current(Book);
@@ -57,25 +57,33 @@ if(A->Mapping()){
     for(int32 I=0;I<Choice.Rows&&Choice.Offset()+I<Count;I++){
         const int32 Index=Choice.Offset()+I;
         const auto& Spot=Book.Sites[Indices[Index]];
-        const auto& Highlight=Spot.Uses[Spot.Best];
+        const bool Chosen=Index==Choice.Index;
+        // Rank by the best journey, but keep the selected frond and tick
+        // aligned with the visit being inspected, including on later pages.
+        const bool ShowVisit=Chosen&&Shelter&&(A->Places->History.Open||Choice.Visit!=Spot.Best);
+        const auto& Highlight=ShowVisit?Use:Spot.Uses[Spot.Best];
         const float Y=175+I*73.f;
         const bool Hot=Target(XAt(30),YAt(Y),297,69,FWildlife::RowKey(I));
-        const bool Chosen=Index==Choice.Index;
         Rect(30,Y,297,69,Chosen?Petrol:Hot?Dim:Ink);
         if(Chosen)Rect(30,Y,3,69,Mint);
         Text(FString::FromInt(I+1),47,Y+20,19,26,Chosen?Mint:Gray);
         const FString Title=Shelter?FString::Printf(TEXT("Frond #%d    ·    %d linked"),Highlight.Piece,int32(Spot.Pieces.size())):
             FString::Printf(TEXT("Near %.0f, %.0f"),Spot.Pin.X,Spot.Pin.Y);
         Text(Title,78,Y+7,20,234,White);
-        Text(FString::Printf(TEXT("%s    ·    tick %d"),Highlight.Returned?TEXT("Return"):TEXT("Visit"),
-            Highlight.Returned?Spot.Uses[Highlight.Next].Tick:Highlight.Tick),
-            78,Y+37,17,234,Highlight.Returned?Mint:Gray);
+        if(ShowVisit)
+            Text(FString::Printf(TEXT("Visit %d of %d    ·    tick %d"),Choice.Visit+1,int32(Spot.Uses.size()),Use.Tick),
+                78,Y+37,17,234,Mint);
+        else
+            Text(FString::Printf(TEXT("%s    ·    tick %d"),Highlight.Returned?TEXT("Return"):TEXT("Visit"),
+                Highlight.Returned?Spot.Uses[Highlight.Next].Tick:Highlight.Tick),
+                78,Y+37,17,234,Highlight.Returned?Mint:Gray);
     }
     if(Count>Choice.Rows){
         Button(TEXT("PgUp    Back"),XAt(30),YAt(620),145,EKeys::PageUp);
         Button(TEXT("PgDn    More"),XAt(182),YAt(620),145,EKeys::PageDown);
     }
     Text(FString::Printf(TEXT("%d of %d    /    Up and down to browse"),Choice.Index+1,Count),31,684,18,296,Gray);
+#include "PlaceHistory.inl"
     const auto& Journey=Choice.Trip;
     const auto& Path=Book.Tracks.find(Use.Id)->second;
     const auto& Plot=Choice.Plot;
