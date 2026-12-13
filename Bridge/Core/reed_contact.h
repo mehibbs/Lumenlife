@@ -8,10 +8,10 @@
 #include <math.h>
 #include "material_types.h"
 
-enum { REED_LIGHTS=320, REED_CELLS=150, REED_LIMIT=128, REED_DEPTH=28 };
+enum { REED_LIGHTS=320, REED_CELLS=150, REED_HELD=1, REED_LIMIT=128, REED_DEPTH=28 };
 typedef struct { float x,y,angle; int born,holder; } LLReedPose;
 typedef struct {
-    int tick,piece,release; // One-based frond. Zero release means still held.
+    int tick,piece,release; // One-based frond. Only REED_HELD qualifies, zero is unknown.
     float half,width;
     LLReedPose before,after;
 } LLReedSweep;
@@ -29,11 +29,12 @@ typedef struct {
     unsigned generation; // Nonzero instance within this context, including same-tick reuse.
     int piece,born,holder,contenders;
     float x0,y0,x1,y1,along; // Signed material coordinate at contact.
+    float contactX,contactY; // Nearest point on the spine at time of contact.
     int expires; // First scheduled expiry check.
 } LLReedMove;
 typedef struct {
     // Pairs surviving spatial pruning, pushes before arbitration, lights
-    // with multiple pushes, vetoed winners and lights with unresolved TOI.
+    // with multiple pushes, vetoed winners and lights with unresolved contact.
     // Iterations and worst count squared-distance samples, total and per pair.
     int moving,pairs,hits,contested,blocked,unresolved,iterations,worst;
 } LLReedStats;
@@ -99,6 +100,7 @@ static int reed_push(LLReedPath *p,const LLReedLight *light,LLReedMove *move){
     double duration=1-time;
     if(speed*duration>2)duration=2/speed;
     move->time=time;move->along=(float)along;
+    move->contactX=(float)(light->x-x);move->contactY=(float)(light->y-y);
     move->x0=light->x;move->y0=light->y;
     move->x1=reed_shift(light->x,duration*vx);
     move->y1=reed_shift(light->y,duration*vy);
@@ -153,8 +155,8 @@ static int reed_contacts(const LLReedSweep *sweeps,int count,const LLReedScene *
     for(int k=0;k<count;k++){
         const LLReedSweep *r=sweeps+k;
         LLReedPose a=r->before,b=r->after;
-        if(r->tick!=scene->tick||r->release||a.holder<=0||a.holder!=b.holder||
-           a.born<=0||a.born!=b.born||a.born>r->tick)continue;
+        if(r->tick!=scene->tick||r->release!=REED_HELD||a.holder<=0||a.holder!=b.holder||
+           a.born<0||a.born!=b.born||a.born>r->tick)continue;
         if(r->piece<1||r->piece>MAT_MAX||seen[r->piece-1]||
            !reed_pose_valid(a)||!reed_pose_valid(b)||
            !(r->half>=14&&r->half<=27&&r->width>=6&&r->width<=10))return -1;
