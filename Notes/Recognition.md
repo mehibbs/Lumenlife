@@ -51,7 +51,7 @@ The development check required a category change after masking in more than half
 
 ## Reproduce
 
-Use PowerShell 7, MSVC x64, the Windows SDK and Node.js. The checked run used MSVC 14.44.35207, SDK 10.0.26100.0 and Node.js 24. The [runner](../Tests/Social/Recognition.ps1) compiles a diagnostic copy under Saved with strict floating point and checks every insertion point. The test interventions stay in that copy. The game contains no reward task or intervention controls.
+Use PowerShell 7, MSVC x64, the Windows SDK and Node.js. The checked run used MSVC 14.44.35207, SDK 10.0.26100.0 and Node.js 24. The [runner](../Tests/Social/Recognition.ps1) compiles a diagnostic copy under Saved with strict floating point and checks every insertion point. The social recognition task and its interventions run only in that diagnostic copy.
 
 ```powershell
 ./Tests/Social/Recognition.ps1 -Smoke -Check

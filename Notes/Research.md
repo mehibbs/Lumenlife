@@ -40,6 +40,10 @@ Follow [`move()`](../Bridge/Core/engine.c) into [`decide()` and `respond()`](../
 | Critic | Same 42 values | Estimated future reward | 42 |
 | Hand | 8 material measurements, energy, reach, strength, a constant and 10 updated values | Grip and two movement adjustments | 66 |
 
+In **Second Nature** seas, [four additional inputs](../Bridge/Core/social.h) describe experience with the nearest visible neighbour. The actor gets 16 more weights and the critic gets four. This brings the total to 716. The extra inputs participate in the same prediction error, normalisation, imitation and trace updates. They bypass the recurrent layer. A Lume uses only experience recorded before the current sighting. Its own name, the other animal’s identity and their relationship in the family tree stay outside the network.
+
+A founder starts with all 20 extra weights at zero. Each child receives 97% of the parent’s starting social motor weights plus 68% of the acquired change inside that same damping factor. The new columns use no mutation draws. The critic, eligibility traces and personal records begin empty. [The controlled tests](Recognition.md) distinguish the ability to learn from an encounter from the possibility of a stable bond.
+
 1. **Estimate before updating.** Each cell moves partway from its previous state towards its new activation. The mixing rate ranges from 0.18 to 0.675. The critic estimates the value of arriving in this state. The prediction error is `clamp(reward / 11 + 0.96 × value − previous forecast, −1.5, 1.5)`.
 2. **Credit earlier decisions.** The prediction error acts on the stored traces. The usual actor, recurrent and hand traces retain 0.84 of their previous value per decision. The critic retains 0.67. In `learn_hidden()` the norm of the error-driven step is capped at 0.09 before a small pull towards the birth weights and clipping.
 3. **Recompute from the same past.** After the hidden update, the controller recomputes memory from the same incoming state. It also evaluates the birth network on that state for the inspector. The difference measures the effect of using different weights at this instant. To see later consequences, run the simulation forward on copies.
@@ -58,6 +62,8 @@ These two kinds of memory serve different purposes. Recurrent activity influence
 | [Long Watch](LongWatch.md) | **108 field runs**, 48 pairs × 3 hours and 6 pairs × 24 hours, totalling **576 world-hours** | Allow or freeze lifetime weight changes throughout a sea |
 | [Moving target](../Tests/Hunt.c) | **220,944 paired trials** from the ordinary seas, 110,352 in the survey and 110,592 in the day-long runs | Give an adult fresh memory and compare current with birth weights on the same course |
 | [Natural scenes](../Tests/HuntFork.c) | **50,342 paired continuations** from the 48 ordinary survey seas | Keep each adult’s memory and neighbours, replace its recurrent, motor and hand weights on one copy, freeze learning on both for six seconds |
+| [Social discrimination](Recognition.md) | **256 fresh controllers** plus 64 development seeds. The 5,996 natural re-encounters came from 24 of the development seas. | Two equally familiar histories, mirrored poses, two reward assignments and two switches |
+| [Social ecology](Data/9.0/Field/README.md) | **1,024 new paired seas** for 30 minutes per arm, following 48 development pairs | Ordinary wild rules and four additional inputs. Both start with the same animals and terrain. |
 
 A trial, a replay and a new world answer different questions. Several trials can start from the same sea or sample the same individual. We count simulated time once for the field study and report the short trials separately. For the field intervals the analysis resamples **whole paired seeds** 10,000 times. Sampling ticks independently would mistake a long history for many independent experiments.
 

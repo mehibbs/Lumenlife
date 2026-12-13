@@ -1,6 +1,6 @@
-# Lumenlife 8.3 · First Light
+# Lumenlife 9.0 · Second Nature
 
-[Watch a decision](#watch-a-decision) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+[Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
 
 ## Watch a decision
 
@@ -8,13 +8,26 @@
 
 Start **Lumenlife.exe** for a fresh wild sea or open **Meet Brin.cmd** for Sea 709. Watch the light split into two paths beneath the opening questions. When “Your world begins” fades, the camera descends from orbit to a swimmer. The animal you meet is already responding to its surroundings.
 
-- **Follow the light.** The 32 points on the left represent the network's inputs, including a constant. Ten larger lights flank the swimmer, one for each memory cell. Smaller lights show what the cells held at the last decision. Four lights on the right show how the animal turns, propels itself, exchanges energy and signals.
+- **Follow the light.** The 32 points on the left represent the recurrent layer’s inputs, including a constant. In a Second Nature sea, four additional signals feed the outputs directly. Press F10 during live play to see their effect. Ten larger lights flank the swimmer, one for each memory cell. Smaller lights show what the cells held at the last decision. Four lights on the right show how the animal turns, propels itself, exchanges energy and signals.
 - **Watch for the return pulse.** Warm light runs back through selected connections. A brighter pulse reflects a larger prediction error. This compares the previous forecast with the reward received plus a discounted estimate of what comes next.
 - **Press Space while the network is visible.** Read the swimmer's decision number, the tick when it made that choice and the prediction error. Press Space to resume. **H** hides or restores the overlays.
 
 **Enter** or **Escape** skips to the same point you would reach by watching all 39 seconds. Press **I** once play begins to compare inherited and current responses. For a direct start at tick zero, launch with `-LumeSkipIntro` or press **N** for a new sea. The family, atlas, pursuit, lesson and sound shortcuts still open directly.
 
 [See how the network learns](../README.md#inside-a-lume)
+
+## Social memory
+
+Open **Start Second Nature.cmd**, launch with `-LumeSocial`, or use **Home** then **B** to start a new Second Nature sea. Add `-LumeSeed=709` to begin with Otis and Bela as founders. The usual launch and **N** still start an ordinary wild sea. Rules stay fixed for each world. [The paired field study](Data/9.0/Field/README.md) explains the choice.
+
+In a Second Nature sea, press **F10** while following a Lume or **M** on its Family card. Try **Meet Otis.cmd** or `-LumeOtis` for one example in Sea 709. Select Bela #2 in the list. Four gaps of over six seconds have passed between sightings of Bela as Otis’s nearest neighbour. Another swimmer may simply have been closer during those gaps.
+
+- **Remembered** lists up to five individuals by serial number. The weakest record can give way to a new one. A Lume can still remember another animal that has died.
+- **Encounters** shows totals since this particular record began. Gifts and drains are separate in each direction. A drain counts the energy removed before conversion. The bars show what remains of past experience. Their strength fades by 2% each second.
+- **Last decision** always refers to the nearest visible animal at that choice, even when you select someone else in the list. Recall shows the signed contribution of the four remembered inputs to each control before saturation. Preference includes everything the network used before exploration and any hand adjustment. A positive number alone cannot tell you why a Lume turned.
+- **Esc** returns to Family. **F5** closes the whole view. At 150% and 200%, use the tabs and Page Up or Page Down to read a section. To look at an earlier moment, choose it in Family first. The five-minute rewind sets the limit. A historical life card can outlast the animal’s working memory.
+
+The memory view has no controls for changing an animal or its past. Newborns can inherit some of a parent’s learned response, but each builds its own record from scratch. **Explore Willa**, **Explore the Tide** and **Watch Tara and Eos** open historical worlds with the original 8.x behaviour. Classic films also keep their own rules.
 
 ## Explore the records
 
@@ -110,9 +123,9 @@ The atlas draws from the latest 512 encounters within the five-minute rewind win
 
 ### Worlds and saves
 
-**Home** opens the browser. Select a row by clicking or using Up and Down, then choose **Load** or press Enter. If you have unsaved progress, the browser offers to save the current moment, continue without saving or cancel. **N** starts a fresh wild sea. **R inside the browser** restarts the current seed under wild rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under the two ecologies.
+**Home** opens the browser. Select a row by clicking or using Up and Down, then choose **Load** or press Enter. If you have unsaved progress, the browser offers to save the current moment, continue without saving or cancel. **N** starts a fresh wild sea. **B inside the browser** starts a new Second Nature sea. **R inside the browser** restarts the current wild seed under its existing rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under the two ecologies.
 
-Wild seas keep the last four automatic saves across all wild worlds. They are taken every two minutes of active play and on some transitions, such as opening the browser or starting a new sea, once ten simulated seconds have passed since the last automatic save. **S** keeps a separate permanent copy. Use it for a world you care about and before leaving a classic world. **L** tries recent saves, newest first. The browser loads the exact row selected. Both reopen paused.
+New and historical wild seas each keep four automatic saves. They are taken every two minutes of active play and on some transitions, such as opening the browser or starting a new sea, once ten simulated seconds have passed since the last automatic save. **S** keeps a separate permanent copy. Use it for a world you care about and before leaving a classic world. **L** tries recent saves, newest first. The browser loads the exact row selected. Both reopen paused.
 
 ## Revisit a classic lesson
 
@@ -210,13 +223,14 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | J | Visit a living parent or offspring |
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
+| F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 8.3 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 9.0 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds83`. Leave each filename intact. Loading reconstructs the world and its family record from the seed and checks the complete base state and an additional ecology checksum. Press Space to resume. Long histories can take time to reconstruct. Version 8.2 keeps its saves in `Worlds82`. Keep earlier builds to read their saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds90`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and a separate checksum for social memory. Press Space to resume. Long histories can take time to reconstruct. Version 8.3 keeps its saves in `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 
