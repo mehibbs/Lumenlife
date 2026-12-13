@@ -8,6 +8,7 @@ if(A->bFreeze){
         const FString Who=LumeName(Hero->Id,F.Seed);
         Label(FString::Printf(TEXT("%s     /     Decision %d     /     Tick %d"),*Who,Hero->Decisions,Decision.tick),
             Left,Top+17*K,23,White);
+        Button(TEXT("F12   Learn more…"),Left+752*K,Top+10*K,185,EKeys::F12,true);
         Label(TEXT("SPACE    Resume        ENTER    Skip"),W-Left,Top+21*K,17,Gray,1.f);
         DrawRect(Alpha(Mint,.29f),Left,Top+58*K,1312*K,K);
         const auto Column=[&](int32 Index,const FString& Heading,const FString& Detail,const TCHAR* Line1,

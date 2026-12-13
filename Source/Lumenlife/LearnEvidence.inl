@@ -16,7 +16,8 @@ if(Topic==ELearnTopic::Imitation){
          bTry?(FMath::Abs(With-Without)<.000005f?FString(TEXT("The turn preference shows little or no change.")):
                FString::Printf(TEXT("The lesson changed the pupil’s preferred turn by %+.5f."),With-Without)):
              FString(TEXT("Predict how copying will change the pupil’s preferred turn.")),
-         bTry?TEXT("Random exploration and handling fronds can also affect the final turn."):
+         bTry?(Shown*Turn<0.f?TEXT("They turned opposite ways. Random exploration can outweigh imitation."):
+                               TEXT("Random exploration and handling fronds can also affect the final turn.")):
               TEXT("Both replays start with the same senses, memory and random draw."));
 
     const auto LumeIcon=[&](float Y,float Radius,FLinearColor Hue){

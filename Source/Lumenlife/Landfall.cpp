@@ -121,7 +121,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bAudioProof=FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof"));
     bWatch=FParse::Param(FCommandLine::Get(),TEXT("LumeWatch"));
     bDawnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeDawnProof"));
-    bProof=bWatch||bDawnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
+    bLearnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeLearnProof"));
+    bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
     bLiveTrial=bBench && FParse::Param(FCommandLine::Get(),TEXT("LumeLive"));
@@ -175,6 +176,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
         BeginWild(ExplicitSeed?Seed:709u);
     }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeHunt"))){
         HuntStory();
+    }else if(bLearnProof){
+        BeginTide(true,709u);
     }else if(FParse::Param(FCommandLine::Get(),TEXT("LumeAtlas"))){
         Visit(ExplicitSeed?Seed:709u,9600,false,true);
         const FLumeBody* Pick=nullptr;
@@ -448,6 +451,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Learning()||Key(EKeys::F12)){LearnInput(Button);return;}
     if((bMixOpen||Key(EKeys::F9))&&MixInput(Button))return;
     if(Key(EKeys::M)){
         bSilent=!bSilent;Sound();SaveMix();Note(bSilent?TEXT("Sound off"):TEXT("Sound on"));return;
@@ -808,7 +812,10 @@ void ALumeStage::Tick(float DeltaSeconds)
     bPhoto=false;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
+    const bool Reading=Learning();
+    if(!Reading){
+        FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
+    }
     const bool MenuFrame=Exploring();
     const bool OpeningFrame=Genesis>=0.;
     if(MenuFrame)UpdateExplorer();
@@ -818,6 +825,12 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    // The replay clock runs independently of bFreeze. Hold it, the camera
+    // and live time through the dismissal frame, including in fast forward.
+    if(Reading||Learning()){
+        UpdateSeaSound(Dt);
+        return;
+    }
     if(Exploring()&&!bRefreshSea){
         UpdateSeaSound(Dt);
         ApplyQuality();
@@ -933,6 +946,7 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bLearnProof){LearnTest();return;}
     if(bDawnProof){DawnTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}

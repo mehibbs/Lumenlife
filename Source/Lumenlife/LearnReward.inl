@@ -29,7 +29,7 @@ if(Topic==ELearnTopic::Reward){
     Text(FString::Printf(TEXT("%.2f  scaled reward"),Meal),StartX+Unit*Meal*.5f,183,21,161,Gold);
     Text(FString::Printf(TEXT("%.2f  ahead"),Ahead),NewX-Unit*Ahead*.5f,183,21,147,Mint);
     Text(FString::Printf(TEXT("=  %.2f"),Estimate),NewX+14,181,25,120,White,0);
-    Text(TEXT("Reward ÷ 11, plus 96% of the Lume’s new forecast of 0.50."),24,251,18,650,Gray,0);
+    Text(TEXT("Meal reward 5.72 ÷ 11, plus 96% of the new forecast of 0.50."),24,251,18,650,Gray,0);
 
     Line(689,22,689,278,Faint);
     Text(TEXT("Prediction error"),844,27,24,265,White);

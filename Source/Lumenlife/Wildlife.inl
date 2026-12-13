@@ -207,7 +207,8 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
 #include "PursuitLog.inl"
             return;
         }
-        TextAt(TEXT("Wildlife atlas"),27,42,37,391,White);
+        TextAt(TEXT("Wildlife atlas"),27,42,37,203,White);
+        Action(TEXT("F12   Learn more…"),236,40,163,EKeys::F12);
         Action(TEXT("F4    Pursuit log"),409,29,183,EKeys::F4);
         if(Atlas.Choices.Num())Action(TEXT("F3    Play highlights"),604,29,208,EKeys::F3,true);
         Action(Atlas.Captions?TEXT("F2    Captions on"):TEXT("F2    Captions off"),822,29,193,EKeys::F2,Atlas.Captions);
