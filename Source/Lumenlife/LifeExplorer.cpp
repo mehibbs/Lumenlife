@@ -94,6 +94,7 @@ public:
     void Construct(const FArguments&,TSharedRef<FLifeExplorer> InModel,bool Help,int32 Zoom)
     {
         Model=InModel;
+        bShowingHelp=Help;
         const FLifePage& Page=Model->State;
         const FString Sea=FString::Printf(TEXT("%s %u    /    %s"),
             Model->bWild?TEXT("SEA"):TEXT("CLASSIC"),Model->Seed,Page.Tick==Model->Entry?TEXT("PAUSED"):TEXT("PAST"));
@@ -108,6 +109,10 @@ public:
                 +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4,0,16,0)[Text(TEXT("Social memory"),20,Mint,true)]
                 +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[Text(Subject?Model->Label(Page.Selected):TEXT(""),18,White,true)]
                 +SHorizontalBox::Slot().VAlign(VAlign_Center).HAlign(HAlign_Center)[Text(Record,13,Muted)]
+                +SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)
+                    [SNew(SBox).Visibility(!Help&&Model->Social->count?EVisibility::Visible:EVisibility::Collapsed)
+                        [Button(Model->bHistory?TEXT("Memory   H"):TEXT("History   H"),
+                            [InModel]{InModel->Send(ELifeAction::History);},true,14,TEXT("SocialHistory"))]]
                 +SHorizontalBox::Slot().AutoWidth()[Back]
                 +SHorizontalBox::Slot().AutoWidth().Padding(8,0)
                     [Button(FString::Printf(TEXT("Size  %d%%"),100+50*Zoom),[InModel]{InModel->Send(ELifeAction::Zoom);},false,14,TEXT("LifeSize"))]
@@ -169,6 +174,10 @@ public:
     virtual FReply OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Event) override
     {
         const FKey K=Event.GetKey();
+        if(Model->Social){
+            if(K==EKeys::F10||K==EKeys::F12)return FReply::Handled();
+            if(!bShowingHelp&&!Event.IsRepeat()&&Model->SocialKey(K))return FReply::Handled();
+        }
         if(Model->Social&&(K==EKeys::PageUp||K==EKeys::PageDown)&&Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
         if(K==EKeys::Escape&&Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
         if(K==EKeys::Slash&&Model->Zoom&&Model->HandleKey&&Model->HandleKey(K))return FReply::Handled();
@@ -203,6 +212,7 @@ public:
 
 private:
     TSharedPtr<FLifeExplorer> Model;
+    bool bShowingHelp=false;
     bool bSliding=false;
     int32 PreviewTick=0;
     static bool PageIs(const TSharedRef<FLifeExplorer>& M,bool Population){return M->State.bPopulation==Population;}
@@ -267,7 +277,10 @@ private:
         List->AddSlot().AutoHeight().Padding(0,0,0,14)[Text(TEXT("Exploring your sea"),26,White,true)];
         Line(TEXT("Find a Lume"),TEXT("Press / to search by name or #ID. Combine Alive or Dead with a founder, generation or any of the five inherited traits."));
         Line(TEXT("Family tree"),TEXT("Pick a relative to centre its branch. Track a Lume to find it again or compare traits. Marks last until you restart or load a world."));
-        if(M->bSocial)Line(TEXT("Social memory"),TEXT("Press M on a life card to see who this Lume remembers. Select a neighbour to read the exchanges. At larger sizes, use Page Up and Page Down to scroll."));
+        if(M->bSocial){
+            Line(TEXT("Social memory"),TEXT("Press M on a life card. H switches between memory and the pair’s history. Page Up and Page Down scroll the history or an enlarged pane."));
+            Line(TEXT("History"),TEXT("Use Left and Right to change neighbours. R filters for a second sighting as nearest after more than 300 units apart. V opens the other Lume’s memory when available."));
+        }
         Line(TEXT("Population"),TEXT("Choose a founder to compare a line with the whole sea. Select a trait bar for the exact list of living Lumes in that interval."));
         Line(TEXT("Time"),TEXT("The slider changes the record without moving the sea. Enter a tick for a precise view. The last five minutes can be revisited. Recent recordings have a separate limit."));
         Line(TEXT("Keyboard"),TEXT("Tab moves between controls. Enter or Space activates a button. Esc takes you back one step. F5 closes the explorer."));

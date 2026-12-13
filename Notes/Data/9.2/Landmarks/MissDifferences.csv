@@ -1,0 +1,13 @@
+task,control,metric,seeds,diff,low,high,positive,negative
+depleted,cleared,awayPct,26,-3.846154,-11.538462,0,0,1
+depleted,cleared,backPct,26,-0.961538,-2.884615,0,0,1
+depleted,cleared,nearbySeconds,26,0.147035,-0.023237,0.36238,13,4
+depleted,rotated,awayPct,26,0,0,0,0,0
+depleted,rotated,backPct,26,0,0,0,0,0
+depleted,rotated,nearbySeconds,26,0.048077,-0.044872,0.190505,9,8
+removed,cleared,awayPct,37,0,0,0,0,0
+removed,cleared,backPct,37,0,0,0,0,0
+removed,cleared,nearbySeconds,37,-0.007967,-0.020214,0.003519,7,10
+removed,rotated,awayPct,37,2.702703,0,8.108108,1,0
+removed,rotated,backPct,37,0,0,0,0,0
+removed,rotated,nearbySeconds,37,-0.016962,-0.028435,-0.006827,1,14
