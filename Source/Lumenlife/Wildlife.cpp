@@ -285,13 +285,31 @@ void ALumeStage::StartClip(int32 Index)
     const FVector Centre=(FirstPoint+SecondPoint)*.5;
     const double Span=FVector::Distance(FirstPoint,SecondPoint);
     const double StandOff=FramingDistance(R,Span);
-    const double Elevation=F.Time<180.f?55.:Pair?29.:23.;
+    const bool Birth=Beat.Kind==LL_BUD;
+    const bool TwoWay=FWildlife::ReturnDrain(F,Beat)!=nullptr;
+    const double Elevation=F.Time<180.f?55.:Birth?47.:TwoWay?39.:Pair?29.:23.;
     const bool ContinuePair=Pair&&Wild.Scene>0&&Wild.Highlights.IsValidIndex(Wild.Scene-1)&&
         Wild.Choices[Wild.Highlights[Wild.Scene-1]].A==Beat.B&&Wild.Choices[Wild.Highlights[Wild.Scene-1]].B==Beat.A;
     const int32 PriorLeft=ContinuePair?Wild.ScreenLeft:0;
 
-    // Try both flanks. A ridge or another Lume on the line of sight can
-    // outweigh the preference for a broadside view. This runs once per clip.
+    // Approximate nearby stems with five samples of the blade and arch.
+    // This is a visibility test only. A carrier keeps its actual grip.
+    TArray<FVector,TInlineAllocator<80>> Stems;
+    for(const FLumeFrond& Reed:F.Fronds){
+        if(FVector::DistSquared2D(Centre,Reed.Position)>FMath::Square(StandOff+Reed.Half))continue;
+        const FVector Along(FMath::Cos(Reed.Angle),FMath::Sin(Reed.Angle),0.);
+        int32 Links=0;
+        for(int32 Link:Reed.Links)if(Link>0)++Links;
+        const double Height=Reed.Owner?.32*R:Reed.Half*(Links>1?.76:Links?.41:.024);
+        for(int32 I=-2;I<=2;I++){
+            const double U=.5*I;
+            FVector P=Reed.Position+Along*(U*Reed.Half);
+            P.Z=F.Surface(P.X,P.Y)+Height*(1.-U*U);
+            Stems.Add(P);
+        }
+    }
+    // Try both flanks. A clear silhouette and readable eyes take priority
+    // over a perfect broadside. This runs once per clip, never mid-shot.
     double BestCost=1.e30;
     for(double Side:{1.,-1.})for(double Extra:{0.,16.,-16.})for(double Rise:{0.,15.}){
         const double Angle=Bearing+Side*((Pair?90.:118.)+Extra);
@@ -309,6 +327,20 @@ void ALumeStage::StartClip(int32 Index)
             const double Gap=FVector::Distance(ProjectedA,ProjectedB);
             Cost+=2.*FMath::Max(0.,(Span-Gap)/R);
             if(PriorLeft&&Left!=PriorLeft)Cost+=2.;
+            if(Birth&&Left!=Beat.B)Cost+=.14;
+        }
+        for(const FLumeBody* B:{SubjectBody,Other}){
+            if(!B||(Birth&&B==SubjectBody))continue;
+            const FVector Face(FMath::Cos(B->Angle),FMath::Sin(B->Angle),0.);
+            const FVector Sideways(-Face.Y,Face.X,0.);
+            const FVector NearEye=Mantle(*B,F)+(Face*.76+Sideways*((Sideways|View)>0.?-.58:.58))*B->Radius;
+            const FVector Iris=ScreenOffset(NearEye);
+            double Cover=0.;
+            for(const FVector& P:Stems){
+                if(((P-NearEye)|View)>.25*R||((P-Eye)|View)<=0.)continue;
+                Cover=FMath::Max(Cover,1.-FVector::Distance(ScreenOffset(P),Iris)/(.93*R));
+            }
+            Cost+=2.7*Cover+.24*FMath::Max(0.,Face|View);
         }
         for(const FVector& Point:{FirstPoint,SecondPoint}){
             for(int32 I=1;I<=12;++I){
@@ -320,11 +352,18 @@ void ALumeStage::StartClip(int32 Index)
             if(B.Id==Beat.A||B.Id==Beat.B)continue;
             const FVector Point=Mantle(B,F);
             const double Depth=(Point-Eye)|View;
-            if(Depth<=0.||Depth>StandOff+.4*R)continue;
+            if(Depth<=0.||Depth>StandOff*2.2)continue;
             const double Size=R+B.Radius*StandOff/FMath::Max(1.,Depth);
             const FVector Shadow=ScreenOffset(Point);
             const double Nearer=FMath::Min(FVector::Distance(Shadow,ProjectedA),FVector::Distance(Shadow,ProjectedB));
-            Cost+=3.*FMath::Max(0.,1.-Nearer/Size)+FMath::Max(0.,1.-Shadow.Size()/Size);
+            if(Depth<=StandOff+.4*R){
+                Cost+=3.*FMath::Max(0.,1.-Nearer/Size)+FMath::Max(0.,1.-Shadow.Size()/Size);
+            }else{
+                const double FrameEdge=FMath::Max(FMath::Abs(Shadow|Right)/.51,
+                    FMath::Abs(Shadow|FVector::CrossProduct(View,Right))/.29);
+                const double InShot=1.-FMath::SmoothStep(.84,1.19,FrameEdge/StandOff);
+                Cost+=InShot*(Birth?.42:.16)+FMath::Max(0.,1.-Nearer/Size);
+            }
         }
         if(Cost<BestCost){
             Wild.ViewHeading=Angle;
