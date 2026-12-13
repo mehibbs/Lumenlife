@@ -1056,7 +1056,7 @@ namespace LumeAnatomy
                 const float Z=.09f*FMath::Sin(Lobes*A-Beat*.37f);
                 const float Pulse=Surge(.93f);
                 Rim[I]={Surface(A,Z,.992f),R*(.008f+.007f*Wave+.01f*Pulse+(Detail?0.f:.018f)),
-                    Dye(Tint(Tissue,Frost,.15f+.51f*Wave+.3f*Pulse),.92f,GlowScale*(.21f+.34f*Wave+.37f*Pulse))};
+                    Dye(Tint(Tissue,Frost,.15f+.51f*Wave+.3f*Pulse),.92f,GlowScale*(.32f+.39f*Wave+.29f*Pulse))};
                 // The ciliary fringe moves in a travelling wave. Each tuft
                 // sweeps backward with the actual turn command.
                 if(Detail==2 && I<Count)
@@ -1065,9 +1065,9 @@ namespace LumeAnatomy
                     const float Drift=.013f+.038f*Wave+.034f*Turn;
                     const FVector End=Surface(A+Drift,Z+.032f+.12f*Wave,1.f+Reach);
                     const FJoint Fringe[]={
-                        {Rim[I].P,.0067f*R,Dye(Frost,.68f,.35f*GlowScale)},
-                        {Surface(A+.27f*Drift,Z+.027f,1.f+.61f*Reach),.0049f*R,Dye(Tissue,.88f,.29f*GlowScale)},
-                        {End,.0015f*R,Dye(Frost,.63f,.05f*GlowScale)}};
+                        {Rim[I].P,.0067f*R,Dye(Frost,.83f,.51f*GlowScale)},
+                        {Surface(A+.27f*Drift,Z+.027f,1.f+.61f*Reach),.0049f*R,Dye(Tint(Tissue,Frost,.53f),.89f,.49f*GlowScale)},
+                        {End,.0034f*R,Dye(Frost,.86f,.32f*GlowScale)}};
                     Tendril(Glow,Fringe,3,3);
                 }
             }
@@ -1088,15 +1088,15 @@ namespace LumeAnatomy
                         const float Pulse=Surge(T);
                         const float Flick=.5f+.5f*FMath::Sin(9.1f*T-Beat+K);
                         const FVector P=Surface(A,Z,.201f+.77f*T);
-                        Vessel[J]={P,R*(.012f-.009f*T+.009f*Pulse),
-                            Dye(Tint(Tissue,Frost,Flick*.55f+Pulse*.45f),.82f,
-                                GlowScale*(.11f+.14f*Flick+.53f*Pulse))};
+                        Vessel[J]={P,R*(.012f-.007f*T+.009f*Pulse),
+                            Dye(Tint(Tissue,Frost,.34f+Flick*.44f+Pulse*.22f),.88f,
+                                GlowScale*(.23f+.21f*Flick+.46f*Pulse))};
                         if(Detail==2 && (J+K)%4==0)
                         {
                             const float Cross=A+.135f*FMath::Cos(K*2.f);
                             const FJoint Branch[]={
-                                {P,.0045f*R,Dye(Tissue,.74f,.21f*GlowScale)},
-                                {Surface(Cross,Z+.044f,.236f+.77f*T),.003f*R,Dye(Frost,.61f,.14f*GlowScale)},
+                                {P,.0056f*R,Dye(Frost,.72f,.29f*GlowScale)},
+                                {Surface(Cross,Z+.044f,.236f+.77f*T),.0039f*R,Dye(Frost,.79f,.26f*GlowScale)},
                                 {Surface(Cross+.084f,Z+.16f,.29f+.68f*T),.0018f*R,Dye(Tissue,.71f,.035f*GlowScale)}};
                             Tendril(Glow,Branch,3,3);
                             Pearl(P,.008f+.011f*Flick,Dye(Frost,.83f,(.17f+.33f*Pulse)*GlowScale));
@@ -1110,7 +1110,7 @@ namespace LumeAnatomy
                         Dye(Tissue,.64f,.53f*Water),Dye(Frost,.81f,.62f*Water),
                         Detail==2?12:7,Detail==2?7:4);
                     Pearl(Pocket+Axes.Dir(.17f,.24f,.67f)*(Orb*R),.35f*Orb,
-                        Dye(K%3?Frost:Sun,.85f,GlowScale*(.32f+.55f*Surge(.55f))));
+                        Dye(K%3?Frost:Sun,.94f,GlowScale*(.46f+.48f*Surge(.55f))));
                 }
             }
 
@@ -1149,8 +1149,10 @@ namespace LumeAnatomy
                     const float Sweep=.5f+.5f*FMath::Sin(14.6f*U-Beat*1.62f+K);
                     const float Width=.004f+(.069f+.041f*FMath::Abs(Slot)+.12f*Plume)*FMath::Square(1.f-U);
                     Veil[J]={P,R*Width,Dye(Tissue,.7f,(.68f-.49f*U)*Water)};
-                    Spark[J]={P,R*((Detail?.009f:.017f)+.012f*(1.f-U)),Dye(Tint(Tissue,Frost,Sweep*.44f),.76f,
-                       GlowScale*(1.f-U)*(.18f+.36f*Sweep+.34f*Pulse))};
+                    // A bright, narrowing core keeps the turning filament
+                    // visible well beyond the end of its thicker sheath.
+                    Spark[J]={P,R*((Detail?.011f:.017f)+.010f*(1.f-U)),Dye(Tint(Tissue,Frost,.23f+Sweep*.34f),.84f,
+                       GlowScale*(1.f-Ease(U,.64f,1.f))*(.27f+.30f*Sweep+.34f*Pulse))};
                 }
                 if(Detail)Tendril(Glass,Veil,Steps+1,Detail==2?7:5);
                 Tendril(Glow,Spark,Steps+1,Detail==2?5:3);
