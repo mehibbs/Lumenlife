@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <limits>
 #include "Camera.h"
+#include "Preview.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -145,6 +146,7 @@ static void Attribution()
 int main()
 {
     Visibility();Discontinuities();Attribution();Framing(Window,Move);
+    Navigation(Window,Move,Meal());Controls(Window,Move);ReturnPath(Window,Move);
     std::printf("PASS synthetic reed views, identity, exclusions, cursor, fixed reach and meals. Pass %zu B, follow %zu B, reading %zu B\n",
         sizeof(FPass),sizeof(FFollow),sizeof(FReading));
 }

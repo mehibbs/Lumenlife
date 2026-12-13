@@ -1,0 +1,166 @@
+#pragma once
+#include "WithinReach.h"
+#include <algorithm>
+
+namespace LumeReach
+{
+enum class EEntry { Home, FieldNotes };
+enum class EPage { Closed, Reed, Family, Places, Returning };
+enum class EKey { None, Left, Right, Space, One, Two, B, V, Tab, F5, F7, Escape, End };
+
+// A preview owns its clock and one selected record. The host retains the
+// original sea, cursor, focus, lens, rate and UI unchanged. Hold live time,
+// saving and contact sound until the return frame has finished.
+class FPreview
+{
+    FWindow Window;
+    FPass Pass;
+    FFollow Follow;
+    double Position=0;
+    int First=0,Last=0;
+    EEntry Origin=EEntry::Home;
+    EPage Page=EPage::Closed,BeforePlaces=EPage::Reed;
+    bool Playing=false,Slow=true,Above=false,Compare=false,Other=false;
+
+    void Return(){Playing=false;Page=EPage::Returning;}
+    void MoveTo(double Next)
+    {
+        Position=Next;
+        if(Tick()!=Pass.After.Tick)Compare=false;
+        if(Other&&Facts().End!=EEnd::Eaten)Other=false;
+    }
+public:
+    bool Open(EEntry From,const FWindow& W,const FPass* Event,const FFollow* Outcome=nullptr)
+    {
+        if(Active())return false;
+        const auto Seen=Read(W,W.Through,Event);
+        if(!Seen.HasOutline()||Seen.Tick<=W.First)return false;
+        Origin=From;Window=W;Pass=*Event;
+        if(Outcome)Follow=*Outcome;
+        First=Seen.Tick-1;
+        Last=Seen.Tick+std::min(FollowTicks,W.Through-Seen.Tick);
+        Page=EPage::Reed;Position=First;
+        return true;
+    }
+    bool Active() const {return Page!=EPage::Closed;}
+    EPage Current() const {return Page;}
+    EEntry From() const {return Origin;}
+    const FSea& Sea() const {return Window.Sea;}
+    int Tick() const {return int(Position);}
+    bool Running() const {return Playing;}
+    bool QuarterSpeed() const {return Slow;}
+    bool Overhead() const {return Above;}
+    bool Outline() const {return Compare;}
+    FReading Facts() const {return Read(Window,Tick(),&Pass,&Follow);}
+    FLife Selected() const
+    {
+        const FReading R=Facts();
+        return Other?R.Eater:R.Subject.Holder;
+    }
+    void FinishReturn()
+    {
+        if(Page==EPage::Returning)*this=FPreview{};
+    }
+    bool Enabled(EKey Key) const
+    {
+        if(Page==EPage::Closed||Page==EPage::Returning||Key==EKey::None)return false;
+        if(Key==EKey::End||Key==EKey::Escape)return true;
+        if(Key==EKey::F7)return Page!=EPage::Places;
+        if(Page!=EPage::Reed)return false;
+        switch(Key){
+        case EKey::Left:return Tick()>First;
+        case EKey::Right:return Tick()<Last;
+        case EKey::B:return Tick()==Pass.After.Tick;
+        case EKey::F5:return Selected().KnownAt(Tick());
+        case EKey::Tab:{
+            const auto R=Facts();
+            return R.End==EEnd::Eaten&&!R.HolderAte();
+        }
+        case EKey::V:case EKey::Space:case EKey::One:case EKey::Two:return true;
+        default:return false;
+        }
+    }
+    void Input(EKey Key)
+    {
+        if(!Enabled(Key))return;
+        switch(Key){
+        case EKey::End:Return();break;
+        case EKey::Escape:
+            if(Page==EPage::Places)Page=BeforePlaces;
+            else if(Page==EPage::Family)Page=EPage::Reed;
+            else Return();
+            break;
+        case EKey::F5:Playing=false;Page=EPage::Family;break;
+        case EKey::F7:Playing=false;BeforePlaces=Page;Page=EPage::Places;break;
+        case EKey::Tab:Playing=false;Other=!Other;break;
+        case EKey::Left:case EKey::Right:
+            Playing=false;MoveTo(Tick()+(Key==EKey::Left?-1:1));break;
+        case EKey::Space:Playing=!Playing;break;
+        case EKey::One:case EKey::Two:Slow=Key==EKey::One;break;
+        case EKey::B:Playing=false;Compare=!Compare;break;
+        case EKey::V:Above=!Above;break;
+        default:break;
+        }
+    }
+    void Advance(double Seconds)
+    {
+        if(!Playing||Seconds<=0||!std::isfinite(Seconds))return;
+        if(Tick()==Last){Return();return;}
+        // Present both the pass and the last verified frame even on a hitch.
+        const int Limit=Tick()<Pass.After.Tick?Pass.After.Tick:Last;
+        MoveTo(std::min(double(Limit),Position+Seconds*(Slow?4.:16.)));
+    }
+};
+
+// The local shortcuts and pointer targets share one layout. Use the host
+// font metrics at the requested size. Wrap whole buttons before shrinking
+// the available scene, keeping the same cells when the labels change.
+struct FButton
+{
+    EKey Key;
+    const wchar_t* Label;
+    const wchar_t* Alternate=nullptr;
+    double X=0,Y=0,Width=0;
+};
+struct FControls
+{
+    FButton Buttons[12]={
+        {EKey::Left,L"← Step"},{EKey::Right,L"→ Step"},{EKey::Space,L"Space Play",L"Space Pause"},
+        {EKey::One,L"1  ¼×"},{EKey::Two,L"2  1×"},{EKey::V,L"V Above",L"V Close"},
+        {EKey::B,L"B Outline",L"B Hide"},{EKey::Tab,L"Tab Lume"},{EKey::F5,L"F5 Family"},
+        {EKey::F7,L"F7 Places"},{EKey::Escape,L"Esc Back"},{EKey::End,L"End Return"}
+    };
+    double Height=0,SafeHeight=0;
+
+    template<class Measure>
+    bool Layout(double W,double H,double FontPx,Measure WidthOf)
+    {
+        SafeHeight=0;
+        if(!(W>0&&H>0&&FontPx>0)||!std::isfinite(W+H+FontPx))return false;
+        const double Gap=std::ceil(FontPx*.3);
+        Height=std::max(40.,std::ceil(FontPx*1.6));
+        double X=Gap,Y=Gap;
+        for(auto& B:Buttons){
+            const double A=WidthOf(B.Label,FontPx);
+            const double Alt=B.Alternate?WidthOf(B.Alternate,FontPx):A;
+            if(!(A>0&&Alt>0))return false;
+            B.Width=std::ceil(std::max(A,Alt)+FontPx);
+            if(B.Width+2*Gap>W)return false;
+            if(X+B.Width+Gap>W){X=Gap;Y+=Height+Gap;}
+            B.X=X;B.Y=Y;X+=B.Width+Gap;
+        }
+        const double Band=Y+Height+Gap;
+        if(2*Band>=H)return false;
+        for(auto& B:Buttons)B.Y+=H-Band;
+        SafeHeight=1.-2.*Band/H;
+        return true;
+    }
+    EKey Hit(const FPreview& View,double X,double Y) const
+    {
+        if(SafeHeight>0)for(const auto& B:Buttons){
+            if(X>=B.X&&X<B.X+B.Width&&Y>=B.Y&&Y<B.Y+Height&&View.Enabled(B.Key))return B.Key;
+        }
+        return EKey::None;
+    }
+};
+}
