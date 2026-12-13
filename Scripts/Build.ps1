@@ -71,7 +71,11 @@ try{
     $arg=if($Phase -eq 'Tour'){'-LumeTour'}else{"-Lume$Phase"}
     $captureBegan=[DateTime]::UtcNow
     Invoke-LumenEditor $Phase @('-game','-RenderOffscreen','-windowed',"-ResX=$Width","-ResY=$Height",'-ForceRes','-NoVSync','-NoLoadingScreen',$arg)
-    if($Phase -eq 'Proof' -and $Extra -contains '-LumeCiv'){
+    if($Phase -eq 'Proof' -and $Extra -contains '-LumeLesson'){
+      $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Lessons" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
+      if($frames.Count -lt 10 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_LESSON_DONE' -Quiet)){throw 'Missing lesson comparisons'}
+      $frames|Copy-Item -Destination $logs -Force
+    }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeCiv'){
       $frames=@(Get-ChildItem -LiteralPath "$root\Saved\Rise" -Filter '*.png' -File|Where-Object {$_.LastWriteTimeUtc -ge $captureBegan})
       if($frames.Count -lt 14 -or !(Select-String -Path "$logs\Proof.log" -Pattern 'LUMEN_WEAVE_DONE' -Quiet)){throw 'Missing Civilisation observations'}
       $frames|Copy-Item -Destination $logs -Force

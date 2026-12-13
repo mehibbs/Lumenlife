@@ -107,6 +107,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bLiveTrial=bBench && FParse::Param(FCommandLine::Get(),TEXT("LumeLive"));
     bWalkthrough=FParse::Param(FCommandLine::Get(),TEXT("LumeTour"));
     bCivQA=FParse::Param(FCommandLine::Get(),TEXT("LumeCiv"));
+    bLessonQA=FParse::Param(FCommandLine::Get(),TEXT("LumeLesson"));
     bFirstQA=bWatch||FParse::Param(FCommandLine::Get(),TEXT("LumeBegin"));
     bNative=FParse::Param(FCommandLine::Get(),TEXT("LumeNative"));
     bCalm=FParse::Param(FCommandLine::Get(),TEXT("LumeCalm"));
@@ -123,7 +124,11 @@ void ALumeStage::Enter(ALandfallController* Controller)
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Study"):TEXT("Reel")),true);
     if(bFirstQA&&(bProof||bWalkthrough))
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Genesis"):TEXT("Overture")),true);
-    if(bCivQA){
+    if(bLessonQA){
+        // Select the encounter from observed history. Both outcomes are
+        // reconstructed below the observer with no changes to this world.
+        Visit(306,7030,false);Choose(61);Shot=0;bPanel=true;Act(EKeys::Z);bPanel=false;
+    }else if(bCivQA){
         if(bProof||bWalkthrough)IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Rise"):TEXT("CivReel")),true);
         Visit(306,8941,false);StartWeave(false);
     }else if(bLiveTrial){
@@ -233,6 +238,7 @@ void ALumeStage::Sound()
 }
 void ALumeStage::Advance(float DeltaSeconds)
 {
+    if(Simulation.Review)return;
     if(bFreeze)return;
     if(AgeFilm>=0.){
         if(WarmFrames>0){
@@ -361,6 +367,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Simulation.Review){LessonInput(Button);return;}
     if(Key(EKeys::Escape)){
         if(bHelp)bHelp=false;
         else if(AgeFilm>=0.)EndWeave();
@@ -430,6 +437,15 @@ void ALumeStage::Inputs(float DeltaSeconds)
         Note(TEXT("New world   /   ")+WorldLabel);return;
     }
     if(Film>=0.)return;
+    if(Key(EKeys::Z)){
+        const bool Local=Shot==3&&!bJournal;
+        if(Simulation.StartReview(bPanel||(bJournal&&bFamily)?Simulation.Frame.Focus:0,Local)){
+            bReviewPaused=bFreeze;bFreeze=true;bHiddenUI=false;DisplayGain=1.f;
+            LessonNote.Reset();Sound();
+        }else Note(Local?TEXT("No recent lesson here. Open G to check the whole world."):
+            TEXT("No lesson to replay here yet. Let the world run a little longer."));
+        return;
+    }
     if(Key(EKeys::U)){StartWeave(true);return;}
     if(Key(EKeys::X)){FollowCarrier();return;}
     if(Key(EKeys::B)){bWorks=!bWorks;bPanel=bJournal=bFamily=false;bHiddenUI=false;}
@@ -587,7 +603,15 @@ void ALumeStage::Camera(float DeltaSeconds)
         if(Shot==1){Altitude=FMath::Lerp(Altitude,53.,Ocean);Distance*=1.+1.28*Ocean;Shift*=1.-Ocean;}
         Altitude=FMath::Max(Altitude,Ocean*38.);
     }
-    if(!bCut&&Film<0&&Genesis<0&&AgeFilm<0.){
+    if(Simulation.Review&&Simulation.Review->Showing>=0){
+        const FLessonClip& C=*Simulation.Review;
+        const LL6Moment& Ax=C.Moment(0,C.AtTick());
+        const LL6Moment& Bx=C.Moment(1,C.AtTick());
+        const double U=5.*(Ax.x+Bx.x),V=5.*(Ax.y+Bx.y);
+        Aim=FVector(U,V,F.Surface(U,V)+103.);
+        Distance=FMath::Max(1550.,19.*FMath::Sqrt(FMath::Square(double(Ax.x-Bx.x))+FMath::Square(double(Ax.y-Bx.y))));
+        Heading=28.;Altitude=51.;Fov=54.;Shift=0.;
+    }else if(!bCut&&Film<0&&Genesis<0&&AgeFilm<0.){
         // Retain a little movement in the composition while bounding lag
         // in screen space on fast turns, at 10x and on slow display frames.
         const FVector Drift=(PreviousAim-Aim)*FMath::Exp(-14.*DeltaSeconds);
@@ -645,6 +669,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;
     if(!bProof&&!bBench&&!bWalkthrough)Inputs(Dt);
     else if(!PrimeLeft)TestFrame(Dt);
+    Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
         if(bProof&&PrimeLeft==27)
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Study/title.png"))),false,false);
@@ -682,6 +707,7 @@ void ALumeStage::Prime(int32 Index)
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if(bLessonQA&&bProof){LessonTest();return;}
     if(bCivQA&&!bBench){WeaveTest();return;}
     if(bWatch){WatchTest();return;}
     if(bFirstQA&&!bBench){OpeningTest();return;}

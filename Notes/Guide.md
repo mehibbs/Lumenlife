@@ -1,4 +1,28 @@
-# Lumenlife 5.0 · Civilisation
+# Lumenlife 6.0 · What Zora kept
+
+## Start with one encounter
+
+**Open Watch Zora.cmd** beside the Windows executable to go straight to a lesson in Opal Deep. You can also launch Lumenlife.exe with `-LumeLesson`. The game runs the real shore from the beginning. It then pauses to compare one decision with a simulation on a copy. Allow a moment for the replay checks.
+
+Hal took energy from Zora. Three ticks later, she copied him. Press **X** and compare her next turn. Press **3** to look twelve seconds ahead, then **4** for a full minute. Watch how food absorbed and body energy can tell different stories.
+
+| While reviewing a lesson | Action |
+| --- | --- |
+| V | Switch between the maps and a 3D replay. Both paths use the same camera. |
+| X | Compare without that lesson. In 3D, restart on the other path. |
+| R, Space | Watch again from just before the lesson. Playback pauses at the decision. Space continues or pauses. |
+| 1, 2, 3, 4 | Jump to the choice or to 3, 12 or 60 seconds later if recorded. |
+| Left, Right | Move one simulation tick at a time. |
+| Tab, Backspace | Browse recorded lessons in either direction. |
+| P, S | In the map view, pin or unpin a lesson, then save the world with its pins. |
+| Q, E | Follow the pupil or teacher in the available history. For an expired recording, the person may no longer be reachable. |
+| Esc, End | Close and return to the previous view, or resume the live shore. |
+
+Press **Z** after the opening to review recent lessons. In the inspector or family history the selected Lume has priority. The world journal prioritises pins. At the first shore, Z looks for nearby encounters. Choose another lesson with Tab if the one you had in mind is elsewhere. Up to 24 choices are shown, including up to four pins. If the shore is quiet, let time pass. A short recording stops at the current tick. Close it and come back later to see more.
+
+Mint shows the observed path. Gold shows a simulation on a copy. The two trails use the same scale. Blue marks the teacher. Each panel tracks the pupil's food, movement, gifts and later lessons since the decision. The numbers below remain on that decision. Birth and current preference use the same incoming sensations and memory. Random exploration acts before the response is bounded. A frond can change the final turn and pace. The last column shows the actual control on the copy.
+
+## Start from orbit
 
 Launch **Lumenlife.exe** in this folder. Keep the Engine and Lumenlife subfolders beside it. Sound starts on. Give the first 24 seconds room to play. The camera dives from orbit into Opal Deep and finds Sorrel Tide. When the title fades, the animal you see is already making its own decisions.
 
@@ -58,6 +82,7 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | V, C | Cycle close, horizon and aerial views, toggle automatic orbit |
 | H, I | Hide the display, inspect a life and its neural responses |
 | G, F, Y | World journal, family history, first shore |
+| Z | Open the lesson review from live play or a panel |
 | W | Switch between storm and clear weather |
 | P | Toggle automatic detail or full quality at all speeds |
 | 1, 2, 3, 4 | Set ¼×, 1×, 3× or 10× |
@@ -68,18 +93,18 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | J | Visit a living parent or offspring |
 | T, O | Restart The First Tide, jump to Opal Deep’s Landfall |
 | K, N | Visit Sapphire at 08:50, or seed a new sea at 3× |
-| S, L | Save this moment, load the latest compatible 5.0 save on pause |
+| S, L | Save this moment, load the latest compatible 6.0 save on pause |
 | M, F1 | Toggle audio, show the controls |
 | Esc | Close a panel or skip a film. Press twice during play to quit |
 | Alt + Enter | Toggle fullscreen |
 
-**Press S before changing worlds or quitting. There is no autosave.** This is an internal build. Treat saves as specific to this version. The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds`. Leave each filename intact. L reconstructs the latest save for the current rules and checks the entire brain and world state. Press Space to resume. For long histories the game can pause while reconstructing. If the latest file is damaged, move it aside and press L to try the previous one.
+**Press S before changing worlds or quitting. There is no autosave.** The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds6`. Leave each filename intact. L reconstructs the latest 6.0 save for the current rules and checks the entire brain and world state. Press Space to resume. For long histories the game can pause while reconstructing. If the latest file is damaged, move it aside and press L to try the previous one. Keep the 5.0 build for older worlds.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 
 **What changed at the shore?** A Lume now occupies its physical radius. Once the first crossing is confirmed, it senses how much of its footprint rests on dry ground. Partial contact slows it down. The threshold for taking weight is higher than the threshold for lifting off. That gives it time to wade, walk or turn back. Over the next 80 simulated seconds the sea uncovers more ground. Each creature chooses its own direction.
 
-**Scope of this version.** This native Unreal release covers the ocean, first crossing and first shared structures. For interactive decision probes, branching and world interventions, keep playing Lumenlife 3.0. It has its own saves.
+**Scope of this version.** This native Unreal build covers the ocean, first crossing, shared structures and lesson replays. The alternate path stays on a disposable copy. The world never rewards a story, and you cannot replace the living shore with the alternate outcome.
 
 ## What the display measures
 

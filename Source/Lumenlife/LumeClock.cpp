@@ -10,7 +10,7 @@
 namespace
 {
     // Saves identify the milestone and the ecology. Resume verifies the full replay.
-    const TCHAR* SavePrefix(bool Shore){return Shore?TEXT("Lumenlife-5S-"):TEXT("Lumenlife-5R-");}
+    const TCHAR* SavePrefix(bool Shore){return Shore?TEXT("Lumenlife-6S-"):TEXT("Lumenlife-6R-");}
     FString SaveLeaf(bool Shore,uint32 Seed,int32 Tick,int32 Focus,const FString& Nonce,const FString& Json)
     {
         const FString Key=FString::Printf(TEXT("%s%u-%d-%d-%s"),SavePrefix(Shore),Seed,Tick,Focus,*Nonce);
@@ -25,7 +25,8 @@ namespace
 }
 void FLumeClock::Reset(uint32 Seed)
 {
-    Active.SetNumUninitialized(ll_size());
+    Review.Reset();Bookmarks.Reset();
+    Active.SetNumZeroed(ll_size());
     LookAhead.SetNumUninitialized(ll_size());
     Now=MakeUnique<LLPicture>(); Next=MakeUnique<LLPicture>();
     bShore=!FParse::Param(FCommandLine::Get(),TEXT("LumeReference"));
@@ -85,15 +86,23 @@ void FLumeClock::Seek(double Tick)
         }
     }
 }
-void FLumeClock::Render()
+void FLumeClock::Render(FLessonClip::FBranch* Footage)
 {
-    const int32 Tick=ll_tick(Source().GetData());
+    auto& Image=Footage?Footage->Data:(bPreview?Preview:Active);
+    const int32 Tick=ll_tick(Image.GetData());
+    const double CursorTime=Footage?Review->Position:At;
     if(Tick!=LastTick||bPreview!=bLastPreview)
     {
         LastTick=Tick;bLastPreview=bPreview;
-        ll_view(bPreview?Preview.GetData():Active.GetData(),Now.Get());
-        LookAhead=Source();
-        ll_step(LookAhead.GetData(),1);
+        ll_view(Image.GetData(),Now.Get());
+        LookAhead=Image;
+        if(Footage){
+            if(Tick<Review->End){
+                LL6Trial Probe=Footage->Trial;
+                LLHistory Notes=*Footage->Notes;
+                if(!ll6_step(LookAhead.GetData(),&Notes,&Probe))Review->Failed=true;
+            }
+        }else ll_step(LookAhead.GetData(),1);
         ll_view(LookAhead.GetData(),Next.Get());
         for(int32 I=0;I<Now->count;I++)
         {
@@ -113,8 +122,8 @@ void FLumeClock::Render()
             Item.Position=FVector(10*P.x,10*P.y,Frame.Surface(10*P.x,10*P.y));
         }
     }
-    const float T=float(At-double(Tick));
-    Frame.Time=float(At/16.);
+    const float T=float(CursorTime-double(Tick));
+    Frame.Time=float(CursorTime/16.);
     Frame.Daylight=FMath::Lerp(Now->daylight,Next->daylight,T);
     const LLMaterials& M=Now->materials;
     Frame.Fronds.Reset(M.count);
@@ -130,7 +139,7 @@ void FLumeClock::Render()
         P.Position=FVector(X,Y,Frame.Surface(X,Y));
         P.Angle=A.angle+FMath::FindDeltaAngleRadians(A.angle,B.angle)*T;
         P.Half=10*A.half;P.Width=10*A.width;P.Wet=A.wet;P.Wear=A.wear;
-        P.GrabOffset=10*A.grabOffset;P.Age=float((At-A.born)/16.);P.bSite=M.sitePiece==P.Id;
+        P.GrabOffset=10*A.grabOffset;P.Age=float((CursorTime-A.born)/16.);P.bSite=M.sitePiece==P.Id;
     }
     Frame.Bodies.Reset(Now->count);
     for(int32 I=0;I<Now->count;++I)
@@ -168,25 +177,26 @@ int32 FLumeClock::Score() const
 }
 FString FLumeClock::SnapshotJson() const
 {
-    // The 5.0 snapshot includes bodies, hands and every material. Only the current World is serialized.
+    // The observer stores identities, never the results of a counterfactual.
     // The private terrain cache, render interpolation and replay stay here.
     const void* World=Source().GetData();
     const FString Data=FBase64::Encode(ll_bytes(World),ll_state_size());
     const uint32 Check=StateHash();
     const FString Name=Frame.Seed==306?TEXT("Opal Deep"):Frame.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Frame.Seed);
-    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-5\",\"ops\":[],\"schema\":50001,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"first\":%d,\"origin\":\"%s\",\"checksum\":%u,\"last\":%u}"),
-        Frame.Seed,*Name,Frame.Tick,Frame.Tick,*Data,Check,Check);
+    const FString Json=FString::Printf(TEXT("{\"format\":\"lumen-6\",\"schema\":60001,\"shore\":%d,\"policy\":\"civilisation-5\",\"hz\":16,\"cells\":10,\"mask\":1023,\"pins\":\"%s\",\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"origin\":\"%s\",\"checksum\":%u}"),
+        int32(bShore),*PinList(),Frame.Seed,*Name,Frame.Tick,*Data,Check);
     return Json;
 }
 FString FLumeClock::Export() const
 {
+    if(Review&&Review->Showing>=0)return FString();
     const FString Json=SnapshotJson();
-    const FString Dir=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds"));
+    const FString Dir=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds6"));
     IFileManager& Files=IFileManager::Get();
     Files.MakeDirectory(*Dir,true);
     const FString Nonce=FGuid::NewGuid().ToString().Left(8);
     const FString Leaf=CanResume()?SaveLeaf(bShore,Frame.Seed,Frame.Tick,Frame.Focus,Nonce,Json):
-        FString::Printf(TEXT("Lumenlife-Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
+        FString::Printf(TEXT("Lumenlife-6Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
     const FString File=FPaths::Combine(Dir,Leaf);
     // Only a complete write can become the latest save.
     const FString Temp=File+TEXT(".part");
@@ -201,7 +211,7 @@ FString FLumeClock::Export() const
 
 bool FLumeClock::ResumeLatest()
 {
-    const FString Dir=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds"));
+    const FString Dir=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds6"));
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
     Files.FindFiles(Leaves,*FPaths::Combine(Dir,FString(SavePrefix(bShore))+TEXT("*.lumen")),true,false);
@@ -218,7 +228,7 @@ bool FLumeClock::ResumeLatest()
     const int32 Tick=FCString::Atoi(*Parts[3]),Focus=FCString::Atoi(*Parts[4]);
     const FString File=FPaths::Combine(Dir,Leaf);
     const int64 Bytes=Files.FileSize(*File),Payload=FBase64::GetEncodedDataSize(ll_state_size());
-    if(Tick<0||Tick>MaxReplayTicks||Focus<0||Bytes<Payload||Bytes>Payload+512)return false;
+    if(Tick<0||Tick>MaxReplayTicks||Focus<0||Bytes<Payload||Bytes>Payload+768)return false;
     FString Json;
     if(!FFileHelper::LoadFileToString(Json,*File)
         || !Leaf.Equals(SaveLeaf(bShore,Seed,Tick,Focus,Parts[5],Json),ESearchCase::CaseSensitive))return false;
@@ -228,6 +238,10 @@ bool FLumeClock::ResumeLatest()
     FLumeClock Candidate;
     Candidate.Reset(Seed);
     if(Candidate.bShore!=bShore)return false;
+    FString Left,Right,Pins;
+    if(!Json.StartsWith(TEXT("{\"format\":\"lumen-6\",\"schema\":60001,"))||
+       !Json.Split(TEXT("\"pins\":\""),&Left,&Right)||!Right.Split(TEXT("\""),&Pins,&Left)||
+       !Candidate.RestorePins(Pins,Tick))return false;
     Candidate.Seek(Tick);
     Candidate.Render();
     const FString Expected=Candidate.SnapshotJson();

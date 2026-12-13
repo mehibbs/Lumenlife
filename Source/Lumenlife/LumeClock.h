@@ -3,6 +3,28 @@
 #include "LumeFrame.h"
 #include "LumenCore.h"
 #include "LumeHistory.h"
+#include "LumeInquiry.h"
+
+struct FLessonClip
+{
+    struct FBranch {
+        TArray<uint8> Data;
+        TUniquePtr<LLHistory> Notes;
+        LL6Trial Trial{};
+        TArray<LL6Moment> Path;
+    };
+    FBranch Branches[3]; // regular, omission, independent verification
+    TArray<LL6Key> Choices;
+    int32 Index=0,End=0,Start=0,FirstMove=0,FirstSplit=0;
+    double Position=0;
+    bool Playing=false,Compare=false,Failed=false;
+    bool Cinema=false;
+    int32 Showing=-1;
+    LL6Key Key() const{return Choices[Index];}
+    int32 AtTick() const{return FMath::FloorToInt(Position);}
+    bool Ready() const{return !Failed&&Branches[0].Trial.moment.tick>=End;}
+    const LL6Moment& Moment(int32 Side,int32 Tick) const{return Branches[Side].Path[Tick-Start];}
+};
 
 // All mutation is single-threaded on the game clock. Bodies are interpolated
 // between neighbouring real ticks, including over wraps and slot compaction.
@@ -18,6 +40,11 @@ class FLumeClock
     // A few retained observer snapshots let a shared site outlive the
     // ordinary five-minute replay ring. No duplication of the live world.
     TArray<FStamp> Reel;
+    struct FBookmark { LL6Key Key{}; FStamp Stamp; };
+    TArray<FBookmark> Bookmarks;
+    const FStamp* LessonSource(const LL6Key& Key) const;
+    FString PinList() const;
+    bool RestorePins(const FString& Text,int32 Limit);
     void Preserve(int32 Site);
     void Pin(int32 Tick);
     TUniquePtr<LLHistory> LiveNotes, PastNotes;
@@ -42,7 +69,8 @@ public:
     FLumeFrame Frame;
     void Reset(uint32 Seed);
     void Seek(double Tick);
-    void Render();
+    void Render(FLessonClip::FBranch* Footage=nullptr);
+    void LeaveFootage();
     bool InPast() const{return bPreview;}
     double Cursor() const{return At;}
     int32 Present() const{return ll_tick(Active.GetData());}
@@ -60,4 +88,9 @@ public:
     bool CanResume() const{return Frame.Tick<=MaxReplayTicks;}
     FString Export() const;
     bool ResumeLatest();
+    TUniquePtr<FLessonClip> Review;
+    bool StartReview(int32 Preferred=0,bool Local=false,int32 Offset=0);
+    void DevelopReview(float Dt);
+    bool IsPinned(int32 Sequence) const;
+    bool TogglePin(const LL6Key& Key);
 };

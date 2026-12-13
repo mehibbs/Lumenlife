@@ -1,0 +1,6 @@
+Five1 LUMEN_TIMING 86.98 fps avg, p50 11.39 p95 13.25 p99 15.54 ms, >33ms 0 of 720 | live 1x | population 19..20 | tick 9816 | state 3485485009 | quality 100% tier 0
+Five10 LUMEN_TIMING 90.78 fps avg, p50 10.49 p95 16.32 p99 17.51 ms, >33ms 0 of 720 | live 10x | population 19..39 | tick 11760 | state 3407914741 | quality 75% tier 2
+Five3 LUMEN_TIMING 55.35 fps avg, p50 18.68 p95 27.62 p99 34.55 ms, >33ms 11 of 720 | live 3x | population 19..24 | tick 10248 | state 295925096 | quality 87% tier 1
+Six1 LUMEN_TIMING 86.42 fps avg, p50 11.54 p95 12.91 p99 15.50 ms, >33ms 0 of 720 | live 1x | population 19..20 | tick 9816 | state 3485485009 | quality 100% tier 0
+Six10 LUMEN_TIMING 87.46 fps avg, p50 10.86 p95 16.76 p99 17.99 ms, >33ms 0 of 720 | live 10x | population 19..39 | tick 11760 | state 3407914741 | quality 75% tier 2
+Six3 LUMEN_TIMING 86.64 fps avg, p50 10.60 p95 20.05 p99 24.31 ms, >33ms 0 of 720 | live 3x | population 19..24 | tick 10248 | state 295925096 | quality 87% tier 1

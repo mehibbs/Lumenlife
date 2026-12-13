@@ -51,7 +51,8 @@ try{
   $actual=Get-Content Intermediate\Native\Encounter.csv
   $reference=Get-Content Notes\Data\5.0\Encounter.csv
   if(($actual -join '|') -cne ($reference -join '|')){throw "Encounter changed"}
-  Write-Output "PASS verified Hal and Zora, Vika and Alea" 
+  Write-Output "PASS verified Hal and Zora, Vika and Alea"
+  & "$PSScriptRoot\Intelligence.ps1" -Test Replay
  }
  if($Survey){
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Gatherings.obj /FeIntermediate\Native\Gatherings.exe Tests\Gatherings.c

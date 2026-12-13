@@ -147,6 +147,7 @@ void ALandfallHUD::DrawHUD()
         if(Seconds>=3600)return FString::Printf(TEXT("%d:%02d:%02d"),Seconds/3600,Seconds/60%60,Seconds%60);
         return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
     };
+#include "LessonSheet.inl"
     if(A->Film<0&&A->Genesis<0&&A->AgeFilm<0.)
     {
         const float X0=28*K,Top=18*K,Dock=H-70*K;
@@ -237,7 +238,7 @@ void ALandfallHUD::DrawHUD()
             Button(TEXT("Close"),PX+293*K,PY+14*K,66,Dismiss);
         };
         if(A->bPanel&&Hero){
-            Sheet(593,EKeys::I,A->Subject());
+            Sheet(639,EKeys::I,A->Subject());
             Label(FString::Printf(TEXT("Gen %d    /    %s    /    Age %s"),Hero->Generation,
                 Hero->bOnLand?TEXT("On land"):TEXT("In water"),*Clock(FMath::Max(0,F.Tick-Hero->Birth)/16)),
                 PX+22*K,PY+57*K,17,Mint);
@@ -273,6 +274,7 @@ void ALandfallHUD::DrawHUD()
             Fit(Delta<.01f?FString(TEXT("Responses are close to inherited values.")):
                 FString::Printf(TEXT("%s has shifted most since birth."),Labels[Changed]),PX+21*K,PY+536*K,17,332,White);
             Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
+            Button(TEXT("Z    Look back at a lesson"),PX+21*K,PY+592*K,332,EKeys::Z);
         }
 #include "FieldNotes.inl"
         const LLHistory& Hist=Sim.Record();
@@ -305,10 +307,11 @@ void ALandfallHUD::DrawHUD()
             Label(FString::Printf(TEXT("%d nearby    /    %d founding %s"),Local,Households,Households==1?TEXT("line"):TEXT("lines")),X0+20*K,139*K,18,White);
             Fit(FString::Printf(TEXT("%d land births     %d gifts     %d lessons"),Hist.localBorn,Hist.localGifts,Hist.localLessons),X0+20*K,172*K,17,337,Gray);
             Button(TEXT("Y   Return to Lume"),X0,214*K,200,EKeys::Y);
+            Button(TEXT("Z   Lessons here"),X0+206*K,214*K,169,EKeys::Z);
         }
         if(A->bJournal){
             const bool Family=A->bFamily;
-            Sheet(617,EKeys::G,Family?TEXT("Family history"):TEXT("World journal"));
+            Sheet(639,EKeys::G,Family?TEXT("Family history"):TEXT("World journal"));
             Button(Family?TEXT("F   World journal"):TEXT("F   Family history"),PX+20*K,PY+65*K,165,EKeys::F,Family);
             if(Coast.tick)Button(A->Shot==3?TEXT("Y   Return"):TEXT("Y   Visit shore"),PX+190*K,PY+65*K,163,EKeys::Y);
             else Label(TEXT("No landing yet"),PX+352*K,PY+72*K,16,Gray,1);
@@ -336,7 +339,7 @@ void ALandfallHUD::DrawHUD()
                         switch(M.type){
                             case LL_BORN:Line=PersonName(Other)+TEXT(" had ")+PersonName(Who);break;
                             case LL_MEAL:Line=PersonName(Who)+TEXT(" first ate");break;
-                            case LL_TAUGHT:Line=PersonName(Who)+TEXT(" learned from ")+PersonName(Other);break;
+                            case LL_TAUGHT:Line=PersonName(Who)+TEXT(" copied ")+PersonName(Other);break;
                             case LL_DIED:Line=PersonName(Who)+TEXT(" died");break;
                             case LL_GIFT:Line=PersonName(Who)+TEXT(" gave to ")+PersonName(Other);break;
                             case LL_ASHORE:Line=PersonName(Who)+TEXT(" made landfall");break;
@@ -386,8 +389,8 @@ void ALandfallHUD::DrawHUD()
                 }
                 Rule(550);
                 Fit(LumeBook::Next(Hist),PX+21*K,PY+562*K,17,331,Gold);
-                Label(TEXT("Replay is available for five minutes."),PX+21*K,PY+587*K,15,Gray);
             }
+            Button(TEXT("Z    Replay a lesson"),PX+21*K,PY+592*K,332,EKeys::Z);
         }
         if(Quiet&&A->Shot!=3){
             const float End=W-28*K;
@@ -442,7 +445,7 @@ void ALandfallHUD::DrawHUD()
         const FGuideRow Guide[]={
             {TEXT("Click   /   Tab   /   J"),TEXT("Follow a Lume, cycle or visit a living relative")},
             {TEXT("I   /   G   /   F   /   H"),TEXT("Inspect, journal, family history or hide the display")},
-            {TEXT("B   /   X"),TEXT("Open field notes or follow a recent frond carrier")},
+            {TEXT("Z   /   B   /   X"),TEXT("Review a lesson, open field notes or follow a carrier")},
             {TEXT("Right drag   /   Q E"),TEXT("Orbit the subject")},
             {TEXT("Wheel   /   +  -"),TEXT("Zoom in or out")},
             {TEXT("V   /   C   /   Y"),TEXT("Cycle views, orbit or revisit the first shore")},

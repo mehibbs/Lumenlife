@@ -15,6 +15,8 @@ static unsigned int ll_fp_begin(void){return 0;}
 static void ll_fp_end(unsigned int saved){(void)saved;}
 #endif
 #define LL_DESKTOP 1
+#include "../Source/ThirdParty/Lumen/LumeInquiry.h"
+static LL6Trial *watch6;
 #include "Core/engine.c"
 _Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
 _Static_assert(sizeof(Mote)<11000,"5.0 per-body footprint");
@@ -79,3 +81,4 @@ void ll_view(void *ctx,LLPicture *out){
 }
 
 #include "History.inc"
+#include "Inquiry.inc"

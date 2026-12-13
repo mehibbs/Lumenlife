@@ -1,0 +1,42 @@
+[CmdletBinding()]
+param([string]$Windows,[string]$Baseline,[switch]$Bench,[string]$Tag='Packaged')
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+if(!$Windows){$Windows="$root\Saved\Package\Windows"}
+if($Tag -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Use a simple tag'}
+function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]$Marker){
+    $exe=(Resolve-Path -LiteralPath "$Build\Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe").Path
+    $dest=(New-Item -ItemType Directory -Force -Path "$root\Saved\Checks\$Tag\$Case").FullName
+    $log="$dest\Run.log"
+    $params=@('-RenderOffscreen','-windowed','-NoSound','-NoVSync','-NoSplash','-Unattended','-NoCrashDialog',
+        '-ForceRes','-ResX=1920','-ResY=1080','-NoLoadingScreen','-NoScreenMessages',("-UserDir=`"$dest`""),("-abslog=`"$log`""))+$Flags
+    $start=[DateTime]::UtcNow
+    $p=Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe -Parent) -ArgumentList $params -WindowStyle Hidden -PassThru
+    if(!$p.WaitForExit(360000)){throw "Timeout in $Case ($($p.Id))"}
+    if($p.ExitCode -ne 0){throw "$Case exited $($p.ExitCode)"}
+    $files=@(Get-ChildItem -LiteralPath $dest -Recurse -File | Where-Object {$_.LastWriteTimeUtc -ge $start})
+    if($Marker -eq 'timing'){
+        $report=$files | Where-Object Name -eq 'Performance.txt' | Select-Object -First 1
+        if(!$report){throw "Missing $Case report"}
+        $line=Get-Content $report.FullName -Raw
+        $line
+        if($line -notmatch 'LUMEN_TIMING'){throw 'Invalid timing'}
+    }else{
+        $png=@($files | Where-Object Extension -eq '.png')
+        $minimum=if($Case -eq 'Lesson'){10}elseif($Case -eq 'Watch'){26}else{14}
+        if($png.Count -lt $minimum){throw "Missing $Case captures"}
+        if((Test-Path $log) -and !(Select-String -LiteralPath $log -Pattern $Marker -Quiet)){throw "$Case completion missing"}
+        "PASS $Case  $($png.Count) frames, exit 0"
+    }
+}
+if($Bench){
+    foreach($speed in 1,3,10){
+        $flags=@('-LumeBench','-LumeLive',"-LumePace$speed")
+        if($Baseline){Invoke-LumeCheck $Baseline "Five$speed" $flags 'timing'}
+        Invoke-LumeCheck $Windows "Six$speed" $flags 'timing'
+    }
+}else{
+    Invoke-LumeCheck $Windows Lesson @('-LumeProof','-LumeLesson') LUMEN_LESSON_DONE
+    Invoke-LumeCheck $Windows Watch @('-LumeProof','-LumeWatch') LUMEN_WATCH_DONE
+    Invoke-LumeCheck $Windows Civilisation @('-LumeProof','-LumeCiv') LUMEN_WEAVE_DONE
+}

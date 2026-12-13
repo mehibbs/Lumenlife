@@ -1,0 +1,121 @@
+{
+  "version": "6.0",
+  "title": "What Zora kept",
+  "date": "2026-12-13",
+  "source": {
+    "publicBaseline": "652a8a284caeca631dcbb2fb5db3890f5ac9b016",
+    "tag": "v5.0",
+    "tagCommit": "336ad5bc1570adfdb0570f331952c69546b608c7"
+  },
+  "target": {
+    "os": "Windows 11 x64",
+    "cpu": "AMD Ryzen 7 7735HS",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "compiler": "MSVC 14.44.35207",
+    "sdk": "10.0.26100.0",
+    "native": [
+      "/std:c11",
+      "/O2",
+      "/fp:strict",
+      "/MD"
+    ],
+    "engine": "Unreal 5.8",
+    "shippingExeSha256": "14c17b8cc32bbbf9ed6a68cc77e7368aa0ad7da32d3332d4d6a40a0488c78038"
+  },
+  "rules": {
+    "policy": "civilisation-5",
+    "entry": "ll_init_shore",
+    "step": "ll_history_step",
+    "hz": 16,
+    "decisionInterval": 6,
+    "sensors": 32,
+    "cells": 10,
+    "mask": 1023,
+    "controls": 4,
+    "materialInputs": 22,
+    "materialAxes": 3,
+    "bodyBytes": 9828,
+    "contextBytes": 2628456,
+    "historyBytes": 53660,
+    "save": "lumen-6",
+    "schema": 60001,
+    "storage": "Worlds6"
+  },
+  "reference": {
+    "seed": 306,
+    "epoch": 1,
+    "sequence": 394,
+    "lessonTick": 6070,
+    "pupil": 61,
+    "teacher": 48,
+    "parent": 52,
+    "gainTick": 6067,
+    "teacherDeath": 6178,
+    "firstRandomSplit": 6396,
+    "historyChecked": [
+      5921,
+      7030
+    ],
+    "hashes": {
+      "277": 3970162592,
+      "3500": 2260479629,
+      "4139": 390785175,
+      "6069": 3911565991,
+      "6070": 320586941,
+      "8941": 1333769794,
+      "9600": 539607571,
+      "11520": 1634034152,
+      "11840": 3286575373
+    }
+  },
+  "inclusiveSeeds": {
+    "historical": [
+      3001,
+      3048
+    ],
+    "baseline": [
+      60001,
+      60064
+    ],
+    "pilot": [
+      61001,
+      61032
+    ],
+    "switch": [
+      61001,
+      61032
+    ],
+    "confirmationReservedNotRun": [
+      62001,
+      62128
+    ],
+    "probe": [
+      65001,
+      65064
+    ],
+    "social": [
+      66001,
+      66064
+    ]
+  },
+  "bootstrap": {
+    "samples": 10000,
+    "unit": "world",
+    "seed": 61811,
+    "percentiles": [
+      2.5,
+      97.5
+    ]
+  },
+  "trialPromotion": false,
+  "verification": {
+    "archivedStudyRows": 343,
+    "paritySnapshots": 120,
+    "packagedCaptures": {
+      "lesson": 10,
+      "watch": 31,
+      "civilisation": 22
+    },
+    "benchFramesPerCondition": 720
+  }
+}

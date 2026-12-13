@@ -55,14 +55,34 @@ static void palm_decide(Mote *a,int mentor){
   if(mentor&&!(s.handControl&HAND_NO_IMITATION))for(int i=0;i<s.n;i++)
     if(s.life[i].id==mentor&&s.life[i].palm.decisions){demo=s.life+i;break;}
   uint key=hash(palm_key(a)^((uint)(++h->decisions)*0x28500a65u));
+#ifdef LL_DESKTOP
+  LL6Decision *decision=watch6&&watch6->decision.tick==s.tick&&a->id==watch6->key.pupil?&watch6->decision:0;
+  if(decision){
+    decision->hand=demo!=0;
+    memcpy(decision->local,z,sizeof decision->local);
+    if(demo&&(watch6->omit&LL6_GRIP)){demo=0;watch6->skipped|=LL6_GRIP;}
+  }
+#endif
+#ifdef LL_LAB
+  if(lab.noCopy)demo=0;
+#endif
   h->distance=0;
   for(int j=0;j<PALM_AXES;j++){
     float *w=h->policy[j],*el=h->elig[j],*base=h->origin[j];
-    if(!(s.handControl&HAND_FROZEN)){
+    if(!(s.handControl&HAND_FROZEN)
+#ifdef LL_LAB
+       &&!lab.freeze
+#endif
+    ){
       for(int i=0;i<PALM_INPUTS;i++)w[i]=limit(w[i]+step*el[i]+.0003f*(base[i]-w[i]),-2,2);
       if(!j&&demo){
         float n=.044f*a->gene[4]*strength*norm*(demo->palm.shown[0]-sat(palm_dot(w,z)));
-        for(int i=0;i<PALM_INPUTS;i++)w[i]=limit(w[i]+n*z[i],-2,2);
+        for(int i=0;i<PALM_INPUTS;i++){
+          float before=w[i];w[i]=limit(w[i]+n*z[i],-2,2);
+#ifdef LL_DESKTOP
+          if(decision)decision->change[4]+=__builtin_fabsf(w[i]-before);
+#endif
+        }
       }
     }
     float mean=palm_dot(w,z),eps=palm_noise(&key),v=sat(mean+.35f*eps);
@@ -72,6 +92,12 @@ static void palm_decide(Mote *a,int mentor){
       float blend=.32f*strength;
       a->motor[k]+=blend*(v-a->motor[k]);
     }
+#ifdef LL_DESKTOP
+    if(!j&&decision){
+      decision->inherited[4]=h->atBirth;decision->preference[4]=h->now;
+      decision->exploration[4]=.35f*eps;decision->sampled[4]=v;
+    }
+#endif
     float direction=score(eps)*norm*strength;
     for(int i=0;i<PALM_INPUTS;i++){
       el[i]=.84f*el[i]+direction*z[i];

@@ -92,7 +92,13 @@ static Mote *sense(Mote *a,float *f){
   f[24]=a->motor[0];f[25]=a->motor[1];
   return teacher;
 }
+#ifdef LL_LAB
+#define TRACE_DECAY lab.retention
+static float leak(int j){return lab.slow&&j<4?.045f+.0225f*j:.18f+.055f*j;}
+#else
+#define TRACE_DECAY .84f
 static float leak(int j){return .18f+.055f*j;}
+#endif
 // noise() sums three independent uniforms on [-1,1]. Its location score
 // -d log p(e)/de is piecewise, not Gaussian. Cap tails near |e|=3. The
 // constant 1/SIGMA is absorbed into the learning rate. Saturation of the
@@ -119,7 +125,7 @@ static void assign_hidden(Mote *a,float *g){
     for(int j=0;j<HID;j++){
       float *e=a->hiddenTrace[j];
       const float *x=a->input[d];
-      if(d==0)for(int i=0;i<F;i++)e[i]=.84f*e[i]+dz[j]*x[i];
+      if(d==0)for(int i=0;i<F;i++)e[i]=TRACE_DECAY*e[i]+dz[j]*x[i];
       else for(int i=0;i<F;i++)e[i]+=dz[j]*x[i];
       for(int i=0;i<HID;i++)next[i]+=dz[j]*a->hidden[j][IN+i];
     }
@@ -161,7 +167,10 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
   float delta=limit(a->reward/11+.96f*dot(a->value,f)-a->baseline,-1.5f,1.5f);
   float rate=.014f+.054f*a->gene[3];
   a->neural[0]+=1;a->neural[1]=a->reward;
-  learn_hidden(a,.75f*rate*delta);
+#ifdef LL_LAB
+  if(!lab.freeze&&!lab.readout)
+#endif
+    learn_hidden(a,.75f*rate*delta);
   // Reevaluate from the SAME prior state after learning. The birth policy
   // sees the same 32 sensations and the same ten incoming memory values.
   for(int j=0;j<HID;j++){
@@ -172,10 +181,31 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
   }
   float norm=1/(1+.29f*dot(f,f));
   for(int i=0;i<F;i++){
-    a->value[i]=limit(a->value[i]+.022f*delta*a->trace[i],-2,2);
+#ifdef LL_LAB
+    if(!lab.freeze)
+#endif
+      a->value[i]=limit(a->value[i]+.022f*delta*a->trace[i],-2,2);
     a->trace[i]=.67f*a->trace[i]+norm*f[i];
   }
   int imitate=teacher && s.tick-a->birth<maturity(a) && rnd()<.12f+.64f*a->gene[4];
+  int copyAction=imitate;
+#ifdef LL_DESKTOP
+  LL6Decision *decision=0;
+  if(imitate&&watch6&&s.tick==watch6->key.tick&&s.epoch==watch6->key.epoch&&
+     a->id==watch6->key.pupil&&teacher->id==watch6->key.teacher){
+    watch6->matched++;
+    decision=&watch6->decision;
+    decision->tick=s.tick;decision->ordinal=a->lessons+1;
+    decision->previous=a->mentor;decision->parent=a->parent;
+    decision->example=watch6->lastGain;
+    memcpy(decision->input,x,IN*sizeof(float));memcpy(decision->memory,x+IN,HID*sizeof(float));
+    if(watch6->omit&LL6_MOVEMENT){copyAction=0;watch6->skipped|=LL6_MOVEMENT;}
+  }
+#endif
+#ifdef LL_LAB
+  if(lab.freeze||lab.noCopy)copyAction=0;
+  if(teacher){lab.offers++;lab.accepted+=imitate;}
+#endif
   if(imitate){
     a->lessons++;s.lessons++;
     a->arrival=teacher->demo;a->mentor=teacher->id;
@@ -187,20 +217,59 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
   float g[HID];
   for(int j=0;j<HID;j++)g[j]=.35f*norm*a->value[IN+j];
   float distance=0;
+#ifdef LL_LAB
+  lab.decisions++;lab.clipped+=__builtin_fabsf(delta)>=1.5f;
+  float scale=rate*delta;
+  if(lab.normalise||lab.cap){
+    float length=0;
+    for(int k=0;k<MOT;k++)length+=dot(a->elig[k],a->elig[k]);
+    length=root(length);
+    if(lab.normalise)scale/=mx(1.f,length*.5f);
+    if(lab.cap&&__builtin_fabsf(scale)*length>lab.cap){
+        scale=(scale<0?-lab.cap:lab.cap)/length;lab.caps++;
+    }
+  }
+#endif
   for(int k=0;k<MOT;k++){
     float *w=a->brain[k],*el=a->elig[k];
+#ifdef LL_LAB
+    if(!lab.freeze)
+#endif
     for(int i=0;i<F;i++){
+#ifdef LL_LAB
+      float prev=w[i];
+      w[i]=limit(w[i]+scale*el[i]+.0003f*(a->base[k][i]-w[i]),-2,2);
+      lab.magnitude+=__builtin_fabsf(w[i]-prev);
+      lab.saturated+=__builtin_fabsf(w[i])==2;
+#else
       w[i]=limit(w[i]+rate*delta*el[i]+.0003f*(a->base[k][i]-w[i]),-2,2);
+#endif
     }
-    if(imitate){
+    if(copyAction){
       float err=teacher->shown[k]-sat(dot(w,f));
-      for(int i=0;i<F;i++)w[i]=limit(w[i]+.044f*err*a->gene[4]*norm*f[i],-2,2);
+      for(int i=0;i<F;i++){
+        float before=w[i];
+        w[i]=limit(w[i]+.044f*err*a->gene[4]*norm*f[i],-2,2);
+#ifdef LL_DESKTOP
+        if(decision)decision->change[k]+=__builtin_fabsf(w[i]-before);
+#endif
+      }
     }
     float mu=dot(w,f),eps=noise(),direction=score(eps)*norm;
     a->prior[k]=sat(dot(a->base[k],origin));a->probs[k]=sat(mu);
+#ifdef LL_LAB
+    if(!k&&lab.bias!=0)a->motor[k]=sat(mu+lab.bias+SIGMA*eps);
+    else
+#endif
     a->motor[k]=sat(mu+SIGMA*eps);
+#ifdef LL_DESKTOP
+    if(decision){
+      decision->inherited[k]=a->prior[k];decision->preference[k]=a->probs[k];
+      decision->exploration[k]=SIGMA*eps;decision->sampled[k]=a->motor[k];
+    }
+#endif
     for(int i=0;i<F;i++){
-      el[i]=.84f*el[i]+direction*f[i];
+      el[i]=TRACE_DECAY*el[i]+direction*f[i];
       distance+=__builtin_fabsf(w[i]-a->base[k][i]);
     }
     for(int j=0;j<HID;j++)g[j]+=direction*w[IN+j];
@@ -211,7 +280,25 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
 }
 static void decide(Mote *a){
   float sensors[IN]={0};
+#ifdef LL_LAB
+  // Permute current pulses between nearby senders for this receiver
+  // only. The sender's emission, cost and deposited trails are untouched.
+  int senders[MAX],count=0;
+  float pulses[MAX];
+  if(lab.shuffle){
+    for(int i=0;i<s.n;i++)if(s.life+i!=a&&d2(a->x,a->y,s.life[i].x,s.life[i].y)<sq(240)){
+        senders[count]=i;pulses[count++]=s.life[i].calls[3];
+    }
+    for(int i=0;i<count;i++)s.life[senders[i]].calls[3]=pulses[(i+1)%count];
+  }
+#endif
   Mote *teacher=sense(a,sensors);
+#ifdef LL_LAB
+  for(int i=0;i<count;i++)s.life[senders[i]].calls[3]=pulses[i];
+  if(lab.mask&1)sensors[12]=sensors[13]=0;
+  if(lab.mask&2)sensors[27]=0;
+  if(lab.mask&4)memset(sensors+28,0,4*sizeof(float));
+#endif
   respond(a,sensors,teacher);
 }
 static int bounded(const float *p,int count,float bound){

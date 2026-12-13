@@ -166,6 +166,9 @@ static float shoreBlend(void){return 0;}
 static int maturity(Mote *a){return (int)((23+13*a->gene[2])*HZ);}
 static float rBody(Mote *a){return (7.4f+9*a->gene[2])*(.65f+.35f*mn(1,(float)(s.tick-a->birth)/maturity(a)));}
 static int slot(Mote *a){return (int)(a-s.life);}
+#ifdef LL_LAB
+#include "../../Tests/Lab.h"
+#endif
 static void senseGrid(void){
   memset(bodyHead,-1,sizeof bodyHead);memset(lightHead,-1,sizeof lightHead);
   for(int i=0;i<s.n;i++){
@@ -182,6 +185,9 @@ static void senseGrid(void){
 #include "signals.h"
 #include "traces.h"
 static void spawnLight(int type,float x,float y){
+#ifdef LL_LAB
+  if(lab.switching)return; // the lab offers a fixed, counterbalanced schedule
+#endif
   int i=pick(FOOD);
   for(int k=0;k<FOOD;k++,i=(i+1)%FOOD)if(!s.lights[i].type){
     if(x<0){
@@ -267,12 +273,29 @@ static void spawn(Mote *a,Mote *p,int clan){
   for(int j=0;j<PATH;j++){a->trail[j][0]=a->x;a->trail[j][1]=a->y;}
 }
 
-static void gain(Mote *a,float amount){
+static void gain(Mote *a,float amount,int kind,int partnerId){
   amount=mn(amount,122-a->energy);if(amount<=0)return;
   a->energy=mn(122,a->energy+amount);
   a->reward+=amount;a->flash=1;
   a->demo=s.tick+HZ*2;memcpy(a->shown,a->motor,sizeof a->shown);a->show=amount;
   if(s.materials.count)a->palm.shown[0]=a->grip;
+#ifdef LL_DESKTOP
+  if(watch6){
+    if(a->id==watch6->key.teacher){
+      LL6Gain *g=&watch6->lastGain;
+      if(g->tick&&s.tick-g->tick<2*HZ)g->replaced++;
+      g->tick=s.tick;g->kind=kind;g->amount=amount;g->partner=partnerId;
+      memcpy(g->shown,a->shown,sizeof a->shown);g->shown[4]=a->palm.shown[0];
+    }
+    if(a->id==watch6->key.pupil&&s.tick>=watch6->key.tick&&kind!=LL6_DRAIN){
+      LL6Moment *m=&watch6->moment;
+      m->food+=amount;m->solo+=kind==LL6_SOLO;m->paired+=kind==LL6_PAIR;
+    }
+  }
+#endif
+#ifdef LL_LAB
+  lab_gain(a,amount,kind);
+#endif
 }
 #include "materials.h"
 static void move(Mote *a){
@@ -280,6 +303,12 @@ static void move(Mote *a){
     int seen=a->lessons;
     decide(a);
     if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);
+#ifdef LL_DESKTOP
+    if(watch6&&watch6->decision.tick==s.tick&&a->id==watch6->key.pupil){
+      LL6Decision *d=&watch6->decision;
+      memcpy(d->actual,a->motor,sizeof a->motor);d->actual[4]=a->grip;
+    }
+#endif
   }
   float x=a->x,y=a->y,pace=.93f+.67f*a->motor[1];
   float support=frontier()?dryArea(a):(float)land(x,y);
@@ -300,6 +329,10 @@ static void move(Mote *a){
   a->vx+=.31f*(cs(a->angle)*speed-a->vx);a->vy+=.31f*(sn(a->angle)*speed-a->vy);
   a->x=limit(x+a->vx/HZ,22,W-22);a->y=limit(y+a->vy/HZ,22,H-22);
   travel(a,x,y);
+#ifdef LL_DESKTOP
+  if(watch6&&a->id==watch6->key.pupil&&s.tick>=watch6->key.tick)
+    watch6->moment.travel+=root(d2(x,y,a->x,a->y));
+#endif
   float cost=(.243f+.225f*swift*swift*pace*pace+.13f*bulk+.12f*a->gene[1]+.05f*a->gene[3]+
       (on?(frontier()?.094f:.33f)*(1-foot):.064f*foot)+(.094f*sq(a->motor[2])))/HZ;
   if(frontier())cost*=1-0.24f*a->stance;
@@ -307,6 +340,12 @@ static void move(Mote *a){
   cost+=2.75f*influenceAt(a->x,a->y,3)/HZ;
   if(s.materials.count)cost=materials_cost(a,cost);
   a->energy-=cost;a->reward-=cost;
+#ifdef LL_LAB
+  lab.cost+=cost;
+  if(lab.switching&&lab.cohort[a->id]){
+    lab.cohortCost+=cost;lab.distance+=root(d2(x,y,a->x,a->y));
+  }
+#endif
   a->alarm*=.972f;a->boost*=.965f;a->injury*=.89f;a->flash*=.88f;
   if(!(s.tick%HZ))for(int i=0;i<EDGE;i++)a->ties[i].value*=.994f;
 }
@@ -319,7 +358,10 @@ static void meet(Mote *a,Mote *b){
     q=mn(b->energy,(2+9*tap)*(.93f+.48f*(a->gene[2]-b->gene[2])));
     if(q<.01f)return;
     b->energy-=q;b->reward-=q;b->alarm=1;b->injury=1;
-    gain(a,q*.73f);
+    gain(a,q*.73f,3,b->id);
+#ifdef LL_LAB
+    lab.taken+=q;
+#endif
     b->guard=s.tick+HZ*3;a->cool=s.tick+HZ*5;
     a->raids++;s.raids++;
     relate(a,b,-.31f);relate(b,a,-.48f);
@@ -328,6 +370,9 @@ static void meet(Mote *a,Mote *b){
     q=mn(mn(122-b->energy,a->energy-1),-9*tap);
     if(q<1)return;
     a->energy-=q;a->reward-=q;b->energy+=q;b->reward+=q;
+#ifdef LL_LAB
+    lab.given+=q;
+#endif
     a->cool=s.tick+HZ*5;b->guard=s.tick+HZ;
     b->flash=1;a->gifts++;s.gifts++;
     relate(a,b,.41f);relate(b,a,.48f);
@@ -369,9 +414,14 @@ static void contact(Mote *a){
       Light *p=&s.lights[i];if(!p->type)continue;
       float d=d2(a->x,a->y,p->x,p->y);
       if(p->type==1 && d<sq(radius+7)){
-        habitat_used(p->x,p->y,1);gain(a,land(p->x,p->y)?(frontier()?15:13):10);a->meals++;p->type=0;
+        habitat_used(p->x,p->y,1);
+        float nutrition=land(p->x,p->y)?(frontier()?15:13):10;
+#ifdef LL_LAB
+        if(lab.switching)nutrition=13;
+#endif
+        gain(a,nutrition,1,0);a->meals++;p->type=0;
       }else if(p->type==2 && d<sq(radius+21) && (near=partner(a,p,near))){
-        habitat_used(p->x,p->y,2);gain(a,13);gain(near,13);
+        habitat_used(p->x,p->y,2);gain(a,13,2,near->id);gain(near,13,2,a->id);
         a->boost=near->boost=1;a->joins++;near->joins++;s.joins++;
         relate(a,near,.43f);relate(near,a,.43f);
         p->type=0;record(PAIR,a,near,13);

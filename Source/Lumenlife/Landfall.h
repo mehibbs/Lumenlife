@@ -81,6 +81,11 @@ public:
     int32 LiveFocus=0;
     bool bWatch=false;
     void WatchTest();
+    void LessonTest();
+    void LessonInput(FKey Button);
+    bool bLessonQA=false;
+    bool bReviewPaused=false;
+    FString LessonNote;
     void SeekForViewer(double Target,bool Live);
     void Act(FKey Key);
     FKey VirtualButton;

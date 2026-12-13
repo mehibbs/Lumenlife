@@ -1,7 +1,7 @@
 // Compare the complete native and WebAssembly state in memory, including
 // each weight, hidden activation, experience tape, RNG state and event.
 const fs=require('fs'),path=require('path'),cp=require('child_process'),assert=require('assert/strict');
-const exec=path.resolve(__dirname,'../Intermediate/Native/Check.exe');
+const exec=process.argv[3]||path.resolve(__dirname,'../Intermediate/Native/Check.exe');
 const moduleFile=process.argv[2]||path.join(__dirname,'engine-3.wasm');
 const wasm=new WebAssembly.Module(fs.readFileSync(moduleFile));
 const ticks=[0,1,6,7,96,701,1500,2880,3404,3452,3500,3600,8480,9600,19200];

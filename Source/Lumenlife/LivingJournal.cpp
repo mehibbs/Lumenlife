@@ -112,8 +112,8 @@ bool ALumeStage::ObserveStories(float Dt)
                 Observation=Name(E.b)+TEXT(" has just taught ")+Name(Id)+TEXT(", a younger sibling.");
                 DiscoveryLeft=7.1f;
             }
-            if(bNewLesson)Pick(E.b==Id?6:3,Name(E.a)+TEXT(" learned from ")+Name(E.b),
-                E.root==E.otherRoot?FString(TEXT("A family member copied a neighbour's behaviour.")):FString(TEXT("A lesson passed between two founding families.")));
+            if(bNewLesson)Pick(E.b==Id?6:3,Name(E.a)+TEXT(" copied ")+Name(E.b),
+                TEXT("Did the next turn change? Press Z to compare the paths."));
         }else if(E.type==LL_GIFT&&E.a==Id&&StoryDelay<=-10.f){
             Pick(1,Name(Id)+TEXT(" shared energy"),Name(E.b)+TEXT(" received a gift. Watch their energy levels."));
         }else if(E.type==LL_PAIR&&(E.a==Id||E.b==Id)){

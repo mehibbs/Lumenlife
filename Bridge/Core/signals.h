@@ -34,6 +34,9 @@ static void signals_step(Mote *a){
   float cost=(.18f/HZ)*sq(c[3]);
   a->energy-=cost;
   a->reward-=cost;
+#ifdef LL_LAB
+  lab.light+=cost;
+#endif
 }
 
 static void signals_receive(Mote *a,float *f){

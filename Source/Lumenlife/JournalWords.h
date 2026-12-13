@@ -32,7 +32,7 @@ namespace LumeBook
         const FString A=Name(M.a,Seed),B=Name(M.b,Seed);
         switch(I){
            case LL_FIRST_CHILD:return A+TEXT(" was born to ")+B+TEXT(".");
-           case LL_OUTSIDE_LESSON:return A+TEXT(" learned from ")+B+TEXT(", from another family.");
+           case LL_OUTSIDE_LESSON:return A+TEXT(" copied ")+B+TEXT(", from another family.");
            case LL_THIRD_GEN:return A+TEXT(" is the first grandchild born in this sea.");
            case LL_LANDFALL:return A+TEXT(" made the crossing. Y returns to this shore.");
            case LL_FIRST_LAND_CHILD:return A+TEXT(" was born on dry ground to ")+B+TEXT(".");
