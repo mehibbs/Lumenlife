@@ -3,6 +3,7 @@
 // history or save structures depend on this header. Used in native tests too.
 #include "LumenCore.h"
 #include "LumeSocial.h"
+#include "PlaceEvents.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -27,7 +28,7 @@ struct FPoint
 };
 struct FTrack
 {
-    int First=0;
+    int First=0,Generation=0;
     float Gathered=0;
     bool Walking=false;
     std::vector<FPoint> Points;
@@ -209,7 +210,7 @@ public:
             if(A.id<FirstId)return false;
             FTrack& Row=Tracks[A.id];
             const FPoint Here={A.x,A.y};
-            if(Row.Points.empty())Row.First=P.tick;
+            if(Row.Points.empty()){Row.First=P.tick;Row.Generation=A.gen;}
             else{
                 if(Row.Last()+1!=P.tick)return false;
                 if(A.gathered>Row.Gathered)Pin(EKind::Food,Here,{P.tick,A.id});
@@ -368,6 +369,7 @@ struct FSelection
 struct FReader
 {
     FBook Book;
+    FEvents Events;
     const bool Social;
     const unsigned WorldHash,TideHash,MemoryHash;
     bool Failed=false;
@@ -391,6 +393,7 @@ struct FReader
             if(ll_tick(State)<Book.From)continue;
             ll_view(State,Picture.get());
             if(!Book.Observe(*Picture)){Failed=true;return;}
+            if(Picture->epoch==Book.Epoch)Events.Observe(*Picture,Book.FirstId);
             if(Book.SeenThrough==Book.Through){
                 Failed=WorldHash!=ll_hash(State)||TideHash!=ll_tide_hash(State)||
                     MemoryHash!=ll_social_hash(State)||!Book.Finish();

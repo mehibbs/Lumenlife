@@ -37,8 +37,8 @@ if(A->Mapping()){
     const TCHAR* Names[]={TEXT("Q    Shelters"),TEXT("W    Feeding places"),TEXT("E    Crossings")};
     for(int32 I=0;I<3;I++)
         Button(FString::Printf(TEXT("%s   ·   %d"),Names[I],int32(Book.Pages[I].size())),XAt(30+I*222),YAt(77),214,Tabs[I],Choice.Tab==I);
-    Text(FString::Printf(TEXT("Recorded ticks %d – %d    /    16 ticks per second"),Book.Start,Book.Through),
-        1290,85,19,568,Gray,1);
+    Text(FString::Printf(TEXT("Ticks %d – %d    /    16 per second"),Book.Start,Book.Through),
+        1290,85,19,385,Gray,1);
     const auto& Indices=Book.Pages[Choice.Tab];
     const int32 Count=int32(Indices.size());
     const auto* Site=Choice.Current(Book);
@@ -76,6 +76,7 @@ if(A->Mapping()){
         Button(TEXT("PgDn    More"),XAt(182),YAt(620),145,EKeys::PageDown);
     }
     Text(FString::Printf(TEXT("%d of %d    /    Up and down to browse"),Choice.Index+1,Count),31,684,18,296,Gray);
+#include "PlaceHistory.inl"
     const auto& Journey=Choice.Trip;
     const auto& Path=Book.Tracks.find(Use.Id)->second;
     const auto& Plot=Choice.Plot;

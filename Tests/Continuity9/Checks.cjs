@@ -32,6 +32,8 @@ function validate(out,seeds){
         assert(v.noRenewal>v.wear);
     });
     assert(sum(Handoff,v=>v.credit)>=.056&&sum(Handoff,v=>v.otherCredit)<.056);
+    assert.equal(Handoff[0].alternativeFrond,8);
+    assert(Handoff[0].alternativeCredit>0&&Handoff[0].otherCredit===0);
     assert.equal(out.Seas.length,seeds.length*6);
     for(const l of Locations){
         assert(l.start<=l.enrol&&l.enrol<=l.endEra);
@@ -71,3 +73,22 @@ function validate(out,seeds){
     console.log('Verified visit and vacancy boundaries, life records, copied controls and selected histories');
 }
 module.exports={validate};
+if(require.main===module){
+    const fs=require('node:fs'),path=require('node:path');
+    const dir=path.resolve(__dirname,'../../Notes/Data/9.6/Continuity');
+    const seeds=new Set(process.argv.slice(2).map(Number));
+    const rows=p=>fs.readFileSync(p,'utf8').trimEnd().split(/\r?\n/);
+    let files=0;
+    for(const file of fs.readdirSync(dir).filter(f=>f.endsWith('.csv'))){
+        if(file==='Attribution.csv')continue; // independently checked by the observer
+        let expected=rows(path.join(dir,file));
+        if(seeds.size<48){
+            if(['Counts.csv','Effects.csv'].includes(file))continue;
+            expected=expected.filter((s,i)=>!i||seeds.has(+s.split(',')[0]));
+        }
+        assert.deepEqual(rows(path.join('Summary',file)),expected,file);
+        files++;
+    }
+    assert.equal(files,seeds.size===48?19:17);
+    console.log('Verified',files,'archived tables for',seeds.size,'development seeds');
+}

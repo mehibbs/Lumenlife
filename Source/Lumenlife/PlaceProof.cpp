@@ -88,6 +88,7 @@ void ALumeStage::PlaceTest()
         if(!Same()||!Mapping()||!bFreeze||bLibrary||bHiddenUI||bMixOpen||Learning()||Exploring()||Simulation.Review)
             return Fail(TEXT("input leak"));
     }
+#include "PlaceHistoryProof.inl"
     switch(Capture++){
     case 0:
         IFileManager::Get().MakeDirectory(*Folder,true);

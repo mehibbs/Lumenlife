@@ -68,18 +68,30 @@ void ALumeStage::PlaceInput(FKey Button)
     const auto& B=R.Book;
     if(R.Failed||!B.Ready)return;
     auto& V=Places->Selection;
+    auto& History=Places->History;
     const int32 Count=int32(B.Pages[V.Tab].size());
     const FKey Tabs[]={EKeys::Q,EKeys::W,EKeys::E};
-    for(int32 I=0;I<3;I++)if(Key(Tabs[I])){V.Select(B,I,0);return;}
-    if(Key(EKeys::Tab)){V.Select(B,(V.Tab+1)%3,0);return;}
+    for(int32 I=0;I<3;I++)if(Key(Tabs[I])){History={};V.Select(B,I,0);return;}
+    if(Key(EKeys::Tab)){History={};V.Select(B,(V.Tab+1)%3,0);return;}
     if(!Count)return;
-    for(int32 I=0;I<V.Rows;I++)if(Key(FWildlife::RowKey(I))&&V.Offset()+I<Count){
-        V.Select(B,V.Tab,V.Offset()+I);return;
+    if(V.Tab==0&&Key(EKeys::R)){
+        if(History.Open)History={};else History.Build(R,V);
+        Hits.Reset();return;
     }
-    if(Key(EKeys::PageUp))V.Select(B,V.Tab,V.Offset()>0?V.Offset()-V.Rows:(Count-1)/V.Rows*V.Rows);
-    else if(Key(EKeys::PageDown))V.Select(B,V.Tab,V.Offset()+V.Rows<Count?V.Offset()+V.Rows:0);
-    else if(Key(EKeys::Up))V.Select(B,V.Tab,(V.Index+Count-1)%Count);
-    else if(Key(EKeys::Down))V.Select(B,V.Tab,(V.Index+1)%Count);
+    if(History.Open&&(Key(EKeys::Left)||Key(EKeys::Right))){
+        History.Turn(Key(EKeys::Left)?-1:1);return;
+    }
+    const auto Select=[&](int32 Index){
+        V.Select(B,V.Tab,Index);
+        if(History.Open)History.Build(R,V);
+    };
+    for(int32 I=0;I<V.Rows;I++)if(Key(FWildlife::RowKey(I))&&V.Offset()+I<Count){
+        Select(V.Offset()+I);return;
+    }
+    if(Key(EKeys::PageUp))Select(V.Offset()>0?V.Offset()-V.Rows:(Count-1)/V.Rows*V.Rows);
+    else if(Key(EKeys::PageDown))Select(V.Offset()+V.Rows<Count?V.Offset()+V.Rows:0);
+    else if(Key(EKeys::Up))Select((V.Index+Count-1)%Count);
+    else if(Key(EKeys::Down))Select((V.Index+1)%Count);
     else if(Key(EKeys::Left))V.NextVisit(B,-1);
     else if(Key(EKeys::Right))V.NextVisit(B,1);
     else return;

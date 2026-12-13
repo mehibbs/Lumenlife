@@ -4,6 +4,18 @@
 
 **Decision.** Keep the simulation and camera rules. Ordinary wild remains the default. The evidence supports showing a place's history alongside [individual journeys](Homes.md). It does not support a settlement badge, a new repair incentive, stronger joints or an occupation assigned to a Lume.
 
+## Follow the place in your sea
+
+Press **F7**, choose **Q** for shelters and select a visit. Press **R** or click **Place history**. The route follows an unchanged shelter. History fixes a circle at the visited frond's centre and keeps reading the same location after the shelter changes. **Left** and **Right** page through events. **Up** and **Down** switch shelter rows. **R** restores the route and its visit. **Esc** or **F7** closes Places.
+
+* **Read the strip.** Mint means at least one living centre within 96 units of the chosen point. Gold marks your chosen visit. The list includes intervals over six seconds with no Lume inside. These can run up to the paused tick. The route uses a different boundary, 72 units from any member centre. The research disks below can have different centres again.
+* **Compare the pieces.** A shade row uses the [Places visit rule](Landmarks.md#using-places) and locates the credited frond. The visitor can be just outside the circle. A return shows when this guest first went beyond 72 units from every member of that unchanged group. A later group can contain every original piece and still be a different episode. Pieces match by number and birth tick. Movement, holding, links or a new revision can end the episode. Different material at the same point carries its own mover.
+* **Read a repair cautiously.** The record identifies who released the frond, including releases at death. A repair label requires a single new repair that tick, both ends fixed then, a surviving reciprocal link and a unique placing end. Ambiguous cases keep their placement rows. The death rows use the actual position at death for movers and guests in this record. Nobody is assigned a motive.
+
+For Finn's example, open ordinary Sea 71003 at tick 13,894. In Shelters find his visit to #27 at 10,132 and open the history. Page forward to the three events at 12,585, then to #148's visit. Rewind to 12,584 and the final placement, repair and death will be absent. Places uses only the available rewind interval, up to five minutes in the current era. The first sample cannot establish a standing visit.
+
+In Second Nature Sea 71012 at tick 21,946, choose #214's visit to #95 at 19,553. The fixed circle at that piece was empty for 2,067 ticks. The research circle midway between the two shelters was empty for 2,122. Both checks include every living position. Moving the centre changes which passers-by count.
+
 ## The guest carrying a frond
 
 In ordinary Sea 71003, Finn #105 qualified at Xyla's frond #27 at tick 10,132, went beyond every member centre at 10,238 and qualified again at 10,638. He also came back to Oz's #8. [Finn and Echo](Neighbours.md) later exchanged energy in two ways at tick 11,611. We reproduced all four archived encounters during the overlap.
@@ -78,9 +90,25 @@ The checks reproduce all 96 ordinary and social [9.0 histories](Data/9.0/Field/F
 From the project root in PowerShell 7 with Node.js 24, MSVC and a Windows SDK run the [standalone tests](../Tests/Continuity9/Run.ps1). They use one worker. All native diagnostics, altered copies and local output stay under `Saved/Continuity9`. There are no player saves.
 
 ```powershell
-./Tests/Continuity9/Run.ps1 -Smoke
+./Tests/Continuity9/Run.ps1 -Smoke -Check
 ./Tests/Continuity9/Run.ps1
-./Tests/Continuity9/Run.ps1 -Phase Report
+./Tests/Continuity9/Run.ps1 -Phase Report -Check
 ```
 
 The short run covers 71003, 71009, 71012, 71013 and 71028. The full run covers 71001–71048. Each also checks the classic 306 example and both 709 hashes at 9,600. The last command re-analyses the complete local run. Use `-Tag` for a separate directory. The tables key each replay by seed, social flag (0 ordinary, 1 Second Nature), hand condition and branch where applicable. Site and episode numbers are local to that replay. Identities use founding era and serial, never names or slots. Zero event times indicate missing events. The comparisons use cohort 1 for seeds 71001–71024, 2 for 71025–71048 and 0 for their union. In the opportunity files kind or mode 0 is the focal observation, 1 is unworked shade and 2 is food or the no-shade copy. In the maintenance file modes 0–3 follow the four branches in the order above.
+
+## Observer checks
+
+The [timeline](../Source/Lumenlife/PlaceHistory.h) reads the verified Places copy, including its existing position tracks. No second simulation is needed. [Temporary events](../Source/Lumenlife/PlaceEvents.h) are kept only while Places is open. If a placement, death or history list exceeds 8,192 entries, the panel withholds the incomplete history. The route stays available.
+
+```powershell
+./Tests/Landmarks/Run.ps1 -Study Places
+./Tests/Continuity9/Run.ps1 -Phase Timeline
+./Tests/Continuity9/Run.ps1 -Phase Timeline -Check
+```
+
+The [native test](../Tests/Continuity9/Timeline.cpp) checks both rules, earlier cursors, an ambiguous repair, a recycled piece number, deaths, a fresh population, the size limit and unaltered live bytes. It independently scans every body position. With `-Check` after the full census, [the attribution test](../Tests/Continuity9/Attribution.cpp) checks each displayed repair attribution against the actual releasing actor and both ends of the link.
+
+In [96 replays](Data/9.6/Continuity/Attribution.csv) of the same development histories using the 9.2 bridge, the reader recovered 172,089 placements and 31,938 deaths. Of 18,433 ordinary repairs it identified 14,241. Of 18,850 social repairs it identified 14,773. Every reported mover and both pieces matched the native link record. This checks the available events before filtering by a selected location. The reader restarted every 4,800 ticks and at each new founding population. A different rewind boundary can change which repairs have enough evidence.
+
+With a compiled editor, run `./Scripts/VerifyPlaces.ps1 -Editor` and `./Tests/Continuity9/VerifyHistory.ps1 -Editor`. For a packaged build, replace `-Editor` with `-Windows` and the Windows package folder. The additional [eight-view check](../Tests/Continuity9/VerifyHistory.ps1) uses its own run and isolated user directory.

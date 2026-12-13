@@ -1,8 +1,8 @@
 # Serial development survey, run in PowerShell 7 from this checkout.
 [CmdletBinding()]
 param(
-    [ValidateSet('All','Example','Census','Follow','Supply','Report')][string]$Phase='All',
-    [switch]$Smoke,
+    [ValidateSet('All','Example','Census','Follow','Supply','Report','Timeline')][string]$Phase='All',
+    [switch]$Smoke,[switch]$Check,
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag='Study'
 )
 $ErrorActionPreference='Stop'
@@ -26,6 +26,43 @@ try {
         $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
         $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
         Write-Host "MSVC $ver, Windows SDK $sdk"
+        if($Phase -eq 'Timeline'){
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoBridge.obj "$root/Bridge/LumenCore.c"
+            if($LASTEXITCODE){throw 'Observer bridge compilation failed'}
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FoTimeline.obj /FeTimeline.exe "$PSScriptRoot/Timeline.cpp" Bridge.obj
+            if($LASTEXITCODE){throw 'Timeline compilation failed'}
+            & ./Timeline.exe
+            if($LASTEXITCODE){throw 'Timeline validation failed'}
+            if($Check){
+                & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FoAttribution.obj /FeAttribution.exe "$PSScriptRoot/Attribution.cpp" Bridge.obj
+                if($LASTEXITCODE){throw 'Attribution compilation failed'}
+                $records=@('seed,social,hash,tideHash,socialHash,placements,deaths,repairs,attributed')
+                $reference=Import-Csv "$root/Notes/Data/9.6/Continuity/Seas.csv" | Where-Object arm -eq 'usual'
+                foreach($seed in $seeds){
+                    foreach($rule in 0,1){
+                        if(!(Test-Path "joins-$seed-$rule-usual.csv")){throw 'Run the census in this directory first'}
+                        $line=& ./Attribution.exe $seed $rule
+                        if($LASTEXITCODE){throw "Repair attribution failed for $seed $rule"}
+                        $actual=@($records[0],$line) | ConvertFrom-Csv
+                        $known=$reference | Where-Object {$_.seed -eq $seed -and $_.social -eq $rule}
+                        foreach($field in 'seed','social','hash','tideHash','socialHash','placements','deaths','repairs'){
+                            if($actual.$field -ne $known.$field){throw "Attribution mismatch for $seed $rule $field"}
+                        }
+                        $records+=$line
+                    }
+                    Write-Host "Checked attribution $seed"
+                }
+                Set-Content -LiteralPath Attribution.csv -Encoding ascii -NoNewline -Value (($records -join "`n")+"`n")
+                $archived=Get-Content -LiteralPath "$root/Notes/Data/9.6/Continuity/Attribution.csv" |
+                    Where-Object {$_ -like 'seed,*' -or [int]($_.Split(',')[0]) -in $seeds}
+                if(($records -join "`n") -cne ($archived -join "`n")){throw 'Observer attribution changed'}
+                $records | ConvertFrom-Csv | Group-Object social | ForEach-Object {
+                    $totals=$_.Group | Measure-Object repairs,attributed -Sum
+                    Write-Host "Rule $($_.Name) credited $($totals[1].Sum) of $($totals[0].Sum) repairs"
+                }
+            }
+            return
+        }
         if($Phase -in 'All','Example'){
             & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$root/Bridge" /FoExample.obj /FeExample.exe "$PSScriptRoot/Example.c"
             if($LASTEXITCODE){throw 'Example compilation failed'}
@@ -134,6 +171,10 @@ static void supplied(float x,float y,int type);
         if($Phase -in 'All','Supply','Report'){
             & node "$PSScriptRoot/Analyse.cjs" --report $seeds
             if($LASTEXITCODE){throw 'Analysis failed'}
+            if($Check){
+                & node "$PSScriptRoot/Checks.cjs" $seeds
+                if($LASTEXITCODE){throw 'Archived results differ'}
+            }
         }
     }
 } finally {
