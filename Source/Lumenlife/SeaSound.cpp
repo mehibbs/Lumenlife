@@ -156,7 +156,16 @@ void ALumeStage::UpdateSeaSound(float Dt)
             Score->FadeOut(Cutscene?.4f:LumeScore::Tail[Sequence.Last],0.f);
         }
         DuckLeft=FMath::Max(0.f,DuckLeft-Dt);
-        const float Open=.82f+.18f*Wide;
+        float Open=.82f+.18f*Wide;
+        if(Sequence.Active&&Sequence.Last>=LumeScore::Satie){
+            // On the shared recording ramp the component multiplier instead
+            // of FadeIn. UE 5.8's internal fader finishes a delayed stop
+            // when its initial fade completes, ending the excerpt early.
+            const int32 I=Sequence.Last;
+            const float Elapsed=LumeScore::PlayFor[I]-LumeScore::Tail[I]-float(Sequence.Remaining);
+            Open*=FMath::SmoothStep(0.f,2.f,Elapsed);
+            if(Action==LumeScore::EAction::Start)ScoreGain=0.f;
+        }
         // A cue may already be fading when the film interrupts it. Lower
         // even that tail during warm-up, then free the voice on the cut.
         ScoreGain=Cutscene?ScoreGain*.33f:FMath::FInterpTo(ScoreGain,Open*(DuckLeft>0.f?.68f:1.f),Dt,DuckLeft>0.f?23.f:2.8f);
@@ -164,7 +173,12 @@ void ALumeStage::UpdateSeaSound(float Dt)
             Score->SetSound(Pieces[Sequence.Last]);
             Score->SetPaused(false);
             Gain(Score,bSilent?0.f:ScoreGain*MusicLevel*.01f);
-            Score->FadeIn(Sequence.Last>=LumeScore::Satie?2.0f:.65f,1.f,LumeScore::Offset[Sequence.Last]);
+            // A long render stall must not expose the next movement of the
+            // shared recording while the stage clock is catching up.
+            if(Sequence.Last>=LumeScore::Satie){
+                Score->Play(LumeScore::Offset[Sequence.Last]);
+                Score->StopDelayed(LumeScore::PlayFor[Sequence.Last]+.1f);
+            }else Score->FadeIn(.65f);
         }
     }
     Levels();

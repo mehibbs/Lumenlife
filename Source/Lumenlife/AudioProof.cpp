@@ -86,10 +86,11 @@ namespace
 
 struct FLumeAudioProof
 {
-    enum EStep { Opening,Panel,Picture,Live,Solo,Pause,Mute,Resume,Zero,Seek,Play,Contact,Approach,Reveal,Skip,Done };
+    enum EStep { Opening,Panel,Picture,Live,Solo,Pause,Mute,Resume,Listen,Zero,Seek,Play,Contact,Approach,Reveal,Return,Peak,Skip,Orbital,Hal,Shelter,Done };
     EStep Step=Opening;
     double Started=FPlatformTime::Seconds(),Elapsed=0.;
     int32 PausedAt=0,FirstShore=0,Clip=0;
+    int32 Played=1<<LumeScore::Deep;
     TSharedRef<FSeaMixListener,ESPMode::ThreadSafe> Tap=MakeShared<FSeaMixListener,ESPMode::ThreadSafe>();
     FAudioDeviceHandle Device;
     FString Dir=FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("AudioProof")));
@@ -147,7 +148,7 @@ void ALumeStage::AudioTest(float Dt)
     Test.Elapsed+=Dt;
     const int32 Samples=Test.Tap->Samples.load(std::memory_order_acquire);
     if(Samples<0)return Test.Finish(Samples==-2?TEXT("non-finite or clipped mix"):TEXT("capture format or capacity"));
-    if(FPlatformTime::Seconds()-Test.Started>75.)return Test.Finish(TEXT("playback timeout"));
+    if(FPlatformTime::Seconds()-Test.Started>180.)return Test.Finish(TEXT("playback timeout"));
     if(!Samples){
         if(Test.Elapsed>3.)Test.Finish(TEXT("no main submix callbacks"));
         return;
@@ -174,10 +175,15 @@ void ALumeStage::AudioTest(float Dt)
         MarkSection(Seeks[Test.Clip]);
         Test.Next(P::Seek);
     };
+    auto NextPiece=[&]{
+        MarkSection(*FString::Printf(TEXT("Next%u"),Sequence.Visits));
+        Act(EKeys::F9);Act(EKeys::Enter);Act(EKeys::F9);
+        Test.Next(P::Listen);
+    };
 
     switch(Test.Step){
     case P::Opening:
-        if(Test.Elapsed<1.)return;
+        if(Test.Elapsed<6.)return;
         Act(EKeys::F9);
         Test.Next(P::Panel);
         break;
@@ -208,20 +214,31 @@ void ALumeStage::AudioTest(float Dt)
     case P::Pause:
         if(Test.Elapsed<1.)return;
         if(!bFreeze||F.Tick!=Test.PausedAt)return Test.Finish(TEXT("pause"));
-        Act(EKeys::M);Act(EKeys::SpaceBar);
+        Act(EKeys::M);Mix(100,100,100);Act(EKeys::SpaceBar);
         MarkSection(TEXT("Mute"));Rate=3.;
         Test.Next(P::Mute);
         break;
     case P::Mute:
         if(Test.Elapsed<1.)return;
         if(!bSilent||F.Tick<=Test.PausedAt)return Test.Finish(TEXT("mute while paused"));
-        Act(EKeys::M);
+        Mix(100,0,0);Act(EKeys::M);
         MarkSection(TEXT("Resume"));Rate=10.;
         Test.Next(P::Resume);
         break;
     case P::Resume:
         if(Test.Elapsed<1.5)return;
         if(bSilent||!Cue(Score,TEXT("S_Deep")))return Test.Finish(TEXT("resume"));
+        Rate=1.;
+        NextPiece();
+        break;
+    case P::Listen:
+        if(Test.Elapsed<5.)return;
+        if(!Sequence.Active||Sequence.Last<0||(Test.Played&(1<<Sequence.Last))||
+            Score->GetSound()!=Pieces[Sequence.Last].Get()||!Score->IsPlaying())
+            return Test.Finish(*FString::Printf(TEXT("repertoire #%u piece=%d active=%d played=%d sound=%s playing=%d"),
+                Sequence.Visits,Sequence.Last,int32(Sequence.Active),Test.Played,*GetNameSafe(Score->GetSound()),int32(Score->IsPlaying())));
+        Test.Played|=1<<Sequence.Last;
+        if(Test.Played!=(1<<LumeScore::Count)-1){NextPiece();break;}
         MarkSection(TEXT("Zero"));Mix(0,0,0);
         Test.Next(P::Zero);
         break;
@@ -279,15 +296,51 @@ void ALumeStage::AudioTest(float Dt)
         Test.Next(P::Reveal);
         break;
     case P::Reveal:
-        if(Film<18.)return;
+        if(Film>=0.)return;
+        if(Test.Elapsed<21.)return Test.Finish(TEXT("short crossing"));
+        Test.Next(P::Return);
+        break;
+    case P::Return:
+        if(Test.Elapsed<2.45)return;
+        if(Crossing->IsPlaying())return Test.Finish(TEXT("wild crossing tail"));
+        Mix(100,0,0);
+        Act(EKeys::R);
+        MarkSection(TEXT("RiseSolo"));
+        Test.Next(P::Peak);
+        break;
+    case P::Peak:
+        if(Film<4.)return;
         if(!Cue(Crossing,TEXT("S_Rise"))||Score->IsPlaying())return Test.Finish(TEXT("wild crossing music"));
+        Mix(100,100,100);
         Act(EKeys::Enter);
         MarkSection(TEXT("Skip"));
         Test.Next(P::Skip);
         break;
-    case P::Skip:{
+    case P::Skip:
         if(Test.Elapsed<1.5)return;
         if(Film>=0.||Crossing->IsPlaying()||Shower->IsPlaying())return Test.Finish(TEXT("crossing skip"));
+        Mix(100,0,0);
+        Act(EKeys::T);
+        MarkSection(TEXT("Orbit"));
+        Test.Next(P::Orbital);
+        break;
+    case P::Orbital:
+        if(Genesis<20.)return;
+        if(!Cue(Prelude,TEXT("S_FirstTide")))return Test.Finish(TEXT("classic opening"));
+        Act(EKeys::Enter);Act(EKeys::O);
+        MarkSection(TEXT("Opal"));
+        Test.Next(P::Hal);
+        break;
+    case P::Hal:
+        if(Film<8.)return;
+        if(!Cue(Crossing,TEXT("S_Crossing")))return Test.Finish(TEXT("classic crossing"));
+        Act(EKeys::D);
+        MarkSection(TEXT("Weave"));
+        Test.Next(P::Shelter);
+        break;
+    case P::Shelter:{
+        if(AgeFilm<11.)return;
+        if(!Cue(Weave,TEXT("S_Weave")))return Test.Finish(TEXT("shelter"));
         MarkSection(TEXT("End"));
         const FString AssetError=CheckSeaWaves(Test.Dir);
         if(!AssetError.IsEmpty())return Test.Finish(*AssetError);

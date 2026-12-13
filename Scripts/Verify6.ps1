@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param([string]$Windows,[string]$Baseline,[switch]$Bench,[string]$Tag='Packaged',[switch]$Wild,
-    [switch]$Light,[switch]$Explorer,[switch]$Measure,[switch]$ReversePair,[switch]$Showcase,[int]$Width=1920,[int]$Height=1080)
+    [switch]$Light,[switch]$Explorer,[switch]$Audio,[switch]$Measure,[switch]$ReversePair,[switch]$Showcase,[int]$Width=1920,[int]$Height=1080)
 $ErrorActionPreference='Stop'
+if($Audio -and !$Bench){throw 'Use -Audio for live benchmarks. VerifyAudio.ps1 measures the mix.'}
 if($Measure -and (!$Explorer -or $Bench)){throw 'Use -Measure with -Explorer only'}
 $root=Split-Path $PSScriptRoot -Parent
 if(!$Windows){$Windows="$root\Saved\Package\Windows"}
@@ -10,7 +11,8 @@ function Invoke-LumeCheck([string]$Build,[string]$Case,[string[]]$Flags,[string]
     $exe=(Resolve-Path -LiteralPath "$Build\Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe").Path
     $dest=(New-Item -ItemType Directory -Force -Path "$root\Saved\Checks\$Tag\$Case").FullName
     $log="$dest\Run.log"
-    $params=@('-RenderOffscreen','-windowed','-NoSound','-NoVSync','-NoSplash','-Unattended','-NoCrashDialog',
+    $soundFlag=if($Audio){'-MuteAudio'}else{'-NoSound'}
+    $params=@('-RenderOffscreen','-windowed',$soundFlag,'-NoVSync','-NoSplash','-Unattended','-NoCrashDialog',
         '-ForceRes',"-ResX=$Width","-ResY=$Height",'-NoLoadingScreen','-NoScreenMessages',("-UserDir=`"$dest`""),("-abslog=`"$log`""))+$Flags
     if($Showcase){$params+='-LumeShowcase'}
     $start=[DateTime]::UtcNow
