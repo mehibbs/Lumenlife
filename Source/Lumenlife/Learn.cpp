@@ -33,10 +33,26 @@ void ALumeStage::LearnInput(FKey Button)
     }
     const auto Key=[&](FKey K){return Button.IsValid()?K==Button:Observer->WasInputKeyJustPressed(K);};
     if(Key(EKeys::Escape)||Key(EKeys::F12)){
+        LightSample=INDEX_NONE;bCompareLight=false;
         LearnTopic=ELearnTopic::None;
         bFreeze=bLearnPaused;bLearnTry=false;
         Hits.Reset();
         Sound();
+        return;
+    }
+    if(Key(EKeys::Seven)){
+        LightSample=LightSample==INDEX_NONE?1:INDEX_NONE;
+        bCompareLight=false;
+        Hits.Reset();
+        return;
+    }
+    if(LightSample!=INDEX_NONE){
+        int32 Next=LightSample;
+        if(Key(EKeys::Left))Next=(Next+2)%3;
+        else if(Key(EKeys::Right)||Key(EKeys::Tab))Next=(Next+1)%3;
+        else if(Key(EKeys::SpaceBar)||Key(EKeys::Enter))bCompareLight=!bCompareLight;
+        else for(int32 I=0;I<3;I++)if(Key(LearnKey(I)))Next=I;
+        if(Next!=LightSample){LightSample=Next;bCompareLight=false;}
         return;
     }
     if(Key(EKeys::SpaceBar)||Key(EKeys::Enter)){

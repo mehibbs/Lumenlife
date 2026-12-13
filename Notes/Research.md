@@ -101,6 +101,10 @@ In [Familiar Faces](Adaptation.md), giving a Lume a second, shorter record impro
 
 The [shelter replay](ShelterTiming.md) traces all 1,024 earlier world pairs. The largest differences arose as guests benefited from more than one mover’s work in the same structure. The original uncertainty remains, so ordinary wild seas stay the default.
 
+## A Light Between Us
+
+The [light and teaching experiments](Transmission.md) isolated one sender at a time. Masking its pulse reversed 176 of 5,719 ordinary turns and 199 of 5,705 Second Nature turns. The six-second food comparison showed no reliable advantage in either ecology. A separate experiment found no reliable transmission of a useful route across two lessons. The learner stays unchanged.
+
 ## The Cost of Thought
 
 The [sibling and inheritance study](Cognition.md) compared eight ways of passing on motor, recurrent and hand weights at the same birth. More food in a short trial did not establish greater reproductive success. Two promising results changed direction on repeat. Both live ecologies keep their original inheritance rules and ten memory cells.

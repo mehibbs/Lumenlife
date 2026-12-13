@@ -58,10 +58,12 @@ if(A->Learning()){
         Canvas->DrawItem(Disc);
     };
 
+#include "LightHistory.inl"
     // Topic numbers are shortcuts, never progress gates.
     const TCHAR* Tabs[]={TEXT("Neural nets"),TEXT("Memory"),TEXT("Reward"),TEXT("Credit"),TEXT("Imitation"),TEXT("Evidence")};
     static_assert(UE_ARRAY_COUNT(Tabs)==int32(ELearnTopic::None));
     Label(TEXT("HOW LUMES LEARN"),XAt(38),YAt(22),21,Mint);
+    Button(TEXT("7    Light history"),XAt(274),YAt(15),174,EKeys::Seven);
     Button(TEXT("Esc    Close"),XAt(919),YAt(15),136,EKeys::Escape);
     for(int32 J=0;J<UE_ARRAY_COUNT(Tabs);J++){
         const float U=24+172*J;
@@ -73,7 +75,7 @@ if(A->Learning()){
     }
     const auto Card=[&](const FString& Question,const FString& Intro,const FString& Source,const FString& Action,
                         const FString& Finding,const FString& Detail){
-        Fit(Source,XAt(884),YAt(23),19,560,Gray,1);
+        Fit(Source,XAt(884),YAt(23),19,422,Gray,1);
         Fit(Question,XAt(38),YAt(121),38,1004,White);
         Fit(Intro,XAt(40),YAt(171),22,1000,Gray);
         Box(XAt(40),YAt(557),3,55,bTry?Gold:Mint);
