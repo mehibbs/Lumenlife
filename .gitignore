@@ -31,3 +31,7 @@ Thumbs.db
 *.pem
 *.pfx
 *.key
+*.bundle
+*.p12
+id_rsa
+id_ed25519
