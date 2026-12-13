@@ -245,6 +245,21 @@ bool ALumeStage::WildInput(FKey Button)
     return true;
 }
 
+namespace
+{
+    // Match the changing height of the mantle without moving a body.
+    FVector Mantle(const FLumeBody& Body,const FLumeFrame& Frame)
+    {
+        const double Growth=Body.Parent ? .37+.63*FMath::SmoothStep(0.,.88,double(Frame.Time)-Body.Birth/16.) : 1.;
+        return Body.Position+FVector::UpVector*(Growth*Body.Radius*(.34+.54*Body.Ground));
+    }
+
+    double FramingDistance(double Radius,double Span)
+    {
+        return FMath::Max(10.8*Radius,2.12*Span+6.8*Radius);
+    }
+}
+
 void ALumeStage::StartClip(int32 Index)
 {
     Wild.Index=Index;
@@ -263,19 +278,61 @@ void ALumeStage::StartClip(int32 Index)
     const bool Pair=SubjectBody&&Other;
     const FVector Axis=Pair?Other->Position-SubjectBody->Position:FVector::ZeroVector;
     const double Bearing=Pair?Axis.Rotation().Yaw:SubjectBody?FMath::RadiansToDegrees(double(SubjectBody->Angle)):0.;
-    // Pairs are broadside. A single feeding animal is seen obliquely
-    // from its front flank, keeping the jaws and lateral stomach visible.
-    const double Offset=Pair?90.:116.;
-    auto Obstruction=[&](double Angle){
-        const FVector Out=FRotator(0.,Angle,0.).Vector();
-        double Cost=0.;
-        for(int32 I=1;I<=4;I++){
-            const FVector P=Beat.Position-Out*(Wild.ViewRadius*I);
-            Cost+=FMath::Max(0.,F.Surface(P.X,P.Y)-Beat.Position.Z);
+    const double R=Wild.ViewRadius;
+    const FVector Contact=Beat.Position+FVector::UpVector*(.4*R);
+    const FVector FirstPoint=SubjectBody?Mantle(*SubjectBody,F):Contact;
+    const FVector SecondPoint=Other?Mantle(*Other,F):Contact;
+    const FVector Centre=(FirstPoint+SecondPoint)*.5;
+    const double Span=FVector::Distance(FirstPoint,SecondPoint);
+    const double StandOff=FramingDistance(R,Span);
+    const double Elevation=F.Time<180.f?55.:Pair?29.:23.;
+    const bool ContinuePair=Pair&&Wild.Scene>0&&Wild.Highlights.IsValidIndex(Wild.Scene-1)&&
+        Wild.Choices[Wild.Highlights[Wild.Scene-1]].A==Beat.B&&Wild.Choices[Wild.Highlights[Wild.Scene-1]].B==Beat.A;
+    const int32 PriorLeft=ContinuePair?Wild.ScreenLeft:0;
+
+    // Try both flanks. A ridge or another Lume on the line of sight can
+    // outweigh the preference for a broadside view. This runs once per clip.
+    double BestCost=1.e30;
+    for(double Side:{1.,-1.})for(double Extra:{0.,16.,-16.})for(double Rise:{0.,15.}){
+        const double Angle=Bearing+Side*((Pair?90.:118.)+Extra);
+        const FVector View=FRotator(-Elevation-Rise,Angle,0.).Vector();
+        const FVector Eye=Centre-View*StandOff;
+        const FVector Right=FVector::CrossProduct(FVector::UpVector,View).GetSafeNormal();
+        const int32 Left=(Axis|Right)>0.?Beat.A:Beat.B;
+        const auto ScreenOffset=[&](const FVector& P){
+            const FVector Delta=P-Eye;
+            return Delta*(StandOff/FMath::Max(1.,Delta|View))-View*StandOff;
+        };
+        const FVector ProjectedA=ScreenOffset(FirstPoint),ProjectedB=ScreenOffset(SecondPoint);
+        double Cost=Rise*.013+FMath::Abs(Extra)*.003;
+        if(Pair){
+            const double Gap=FVector::Distance(ProjectedA,ProjectedB);
+            Cost+=2.*FMath::Max(0.,(Span-Gap)/R);
+            if(PriorLeft&&Left!=PriorLeft)Cost+=2.;
         }
-        return Cost;
-    };
-    Wild.ViewHeading=Bearing+(Obstruction(Bearing+Offset)<=Obstruction(Bearing-Offset)?Offset:-Offset);
+        for(const FVector& Point:{FirstPoint,SecondPoint}){
+            for(int32 I=1;I<=12;++I){
+                const FVector P=FMath::Lerp(Point,Eye,I/12.);
+                Cost+=4.*FMath::Max(0.,(F.Surface(P.X,P.Y)+.24*R-P.Z)/R);
+            }
+        }
+        for(const FLumeBody& B:F.Bodies){
+            if(B.Id==Beat.A||B.Id==Beat.B)continue;
+            const FVector Point=Mantle(B,F);
+            const double Depth=(Point-Eye)|View;
+            if(Depth<=0.||Depth>StandOff+.4*R)continue;
+            const double Size=R+B.Radius*StandOff/FMath::Max(1.,Depth);
+            const FVector Shadow=ScreenOffset(Point);
+            const double Nearer=FMath::Min(FVector::Distance(Shadow,ProjectedA),FVector::Distance(Shadow,ProjectedB));
+            Cost+=3.*FMath::Max(0.,1.-Nearer/Size)+FMath::Max(0.,1.-Shadow.Size()/Size);
+        }
+        if(Cost<BestCost){
+            Wild.ViewHeading=Angle;
+            Wild.ViewAltitude=Elevation+Rise;
+            Wild.ScreenLeft=Pair?Left:0;
+            BestCost=Cost;
+        }
+    }
     Simulation.Seek(Wild.Start);
     WildAdvance(0.f);
 }
@@ -309,11 +366,9 @@ void ALumeStage::WildCamera(FVector& Aim,double& Distance,double& Heading,double
     const FLumeBeat& Beat=Wild.Choices[Wild.Index];
     const FLumeBody* FirstBody=F.Get(Beat.A);
     const FLumeBody* SecondBody=F.Get(Beat.B);
-    const auto Centre=[&](const FLumeBody* Body){
-        if(!Body)return Beat.Position+FVector(0.,0.,46.);
-        return Body->Position+FVector(0.,0.,Body->Radius*(.34+.54*Body->Ground));
-    };
-    FVector FirstPoint=Centre(FirstBody),SecondPoint=Centre(SecondBody);
+    const FVector Anchor=Beat.Position+FVector::UpVector*(.4*Wild.ViewRadius);
+    FVector FirstPoint=FirstBody?Mantle(*FirstBody,F):Anchor;
+    FVector SecondPoint=SecondBody?Mantle(*SecondBody,F):Anchor;
     // The newborn has no body before this tick. The family shot follows
     // the parent until separation. Lost food and remains hold position.
     const double Seconds=(Simulation.Cursor()-Beat.Tick)/16.;
@@ -327,9 +382,11 @@ void ALumeStage::WildCamera(FVector& Aim,double& Distance,double& Heading,double
     Aim=FMath::Lerp(FirstPoint,SecondPoint,.5);
     const double Radius=Wild.ViewRadius;
     const double Span=FVector::Distance(FirstPoint,SecondPoint);
-    Distance=FMath::Max(10.2*Radius,2.12*Span+6.6*Radius);
-    Heading=Wild.ViewHeading+Seconds*2.6;
-    Altitude=F.Time<180.f?56.:(Beat.Kind==LL_FEED||Beat.Kind==LL_SCAVENGE)?26.:34.;
-    Aim.Z+=.10*Radius;
+    Distance=FramingDistance(Radius,Span);
+    Heading=Wild.ViewHeading;
+    // Give overlapping silhouettes more height. With no spring state
+    // backwards and forwards steps reproduce the same composition.
+    Altitude=Wild.ViewAltitude+8.*(1.-FMath::SmoothStep(.8,1.9,Span/Radius));
+    Aim.Z+=.05*Radius;
     Fov=54.;Shift=0.;
 }

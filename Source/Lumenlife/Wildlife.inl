@@ -2,14 +2,15 @@
 if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFilm<0. &&
     A->Welcome<=0.f && !A->bHelp && !A->bPanel && !A->bJournal && !A->bWorks && A->Shot<2 && A->FlashTime<=0. && Hero)){
     const FWildlife& Atlas=A->Wild;
-    const FLinearColor Coral(1.f,.425f,.35f),Iris(.66f,.60f,1.f),Sky(.39f,.71f,1.f);
+    const FLinearColor Coral(1.f,.425f,.35f),Iris(.66f,.60f,1.f),Sky(.39f,.71f,1.f),Rose(1.f,.53f,.78f);
     const auto Tint=[&](int32 Kind){
         switch(Kind){
-            case LL_FEED:case LL_SHARE:return Gold;
+            case LL_FEED:return Gold;
+            case LL_SHARE:return Sky;
             case LL_TAKE:case LL_PURSUIT:return Coral;
             case LL_LOSS:return Gray;
             case LL_SCAVENGE:return Iris;
-            case LL_BUD:return Sky;
+            case LL_BUD:return Rose;
             default:return Mint;
         }
     };
@@ -19,28 +20,70 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
         const int32 To=Beat.Kind==LL_GIVE?Beat.B:Beat.A;
         return FString::Printf(TEXT("%s  +%.1f"),*LumeName(To,F.Seed),Beat.Value);
     };
+    // Bound the visible mantle in pixels. The same estimate keeps both
+    // live captions and replay leaders away from the eyes and transfer.
+    const auto ProjectBody=[&](const FLumeBody& Body,FVector2D& Point,float& Radius){
+        const double Growth=Body.Parent ? .37+.63*FMath::SmoothStep(0.,.88,(Sim.Cursor()-Body.Birth)/16.) : 1.;
+        const double R=Growth*Body.Radius;
+        const FVector Centre=Body.Position+FVector::UpVector*(R*(.34+.54*Body.Ground));
+        FVector Eye;
+        FRotator Orientation;
+        PC->GetPlayerViewPoint(Eye,Orientation);
+        const FVector Side=FRotator(0.,Orientation.Yaw+90.,0.).Vector();
+        FVector2D Edge;
+        if(!PC->ProjectWorldLocationToScreen(Centre,Point)||
+            !PC->ProjectWorldLocationToScreen(Centre+R*Side,Edge))return false;
+        Radius=float(FVector2D::Distance(Edge,Point));
+        return true;
+    };
     if(!Atlas.Open){
-        // A meal and a birth can share a single tick. Keep both in view.
-        // The caption uses only the current frame, including on a rewind.
+        // Birth and gift, or two directions of a drain, can share a tick.
+        // Pick a single clear lane for the entire caption group.
         const int32 Window=FMath::Clamp(FMath::RoundToInt(32.*A->Rate),24,144);
+        const FLumeBeat* Captions[2]={};
         int32 Lines=0;
         for(int32 J=F.Beats.Num()-1;J>=0&&Lines<2;--J){
             const FLumeBeat& Beat=F.Beats[J];
-            const int32 Elapsed=F.Tick-Beat.Tick;
-            if(Elapsed>Window)break;
-            if(Elapsed<0||(Beat.A!=F.Focus&&Beat.B!=F.Focus))continue;
-            const float Opacity=1.f-FMath::SmoothStep(.74f,1.f,float(Elapsed)/Window);
-            const FString Caption=FWildlife::Describe(Beat,F.Seed);
-            const FString Amount=Gain(Beat);
-            const float L=W*.5f-260*K,Y=H-(145+38*Lines)*K;
-            Box(L,Y,520,35,Alpha(Panel,Opacity*.91f));
-            Box(L,Y,3,35,Alpha(Tint(Beat.Kind),Opacity));
-            Fit(Caption,L+15*K,Y+6*K,19,Amount.IsEmpty()?490:343,Alpha(White,Opacity));
-            if(!Amount.IsEmpty())Fit(Amount,L+505*K,Y+6*K,18,135,Alpha(Tint(Beat.Kind),Opacity),1);
-            ++Lines;
+            if(F.Tick-Beat.Tick>Window)break;
+            if(Beat.Tick<=F.Tick&&(Beat.A==F.Focus||Beat.B==F.Focus))Captions[Lines++]=&Beat;
+        }
+        if(Lines){
+            constexpr float Width=455.f;
+            const float Left=28*K,Right=W-(28+Width)*K;
+            const float Top=H-(96+36*Lines)*K;
+            float CostLeft=0.f,CostRight=.30f;
+            const auto Avoid=[&](const FLumeBody* Body){
+                FVector2D Point;
+                float R=0.f;
+                if(!Body||!ProjectBody(*Body,Point,R))return;
+                const float Size=FMath::Max(25*K,R*1.4f);
+                const float DY=FMath::Abs(float(Point.Y)-FMath::Clamp(float(Point.Y),Top,Top+36*Lines*K));
+                const float Weight=1.f-FMath::SmoothStep(0.f,Size,DY);
+                CostLeft+=Weight*FMath::Clamp((Left+Width*K+Size-float(Point.X))/Size,0.f,1.f);
+                CostRight+=Weight*FMath::Clamp((float(Point.X)+Size-Right)/Size,0.f,1.f);
+            };
+            Avoid(Hero);
+            int32 Previous=0;
+            for(int32 I=0;I<Lines;++I){
+                const FLumeBeat& Beat=*Captions[I];
+                const int32 Id=Beat.A==F.Focus?Beat.B:Beat.A;
+                if(Id&&Id!=Previous)Avoid(F.Get(Id));
+                Previous=Id;
+            }
+            const float L=CostLeft<=CostRight?Left:Right;
+            for(int32 I=0;I<Lines;++I){
+                const FLumeBeat& Beat=*Captions[Lines-I-1];
+                const float Opacity=1.f-FMath::SmoothStep(.74f,1.f,float(F.Tick-Beat.Tick)/Window);
+                const FString Amount=Gain(Beat);
+                const float Y=Top+36*I*K;
+                Box(L,Y,Width,34,Alpha(Panel,Opacity*.87f));
+                Box(L,Y,2,34,Alpha(Tint(Beat.Kind),Opacity));
+                Fit(FWildlife::Describe(Beat,F.Seed),L+13*K,Y+6*K,18,Amount.IsEmpty()?430:306,Alpha(White,Opacity));
+                if(!Amount.IsEmpty())Fit(Amount,L+(Width-13)*K,Y+6*K,17,112,Alpha(Tint(Beat.Kind),Opacity),1);
+            }
         }
     }else{
-        const float X=W*.5f-650*K,Y=H*.5f-353*K;
+        const float X=Atlas.Playback?28*K:W*.5f-650*K,Y=Atlas.Playback?19*K:H*.5f-353*K;
         auto TextAt=[&](const FString& Caption,float U,float V,float Size,float Span,FLinearColor Hue,float Align=0.f){
             Fit(Caption,X+U*K,Y+V*K,Size,Span,Hue,Align);
         };
@@ -52,74 +95,94 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
         };
         if(Atlas.Playback){
             const FLumeBeat& Beat=Atlas.Choices[Atlas.Index];
-            const FLinearColor Hue=Tint(Beat.Kind);
             const bool Before=F.Tick<Beat.Tick;
+            const FLinearColor Hue=Before?Mint:Tint(Beat.Kind);
+            const float Width=W/K-56.f;
+            const float Foot=H/K-82.f;
+            EdgeWash(false,168.f);
+            EdgeWash(true,105.f);
+
+            // Give both gains equal space at the edge. Never reveal an
+            // outcome or identify the taker before the contact tick.
             const FString Timecode=FString::Printf(TEXT("%s     /     %+.2f s     /     %s"),
                 *Clock(F.Tick/16),(Sim.Cursor()-Beat.Tick)/16.,Atlas.Playing?TEXT("¼ speed"):TEXT("Paused"));
-            Fill(0,0,1300,82,Panel);
-            Fill(0,0,3,82,Hue);
-            TextAt(Timecode,23,9,17,616,Hue);
-            if(!Atlas.Highlights.IsEmpty())Action(
-                FString::Printf(TEXT("F3    Next    %d / %d"),Atlas.Scene+1,Atlas.Highlights.Num()),480,0,178,EKeys::F3);
-            TextAt(Before?FString(TEXT("Approach")):FWildlife::Describe(Beat,F.Seed),22,34,27,540,White);
-            if(!Before)TextAt(Gain(Beat),578,39,20,152,Hue);
-            Action(TEXT("H    Hide"),741,22,95,EKeys::H);
-            Action(TEXT("R    Again"),842,22,112,EKeys::R);
-            Action(Atlas.Hunts?TEXT("Esc    Log"):TEXT("Esc    Atlas"),960,22,122,EKeys::Escape);
-            Action(TEXT("End    Back to live"),1088,22,190,EKeys::End);
-            const float Length=FMath::Max(1,Atlas.Stop-Atlas.Start);
-            const float Progress=FMath::Clamp(float(Sim.Cursor()-Atlas.Start)/Length,0.f,1.f);
-            Fill(0,82,1300,3,Petrol);
-            Fill(0,82,1300*Progress,3,Hue);
-            Fill(1298*(Beat.Tick-Atlas.Start)/Length,78,2,11,White);
-
-            // Label the outside of each silhouette. The space between
-            // bodies belongs to the exchange, including on crowded shores.
-            FVector2D Points[2];
-            bool Seen[2]={};
-            for(int32 I=0;I<2;I++){
-                const FLumeBody* Body=F.Get(I?Beat.B:Beat.A);
-                if(!Body)continue;
-                const FVector Centre=Body->Position+FVector::UpVector*((.34+.54*Body->Ground)*Body->Radius);
-                Seen[I]=PC->ProjectWorldLocationToScreen(Centre,Points[I]);
-            }
-            for(int32 I=0;I<2;I++){
-                if(!Seen[I])continue;
-                const float Side=Seen[1-I]?((Points[0].X<Points[1].X)==(I==0)?-1.f:1.f):1.f;
-                const float PX=(Points[I].X-X)/K,PY=(Points[I].Y-Y)/K;
-                const float U=FMath::Clamp(PX+Side*328.f,68.f,1232.f);
-                const float V=FMath::Clamp(PY-98.f,124.f,549.f);
-                const FLinearColor Accent=I?White:Hue;
-                Fill(U-56,V-16,112,32,Alpha(Navy,.94f));
-                TextAt(LumeName(I?Beat.B:Beat.A,F.Seed),U,V-12,18,99,Accent,.5f);
-                // The pin must land on this animal, even when another
-                // animal swims between the label and the encounter.
-                const float PinX=PX+Side*24.f,PinY=PY-10.f;
-                DrawLine(X+K*(U-Side*56.f),Y+K*V,X+K*PinX,Y+K*PinY,Navy,2.6f*K);
-                DrawLine(X+K*(U-Side*56.f),Y+K*V,X+K*PinX,Y+K*PinY,Accent,K);
-                Fill(PinX-4,PinY-4,8,8,Navy);
-                Fill(PinX-2,PinY-2,4,4,Accent);
-            }
-            // A target can drain the pursuer on the very same tick.
+            TextAt(Timecode,0,0,16,430,Hue);
             const FLumeBeat* Return=FWildlife::ReturnDrain(F,Beat);
-            if(Return&&F.Tick-Beat.Tick<=17){
-                Fill(356,600,588,39,Panel);
-                TextAt(FString::Printf(TEXT("Same moment    /    %s also took energy    +%.1f"),
-                    *LumeName(Beat.B,F.Seed),Return->Value),650,607,20,557,Coral,.5f);
-            }else for(int32 I=F.Beats.Num()-1;I>=0;--I){
+            const FLumeBeat* Together=nullptr;
+            if(Return&&F.Tick-Beat.Tick<=17)Together=Return;
+            else for(int32 I=F.Beats.Num()-1;I>=0;--I){
                 const FLumeBeat& Other=F.Beats[I];
                 if(Other.Tick<F.Tick-17)break;
                 if(Other.Tick>F.Tick)continue;
                 if(Other.Tick==Beat.Tick&&Other.A==Beat.A&&Other.B==Beat.B&&Other.Kind==Beat.Kind)continue;
                 if(Other.A!=Beat.A&&Other.B!=Beat.A&&(!Beat.B||(Other.A!=Beat.B&&Other.B!=Beat.B)))continue;
-                Fill(356,600,588,39,Panel);
-                TextAt(FWildlife::Describe(Other,F.Seed),650,607,20,557,Tint(Other.Kind),.5f);
+                Together=&Other;
                 break;
             }
-            Action(Atlas.Playing?TEXT("Space    Pause"):TEXT("Space    Play"),298,657,175,EKeys::SpaceBar,true);
-            Action(TEXT("Left    -1 tick"),482,657,159,EKeys::Left);
-            Action(TEXT("1    Moment"),650,657,141,EKeys::One);
-            Action(TEXT("Right    +1 tick"),800,657,180,EKeys::Right);
+            const auto Headline=[&](const FString& Text,const FString& Amount,FLinearColor Tone,float V,bool Secondary){
+                const float Px=Secondary?19.f:24.f;
+                const float Span=FMath::Min(545.f,TextWidth(Text,Px));
+                Fill(0,V+4,2,Secondary?16:21,Tone);
+                TextAt(Text,13,V,Px,545,Secondary?Tone:White);
+                if(!Amount.IsEmpty())TextAt(Amount,Span+31,V+(Secondary?1:3),18,170,Tone);
+            };
+            Headline(Before?FString(TEXT("Approach")):FWildlife::Describe(Beat,F.Seed),
+                Before?FString():Gain(Beat),Hue,25,false);
+            if(Together){
+                const FString Text=Together==Return?
+                    FString::Printf(TEXT("Same moment    /    %s also took energy"),*LumeName(Beat.B,F.Seed)):
+                    FWildlife::Describe(*Together,F.Seed);
+                Headline(Text,Gain(*Together),Tint(Together->Kind),58,true);
+            }
+            const float Menu=Width-487;
+            const auto Tool=[&](const FString& Caption,float U,float V,float Span,FKey Key,bool Active=false){
+                RailButton(Caption,X+U*K,Y+V*K,Span,Key,Active);
+            };
+            Bar(X+Menu*K,Y+3*K,487);
+            Tool(TEXT("H   Hide"),Menu,3,95,EKeys::H);
+            Tool(TEXT("R   Again"),Menu+95,3,107,EKeys::R);
+            Tool(Atlas.Hunts?TEXT("Esc   Log"):TEXT("Esc   Atlas"),Menu+202,3,114,EKeys::Escape);
+            Tool(TEXT("End   Back to live"),Menu+316,3,171,EKeys::End);
+
+            // Keep both labels on the outside. For a small bud, shorten
+            // the leader to the actual growing silhouette.
+            FVector2D Points[2];
+            float Radius[2]={};
+            bool Seen[2]={};
+            for(int32 I=0;I<2;I++){
+                const FLumeBody* Body=F.Get(I?Beat.B:Beat.A);
+                if(Body)Seen[I]=ProjectBody(*Body,Points[I],Radius[I]);
+            }
+            for(int32 I=0;I<2;I++){
+                if(!Seen[I])continue;
+                const float Side=Seen[1-I]?((Points[0].X<Points[1].X)==(I==0)?-1.f:1.f):1.f;
+                const float PX=(Points[I].X-X)/K,PY=(Points[I].Y-Y)/K;
+                const float R=FMath::Min(240.f,Radius[I]/K);
+                const float U=FMath::Clamp(PX+Side*(132.f+1.38f*R),60.f,Width-60.f);
+                const float V=FMath::Clamp(PY-(44.f+.61f*R),111.f,Foot-47.f);
+                const FLinearColor Accent=Before||I?White:Hue;
+                const float PinX=PX+Side*.47f*R,PinY=PY-.27f*R;
+                DrawLine(X+K*(U-Side*52.f),Y+K*V,X+K*PinX,Y+K*PinY,Navy,2.5f*K);
+                DrawLine(X+K*(U-Side*52.f),Y+K*V,X+K*PinX,Y+K*PinY,Accent,K);
+                Fill(PinX-3,PinY-3,6,6,Navy);
+                Fill(PinX-1.5f,PinY-1.5f,3,3,Accent);
+                Fill(U-52,V-15,104,30,Alpha(Navy,.91f));
+                TextAt(LumeName(I?Beat.B:Beat.A,F.Seed),U,V-11,18,90,Accent,.5f);
+            }
+            const float Length=FMath::Max(1,Atlas.Stop-Atlas.Start);
+            const float Progress=FMath::Clamp(float(Sim.Cursor()-Atlas.Start)/Length,0.f,1.f);
+            const float Transport=Atlas.Highlights.IsEmpty()?607.f:777.f;
+            const float Start=(Width-Transport)*.5f;
+            Fill(Start,Foot-11,Transport,2,Petrol);
+            Fill(Start,Foot-11,Transport*Progress,2,Hue);
+            Fill(Start+(Transport-2)*(Beat.Tick-Atlas.Start)/Length,Foot-15,2,10,White);
+            Bar(X+Start*K,Y+Foot*K,Transport);
+            Tool(Atlas.Playing?TEXT("Space   Pause"):TEXT("Space   Play"),Start,Foot,161,EKeys::SpaceBar,true);
+            Tool(TEXT("Left   -1 tick"),Start+161,Foot,144,EKeys::Left);
+            Tool(TEXT("1   Moment"),Start+305,Foot,133,EKeys::One);
+            Tool(TEXT("Right   +1 tick"),Start+438,Foot,169,EKeys::Right);
+            if(!Atlas.Highlights.IsEmpty())Tool(
+                FString::Printf(TEXT("F3   Next   %d / %d"),Atlas.Scene+1,Atlas.Highlights.Num()),Start+607,Foot,170,EKeys::F3);
             return;
         }
         const FLinearColor Ink(.005f,.020f,.039f),Line(.027f,.087f,.120f);
