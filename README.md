@@ -151,7 +151,7 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 9.6 · The First Neighbours** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 10.0 · Within Reach** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
 1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
 2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
@@ -160,6 +160,12 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 ![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
 *Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### Within Reach
+
+Open **Home → V** to watch Tavi pull a reed past a food light. Press **→** to step forward, then click the reed to see where it started. Tavi eats on the next tick. On a [matched copy](Notes/ReedOutcomes.md) without the final push, the same light stays uneaten for six seconds. **Tab** shows two more encounters, including a near miss.
+
+**Home → W** starts a [Working Shore experiment](Notes/Guide.md#follow-a-reed). Reeds moved food out of their holders’ reach far more often than into it. [Across 48 seas](Notes/WorkingShore.md), the evidence for an overall feeding benefit remains inconclusive. Ordinary wild is still the default.
 
 ### The First Neighbours
 
@@ -209,7 +215,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds96`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds100`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -298,7 +304,7 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 ## Release history
 
 <details>
-<summary>From the first WebAssembly sea to The First Neighbours</summary>
+<summary>From the first WebAssembly sea to Within Reach</summary>
 
 ![Lightning over the coast as a Lume walks ashore in The First Shore, version 4.1.](Notes/Images/Lumenlife-4.1-First-Storm.png)
 
@@ -328,5 +334,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v9.5` | A Light Between Us | Replay three turns with and without one neighbour’s light. |
 | `v9.6` | The First Neighbours | Follow the history of a shelter site through changes of material and visitors. |
 | `v9.7` | [Performance review](Notes/Performance97.md) | Measurements and tests for the 9.6 game. The Windows build and saved worlds stay at 9.6. |
+| `v10.0` | [Within Reach](Notes/WorkingShore.md) | Follow a held reed and compare the fate of a single food light with and without a push. |
 
 </details>

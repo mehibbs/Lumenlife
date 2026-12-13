@@ -47,6 +47,15 @@ jobs:
           ./Scripts/Study.ps1 -CheckOnly
       - name: Check archived performance measurements
         run: node Tests/Performance97/Check.cjs
+      - name: Check Working Shore contact, replay and paired comparisons
+        run: |
+          ./Tests/ShoreCore/Run.ps1
+          ./Tests/Body/Run.ps1
+          ./Tests/Tools/Run.ps1 -At 709,10869,27,270,71002,13315,63,281,71028,23838,51,172
+          ./Tests/ShoreReplay/Run.ps1
+          ./Tests/ShoreView/Run.ps1
+          ./Tests/WorkingShore/Run.ps1 -Phase Check
+          node Tests/ReedOutcomes/Check.cjs
       - name: Verify research figures
         run: node Scripts/ResearchFigures.cjs
       - name: Compare effects with the shipped masters
@@ -84,6 +93,7 @@ jobs:
           ./Scripts/VerifyPlaces.ps1 -Tag Places
           ./Scripts/VerifyDisplay.ps1
           ./Scripts/VerifySiblings.ps1 -Tag Siblings
+          ./Scripts/VerifyReach.ps1 -Tag WithinReach
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light
