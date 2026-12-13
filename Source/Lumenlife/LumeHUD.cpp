@@ -18,7 +18,7 @@ void ALandfallHUD::DrawHUD()
     ALumeStage* A=PC?PC->Stage.Get():nullptr;
     if(!A||!Canvas||!GEngine)return;
     A->Hits.Reset();
-    if(A->bHiddenUI)return;
+    if(A->bHiddenUI||A->bPhoto||A->bGallery)return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float K=FMath::Max(.20f,FMath::Min(W/1440.f,H/810.f));
     const FLinearColor White(.93f,.968f,1.f),Gray(.56f,.685f,.78f),Mint(.34f,.95f,.84f),Gold(1.f,.76f,.43f),Navy(.003f,.008f,.021f,.86f);
@@ -144,6 +144,36 @@ void ALandfallHUD::DrawHUD()
         if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
         Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
     };
+    // Transport and shortcuts sit on a continuous surface. Only the active
+    // command and the item under the pointer need a block of colour.
+    const auto Bar=[&](float X,float Y,float Span){
+        Box(X,Y,Span,38,Alpha(Navy,.78f));
+        Box(X,Y,Span,1,Alpha(Gray,.17f));
+    };
+    const auto RailButton=[&](const FString& Caption,float X,float Y,float Span,FKey Key,bool Active=false){
+        const bool Hot=Target(X,Y,Span,38,Key);
+        if(Hot||Active){
+            Box(X,Y,Span,38,Hot?FLinearColor(.032f,.162f,.191f,.95f):Petrol);
+            Box(X+8*K,Y+36*K,Span-16,2,Mint);
+        }
+        Fit(Caption,X+.5f*Span*K,Y+8*K,18,Span-12,Active||Hot?Mint:White,.5f);
+    };
+    // One interpolated wash per edge keeps text readable over sunlit water.
+    const auto EdgeWash=[&](bool Bottom,float Extent){
+        const double Y0=Bottom?H:0.,Y1=Y0+(Bottom?-1.:1.)*Extent*K;
+        const FLinearColor Dark=Alpha(Navy,FadeUI),Clear=Alpha(Navy,0.f);
+        FCanvasTriangleItem Shade(FVector2D(0.,Y0),FVector2D(W,Y0),FVector2D(0.,Y1),GWhiteTexture);
+        Shade.BlendMode=SE_BLEND_Translucent;
+        FCanvasUVTri& Upper=Shade.TriangleList[0];
+        Upper.V0_Color=Upper.V1_Color=Dark;
+        Upper.V2_Color=Clear;
+        FCanvasUVTri& Lower=Shade.TriangleList.AddDefaulted_GetRef();
+        Lower.V0_UV=Lower.V1_UV=Lower.V2_UV=FVector2D::ZeroVector;
+        Lower.V0_Pos=FVector2D(W,Y0);Lower.V0_Color=Dark;
+        Lower.V1_Pos=FVector2D(W,Y1);Lower.V1_Color=Clear;
+        Lower.V2_Pos=FVector2D(0.,Y1);Lower.V2_Color=Clear;
+        Canvas->DrawItem(Shade);
+    };
     const auto Clock=[](int32 Seconds){
         if(Seconds>=3600)return FString::Printf(TEXT("%d:%02d:%02d"),Seconds/3600,Seconds/60%60,Seconds%60);
         return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
@@ -156,50 +186,46 @@ void ALandfallHUD::DrawHUD()
         const float X0=28*K,Top=18*K,Dock=H-70*K;
         const bool Past=Sim.InPast();
         const FLumeBody* Kin=A->Relative();
-        for(int32 J=0;J<38;++J){
-            const float V=J/38.f;
-            const float At=FMath::RoundToFloat(V*K*124.f),End=FMath::RoundToFloat((J+1.f)/38.f*K*124.f);
-            DrawRect(Alpha(Navy,FadeUI*FMath::Square(1.f-V)),0,At,W,End-At);
-            DrawRect(Alpha(Navy,FadeUI*FMath::Square(1.f-V)),0,H-End,W,End-At);
-        }
-        // Controls share geometry with their mouse targets. The centre
-        // of the picture is left to the observed animal.
-        Label(A->WorldLabel,X0,Top,27,White);
+        EdgeWash(false,119.f);
+        EdgeWash(true,105.f);
+        // Leave the middle of the picture to the subject and its neighbours.
+        Fit(A->WorldLabel,X0,Top,26,293,White);
         if(F.bWild&&Hero){
             Fit(FString::Printf(TEXT("%s    /    %s"),F.HabitatAt(Hero->Position),F.Daylight<.35f?TEXT("Night"):TEXT("Daylight")),
-                X0,Top+59*K,15,280,Gold);
-        }else if(Sim.Sample().materials.firstSite)Label(TEXT("III    CIVILISATION"),X0,Top+59*K,14,Gold);
-        Label(FString::Printf(TEXT("%d alive     /     Highest gen %d"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+34*K,17,Mint);
+                X0,Top+56*K,15,280,Gold);
+        }else if(Sim.Sample().materials.firstSite)Label(TEXT("III    CIVILISATION"),X0,Top+56*K,14,Gold);
+        Fit(FString::Printf(TEXT("%d alive     /     Highest gen %d"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+31*K,17,293,Mint);
         const LLMaterials& Reeds=Sim.Sample().materials;
         const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
         const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!SidePanel&&!A->bHelp;
-        const float Mid=W*.5f-225*K;
         if(!Quiet){
-        Button(A->bFreeze?TEXT("Play"):TEXT("Pause"),Mid,Top+5*K,76,EKeys::SpaceBar,A->bFreeze);
-        Box(Mid+77*K,Top+5*K,124,38,Navy);
-        Fit((Past?FString(TEXT("Past  ")):FString())+Clock(F.Tick/16),Mid+139*K,Top+13*K,19,115,Past?Gold:White,.5f);
-        const FKey Rates[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
-        const double Speeds[]={.25,1.,3.,10.};
-        const TCHAR* Pace[]={TEXT("0.25x"),TEXT("1x"),TEXT("3x"),TEXT("10x")};
-        for(int32 I=0;I<4;I++)Button(Pace[I],Mid+(202+62*I)*K,Top+5*K,61,Rates[I],!A->bFreeze&&A->Rate==Speeds[I]);
-        if(Past)Button(TEXT("End    Return to live"),W*.5f-92*K,Top+51*K,184,EKeys::End,true);
+            const float Mid=W*.5f-365*K,At=Top+5*K;
+            Bar(Mid,At,570);
+            RailButton(A->bFreeze?TEXT("Play"):TEXT("Pause"),Mid,At,74,EKeys::SpaceBar,A->bFreeze);
+            Fit((Past?FString(TEXT("Past  ")):FString())+Clock(F.Tick/16),Mid+135*K,At+8*K,19,116,Past?Gold:White,.5f);
+            RailButton(TEXT("-10 s"),Mid+196*K,At,69,EKeys::Left);
+            RailButton(Past?TEXT("+10 s"):TEXT("Live"),Mid+265*K,At,69,Past?EKeys::Right:EKeys::End,!Past);
+            Box(Mid+338*K,At+8*K,1,22,Alpha(Gray,.31f));
+            const FKey Rates[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
+            const double Speeds[]={.25,1.,3.,10.};
+            const TCHAR* Pace[]={TEXT("¼×"),TEXT("1×"),TEXT("3×"),TEXT("10×")};
+            for(int32 I=0;I<4;I++)RailButton(Pace[I],Mid+(342+57*I)*K,At,57,Rates[I],!A->bFreeze&&A->Rate==Speeds[I]);
+            if(Past)Button(TEXT("End    Return to live"),Mid+193*K,Top+49*K,184,EKeys::End,true);
+            const float Menu=W-470*K;
+            Bar(Menu,At,442);
+            RailButton(TEXT("A   Atlas"),Menu,At,102,EKeys::A);
+            RailButton(TEXT("G   Journal"),Menu+102*K,At,119,EKeys::G,A->bJournal);
+            RailButton(TEXT("Home  Worlds"),Menu+221*K,At,135,EKeys::Home);
+            RailButton(TEXT("F1   Help"),Menu+356*K,At,86,EKeys::F1,A->bHelp);
         }else{
             Label(Clock(F.Tick/16)+TEXT("     /     ")+A->RateText(),W*.5f,Top+11*K,18,Gray,.5f);
-        }
-        const float ScoreX=W-360*K;
-        if(!Quiet){
-        Button(TEXT("A   Atlas"),ScoreX-110*K,Top+5*K,104,EKeys::A,true);
-        Button(TEXT("G   Journal"),ScoreX,Top+5*K,110,EKeys::G,A->bJournal);
-        Button(TEXT("Home  Worlds"),ScoreX+115*K,Top+5*K,130,EKeys::Home);
-        Button(TEXT("F1   Help"),W-110*K,Top+5*K,82,EKeys::F1,A->bHelp);
-        }else{
             Label(FString::Printf(TEXT("World score   %d      /      Best   %d"),Sim.Score(),Sim.Record().bestScore),W-X0,Top+5*K,19,White,1);
             Label(TEXT("A    Atlas    /    F    Family    /    Home    Worlds"),W-X0,Top+34*K,16,Mint,1);
         }
         if(A->Welcome>0.f&&!SidePanel&&!A->bHelp&&!Past){
             const float Opacity=FMath::SmoothStep(0.f,1.f,A->Welcome);
             const float LineY=H*.756f;
-            Label(TEXT("T H E    L O N G    W A T C H"),W*.5f,LineY,28,Alpha(White,Opacity),.5f);
+            Label(TEXT("L I V I N G    L I G H T"),W*.5f,LineY,29,Alpha(White,Opacity),.5f);
             Label(TEXT("A    Wildlife atlas     /     F4    Pursuits and research"),W*.5f,LineY+41*K,17,Alpha(Mint,Opacity),.5f);
         }
         if(A->Shot==2){
@@ -424,22 +450,29 @@ void ALandfallHUD::DrawHUD()
             }
         }
         if(Hero){
-            Box(X0,Dock-8*K,3,53,Hero->Energy<28.f?Gold:Mint);
-            Fit(A->Subject(),X0+14*K,Dock-12*K,26,240,White);
-            Label(FString::Printf(TEXT("Gen %d    /    %.0f%% energy"),Hero->Generation,Hero->Energy*100.f/122.f),
-                X0+14*K,Dock+21*K,17,Hero->Energy<28?Gold:Gray);
+            const float Energy=FMath::Clamp(Hero->Energy/122.f,0.f,1.f);
+            const FLinearColor Tone=Hero->Energy<28.f?Gold:Mint;
+            Fit(A->Subject(),X0,Dock-14*K,25,240,White);
+            Fit(FString::Printf(TEXT("Gen %d    /    %.0f%% energy"),Hero->Generation,Energy*100.f),
+                X0,Dock+16*K,17,240,Hero->Energy<28?Gold:Gray);
+            Box(X0,Dock+44*K,157,2,Alpha(White,.21f));
+            Box(X0,Dock+44*K,157*Energy,2,Tone);
         }else Label(TEXT("Waiting for life"),X0,Dock,22,Gray);
         if(!Quiet){
-        const float Left=292*K;
-        if(Hero)Button(TEXT("I   Inspect"),Left,Dock,116,EKeys::I,A->bPanel);
-        if(Kin)Button(FString(TEXT("J   Follow "))+LumeName(Kin->Id,F.Seed),Left+119*K,Dock,181,EKeys::J);
-        const float End=W-28*K;
-        if(Reeds.count||A->bWorks)Button(TEXT("B   Field notes"),End-518*K,Dock,166,EKeys::B,A->bWorks);
-        Button(TEXT("V   View"),End-117*K,Dock,117,EKeys::V,A->Shot!=0);
-        Button(TEXT("H   Hide"),End-232*K,Dock,112,EKeys::H);
-        Button(TEXT("S   Save"),End-347*K,Dock,112,EKeys::S);
-        Button(TEXT("-10 s"),W*.5f-76*K,Dock,74,EKeys::Left);
-        Button(Past?TEXT("+10 s"):TEXT("Live"),W*.5f+2*K,Dock,74,Past?EKeys::Right:EKeys::End,!Past);
+            const float Left=290*K;
+            if(Hero){
+                Bar(Left,Dock,Kin?296.f:112.f);
+                RailButton(TEXT("I   Inspect"),Left,Dock,112,EKeys::I,A->bPanel);
+                if(Kin)RailButton(FString(TEXT("J   Follow "))+LumeName(Kin->Id,F.Seed),Left+112*K,Dock,184,EKeys::J);
+            }
+            const float End=W-28*K;
+            const bool Notes=Reeds.count||A->bWorks;
+            const float Width=Notes?481.f:318.f;
+            Bar(End-Width*K,Dock,Width);
+            if(Notes)RailButton(TEXT("B   Field notes"),End-481*K,Dock,163,EKeys::B,A->bWorks);
+            RailButton(TEXT("V   View"),End-106*K,Dock,106,EKeys::V,A->Shot!=0);
+            RailButton(TEXT("H   Hide"),End-212*K,Dock,106,EKeys::H);
+            RailButton(TEXT("S   Save"),End-318*K,Dock,106,EKeys::S);
         }
         if(A->FlashTime>0.){
             const float BW=FMath::Min(TextWidth(A->Flash,18)+40.f,590.f);
@@ -480,6 +513,7 @@ void ALandfallHUD::DrawHUD()
         Button(A->bSilent?TEXT("M    Sound off"):TEXT("M    Sound on"),X+246*K,Y+527*K,166,EKeys::M,!A->bSilent);
         Button(A->bFreeze?TEXT("Space    Play"):TEXT("Space    Pause"),X+420*K,Y+527*K,178,EKeys::SpaceBar,A->bFreeze);
         Button(A->bNative?TEXT("P    Full detail"):TEXT("P    Auto detail"),X+31*K,Y+577*K,164,EKeys::P,A->bNative);
-        Fit(FString::Printf(TEXT("%d%% rendering     /     S saves this world before quitting"),A->RenderScale),X+214*K,Y+585*K,17,454,Gold);
+        Fit(FString::Printf(TEXT("%s    /    %d%% rendering     /     F8    Photo mode"),
+            A->bShowcase?TEXT("Showcase"):TEXT("Auto"),A->RenderScale),X+214*K,Y+585*K,17,454,Gold);
     }
 }
