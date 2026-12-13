@@ -1,4 +1,8 @@
 #include "SLumeFamily.h"
+#if UE_BUILD_SHIPPING
+// Slate captures __FILE__ in each widget. Keep only the source name.
+#line 5 "SLumeFamily.cpp"
+#endif
 #include "LifeExplorer.h"
 #include "LifeQuery.h"
 #include "LifeStyle.h"

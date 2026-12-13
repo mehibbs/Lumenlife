@@ -122,8 +122,23 @@ try{
     $env:uebp_LogFolder="$logs\UAT"
     $env:uebp_FinalLogFolder="$logs\UAT"
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
-    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
+    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" -WaitForUATMutex BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
+    # Slate's widget metadata can retain the machine's checkout path.
+    $binary=Join-Path $Archive 'Windows\Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe'
+    # Latin1 preserves the bytes, including unaligned UTF-16 strings.
+    $bytes=[IO.File]::ReadAllText((Resolve-Path -LiteralPath $binary).Path,[Text.Encoding]::Latin1)
+    foreach($path in @($root,$env:USERPROFILE)){
+        if(!$path){continue}
+        foreach($location in $path,$path.Replace('\','/')){
+            foreach($encoding in [Text.Encoding]::UTF8,[Text.Encoding]::Unicode){
+                $needle=[Text.Encoding]::Latin1.GetString($encoding.GetBytes($location))
+                if($bytes.IndexOf($needle,[StringComparison]::OrdinalIgnoreCase) -ge 0){
+                    throw 'The Shipping binary contains a local source path'
+                }
+            }
+        }
+    }
     foreach($shortcut in 'Start Second Nature.cmd','Meet Brin.cmd','Meet Otis.cmd','Sound guide.txt','Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
     }
