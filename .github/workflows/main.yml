@@ -1,0 +1,74 @@
+name: Windows build
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint GitHub Actions workflows
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP actionlint.zip
+          $dir = Join-Path $env:RUNNER_TEMP actionlint
+          Invoke-WebRequest 'https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_windows_amd64.zip' -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne '6E7241B51E6817EA6A047693D8E6FED13B31819C9A0DD6C5A726E1592D22F6E9') {
+            throw 'Unexpected actionlint checksum'
+          }
+          Expand-Archive $zip $dir
+          & "$dir/actionlint.exe"
+      - name: Lint scripts and project data
+        run: ./Scripts/Lint.ps1
+      - name: Compile and test the native core and replay
+        run: ./Scripts/BuildCore.ps1 -Test
+      - name: Check learning and ecology
+        run: |
+          ./Scripts/Intelligence.ps1 -Test Probe
+          ./Scripts/Wild.ps1 -CheckOnly
+          ./Scripts/Hunt.ps1 -CheckOnly
+          ./Scripts/Study.ps1 -CheckOnly
+      - name: Verify research figures and audio masters
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          node Scripts/ResearchFigures.cjs
+          node Bridge/Audio/render-life.cjs --check
+          node Bridge/Audio/render-score.cjs --check
+          node Tests/Audio.cjs --self-test
+
+  shipping:
+    needs: checks
+    if: vars.LUMEN_SHIPPING == 'true'
+    runs-on: [self-hosted, windows, x64, lumen-ue58]
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compile Unreal Editor target
+        run: ./Scripts/Build.ps1 -Phase Compile -Tag CI
+      - name: Build and cook Win64 Shipping
+        run: ./Scripts/Build.ps1 -Phase Package -Tag Shipping
+      - name: Verify packaged opening, explorer, lighting and simulation
+        run: |
+          ./Scripts/VerifyDawn.ps1 -Tag Dawn
+          ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
+          ./Scripts/Verify6.ps1 -Light -Tag Light
+      - name: Verify packaged audio
+        run: ./Scripts/VerifyAudio.ps1 -Tag Mixer
+      - name: Upload playable Windows build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Lumenlife-Win64-Shipping-${{ github.sha }}-${{ github.run_attempt }}
+          path: Saved/Package/Windows/
+          if-no-files-found: error
+          retention-days: 1
