@@ -1,0 +1,21 @@
+{
+  "S_Drift": 1776000,
+  "S_Foam": 1392000,
+  "S_Drizzle": 912000,
+  "S_Feed1": 14400,
+  "S_Feed2": 14400,
+  "S_Share1": 22080,
+  "S_Share2": 22080,
+  "S_Give1": 20640,
+  "S_Give2": 20640,
+  "S_Take1": 12000,
+  "S_Take2": 12000,
+  "S_Bud1": 39360,
+  "S_Bud2": 39360,
+  "S_Loss1": 41280,
+  "S_Loss2": 41280,
+  "S_Scavenge1": 23520,
+  "S_Scavenge2": 23520,
+  "S_Pursuit1": 24960,
+  "S_Pursuit2": 24960
+}
