@@ -102,6 +102,16 @@ function tables(input,log,exampleFile){
         const picks=new Map();
         for(let seed=start;seed<start+24;seed++){
             const result=load(seed);
+            // Cross-check the two selected scenes independently of the
+            // cohort examples. A sweep without a displacement has no row.
+            if(seed===71002)assert(!result.lights.some(g=>g.some(r=>r.tick===13315&&r.holder===122&&r.reed===63)));
+            if(seed===71028){
+                const track=result.lights.find(g=>g[0].light===172&&g[0].birth===23526&&g[0].generation===18);
+                const r=track.at(-1);
+                assert(track.length===4&&r.tick===23838&&r.holder===302&&r.reed===51);
+                assert(r.gained&&r.clean&&r.contenders===1&&paid(r,'on')&&r.meal===23839&&!r.offMeal&&!r.offExpiry);
+                Examples.push(example(cohort,'replay',r,track.length-1));
+            }
             Seas.push(result.sea);
             Trials.push(...result.trials);
             for(const row of result.outcomes)Meals.push({...row,

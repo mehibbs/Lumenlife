@@ -64,7 +64,7 @@ function validate(data){
     assert.equal(Seas.length,48);
     assert.equal(Trials.length,96);
     assert.equal(Meals.length,384);
-    assert.equal(Examples.length,9);
+    assert.equal(Examples.length,10);
     Seas.forEach((r,i)=>{
         assert.equal(r.seed,71001+i);
         assert.equal(r.extraMoves+r.lights,r.moves);
@@ -93,9 +93,10 @@ function validate(data){
     assert(Examples[0].seed===709&&Examples[0].tick===10869&&Examples[0].holder===107);
     for(const r of Examples.filter(r=>r.found)){
         assert(r.cohort==='example'||(r.cohort==='development'?r.seed<=71024:r.seed>=71025));
-        if(r.kind==='gain'||r.kind==='recipient')
+        if(['gain','recipient','replay'].includes(r.kind))
             assert(r.before>=r.radius&&r.after<r.radius&&r.onEater===r.holder&&r.onDelay===1&&r.onIntake>0);
         if(r.kind==='recipient')assert(r.offEater!==r.holder&&r.offIntake>0);
+        else if(r.kind==='replay')assert(r.seed===71028&&r.tick===23838&&r.priorMoves===3&&!r.offEater);
         else assert.equal(r.priorMoves,0);
         if(r.kind==='loss')assert(r.before<r.radius&&r.after>=r.radius&&r.offEater===r.holder&&r.offDelay===1&&r.offIntake>0);
         if(r.kind==='miss')assert(r.before>r.after&&r.after>=r.radius&&r.after<=r.radius+1);
