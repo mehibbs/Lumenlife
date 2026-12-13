@@ -220,8 +220,8 @@ void ALandfallHUD::DrawHUD()
         if(A->Welcome>0.f&&!SidePanel&&!A->bHelp&&!Past){
             const float Opacity=FMath::SmoothStep(0.f,1.f,A->Welcome);
             const float LineY=H*.756f;
-            Label(TEXT("L I V I N G    L I G H T"),W*.5f,LineY,29,Alpha(White,Opacity),.5f);
-            Label(TEXT("A    Wildlife atlas     /     F4    Pursuits and research"),W*.5f,LineY+41*K,17,Alpha(Mint,Opacity),.5f);
+            Label(Sim.HasSocialMemory()?TEXT("S E C O N D    N A T U R E"):TEXT("L I V I N G    L I G H T"),W*.5f,LineY,29,Alpha(White,Opacity),.5f);
+            Label(Sim.HasSocialMemory()?TEXT("F10    Social memory     /     F5    Family     /     A    Wildlife atlas"):TEXT("A    Wildlife atlas     /     F4    Pursuits and research"),W*.5f,LineY+41*K,17,Alpha(Mint,Opacity),.5f);
         }
         if(A->Shot==2){
             for(const FLumeBody& B:F.Bodies){
@@ -308,7 +308,14 @@ void ALandfallHUD::DrawHUD()
             Rule(522);
             Fit(Delta<.01f?FString(TEXT("Responses are close to inherited values.")):
                 FString::Printf(TEXT("%s has shifted most since birth."),Labels[Changed]),PX+21*K,PY+536*K,17,332,White);
-            Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
+            if(Sim.HasSocialMemory()){
+                LLSocialView Recall{};
+                Sim.Remember(Hero->Id,F.Tick,Recall);
+                const bool Over=Target(PX+20*K,PY+557*K,332,30,EKeys::F10);
+                if(Over)Box(PX+20*K,PY+557*K,332,30,Petrol);
+                Fit(FString::Printf(TEXT("F10   Social memory   /   %d remembered"),Recall.count),
+                    PX+21*K,PY+561*K,16,332,Over?White:Mint);
+            }else Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
             Target(PX+20*K,PY+12*K,262,42,EKeys::F5);
             Button(TEXT("F5   Family tree"),PX+21*K,PY+592*K,162,EKeys::F5,true);
             Button(TEXT("Z   Replay lesson"),PX+190*K,PY+592*K,163,EKeys::Z);
@@ -466,6 +473,28 @@ void ALandfallHUD::DrawHUD()
             const float End=W-28*K;
             const bool Notes=Reeds.count||A->bWorks;
             const float Width=Notes?481.f:318.f;
+            if(Hero&&Sim.HasSocialMemory()){
+                // Identify the neighbour at the last decision, even if it has
+                // since moved away. Never infer a relationship from a name.
+                LLSocialView V{};
+                Sim.Remember(Hero->Id,F.Tick,V);
+                FString Caption=FString::Printf(TEXT("F10   Social memory   /   %d of 5"),V.count);
+                for(int32 I=0;I<V.count;I++){
+                    const auto& Peer=V.peers[I];
+                    if(Peer.id!=V.neighbour)continue;
+                    const FString Name=LumeName(Peer.id,F.Seed);
+                    if(Peer.received>0&&Peer.lost>0)
+                        Caption=FString::Printf(TEXT("F10   %s gave %.1f and took %.1f"),*Name,Peer.received,Peer.lost);
+                    else if(Peer.giftsIn)Caption=FString::Printf(TEXT("F10   Gifts from %s   /   %d"),*Name,Peer.giftsIn);
+                    else if(Peer.drainsIn)Caption=FString::Printf(TEXT("F10   Lost %.1f to %s"),Peer.lost,*Name);
+                    else if(Peer.shared)Caption=FString::Printf(TEXT("F10   Meals with %s   /   %d"),*Name,Peer.shared);
+                    else if(Peer.returns)Caption=FString::Printf(TEXT("F10   %s is nearest again"),*Name);
+                    break;
+                }
+                const float Centre=.5f*(Left+296*K+End-Width*K);
+                Bar(Centre-153*K,Dock,306);
+                RailButton(Caption,Centre-153*K,Dock,306,EKeys::F10);
+            }
             Bar(End-Width*K,Dock,Width);
             if(Notes)RailButton(TEXT("B   Field notes"),End-481*K,Dock,163,EKeys::B,A->bWorks);
             RailButton(TEXT("V   View"),End-106*K,Dock,106,EKeys::V,A->Shot!=0);
@@ -491,7 +520,8 @@ void ALandfallHUD::DrawHUD()
         struct FGuideRow {const TCHAR* Keys;const TCHAR* Action;};
         const FGuideRow Guide[]={
             {TEXT("Click   /   Tab   /   J"),TEXT("Follow a Lume, cycle or visit a living relative")},
-            {TEXT("I   /   G   /   F   /   H"),TEXT("Inspect, journal, family history or hide the display")},
+            {Sim.HasSocialMemory()?TEXT("I   /   F10   /   G   /   F   /   H"):TEXT("I   /   G   /   F   /   H"),
+                Sim.HasSocialMemory()?TEXT("Inspect, social memory, journal, family or hide"):TEXT("Inspect, journal, family history or hide the display")},
             {TEXT("Z   /   B   /   X"),TEXT("Review a lesson, open field notes or follow a carrier")},
             {TEXT("Right drag   /   Q E"),TEXT("Orbit the subject")},
             {TEXT("Wheel   /   +  -"),TEXT("Zoom in or out")},

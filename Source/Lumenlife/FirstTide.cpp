@@ -1,6 +1,8 @@
 #include "Landfall.h"
 #include "LumeMaterials.h"
 #include "LumeNames.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Engine/World.h"
@@ -73,7 +75,7 @@ void ALumeStage::UpdateOpeningView(float Fov)
 
 void ALumeStage::BeginTide(bool bUseWild,uint32 Seed)
 {
-    Visit(Seed,0,false,bUseWild);
+    Visit(Seed,0,false,bUseWild,bUseWild&&!bAudioProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeSocial")));
     Shot=0;bHiddenUI=false;Hints=0.;Genesis=0.;PrimeLeft=0;
     // Visit has already chosen the wild founder. Only the classic Opal
     // Deep story needs Sorrel, the parent in the first observed birth.

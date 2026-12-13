@@ -28,7 +28,17 @@ if(A->bFreeze){
             TEXT("The actor tries a move. The critic predicts"),
             TEXT("reward. The difference updates connections"),
             TEXT("that shaped earlier choices."));
-        Column(2,TEXT("Across generations"),TEXT("696 adjustable weights per Lume"),
+        if(Sim.HasSocialMemory()){
+            LLSocialView Recall{};
+            Sim.Remember(Hero->Id,F.Tick,Recall);
+            const FString Cue=Recall.neighbour?
+                FString::Printf(TEXT("Nearest at this decision     %s #%d"),*LumeName(Recall.neighbour,F.Seed),Recall.neighbour):
+                FString(TEXT("No neighbour in sight at this decision."));
+            Column(2,TEXT("Social memory"),FString::Printf(TEXT("%d remembered     /     716 weights"),Recall.count),
+                *Cue,
+                TEXT("Four traces can shape the next move."),
+                TEXT("Press F10 in the live sea to see them."));
+        }else Column(2,TEXT("Across generations"),TEXT("696 adjustable weights per Lume"),
             TEXT("Young Lumes can copy a successful adult."),
             TEXT("They inherit some learned weights, with"),
             TEXT("mutations, and start with fresh memory."));

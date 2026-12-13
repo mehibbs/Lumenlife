@@ -67,6 +67,13 @@ static void observe(unsigned seed,int report){
     float best=0;
     for(int t=1;t<=11520;t++){
         ll_history_step(&sea,&notes,1);
+        if(seed==709&&t==277){
+            assert(ll_hash(&sea)==1761443520u&&ll_tide_hash(&sea)==810532983u&&ll_social_hash(&sea)==2945894641u);
+        }
+        if(report&&(t==277||t==1744||t==9600)){
+            printf("sample %u tick %d living %d world %u tide %u memory %u\n",
+                seed,t,sea.state.n,ll_hash(&sea),ll_tide_hash(&sea),ll_social_hash(&sea));
+        }
         if(t==4800){saved=sea;copy=notes;}
         assert(ll_tick(&sea)==t);
         if(!(t%160))assert(ll_valid(&sea));
@@ -90,6 +97,12 @@ static void observe(unsigned seed,int report){
             }
             assert(v.peers[j].lastSeen==t);
             const LLSocialMemory *m=v.peers+j;
+            if(seed==709&&t==1744&&a->id==1){
+                printf("records %d last %d returns %d first %d given %.2f received %.2f lost %.2f\n",
+                    v.count,v.neighbour,m->returns,m->first,m->given,m->received,m->lost);
+                LLMind mind;
+                assert(ll_mind(&sea,a->id,&mind)&&mind.tick==v.decision);
+            }
             float strength=0;
             for(int k=0;k<MOT;k++)strength+=fabsf(v.drive[k]);
             if(strength>0)used++;
@@ -114,8 +127,26 @@ static void observe(unsigned seed,int report){
     printf("PASS %u decisions with drive %d repeated sightings %d mixed %d hashes %u %u %u (%u bytes)\n",
         seed,used,returns,both,ll_hash(&sea),ll_tide_hash(&sea),ll_social_hash(&sea),ll_size());
 }
+static void extinction(void){
+    ll_init_social(&sea,71009);
+    ll_step(&sea,6273);
+    LLSocialView view;
+    assert(ll_valid(&sea)&&s.n==0&&s.epoch==1&&!ll_social(&sea,1,&view));
+    const int old=s.serial;
+    ll_step(&sea,47);assert(s.n==0);
+    ll_step(&sea,1);assert(s.epoch==2&&s.n==30);
+    for(int id=1;id<=old;id++)assert(!ll_social(&sea,id,&view));
+    for(int i=0;i<30;i++){
+        assert(ll_social(&sea,old+i+1,&view)&&view.epoch==2);
+        for(int j=0;j<view.count;j++)assert(view.peers[j].id>old);
+        for(int k=0;k<4;k++)assert(!view.drive[k]);
+    }
+    assert(ll_valid(&sea));
+    puts("PASS empty sea, new era and no prior recognition");
+}
 int main(int argc,char **argv){
     mechanisms();
+    extinction();
     if(argc>1){observe((unsigned)atoi(argv[1]),1);return 0;}
     observe(709,0);observe(71003,0);
     return 0;

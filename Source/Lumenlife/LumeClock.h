@@ -4,6 +4,7 @@
 #include "LumenCore.h"
 #include "LumeHistory.h"
 #include "LumeInquiry.h"
+#include "LumeSocial.h"
 #include "LifeLedger.h"
 
 struct FLessonClip
@@ -33,7 +34,7 @@ struct FSeaSave
     FDateTime When;
     uint32 Seed=0;
     int32 Tick=0,Focus=0;
-    bool bWild=false,bAuto=false;
+    bool bWild=false,bAuto=false,bSocial=false;
 };
 
 // All mutation is single-threaded on the game clock. Bodies are interpolated
@@ -82,7 +83,7 @@ public:
     void ShowReel(double Tick);
     FLumeFrame Frame;
     FLifeLedger Ledger;
-    void Reset(uint32 Seed,bool Wild=false);
+    void Reset(uint32 Seed,bool Wild=false,bool Social=false);
     TArray<FLumeBody> Forebears(int32 Id) const;
     void Seek(double Tick);
     void Render(FLessonClip::FBranch* Footage=nullptr);
@@ -93,6 +94,9 @@ public:
     int32 Oldest() const{return FMath::Max(Rewind[0].Tick,Present()-4800);}
     const LLPicture& Sample() const{return *Now;}
     bool Mind(int32 Id,LLMind& Out) const{return ll_mind(Source().GetData(),Id,&Out)!=0;}
+    bool HasSocialMemory() const{return ll_is_social(Source().GetData())!=0;}
+    uint32 SocialHash() const{return ll_social_hash(Source().GetData());}
+    bool Remember(int32 Id,int32 Tick,LLSocialView& View) const;
     uint32 StateHash() const{return ll_hash(Source().GetData());}
     uint32 TideHash() const{return ll_tide_hash(Source().GetData());}
     const LLHistory& Record() const {return bPreview?*PastNotes:*LiveNotes;}

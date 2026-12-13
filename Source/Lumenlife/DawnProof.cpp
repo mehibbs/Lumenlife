@@ -23,7 +23,7 @@ void ALumeStage::DawnTest()
         {27.75},{29.8},{29.8,true},{29.8,false,true},{31.35},{33.5},{33.5,true},{34.7},{37.1},{38.7},{39.},{40.5}
     };
     const FLumeFrame& F=Simulation.Frame;
-    static uint32 Seed=0,World=0,Tide=0;
+    static uint32 Seed=0,World=0,Tide=0,Memory=0;
     static int32 Founder=0,Focus=0,Decisions=0;
     const auto Live=[&](){
         return Genesis<0.&&Film<0.&&AgeFilm<0.&&!bFreeze&&!Simulation.InPast()&&F.bWild&&F.Seed==Seed&&
@@ -31,7 +31,7 @@ void ALumeStage::DawnTest()
     };
     if(Capture==UE_ARRAY_COUNT(Shots)){
         if(Hits.IsEmpty()||F.Tick!=301||bFreeze||Simulation.InPast())return Fail(TEXT("missing live controls or clock"));
-        const uint32 LaterWorld=Simulation.StateHash(),LaterTide=Simulation.TideHash();
+        const uint32 LaterWorld=Simulation.StateHash(),LaterTide=Simulation.TideHash(),LaterMemory=Simulation.SocialHash();
         // Enter at the first frame, then Escape from a paused neural view.
         for(const FKey& Key:{EKeys::Enter,EKeys::Escape}){
             BeginTide(true,Seed);
@@ -42,10 +42,10 @@ void ALumeStage::DawnTest()
                 if(!bFreeze||TideTime()!=15.)return Fail(TEXT("pause before skip"));
             }
             Act(Key);
-            if(!Live()||F.Focus!=Focus||Simulation.StateHash()!=World||Simulation.TideHash()!=Tide)
+            if(!Live()||F.Focus!=Focus||Simulation.StateHash()!=World||Simulation.TideHash()!=Tide||Simulation.SocialHash()!=Memory)
                 return Fail(TEXT("skip and natural handoff differ"));
             for(int32 I=0;I<6;++I)Advance(.25f);
-            if(F.Tick!=301||Simulation.StateHash()!=LaterWorld||Simulation.TideHash()!=LaterTide)
+            if(F.Tick!=301||Simulation.StateHash()!=LaterWorld||Simulation.TideHash()!=LaterTide||Simulation.SocialHash()!=LaterMemory)
                 return Fail(TEXT("live continuation after skip diverged"));
         }
         const FString Report=FString::Printf(TEXT("LUMEN_DAWN_DONE seed=%u focus=%d decisions=%d tick=277 world=%u tide=%u frames=%d"),
@@ -84,8 +84,12 @@ void ALumeStage::DawnTest()
             if(T>=27.75&&T<=34.7){
                 const FLumeBody& B=*F.Get(F.Focus);
                 LLMind Mind;
+                LLSocialView Recall{};
                 if(!Simulation.Mind(B.Id,Mind)||Mind.tick>F.Tick||Mind.tick<=F.Tick-6||!FMath::IsFinite(Mind.error)||!FMath::IsFinite(Mind.change))
                     return Fail(TEXT("missing neural decision"));
+                if(Simulation.HasSocialMemory()&&(!Simulation.Remember(B.Id,F.Tick,Recall)||Recall.decision!=Mind.tick||
+                   FMemory::Memcmp(B.Preference,Recall.preference,sizeof B.Preference)))
+                    return Fail(TEXT("neural display and social decision disagree"));
                 const LLPicture& Picture=Simulation.Sample();
                 const LLActor* Source=nullptr;
                 for(int32 I=0;I<Picture.count;++I)if(Picture.actors[I].id==B.Id)Source=&Picture.actors[I];
@@ -102,7 +106,11 @@ void ALumeStage::DawnTest()
             if(!Live())return Fail(TEXT("natural handoff left the live world"));
             Focus=F.Focus;Decisions=F.Get(Focus)->Decisions;
             World=Simulation.StateHash();Tide=Simulation.TideHash();
-            if(Seed==709u&&(Founder!=7||Focus!=7||Decisions!=46||World!=15181611u||Tide!=2013595611u))
+            Memory=Simulation.SocialHash();
+            const bool Matches=Simulation.HasSocialMemory()?
+                World==1761443520u&&Tide==810532983u&&Memory==2945894641u:
+                World==15181611u&&Tide==2013595611u&&Memory==0;
+            if(Seed==709u&&(Founder!=7||Focus!=7||Decisions!=46||!Matches))
                 return Fail(TEXT("Sea 709 diverged from the native simulation"));
         }else{
             for(int32 I=0;I<6;++I){
