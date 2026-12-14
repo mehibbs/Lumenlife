@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {rows,write,ticks}=require('../WorkingShore/Tables.cjs');
-const {rules,pairs,check,compare}=require('./Ecology.cjs');
+const {rules,pairs,check,compare,blocks}=require('./Ecology.cjs');
 const last=Number(process.argv[2]||71004);
-assert(last===709||last>=71001&&last<=71004);
+assert([709,71024,71048].includes(last)||last>=71001&&last<=71004);
 const seeds=[709,...Array.from({length:Math.max(0,last-71000)},(_,i)=>71001+i)];
 const field=[],journeys=[],tests=[],splits=[];
 const count=(arr,f)=>arr.filter(f).length;
@@ -62,7 +62,13 @@ for(const seed of seeds){
     }
 }
 check(field,seeds);
-write('Field.csv',field);write('Routes.csv',journeys);write('Differences.csv',splits);
+write('Field.csv',field);write('Differences.csv',splits);
+if(last<=71004)write('Routes.csv',journeys);
 if(tests.length)write('Pairs.csv',tests);
 if(last===71004)write('PilotMargins.csv',compare(field,71001,4).tests);
+if(last>=71024){
+    const results=blocks.filter(([first,n])=>first+n-1<=last).map(([first,n])=>compare(field,first,n));
+    write('Margins.csv',results.flatMap(r=>r.tests));
+    write('Allocation.csv',results.flatMap(r=>r.means).filter(r=>r.minutes===30));
+}
 console.log('PASS',field.length,'checkpoints,',journeys.length,'journeys,',tests.length,'matched replays');
