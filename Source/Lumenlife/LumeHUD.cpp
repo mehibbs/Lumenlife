@@ -24,6 +24,7 @@
 #include "MealView.h"
 #include "LumeRenewal.h"
 #include "JustNowSession.h"
+#include "ObservationSession.h"
 #include "FrondSession.h"
 #include "RevisitSession.h"
 
@@ -237,7 +238,7 @@ void ALandfallHUD::DrawHUD()
     }
     if (A->JustNow)
     {
-        if (const auto* Piece = A->SelectedFrond(); Piece && !Hero)
+        if (const auto* Piece = A->SelectedFrond(); Piece && !Hero && !A->Investigation)
         {
             Box(24 * K, 24 * K, 392, 44, Panel);
             Fit(FString::Printf(TEXT("Frond #%d    /    %s"), Piece->Id, *A->FrondStatus(*Piece)),
@@ -336,8 +337,12 @@ void ALandfallHUD::DrawHUD()
         Fit(FString::Printf(TEXT("%d alive   /   Gen %d   /   Explore"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+31*K,17,300,OverLives?White:Mint);
         const LLMaterials& Reeds=Sim.Sample().materials;
         const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
+        const bool ReadingCard=A->Investigation && A->Investigation->Side;
         const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!SidePanel&&!A->bHelp;
-        if(!Quiet){
+        if(ReadingCard){
+            Button(TEXT("Back to observation"),W*.5f-205*K,Top,196,EKeys::Escape);
+            Button(TEXT("Return to my view"),W*.5f,Top,205,EKeys::BackSpace);
+        }else if(!Quiet){
             if (!F.Fronds.IsEmpty())
                 Button(TEXT("9   Fronds"), 208 * K, 74 * K, 137, EKeys::Nine, Frond != nullptr);
             const float Mid=W*.5f-365*K,At=Top+5*K;
@@ -678,7 +683,7 @@ void ALandfallHUD::DrawHUD()
                 X0, Dock + 17 * K, 18, 235, Mint);
         }
         else Label(F.Bodies.IsEmpty() ? TEXT("Waiting for life") : TEXT("Select a Lume"), X0, Dock, 22, Gray);
-        if(!Quiet){
+        if(!Quiet&&!ReadingCard){
             const float Left = 275 * K;
             const float ActionsWidth = 168.f + (Hero ? 108.f : 0.f) + (Kin ? 155.f : 0.f)
                 + (A->FrondSelected() ? 170.f : 0.f);

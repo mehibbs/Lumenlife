@@ -39,6 +39,10 @@ struct FLifePage
     int32 LinePage=0,ChartCursor=-1;
     FString FounderSearch;
     bool bPopulation=false, bLinear=false, bTable=false, bEraSort=false;
+    enum class ERelatives : uint8 { Ancestors, Siblings, Children };
+    ERelatives Relatives=ERelatives::Children;
+    int32 RelativePage=0;
+    bool bBeforeEntry=false;
 };
 
 // Navigation history keeps logical controls and offsets, never old widget trees.

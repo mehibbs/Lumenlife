@@ -41,7 +41,7 @@ struct ALumeStage
     FViewport* Observer = &Viewport;
     bool bReducedMotion = false, bAutoCamera = false, bOrbiting = false, bFrameChoice = false, bGallery = false;
     bool bPanel = false, bJournal = false, bWorks = false, bHelp = false, bMixOpen = false, bLibrary = false;
-    bool JustNow = false, FrondPicker = false, Revisit = false, SettingsMenu = false;
+    bool Investigation = false, JustNow = false, FrondPicker = false, Revisit = false, SettingsMenu = false;
     bool Meals = false, Tips = false, Blueprint = false, District = false, Renewal = false, Passage = false;
     bool Flow = false, Reach = false, bFreeze = true, bCut = false, bHiddenUI = false;
     int PrimeLeft = 0, Shot = 0;
@@ -107,7 +107,7 @@ int main()
     Stage.bReducedMotion = false;
     std::puts("PASS stage animal entry, composition return, Still and reduced motion");
 
-    for (bool* Modal : {&Stage.JustNow, &Stage.Revisit, &Stage.FrondPicker, &Stage.FastTravel.Open,
+    for (bool* Modal : {&Stage.Investigation, &Stage.JustNow, &Stage.Revisit, &Stage.FrondPicker, &Stage.FastTravel.Open,
                         &Stage.Wild.Open, &Stage.bLibrary, &Stage.SettingsMenu, &Stage.bJournal})
     {
         Stage.ToggleDirector();

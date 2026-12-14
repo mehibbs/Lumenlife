@@ -13,7 +13,7 @@ bool ALumeStage::CanDirect() const
     return !bReducedMotion && !bAutoCamera && !bOrbiting && !bFrameChoice && !bGallery &&
         !bLibrary && !Wild.Open && !Wild.Playback && !Simulation.Review && !Simulation.InPast() &&
         !bPanel && !bJournal && !bWorks && !bHelp && !bMixOpen && !FastTravel.Active() &&
-        !JustNow && !FrondPicker && !Revisit && !SettingsMenu && !Mapping() && !Learning() &&
+        !Investigation && !JustNow && !FrondPicker && !Revisit && !SettingsMenu && !Mapping() && !Learning() &&
         !Exploring() && !Meals && !Tips && !Blueprint && !District && !Renewal && !Passage &&
         !Flow && !Reach && Genesis < 0. && Film < 0. && AgeFilm < 0. && !PrimeLeft &&
         PlayerView.State().HasLens && !PlayerView.NeedsPlacement() &&

@@ -339,6 +339,18 @@ namespace LumeAnatomy
         int32 Detail;
     };
 
+    // Only a recorded placement can date a release in a single frame.
+    // Short drops without a placement use the current open hand and stance.
+    inline float ReleaseFlex(const FLumeFrame& Frame, const FLumeFrond& Reed)
+    {
+        constexpr int32 RecoveryTicks=7;
+        const int32 Age=Frame.Tick-Reed.Placed;
+        if(Reed.Owner || Reed.Maker<=0 || Reed.Revision<=0 || Reed.Placed<Reed.HeldSince ||
+           Reed.HeldSince<Reed.Born || Age<0 || Age>=RecoveryTicks) return 0.f;
+        const float Phase=Ease(Frame.Time*float(LL_SHORE_HZ)-Reed.Placed,0.f,float(RecoveryTicks));
+        return 4.f*Phase*(1.f-Phase);
+    }
+
     struct FShape
     {
         const FLumeBody& Body;
@@ -361,10 +373,120 @@ namespace LumeAnatomy
         LumeReach::FStance Stance;
         LumeReach::FGrowthHand GrowthHand;
         float HandMorph=0.f, Carry=0.f, SpineClearance=0.f;
+        float Pull=0.f, Recovery=0.f;
+        bool FreeTarget=false;
         FVector Grasp=FVector::ZeroVector, FingerSpan=FVector::ZeroVector;
 
+        bool HasBinding() const
+        {
+            const auto& Scope=Body.ShoreBody.scope;
+            const auto& Grip=Body.ShoreGrip;
+            return Body.bHasShoreBody && Body.bHasShoreGrip && Scope.complete==1 &&
+                Scope.version==LL_SHORE_BODY_ABI && Scope.rules==Frame.Rules && Scope.seed==Frame.Seed &&
+                Scope.epoch==Frame.Epoch && Scope.tick==Frame.Tick && Grip.id==Body.Id &&
+                Grip.birth==Body.Birth && Grip.pairs==Body.Pairs && HandPair>0 && Grip.boundPair==HandPair &&
+                Grip.reed.slot==Body.Holding && Grip.activePair==(Body.Holding ? HandPair : 0);
+        }
+
+        void FreeReach()
+        {
+            // Carry the completed free target with the body. A closed
+            // hand on a miss must never reach towards a future reed.
+            const auto& Sample=Body.ShoreBody;
+            const double X=Body.ShoreGrip.handX-double(Sample.x);
+            const double Y=Body.ShoreGrip.handY-double(Sample.y);
+            const double Distance2=X*X+Y*Y;
+            if(!(Sample.radius>0 && Distance2>0 && Distance2<=4.*Sample.radius*Sample.radius &&
+                 FMath::Abs(Sample.angle)<=.5f*Tau+.001f)) return;
+            float Sn,Cs;
+            FMath::SinCos(&Sn,&Cs,Body.Angle-Sample.angle);
+            Grasp=Body.Position+FVector(Cs*X-Sn*Y,Sn*X+Cs*Y,0.)*(Body.Radius/Sample.radius);
+            FingerSpan=Side*(.12*Body.Radius);
+            FreeTarget=true;
+            HandMorph=1.f;
+        }
+
+        void BindHands()
+        {
+            const auto* Piece=Body.Holding>0 && Frame.Fronds.IsValidIndex(Body.Holding-1) ?
+                &Frame.Fronds[Body.Holding-1] : nullptr;
+            if(Piece && (Piece->Id!=Body.Holding || Piece->Owner!=Body.Id || Piece->Born<0 ||
+                Piece->HeldSince<Piece->Born || Piece->HeldSince<Body.Birth || Piece->HeldSince>Frame.Tick ||
+                !(Piece->Half>0 && Piece->Width>0 && FMath::Abs(Piece->GrabOffset)<=Piece->Half &&
+                  FMath::Abs(Piece->Angle)<=Tau+.001f && Piece->Position.X>=0 && Piece->Position.X<=Frame.Width &&
+                  Piece->Position.Y>=0 && Piece->Position.Y<=Frame.Depth))) return;
+            if(LumeHasGrowth(Frame.Rules))
+            {
+                GrowthHand=LumeReach::GrowthHandFor(Body,Piece,Frame);
+                HandPair=GrowthHand.Valid ? 1 : 0;
+                HandMorph=GrowthHand.Valid ? 1.f : 0.f;
+                if(!GrowthHand.Loaded || !Piece) return;
+                Grasp=FVector(GrowthHand.X,GrowthHand.Y,0.);
+                FingerSpan=FVector(GrowthHand.SpanX,GrowthHand.SpanY,0.);
+            }
+            else
+            {
+                const auto Hand=LumeReach::HandFor(Body,Piece,Frame);
+                HandPair=Hand.Pair;
+                HandMorph=Ease(Body.Ground,.22f,.66f);
+                if(LumeReach::HasLoadModel(Frame.Rules))
+                {
+                    Pose=LumeReach::PoseFor(Body,Frame,Hand);
+                    if(!Pose)
+                    {
+                        HandPair=0;
+                        return;
+                    }
+                    Stance.Set(*Pose,Body.Angle);
+                }
+                const auto& Grip=Body.ShoreGrip;
+                const bool Measured=HasBinding();
+                if(!Body.Holding && !Pose && Measured && Frame.Level<256) FreeReach();
+                if(!Hand.Loaded || !Piece) return;
+                if(Measured)
+                {
+                    if(Grip.reed.born!=Piece->Born || Piece->GrabOffset!=10.f*Grip.grabOffset ||
+                        Grip.loadedX!=Body.ShoreBody.grip.loadedX || Grip.loadedY!=Body.ShoreBody.grip.loadedY) return;
+                }
+                else
+                {
+                    // Ordinary seas provide a reciprocal hold and offset only.
+                    if(Body.bHasShoreBody || Body.bHasShoreGrip) return;
+                    if(Frame.Rules!=LL_RULE_WILD && Frame.Rules!=LL_RULE_SOCIAL &&
+                       Frame.Rules!=LL_RULE_SHORE && Frame.Rules!=LL_RULE_RENEWAL) return;
+                }
+                float Sn,Cs;
+                FMath::SinCos(&Sn,&Cs,Piece->Angle);
+                const FVector Along(Cs,Sn,0.);
+                Grasp=Piece->Position+Along*Piece->GrabOffset;
+                if(Measured && Frame.Time*float(LL_SHORE_HZ)==Frame.Tick)
+                {
+                    // The native short sine can differ from the film by 0.3 cm.
+                    const FVector Sample(10.*Grip.loadedX,10.*Grip.loadedY,0.);
+                    if(!(FMath::Abs(Sample.X-Grasp.X)<=.32 && FMath::Abs(Sample.Y-Grasp.Y)<=.32)) return;
+                    Grasp=Sample;
+                }
+                // In the load study both native contacts are the same
+                // point. Only separate palms where we have a single target.
+                if(!Pose)
+                {
+                    const float Room=Piece->Half-FMath::Abs(Piece->GrabOffset);
+                    const float Span=FMath::Min(.17f*Body.Radius,FMath::Min(.12f*Piece->Half,Room));
+                    FingerSpan=Along*((Along|Side)*Span);
+                }
+            }
+            // Ownership is discrete. Let the arm yield around the recorded
+            // contact, never ease the palm towards it after pickup.
+            Grasp.Z=Frame.Surface(Grasp.X,Grasp.Y)+.34f*Body.Radius;
+            SpineClearance=FMath::Clamp(.11f*Piece->Width/R,.04f,.10f);
+            Carry=1.f;
+            HandMorph=1.f;
+            const float Reach=float((Grasp-Body.Position).Size())/Body.Radius;
+            Pull=Pose ? 1.f-FMath::Clamp(Pose->propulsion,0.f,1.f) : .35f+.65f*Ease(Reach,.6f,1.85f);
+        }
+
         FShape(const FLumeBody& B, const FLumeFrame& World, FLayer& S, FLayer& G,
-               FLayer& Lum, FLayer& E, int32 Quality)
+               FLayer& Lum, FLayer& E, int32 Quality, float Release=0.f)
             : Body(B), Frame(World), Skin(S), Glass(G), Glow(Lum), Eye(E), Detail(Quality), Action(World,B.Id)
         {
             // The bud is already at its real anchor. Only tissue opens out.
@@ -381,49 +503,12 @@ namespace LumeAnatomy
             R=FMath::Max(B.Radius*(.37f+.63f*Unfold),1.f);
             Phase=Frame.Time*(1.22f+.9f*B.Traits[3])+float(B.Id%127)*13.863f;
             Ground=Ease(B.Ground);
-            float Sn,Cs; FMath::SinCos(&Sn,&Cs,B.Angle);
-            Forward=FVector(Cs,Sn,0); Side=FVector(-Sn,Cs,0);
-            const auto* Piece=B.Holding>0&&Frame.Fronds.IsValidIndex(B.Holding-1)?&Frame.Fronds[B.Holding-1]:nullptr;
-            if (LumeHasGrowth(Frame.Rules))
-            {
-                GrowthHand=LumeReach::GrowthHandFor(B,Piece,Frame);
-                HandPair=GrowthHand.Valid?1:0;
-                HandMorph=GrowthHand.Valid?1.f:0.f;
-                if(GrowthHand.Loaded&&Piece){
-                    Grasp=FVector(GrowthHand.X,GrowthHand.Y,Piece->Position.Z);
-                    SpineClearance=FMath::Clamp(.11f*Piece->Width/R,.04f,.10f);
-                    Carry=1.f;
-                }
-            }
-            else if (!Frame.Fronds.IsEmpty()||LumeReach::HasLoadModel(Frame.Rules))
-            {
-                auto Hand=LumeReach::HandFor(B,Piece,Frame);
-                if(LumeReach::HasLoadModel(Frame.Rules)){
-                    Pose=LumeReach::PoseFor(B,Frame,Hand);
-                    if(Pose)Stance.Set(*Pose,B.Angle);
-                    else Hand={};
-                }
-                HandPair=Hand.Pair;
-                HandMorph=Ease(B.Ground,.22f,.66f);
-                if (Hand.Loaded&&Piece)
-                {
-                    const FLumeFrond& Reed=*Piece;
-                    // Use the actual point of purchase, including any slip
-                    // behind the animal's heading. Project the paw spacing
-                    // onto the spine so the paws never swap as it rotates.
-                    float ReedSin,ReedCos; FMath::SinCos(&ReedSin,&ReedCos,Reed.Angle);
-                    const FVector Along(ReedCos,ReedSin,0);
-                    const float Offset=FMath::Clamp(Reed.GrabOffset,-Reed.Half,Reed.Half);
-                    Grasp=Hand.UseSample?FVector(10.*Hand.X,10.*Hand.Y,Reed.Position.Z):
-                        Reed.Position+Along*Offset;
-                    FingerSpan=Along*((Along|Side)*FMath::Min(.17f*R,Reed.Half-FMath::Abs(Offset)));
-                    SpineClearance=FMath::Clamp(.11f*Reed.Width/R,.04f,.10f);
-                    // A Working Shore pass can move a light on the very
-                    // first held tick. Preserve the older seas' reach-in.
-                    Carry=B.bHasShoreGrip?1.f:Ease(Frame.Time*16.f-Reed.HeldSince,0.f,2.5f);
-                    HandMorph=FMath::Max(HandMorph,Carry);
-                }
-            }
+            float Sn,Cs;
+            FMath::SinCos(&Sn,&Cs,B.Angle);
+            Forward=FVector(Cs,Sn,0);
+            Side=FVector(-Sn,Cs,0);
+            if(!Frame.Fronds.IsEmpty() || LumeReach::HasLoadModel(Frame.Rules) || LumeHasGrowth(Frame.Rules)) BindHands();
+            if(!B.Holding) Recovery=Release;
             const auto Slope=[&](const FVector& D)
             {
                 const FVector A=B.Position+D*(.55f*R), Z=B.Position-D*(.55f*R);
@@ -471,6 +556,11 @@ namespace LumeAnatomy
                 const float T=FMath::Min(Intersect,1.5f*Limit);
                 Centre.Z+=Pose?R*Intersect:R*T*(1.f-FMath::Square(T/Limit)/6.75f);
             }
+            // Compress the bell around the solved centre. Neither the
+            // mouth nor a measured stance follows this tissue deformation.
+            const float CompressionLoad=Pull*(.55f+.45f*Ground)-.48f*Recovery;
+            W+=.043f*CompressionLoad;
+            H-=.054f*CompressionLoad;
             Base=Tint(B.Colour,FLinearColor(.25f,.24f,.4f),.14f);
             const float Thin=1.f-Ease(B.Energy,1.f,20.f);
             Base=Tint(Base,FLinearColor(.04f,.16f,.19f),.38f*Plume+.41f*Thin);
@@ -739,11 +829,11 @@ namespace LumeAnatomy
             const FLinearColor Underside=Tint(Dye(Base,.12f),FLinearColor(.041f,.012f,.039f),.44f);
             const FLinearColor Palm=Tint(Dye(Base,.59f),Dye(Pale,.57f),Weight);
             const float Height=(.110f-.035f*Weight)*Scale*R;
-            // For a developed hand the input is the terminal contact.
+            // For a measured hand or any held piece the input is the terminal contact.
             // Put the wrist behind it by the middle lobe's reach, or by
             // the midpoint of the opposing .146 and .174 clasp lobes.
             FVector Pad=Pose&&Clasp==0.f?Toe:Toe+X*(.036f*R*Scale);
-            if(Developed){
+            if(Developed || Clasp>0.f){
                 const float Back=Clasp>0.f?.16f:.134f*.91f+.033f*Body.Reach;
                 const float Drop=Clasp>0.f?0.f:.021f+.027f*Curl;
                 Pad=Toe+Sole.Dir(-Back,0.f,Drop)*(R*Scale);
@@ -789,8 +879,10 @@ namespace LumeAnatomy
                     // Seizing a reed folds it underneath the spine while the
                     // other two slide over the top, without changing topology.
                     PadX+=Scale*Morph*(Inner?-.03f:.033f*Body.Reach);
-                    PadY-=Scale*.019f*Digit*Curl;
+                    PadY-=Scale*.033f*Digit*Curl;
                     PadZ-=Scale*.027f*Curl*Lift;
+                    // A free closing hand cups air without creating a grip.
+                    if(Digit) PadZ-=Scale*.043f*FMath::Max(0.f,Curl)*Lift;
                     PadX=FMath::Lerp(PadX,Scale*(Inner?.146f:.174f),Clasp);
                     PadY=FMath::Lerp(PadY,Scale*(Inner?0.f:Sign*(Digit?.054f:-.054f)),Clasp);
                     const float Gap=FMath::Min(.13f*Scale,SpineClearance+Scale*(.045f-.016f*Curl));
@@ -827,7 +919,7 @@ namespace LumeAnatomy
             const float Timing=Cycle-FMath::FloorToFloat(Cycle);
             const float Pace=Body.Traits[0], Mass=Body.Traits[2], Affinity=Body.Traits[5];
             const bool Hand=Index+1==HandPair;
-            const bool Developed=Hand&&GrowthHand.Valid;
+            const bool Developed=Hand&&(GrowthHand.Valid || FreeTarget);
             const float Morph=Hand?HandMorph:0.f, Clasp=Hand?Carry:0.f;
             const float Extension=Morph*(Body.Reach-.4f);
             const float Muscle=Morph*(Body.Power-.4f);
@@ -837,10 +929,19 @@ namespace LumeAnatomy
             const FVector Paddle=Hip+Axes.Dir(-.96f-.26f*Pace+.21f*Osc,Sign*(.39f+.09f*Osc),.16f+.12f*Osc)*R;
             FVector Toe=Paddle;
             float Lift=0.f;
-            if(Developed){
-                const auto Tip=GrowthHand.Tip(Frame,Body.Radius,Half);
-                Toe=FVector(Tip.X,Tip.Y,Tip.Z);
-                Unfurl=Lift=1.f;
+            if(Developed || Clasp>0.f){
+                if(GrowthHand.Valid)
+                {
+                    const auto Tip=GrowthHand.Tip(Frame,Body.Radius,Half);
+                    Toe=FVector(Tip.X,Tip.Y,Tip.Z);
+                }
+                else
+                {
+                    Toe=Grasp+FingerSpan*Sign;
+                    Toe.Z=Frame.Surface(Toe.X,Toe.Y)+.34f*Body.Radius;
+                }
+                Unfurl=1.f;
+                Lift=1.f;
                 Load=0.f;
             }else if(Pose&&Clasp==0.f){
                 const auto Pad=Stance.Place(Body,Frame,Index,Half,R,Paddle.Z);
@@ -856,34 +957,22 @@ namespace LumeAnatomy
             }
             const float Flex=FMath::Max(Clasp,.55f*Unfurl+.45f*Ground);
             const float Scale=(.46f+.54f*Flex)*(1.f+.27f*Muscle);
-            if (Clasp>0.f&&!Developed)
-            {
-                // Both palms follow the same terrain drape as the carried reed.
-                // Keep the web behind the split lobes, clear of the midrib.
-                FVector Target=Grasp+FingerSpan*Sign;
-                Target.Z=Frame.Surface(Target.X,Target.Y)+.34f*(Body.bHasShoreGrip?Body.Radius:R);
-                if (Detail)
-                {
-                    // Leave room for both pads even at the tip of a reed
-                    // or when the shaft runs between the paws lengthwise.
-                    Target+=Side*(Sign*.08f*Scale*R);
-                    Target-=(Forward*.6f-Side*(.8f*Sign))*(.21f*Scale*R);
-                }
-                Toe+=(Target-Toe)*Clasp;
-                Toe.Z+=.45f*R*Clasp*(1.f-Clasp);
-                Lift+=(1.f-Lift)*Clasp;
-            }
             // Use the displaced palm as the endpoint of the wrist, even
             // during the brief transition from paddle to planted foot.
             if(Detail)Toe=Paw(Toe,Sign,Load*(1.f-Clasp),Lift,Morph,Clasp,Scale,Developed);
-            const FVector Root=Hip+Axes.Dir(-.065f*ForwardHip,-.29f*HipSide,.04f+.13f*Flex)*R;
+            const float Support=Load*(1.f-Lift);
+            const float Tension=Pull*Clasp;
+            const float Settle=Pose ? Support*Pose->slip : 0.f;
+            const FVector Root=Hip+Axes.Dir(-.065f*ForwardHip,-.29f*HipSide,
+                .04f+.13f*Flex+.074f*Tension-.065f*Settle)*R;
             // Slip lowers the arch over the recorded support. The loaded
             // point already includes slip, so its position never moves twice.
             const float ArchLift=(.113f+.13f*Lift)*Flex;
-            const float BendLift=Pose&&Clasp==0.f?ArchLift*(1.f-Pose->slip):ArchLift;
-            const FVector Bend=(Hip+Toe)*.5+Axes.Dir(-.23f*Slot*Flex,Sign*(.19f+.04f*Osc)*(1-.42f*Flex),BendLift)*R;
+            const float BendLift=ArchLift*(1.f-Settle-.63f*Tension)+.11f*Recovery;
+            const float Elbow=(.19f+.04f*Osc)*(1.f-.42f*Flex)+.16f*Settle+.065f*Recovery;
+            const FVector Bend=(Hip+Toe)*.5+Axes.Dir(-.23f*Slot*Flex,Sign*Elbow,BendLift)*R;
             const float Width=(.133f+.037f*Mass+.031f*Affinity)*(1.f-.046f*(Body.Pairs-2))*(.36f+.64f*Flex)*R*
-                              (1.f+.48f*Muscle+.076f*Clasp);
+                              (1.f+.48f*Muscle+.14f*Tension+.10f*Support);
             const int32 Segments=Detail==2?10:(Detail?5:2);
             FJoint Limb[12];
             // Use a single smooth curve through the shoulder rather than
@@ -923,7 +1012,7 @@ namespace LumeAnatomy
             const float Length=(.91f+.44f*Sensory+.15f*Offset)*(1.f+.25f*(1-Ground));
             const float Shape=(.151f+.078f*Sensory)*(1.f+.68f*Plume-.24f*Jet);
             const float Beat=Stroke.Phase-Index*.84f+Sign*.26f;
-            const float Spread=Stroke.Drive*FMath::Sin(Beat);
+            const float Spread=Stroke.Drive*FMath::Sin(Beat)-.68f*Pull+.51f*Recovery;
             const auto Spine=[&](float U)
             {
                 const float Curl=Stroke.Drive*FMath::Sin(Beat-3.1f*U);
@@ -1283,8 +1372,8 @@ namespace LumeAnatomy
         void Metamorphosis(float Mature) const
         {
             Pelagic(Mature);
-            const bool HasFront=GrowthHand.Valid&&Frame.Level<256;
-            if(Mature<=0.f&&!HasFront)return;
+            const bool HasHand=Carry>0.f || ((GrowthHand.Valid || FreeTarget) && Frame.Level<256);
+            if(Mature<=0.f && !HasHand && !Pose) return;
             for(int32 Half=0;Half<2;++Half)
             {
                 const float Sign=Half?1.f:-1.f;
@@ -1304,7 +1393,7 @@ namespace LumeAnatomy
                 {
                     // A young carrier can already have a full-length
                     // physical grip while its decorative tissue unfolds.
-                    if(I==0&&HasFront){
+                    if((HasHand && I+1==HandPair) || (Pose && Frame.Level<256)){
                         Leg(I,Half);
                         continue;
                     }
@@ -1396,6 +1485,7 @@ struct FLumeShoal::FBuffers
     TWeakObjectPtr<UMaterialInstanceDynamic> Film;
     TArray<FVector4> Pads;
     TArray<FLumeBody> LastBodies;
+    TArray<FLumeFrond> LastFronds;
     TArray<LumePortrait::FCacheEntry> Portraits;
     TArray<FLumeBeat> LastEvents;
     TArray<FLumeRemains> LastRemains;
@@ -1417,6 +1507,9 @@ struct FLumeShoal::FBuffers
             LastSeed==F.Seed && LastRules==F.Rules && LastEra==F.Epoch && LastFocus==F.Focus && LastLevel==F.Level &&
             LastCamera==Camera && LastLook==Look && LastBodies.Num()==F.Bodies.Num() &&
             bLastWild==F.bWild && LastEvents.Num()==F.Beats.Num() && LastRemains.Num()==F.Remains.Num() &&
+            LastFronds.Num()==F.Fronds.Num() &&
+            (F.Fronds.IsEmpty() || FMemory::Memcmp(LastFronds.GetData(),F.Fronds.GetData(),
+                                                    sizeof(FLumeFrond)*F.Fronds.Num())==0) &&
             (F.Beats.IsEmpty() || FMemory::Memcmp(LastEvents.GetData(),F.Beats.GetData(),
                                                   sizeof(FLumeBeat)*F.Beats.Num())==0) &&
             (F.Remains.IsEmpty() || FMemory::Memcmp(LastRemains.GetData(),F.Remains.GetData(),
@@ -1429,6 +1522,7 @@ struct FLumeShoal::FBuffers
         LastRules=F.Rules;
         LastEra=F.Epoch;
         Portraits.SetNum(F.Bodies.Num(),EAllowShrinking::No);
+        LastFronds=F.Fronds;
         LastCamera=Camera; LastLook=Look; LastBodies=F.Bodies;
         bLastWild=F.bWild; LastEvents=F.Beats; LastRemains=F.Remains;
         return false;
@@ -1479,6 +1573,7 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
         const FLumeBody* Body;
         double Distance;
         int32 Detail;
+        float Recovery=0.f;
     };
     TArray<FEntry,TInlineAllocator<256>> Entries;
     for (const FLumeBody& Body : Frame.Bodies)
@@ -1493,6 +1588,19 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
         if(B.bCull && Frame.Time>=180.f && Frame.Bodies.Num()>20 && Body.Id!=Frame.Focus &&
             Relative>12. && FVector::DotProduct(Offset,Look)<Body.Radius*(.53*Relative-6.))continue;
         Entries.Add(FEntry{&Body,Relative,0});
+    }
+    // Resolve only recent releases against visible living bodies. A death
+    // can place a piece too, but has no body left to animate on that tick.
+    for(const auto& Reed : Frame.Fronds)
+    {
+        const float Flex=LumeAnatomy::ReleaseFlex(Frame,Reed);
+        if(Flex<=0.f) continue;
+        for(auto& Entry : Entries)
+        {
+            if(Entry.Body->Id!=Reed.Maker || Entry.Body->Birth>Reed.HeldSince) continue;
+            Entry.Recovery=FMath::Max(Entry.Recovery,Flex);
+            break;
+        }
     }
     // Bound the cost of crowds. Allocate detail by angular size, draw
     // translucent fins back to front, and keep the tracked Lume sharp.
@@ -1553,7 +1661,7 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     LumeAnatomy::Remnants(B.Glass,B.Glow,Frame,Camera,Look);
     for (const FEntry& Item : Entries)
     {
-        LumeAnatomy::FShape Shape(*Item.Body,Frame,B.Skin,B.Glass,B.Glow,B.Eye,Item.Detail);
+        LumeAnatomy::FShape Shape(*Item.Body,Frame,B.Skin,B.Glass,B.Glow,B.Eye,Item.Detail,Item.Recovery);
         if (Item.Body->Id==Frame.Focus) Shape.SupportedFeet=&B.Pads;
         const int32 Slot=int32(Item.Body-Frame.Bodies.GetData());
         Shape.Emit(B.Portraits[Slot]);

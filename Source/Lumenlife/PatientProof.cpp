@@ -180,6 +180,20 @@ void ALumeStage::DirectorTest()
         Caller = PlayerView.Capture();
         Photo(TEXT("Manual.png"));
         break;
+    case 21:
+        if (Directing() || !Matches(Caller) || !Click(EKeys::Comma))
+            return Fail(TEXT("delayed movement after manual takeover"));
+        break;
+    case 22:
+        Caller = PlayerView.Capture();
+        if (!Directing() || !Click(EKeys::Enter) || !Investigation || !JustNow || Directing())
+            return Fail(TEXT("Look closer did not take over"));
+        break;
+    case 23:
+        Act(EKeys::Escape);
+        if (Investigation || JustNow || Directing())
+            return Fail(TEXT("observation return resumed direction"));
+        break;
     default:
     {
         if (Directing() || !Matches(Caller) || !bFreeze || Rate != 1. || Frame.Tick != 12585 ||

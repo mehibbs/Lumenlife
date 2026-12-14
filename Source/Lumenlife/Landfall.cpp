@@ -9,6 +9,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/FileManager.h"
@@ -139,6 +140,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bLearnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeLearnProof"));
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bFrondProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeFrondProof"));
+    bObservationProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeObservationProof"));
     bRevisitProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeRevisitProof"));
     bDirectorProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeDirectorProof"));
     bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
@@ -204,6 +206,12 @@ void ALumeStage::Enter(ALandfallController* Controller)
         BeginFastForwardProof(Seed);
         if (!TravelProof)
             return;
+    }
+    else if (bObservationProof)
+    {
+        Visit(71003,13894,false,true);
+        Shot = 0;
+        bFreeze = true;
     }
     else if (bRevisitProof || bDirectorProof)
     {
@@ -631,6 +639,8 @@ void ALumeStage::Inputs(float DeltaSeconds)
     {
         if (Key(EKeys::F8))
             Photograph();
+        else if (!Fullscreen && Investigation)
+            ObservationInput(Button);
         else if (!Fullscreen)
             JustNowInput(Button);
         return;
@@ -658,6 +668,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(SettingsMenu){SettingsInput(Button);return;}
     if(Mapping()){PlaceInput(Button);return;}
     if(Learning()||Key(EKeys::F12)){LearnInput(Button);return;}
+    if (Investigation && ObservationSideInput(Button)) return;
     if((bMixOpen||Key(EKeys::F9))&&MixInput(Button))return;
     if(Key(EKeys::M)){
         bSilent=!bSilent;Sound();SaveMix();Note(bSilent?TEXT("Sound off"):TEXT("Sound on"));return;
@@ -669,6 +680,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if (Key(EKeys::Eight) && !Key(EKeys::Enter) && CanFastTravel())
     {
+        StopDirector();
         OpenFastTravel();
         return;
     }
@@ -805,7 +817,8 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if (Key(EKeys::Enter) && !Fullscreen)
     {
-        OpenJustNow();
+        StopDirector();
+        OpenObservation();
         return;
     }
     if(Key(EKeys::Z)){
@@ -1169,13 +1182,24 @@ void ALumeStage::Tick(float DeltaSeconds)
     {
         UpdateFastTravel();
         if (FastTravel.Running())
+        {
+            // With the world hidden the HUD can otherwise repaint thousands of
+            // times per second. Yield only unused time. The next advance still
+            // charges actual elapsed time, without changing normal play or VSync.
+            constexpr double OverviewPeriod = 1.0 / 120.0;
+            const double Spare = OverviewPeriod - (FPlatformTime::Seconds() - FrameStart);
+            if (Spare > 0.001)
+                FPlatformProcess::SleepNoStats(float(Spare));
             return;
+        }
     }
     if (bOrbiting && (Reading || Learning() || Mapping() || SettingsMenu || Studying() || Exploring()
         || Wild.Open || Simulation.Review || bLibrary || bMixOpen || bHelp || AgeFilm >= 0. || Film >= 0.))
         bOrbiting = false;
+    if (Investigation && !JustNow)
+        ResumeObservation();
     if (JustNow)
-        UpdateJustNow(Dt);
+        AdvanceObservation(Dt);
     const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
         !TravelFrame&&!BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
@@ -1197,6 +1221,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     // and live time through the dismissal frame, including in fast forward.
     if(Reading||Learning()||Mapping()||SettingsMenu){
         if(Mapping())DevelopPlaces();
+        if(Mapping() && Investigation)MatchObservationPlace();
         UpdateSeaSound(Dt);
         return;
     }
@@ -1207,7 +1232,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     }
     const bool ReturnedView = BorrowedView && !Wild.Open && !Simulation.Review && AgeFilm < 0. && Film < 0.;
     const bool QuietReturn = TravelFrame || MenuFrame || bRefreshSea || ReturnedView
-        || JustNow.IsValid() || FrondPicker.IsValid() || Revisit.IsValid();
+        || JustNow.IsValid() || FrondPicker.IsValid() || Revisit.IsValid() || (Investigation && !BorrowedView);
     bRefreshSea=false;
     Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
@@ -1328,6 +1353,11 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if (bObservationProof)
+    {
+        ObservationTest();
+        return;
+    }
     if (bDirectorProof)
     {
         DirectorTest();

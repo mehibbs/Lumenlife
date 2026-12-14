@@ -1,4 +1,6 @@
-Lumenlife 12.0   /   A Face in the Shoal
+Lumenlife 12.1   /   When the Hand Opens
+
+Follow a frond after release or press 8 to advance a live sea.
 
 After the opening you can roam freely. Drag with the middle mouse button
 or hold Shift and use the arrows to pan. Right-drag to turn and use the
@@ -94,5 +96,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds120. Open older worlds in the
+This version keeps its own saves in Worlds121. Open older worlds in the
 version that saved them.
