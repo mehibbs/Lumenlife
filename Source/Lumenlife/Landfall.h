@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "LumeClock.h"
 #include "FastClock.h"
+#include "FastForwardSession.h"
 #include "LumeHabitat.h"
 #include "LumeShoal.h"
 #include "LumeWorks.h"
@@ -23,6 +24,12 @@ struct FObserverHit
 };
 
 class UCameraComponent;
+class UGameViewportClient;
+struct FLumeFastForwardProof;
+struct FGuideHost;
+struct FGuideProof;
+class UTexture2D;
+namespace LumeGuide { struct FSubject; }
 class UAudioComponent;
 class USoundWave;
 struct FLumeAudioProof;
@@ -87,6 +94,15 @@ public:
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
     FLumeFastClock FastClock;
+    FLumeFastForwardSession FastTravel;
+    bool CanFastTravel() const;
+    TSharedPtr<FGuideHost> Guide;
+    bool GuideOpen() const;
+    bool CanOpenGuide() const;
+    void OpenGuide();
+    void OpenGuideFor(const LumeGuide::FSubject& Subject);
+    void GuidePresented(int32 Width, int32 Height);
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> GuidePhoto;
     FWildlife Wild;
     bool WildInput(FKey Button);
     void StartClip(int32 Index);
@@ -245,6 +261,27 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    TSharedPtr<FGuideProof> GuideProof;
+    void BeginGuideProof(uint32 Seed);
+    void GuideTest();
+    void EnsureGuide();
+    void GuideInput(FKey Button);
+    void GuideAction(FKey Key);
+    void UpdateGuide();
+    void CloseGuide();
+    void ShowGuidePage();
+    void RevisitGuide(bool Enter);
+    void FindGuideSave();
+    void LoadGuideSave();
+    bool BindGuideSave(const FString& File);
+    void RestoreGuideSave(const FSeaSave& Item);
+    void BeginGuideCapture();
+    void ReceiveGuideCapture(int32 Width, int32 Height, const TArray<FColor>& Colors);
+    void CancelGuideCapture();
+    void StartGuideEdit();
+    void EndGuideEdit();
+    UFUNCTION()
+    void EndGuide(AActor* Actor, EEndPlayReason::Type Reason);
     FTransform PriorStudyLens;
     float PriorStudyFov=0,PriorStudyAperture=0,PriorStudyBias=0,PriorStudyGain=1;
     bool bPriorStudyPause=false;
@@ -313,6 +350,28 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     LumeWatch::TCamera<FTransform> PlayerView;
+    LumeWatch::TCamera<FTransform>::FSnapshot TravelView;
+    TWeakObjectPtr<UGameViewportClient> TravelViewport;
+    FDelegateHandle TravelActivation;
+    FDelegateHandle TravelBackground;
+    TSharedPtr<FLumeFastForwardProof> TravelProof;
+    double TravelRate = 1.;
+    int64 TravelInterruptedUs = 0;
+    int64 TravelStoppedUs = 0;
+    bool bTravelPaused = false;
+    bool bTravelHidden = false;
+    bool bTravelWorldDisabled = false;
+    static int64 TravelNowUs();
+    void OpenFastTravel();
+    void HandleFastTravel(FLumeFastForwardSession::EAction Action);
+    void UpdateFastTravel();
+    void RestoreTravelViewport();
+    void InterruptFastTravel();
+    bool TravelLostFocus() const;
+    UFUNCTION()
+    void EndFastTravel(AActor* Actor, EEndPlayReason::Type Reason);
+    void BeginFastForwardProof(uint32 Seed);
+    void FastForwardTest();
     LumeWatch::FView CloseView;
     bool bFrameChoice=false;
     bool bOrbiting=false;

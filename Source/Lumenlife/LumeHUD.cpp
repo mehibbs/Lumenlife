@@ -24,6 +24,8 @@
 #include "MealView.h"
 #include "LumeRenewal.h"
 #include "JustNowSession.h"
+#include "GuideHost.h"
+#include "Engine/Texture2D.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -32,6 +34,8 @@ void ALandfallHUD::DrawHUD()
     ALumeStage* A=PC?PC->Stage.Get():nullptr;
     if(!A||!Canvas||!GEngine)return;
     A->Hits.Reset();
+    if (A->GuideOpen())
+        A->GuidePresented(Canvas->SizeX, Canvas->SizeY);
     if((A->bHiddenUI&&!A->bMixOpen)||A->bPhoto||A->bGallery||A->Exploring())return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float K=FMath::Max(.20f,FMath::Min(W/1440.f,H/810.f));
@@ -39,7 +43,7 @@ void ALandfallHUD::DrawHUD()
     auto Alpha=[](FLinearColor C,float V){C.A*=V;return C;};
     const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     auto Label=[&](const FString& Text,float X,float Y,float Px,FLinearColor Colour,float Align=0.f){
-        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen&&!A->Learning()&&!A->Mapping())Colour.A*=A->DisplayGain;
+        if(!A->GuideOpen()&&A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen&&!A->Learning()&&!A->Mapping())Colour.A*=A->DisplayGain;
         if(Colour.A<.004f)return;
         const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),
             Px>39.f ? FName(TEXT("Light")) : FName(TEXT("Regular")));
@@ -61,7 +65,7 @@ void ALandfallHUD::DrawHUD()
     const FLumeBody* Hero=F.Get(F.Focus);
     float MouseX=-1.f,MouseY=-1.f;
     PC->GetMousePosition(MouseX,MouseY);
-    const float FadeUI=A->bHelp||A->bMixOpen||A->Learning()||A->Mapping()?1.f:A->DisplayGain;
+    const float FadeUI=A->GuideOpen()||A->bHelp||A->bMixOpen||A->Learning()||A->Mapping()?1.f:A->DisplayGain;
     const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
         DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
     };
@@ -93,7 +97,9 @@ void ALandfallHUD::DrawHUD()
                 || (Key == EKeys::Three && Hint == TEXT("3"))
                 || (Key == EKeys::Five && Hint == TEXT("5"))
                 || (Key == EKeys::Six && Hint == TEXT("6"))
-                || (Key == EKeys::Seven && Hint == TEXT("7"));
+                || (Key == EKeys::Seven && Hint == TEXT("7"))
+                || (Key == EKeys::Eight && Hint == TEXT("8"))
+                || (Key == EKeys::Zero && Hint == TEXT("0"));
             if(Matches){
                 const FString Action = Caption.Mid(Separator).TrimStart();
                 const float HintWidth = FMath::Max(23.f, TextWidth(Hint, 14.f) + 12.f);
@@ -117,6 +123,30 @@ void ALandfallHUD::DrawHUD()
         if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
         ActionLabel(Caption, X, Y, Span, Key, Hot || Active ? Mint : White);
     };
+    if (A->GuideOpen())
+    {
+        const auto DrawGuideShelf = [&]()
+        {
+            const auto Picture = [&](float X, float Y, float Width, float Height)
+            {
+                if (!A->GuidePhoto)
+                    return;
+                const float Aspect = float(A->GuidePhoto->GetSizeX()) / A->GuidePhoto->GetSizeY();
+                const float Span = FMath::Min(Width, Height * Aspect);
+                const float Tall = Span / Aspect;
+                DrawTexture(A->GuidePhoto.Get(), X + .5f * (Width - Span), Y + .5f * (Height - Tall),
+                    Span, Tall, 0, 0, 1, 1);
+            };
+            const auto SavedDate = [](uint64 Saved)
+            {
+                return FDateTime::FromUnixTimestamp(int64(Saved / 1000000)).ToString(TEXT("%Y-%m-%d"));
+            };
+#include "GuideShelf.inl"
+        };
+        DrawGuideShelf();
+        return;
+    }
+#include "FastForwardPanel.inl"
 #include "SettingsSheet.inl"
 #include "PlaceSheet.inl"
 #include "LearnSheet.inl"
@@ -350,6 +380,12 @@ void ALandfallHUD::DrawHUD()
                 Mid + 414 * K, CameraY, 156, EKeys::Seven, Still);
             if (Past)
                 Button(TEXT("End   Live"), Mid + 575 * K, CameraY, 104, EKeys::End, true);
+            else if (A->CanFastTravel())
+            {
+                const float FastX = Mid + 575 * K;
+                const float Span = A->bPanel ? FMath::Min(153.f, (W - FastX) / K - 406.f) : 153.f;
+                Button(TEXT("8   Fast-forward"), FastX, CameraY, Span, EKeys::Eight);
+            }
             const float Menu=W-470*K;
             Bar(Menu,At,442);
             RailButton(TEXT("A   Atlas"),Menu,At,102,EKeys::A);
@@ -621,6 +657,8 @@ void ALandfallHUD::DrawHUD()
             const float ActionsWidth = 168.f + (Hero ? 108.f : 0.f) + (Kin ? 155.f : 0.f);
             Bar(Left, Dock, ActionsWidth);
             RailButton(TEXT("Enter   Look closer"), Left, Dock, 168, EKeys::Enter);
+            if (A->CanOpenGuide() && A->FlashTime <= 0.f)
+                Button(TEXT("0   Field guide"), Left, Dock - 45 * K, 168, EKeys::Zero);
             if(Hero){
                 RailButton(TEXT("I   Inspect"), Left + 168 * K, Dock, 108, EKeys::I, A->bPanel);
                 if (Kin)
@@ -689,7 +727,7 @@ void ALandfallHUD::DrawHUD()
             {F.bWild ? TEXT("V   /   C   /   Y   /   F7") : TEXT("V   /   C   /   Y"),
                 F.bWild ? TEXT("Cycle views, orbit, visit the first shore or open Places") :
                     TEXT("Cycle views, orbit or revisit the first shore")},
-            {TEXT("Space   /   1 2 3 4"),TEXT("Pause or play at ¼x, 1x, 3x or 10x")},
+            {TEXT("Space   /   1 2 3 4   /   8"),TEXT("Pause, set ¼×, 1×, 3× or 10×, or open Fast-forward")},
             {TEXT("Left   /   Right   /   End"),TEXT("Back or forward 10 seconds, or return to live")},
             {TEXT("R   /   U   /   Enter"),TEXT("Replay Landfall or Civilisation here, or skip a film")},
             {TEXT("Home   /   S   /   L"),TEXT("Browse worlds, save now or load the latest save")},
