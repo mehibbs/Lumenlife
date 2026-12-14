@@ -55,6 +55,22 @@ static float materials_drag(Mote *a){
     $archive="$root/Notes/Data/11.1/Contact"
     Test-TrialFile Poses.csv "$archive/Poses.csv"
     Test-TrialFile TipTrials.inl "$root/Source/Lumenlife/TipTrials.inl"
+    # Repeat the recorded starts, then open the four reserved layouts
+    # separately with exactly the same binary. The reader checks overlap.
+    New-Item -ItemType Directory -Path Holdback | Out-Null
+    Push-Location -LiteralPath Holdback
+    try {
+        & "$out/Trials.exe" reserved
+        if($LASTEXITCODE){throw 'Reserved layout regression'}
+        Test-TrialFile Poses.csv "$out/Poses.csv"
+        Test-TrialFile TipTrials.inl "$out/TipTrials.inl"
+    } finally {
+        Pop-Location
+    }
+    & node "$PSScriptRoot/Review.cjs"
+    if($LASTEXITCODE){throw 'Contact comparison check failed'}
+    Test-TrialFile Comparisons.csv "$archive/Comparisons.csv"
+    Test-TrialFile Counts.csv "$archive/Counts.csv"
     if((Test-Path -LiteralPath "$view/TipView.h") -or $PSBoundParameters.ContainsKey('ViewRoot')){
         & $compiler /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX "/I$view" "/I$root/Source/ThirdParty/Lumen" /FeClip.exe "$PSScriptRoot/Clip.cpp" "$view/TipView.cpp"
         if($LASTEXITCODE){throw 'Turn reader compilation failed'}

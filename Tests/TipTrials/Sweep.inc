@@ -67,6 +67,21 @@ static void sweep(const Input *r,const LLFrond *pieces,int n,int group){
         export_turn(r,pieces,n,r->number==1?2:4);
 }
 
+// One mirror pair crosses the carry threshold at spread two. Diagnose
+// the native directions at pickup without rounding the tie or replacing
+// the winner. This only reads a completed fixture's starting geometry.
+static void mirror_check(const Input *r,const LLFrond *shaft){
+    Form form={2,0,0,2,2*r->side,LL_TIP_ACTIVE};
+    LLTipPose pose=develop(r->start.actual.body,form);
+    LLTipAnchor chosen=select_shaft(r,shaft,1,form);
+    float offset,distance2[2];
+    for(int i=0;i<2;i++)assert(ll_tip_touch(pose.tip+i,shaft,&offset,distance2+i));
+    assert(chosen.key==(distance2[0]<=distance2[1]?1:2));
+    assert(chosen.key==(r->side==1?1:2));
+    printf("Mirror %d axis X %.9g, squared gaps %.9g %.9g, primary %d\n",
+        r->number,cs(shaft->angle),distance2[0],distance2[1],chosen.key);
+}
+
 static void physical_cases(int reserved){
     Input fixture;
     LLFrond shaft;
@@ -85,6 +100,7 @@ static void physical_cases(int reserved){
         for(int side=1;side>=-1;side-=2){
             layout(&fixture,&shaft,0,++number,angle,offset,load,path,side);
             sweep(&fixture,&shaft,1,FIXED);
+            if(number==137||number==138)mirror_check(&fixture,&shaft);
         }
     }
     assert(number==(reserved?4:162));
