@@ -27,12 +27,19 @@ struct FPoint
         return DX*DX+DY*DY;
     }
 };
+// One uninterrupted hold, clipped to the observed ticks. A pickup can
+// precede First. A later pickup of the same material starts another span.
+struct FHold
+{
+    int First=0,Last=0,Piece=0,Born=0,Grab=0;
+};
 struct FTrack
 {
     int First=0,Generation=0,Birth=0;
     float Gathered=0;
-    bool Walking=false;
+    bool Walking=false,HoldsKnown=false;
     std::vector<FPoint> Points;
+    std::vector<FHold> Holds;
     int Last() const {return First+int(Points.size())-1;}
     FPoint At(int Tick) const {return Points[Tick-First];}
 };
@@ -211,11 +218,26 @@ public:
             if(A.id<FirstId)return false;
             FTrack& Row=Tracks[A.id];
             const FPoint Here={A.x,A.y};
-            if(Row.Points.empty()){Row.First=P.tick;Row.Generation=A.gen;Row.Birth=A.birthTick;}
+            if(Row.Points.empty()){
+                Row.First=P.tick;Row.Generation=A.gen;Row.Birth=A.birthTick;Row.HoldsKnown=true;
+            }
             else{
-                if(Row.Last()+1!=P.tick)return false;
+                if(Row.Last()+1!=P.tick||Row.Birth!=A.birthTick)return false;
                 if(A.gathered>Row.Gathered)Pin(EKind::Food,Here,{P.tick,A.id});
                 if(A.walking&&!Row.Walking)Pin(EKind::Crossing,Here,{P.tick,A.id});
+            }
+            if(Row.HoldsKnown&&A.holding){
+                const LLFrond* Held=A.holding>0&&A.holding<=P.materials.count?
+                    &P.materials.pieces[A.holding-1]:nullptr;
+                if(!Held||Held->owner!=A.id||Held->born<0||Held->grabTick<Held->born||
+                   Held->grabTick>P.tick||Held->grabTick<A.birthTick){
+                    Row.Holds.clear();Row.HoldsKnown=false;
+                }else{
+                    const FHold* Prior=Row.Holds.empty()?nullptr:&Row.Holds.back();
+                    if(Prior&&Prior->Last==P.tick-1&&Prior->Piece==A.holding&&
+                       Prior->Born==Held->born&&Prior->Grab==Held->grabTick)Row.Holds.back().Last=P.tick;
+                    else Row.Holds.push_back({P.tick,P.tick,A.holding,Held->born,Held->grabTick});
+                }
             }
             Row.Walking=A.walking!=0;Row.Gathered=A.gathered;
             Row.Points.push_back(Here);
