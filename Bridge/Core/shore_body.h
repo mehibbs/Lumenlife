@@ -16,7 +16,7 @@ typedef struct {
 } ShoreBodyMap;
 
 static float blueprint_d(const Mote *a){
-    if(activeContext->shore.rules!=LL_RULE_BLUEPRINT)return 0;
+    if(activeContext->shore.rules!=LL_RULE_BLUEPRINT&&activeContext->shore.rules!=LL_RULE_TASTE)return 0;
     return blueprint_applied(activeContext,(int)(a-s.life))*(1.f/LL_BLUEPRINT_DENOMINATOR);
 }
 static float blueprint_stage(const Mote *a){

@@ -45,6 +45,7 @@ static void ll_begin(void *ctx,unsigned int seed,int wild,uint rules){
     activeContext->tide.wild=wild;
     activeContext->shore.rules=rules;
     activeContext->seed=seed;
+    if(rules==LL_RULE_TASTE)taste_init(activeContext);
     if(blueprint_rule(rules)){
         activeContext->blueprint.version=LL_BLUEPRINT_ABI;
         activeContext->blueprint.rules=rules;
@@ -80,6 +81,7 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
         case LL_RULE_BLUEPRINT:
         case LL_RULE_BLUEPRINT_FIXED:
         case LL_RULE_BLUEPRINT_MARKER:
+        case LL_RULE_TASTE:
             ll_begin(ctx,seed,1,rules);activeContext->livingShore=1;break;
         default: return 0;
     }
@@ -87,7 +89,7 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
 }
 unsigned int ll_rules(const void *ctx){
     const LLContext *c=ctx;
-    if(!c||c->state.epoch<1||!blueprint_valid(c))return LL_RULE_UNKNOWN;
+    if(!c||c->state.epoch<1||!blueprint_valid(c)||!taste_valid(c,0))return LL_RULE_UNKNOWN;
     if(shore_rule(c->shore.rules)&&c->livingShore==1&&
        c->tide.wild==1&&!c->social.enabled)return c->shore.rules;
     if(!shore_disabled(&c->shore))return LL_RULE_UNKNOWN;
@@ -105,6 +107,31 @@ static uint shore_hash_add(uint h,const void *data,usize size){
 }
 static uint shore_hash(const void *data,usize size){
     return shore_hash_add(2166136261u,data,size);
+}
+int ll_taste_hash(const void *ctx,unsigned int *out){
+    if(!out)return 0;
+    *out=0;
+    const LLContext *c=ctx;
+    uint rules=ll_rules(c);
+    if(!rules||!taste_valid(c,1))return 0;
+    if(rules==LL_RULE_TASTE)*out=shore_hash(&c->social.taste,sizeof(TasteState));
+    return 1;
+}
+int ll_taste_frame(const void *ctx,LLTasteFrame *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    const LLContext *c=ctx;
+    if(ll_rules(c)!=LL_RULE_TASTE)return 0;
+    out->version=LL_TASTE_ABI;
+    out->seed=c->seed;
+    out->rules=LL_RULE_TASTE;
+    out->tick=c->state.tick;
+    out->epoch=c->state.epoch;
+    out->count=c->state.n;
+    memcpy(out->actors,c->social.taste.actors,out->count*sizeof(LLTasteActor));
+    for(int i=0;i<FOOD;i++)if(c->state.lights[i].type)
+        out->food[out->numFood++]=taste_food(c,i);
+    return 1;
 }
 int ll_blueprint_hash(const void *ctx,unsigned int *out){
     if(!out)return 0;
@@ -158,6 +185,7 @@ static int ll_advance_checked(void *ctx,uint rules,int ticks){
     activeContext=ctx;
     uint fp=ll_fp_begin();
     int ok=!blueprint_rule(rules)||(ticks<=2000000000-s.tick&&materials_valid()&&shore_valid());
+    if(ok&&rules==LL_RULE_TASTE)ok=taste_lights_valid(activeContext,1);
     if(ok)advance(ticks);
     ll_fp_end(fp);
     return ok;
@@ -175,6 +203,25 @@ int ll_shore_step(void *ctx,LLShoreTick *out){
     out->scope=(LLShoreScope){LL_SHORE_ABI,rules,activeContext->seed,
         s.epoch,s.tick,out->scope.complete};
     return 1;
+}
+int ll_taste_step(void *copy,LLTasteTick *out,LLShoreTick *shore){
+    if(!out||tasteRecord||shoreRecord||blueprintProbe||flowRecord||footingRecord||
+       renewalRecord||watch6||watchFaces)return 0;
+    out->scope=(LLShoreScope){0};
+    out->meals=0;
+    if(shore)shore_clear_record(shore);
+    if(ll_rules(copy)!=LL_RULE_TASTE)return 0;
+    LLContext *previous=activeContext;
+    tasteRecord=out;
+    int ok=shore?ll_shore_step(copy,shore):ll_advance_checked(copy,LL_RULE_TASTE,1);
+    tasteRecord=NULL;
+    if(ok){
+        int complete=activeContext->social.taste.version==LL_TASTE_ABI&&
+                     (!shore||(shore->scope.complete&&shore->meals==out->meals));
+        out->scope=(LLShoreScope){LL_TASTE_ABI,LL_RULE_TASTE,activeContext->seed,s.epoch,s.tick,complete};
+    }
+    activeContext=previous;
+    return ok;
 }
 static int flow_begin(void *ctx,LLFlowTick *out,LLShoreTick *shore){
     if(flowRecord||shoreRecord)return 0;
@@ -501,7 +548,10 @@ int ll_shore_undo(void *ctx,const LLShoreEffect *e,int tick){
     p->x=e->fromX;p->y=e->fromY;
     return 1;
 }
-int ll_is_social(const void *ctx){return ctx&&((const LLContext*)ctx)->social.enabled;}
+int ll_is_social(const void *ctx){
+    const LLContext *c=ctx;
+    return c&&!c->shore.rules&&c->social.enabled==1;
+}
 unsigned int ll_social_hash(const void *ctx){
     if(!ll_is_social(ctx))return 0;
     const byte *p=(const byte*)&((const LLContext*)ctx)->social;
@@ -539,6 +589,8 @@ int ll_nudge(void *ctx,int kind,float x,float y){
     activeContext=(LLContext*)ctx;
     unsigned int saved=ll_fp_begin();
     int accepted=influence(kind,x,y);
+    if(accepted&&kind==3&&activeContext->shore.rules==LL_RULE_TASTE)
+        for(int i=0;i<FOOD;i++)if(!s.lights[i].type)taste_clear(i);
     ll_fp_end(saved);
     return accepted;
 }
