@@ -150,11 +150,15 @@ typedef struct {
 static int shore_v2(uint rules){
   return rules==LL_RULE_WORKING_SHORE_V2||rules==LL_RULE_SHORE_FIXED||rules==LL_RULE_SHORE_MARKER;
 }
+static int footing_rule(uint rules){
+  return rules==LL_RULE_FOOTING||rules==LL_RULE_FOOTING_FLOW;
+}
 static int flow_rule(uint rules){
-  return rules==LL_RULE_FLOW||rules==LL_RULE_FLOW_CURRENT||rules==LL_RULE_FLOW_UNTOUCHED;
+  return rules==LL_RULE_FLOW||rules==LL_RULE_FLOW_CURRENT||rules==LL_RULE_FLOW_UNTOUCHED||
+         rules==LL_RULE_FOOTING_FLOW;
 }
 static int shore_rule(uint rules){
-  return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules)||flow_rule(rules);
+  return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules)||flow_rule(rules)||rules==LL_RULE_FOOTING;
 }
 static int shore_disabled(const ShoreState *state){
   static const ShoreState empty={0};
@@ -490,7 +494,12 @@ static void materials_end(void){
 #endif
   mat_finish();
 }
-static void move(Mote *a){
+#ifdef LL_DESKTOP
+#include "shore_footing.h"
+#else
+typedef void ShoreFooting;
+#endif
+static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
   if(a->think<=s.tick){
     int seen=a->lessons;
     decide(a);
@@ -503,7 +512,7 @@ static void move(Mote *a){
 #endif
   }
   float x=a->x,y=a->y,pace=.93f+.67f*a->motor[1];
-  float support=frontier()?dryArea(a):(float)land(x,y);
+  float support=bearing?sampledDry:(frontier()?dryArea(a):(float)land(x,y));
   int on=a->walking?support>.36f:support>=.74f;
 
   a->angle=diff(a->angle+.085f*a->motor[0]);
@@ -521,6 +530,16 @@ static void move(Mote *a){
 #endif
   float speed=locomotion(a,freeSpeed,on,support);
   if(s.materials.count)speed*=materials_drag(a);
+#ifdef LL_DESKTOP
+  if(bearing){
+    float base=speed;
+    speed=shore_footing_speed(speed,support,shoreBlend(),bearing);
+    if(footingRecord){
+      LLFootingActor *row=footingRecord->actor+slot(a);
+      row->baseSpeed=base;row->speed=speed;
+    }
+  }
+#endif
   a->vx+=.31f*(cs(a->angle)*speed-a->vx);a->vy+=.31f*(sn(a->angle)*speed-a->vy);
   a->x=limit(x+a->vx/HZ,22,W-22);a->y=limit(y+a->vy/HZ,22,H-22);
   travel(a,x,y);
@@ -538,6 +557,12 @@ static void move(Mote *a){
   cost+=2.75f*influenceAt(a->x,a->y,3)/HZ;
   if(s.materials.count)cost=materials_cost(a,cost);
   a->energy-=cost;a->reward-=cost;
+#ifdef LL_DESKTOP
+  if(footingRecord){
+    LLFootingActor *row=footingRecord->actor+slot(a);
+    row->cost=cost;row->shadeKnown=1;
+  }
+#endif
 #ifdef LL_LAB
   lab.cost+=cost;
   if(lab.switching&&lab.cohort[a->id]){
@@ -552,6 +577,10 @@ static void move(Mote *a){
 #endif
   }
 }
+static void move(Mote *a){move_sample(a,0,0);}
+#ifdef LL_DESKTOP
+#include "footing_step.h"
+#endif
 static void meet(Mote *a,Mote *b){
   if(a->cool>s.tick||b->guard>s.tick||b->energy<=0)return;
   float tap=a->motor[2];
@@ -710,6 +739,10 @@ static void step(void){
   for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
   traces_step();
   materials_begin();
+#ifdef LL_DESKTOP
+  if(footing_rule(activeContext->shore.rules)&&(footingRecord||s.materials.links))footing_move();
+  else
+#endif
   for(int i=0;i<s.n;i++)move(&s.life[i]);
   int offset=s.n?pick(s.n):0;
   for(int k=0;k<s.n;k++){
@@ -722,6 +755,13 @@ static void step(void){
   if(s.materials.count)materials_end();
   for(int i=s.n-1;i>=0;i--){
     Mote *a=&s.life[i];
+#ifdef LL_DESKTOP
+    if(footingRecord){
+      LLFootingActor *row=footingRecord->actor+i;
+      row->x1=a->x;row->y1=a->y;row->energy1=a->energy;
+      row->died=a->energy<=0||s.tick-a->birth>=a->ageLimit;
+    }
+#endif
     if(a->energy<=0 || s.tick-a->birth>=a->ageLimit){
       record(DIED,a,0,a->energy<=0?0:1);s.deaths++;
 #ifdef LL_DESKTOP
@@ -738,6 +778,9 @@ static void step(void){
       if(!s.n){s.wipe=s.tick+HZ*3;record(EXTINCT,0,0,s.epoch);}
     }else if(a->energy>=99 && s.tick>=a->breed && s.n<MAX){
       spawn(&s.life[s.n],a,a->clan);s.n++;
+#ifdef LL_DESKTOP
+      if(footingRecord)footingRecord->actor[i].energy1=a->energy;
+#endif
     }
   }
 }
