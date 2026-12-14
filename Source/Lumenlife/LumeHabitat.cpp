@@ -130,19 +130,44 @@ static float Shelf(const FLumeFrame& F,float X,float Y)
     return FMath::Max(-18.f,H-Fall*.0005f*(OX*OX+OY*OY));
 }
 
+// Compare the lip with the surrounding three metres. Pale beds crop out
+// on convex shoulders, while sheltered channels collect dark sediment.
+// The veins follow fixed height contours as the shelf emerges.
+static FLinearColor Strata(const FLumeFrame& F,float X,float Y,float Height,float GrainValue,FLinearColor Base)
+{
+    const float Neighbours=F.Elevation(X-300,Y)+F.Elevation(X+300,Y)
+        +F.Elevation(X,Y-300)+F.Elevation(X,Y+300);
+    const float Relief=Height-.25f*Neighbours;
+    const float Gully=Fade(1.f,10.f,-Relief);
+    const float Spur=Fade(2.f,12.f,Relief);
+    const float Layer=Height+2.7f*GrainValue;
+    const float Seam=FMath::Min(FMath::Abs(Layer-132.f),FMath::Abs(Layer-157.f));
+    const float Vein=(1.f-Fade(.55f,3.8f,Seam))*(.32f+.38f*Spur);
+    Base=Mix(Base,FLinearColor(.023f,.052f,.066f),.62f*Gully);
+    Base=Mix(Base,FLinearColor(.36f,.187f,.091f),.51f*Spur);
+    return Mix(Base,FLinearColor(.41f,.349f,.234f),Vein);
+}
+
+// The rock and the wet film use identical triangles, including the skirt
+// beyond the playable grid. Heights are local to the level 136 datum.
+constexpr int32 ShelfColumns=389;
+constexpr int32 ShelfRows=263;
+constexpr float ShelfDatum=136.f;
+static float ShelfCoordinate(int32 Index){return (Index-14)*50.f;}
+
 // A single mesh with extra rows beyond the simulated rectangle. Its anchors
 // are the original height samples. Midpoints also use the C core's bilerp.
 // Level changes simply translate this mesh, preserving all of its detail.
 static void BuildBed(const FLumeFrame& F,FPatch& M)
 {
-    constexpr int32 NX=389, NY=263;
-    for(int32 J=0;J<NY;++J)
-    for(int32 I=0;I<NX;++I)
+    for(int32 J=0;J<ShelfRows;++J)
+    for(int32 I=0;I<ShelfColumns;++I)
     {
-        const float X=(I-14)*50.f, Y=(J-14)*50.f;
+        const float X=ShelfCoordinate(I);
+        const float Y=ShelfCoordinate(J);
         const auto Z=[&F](float A,float B)
         {
-            return 8.7f*(Shelf(F,A,B)-136.f);
+            return 8.7f*(Shelf(F,A,B)-ShelfDatum);
         };
         const float H=Z(X,Y);
         const FVector N=FVector(Z(X-33,Y)-Z(X+33,Y),Z(X,Y-33)-Z(X,Y+33),66).GetSafeNormal();
@@ -159,9 +184,10 @@ static void BuildBed(const FLumeFrame& F,FPatch& M)
             C=Mix(C,FLinearColor(.37f,.139f,.062f)*(.59f+.84f*Mineral),.83f*High);
             C=Mix(C,FLinearColor(.061f,.203f,.148f),.41f*(1.f-High)*Lichen);
         }
+        if(H>-210.f)C=Strata(F,X,Y,H/8.7f+ShelfDatum,V,C);
         C.A=.26f+.35f*Lichen;
         const int32 Id=M.V(FVector(X,Y,H),N,C,FVector2D(X/320.f,Y/320.f));
-        if(I&&J) M.Strip(Id-NX-1,NX);
+        if(I&&J) M.Strip(Id-ShelfColumns-1,ShelfColumns);
     }
 }
 
@@ -812,6 +838,8 @@ struct FLumeCoastStage
     // until EndPlay. Rebuilding a stage never spawns actors per frame.
     TWeakObjectPtr<AActor> Holder;
     UProceduralMeshComponent* Rock=nullptr;
+    UProceduralMeshComponent* Damp=nullptr;
+    LumeCoast::FWetBank Bank;
     UProceduralMeshComponent* Sea=nullptr;
     UProceduralMeshComponent* Floor=nullptr;
     UMaterialInstanceDynamic* Deep=nullptr;
@@ -935,6 +963,8 @@ void FLumeHabitat::Init(AActor* Owner)
         Plain.V(Centre+FVector(80000.*X,80000.*Y,-485.),Up,FLinearColor::White);
     Plain.Strip(0,2);Plain.Publish(S.Floor);
     S.Rock=Geometry(Owner,TEXT("IntertidalStone"),TEXT("Stone"),true);
+    S.Damp=Geometry(Owner,TEXT("WetBank"),TEXT("Glass"),false);
+    S.Damp->SetTranslucentSortPriority(-1);
     S.Basalt=S.Rock->CreateDynamicMaterialInstance(0);
     S.Garden=Geometry(Owner,TEXT("TidalGarden"),TEXT("Bloom"),true);
     S.Lamps=Geometry(Owner,TEXT("LuminousPollen"),TEXT("Glow"),false);
@@ -986,6 +1016,8 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
         S.LastDay=-1.f;
         FPatch Soil,Plants,Lanterns;
         BuildBed(F,Soil);
+        S.Bank.Cache(Soil);
+        Outcrops(F,Soil,Plants,Lanterns);
         Scree(F,Soil,S.Showcase);
         Soil.Publish(S.Rock);
         Grow(F,Plants,Lanterns,S.Showcase);
@@ -1002,7 +1034,8 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     const bool bRefocus=S.LastFocus!=F.Focus;
     if(bTide)
     {
-        const FVector TideOffset=Up*((136.f-F.Level)*8.7f);
+        const FVector TideOffset=Up*((ShelfDatum-F.Level)*8.7f);
+        S.Bank.Draw(S.Damp,F.Level);
         S.Rock->SetRelativeLocation(TideOffset);
         S.Garden->SetRelativeLocation(TideOffset);
         S.Lamps->SetRelativeLocation(TideOffset);

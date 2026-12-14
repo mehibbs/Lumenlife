@@ -178,11 +178,19 @@ static void Contact()
 }
 
 #include "Light.inl"
+#include "Tide.inl"
+#include "Grace.inl"
 
 int main()
 {
     std::setvbuf(stdout,nullptr,_IONBF,0);
     Contact();
+    Ebb();
+    const auto Route=Grace();
+    Terrain(Route,false);
+    Terrain(Route,true);
+    auto Wild=World(709,LL_RULE_WILD,0);
+    Terrain(Read(Wild),false);
     Historical();
     Sweep(71028,23838,302,51,{172,23526,18},true);
     Sweep(71002,13315,122,63,{281,12353,8},false);

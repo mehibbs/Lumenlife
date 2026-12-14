@@ -7,7 +7,7 @@ static float ShelfPoint(const FLumeFrame& F,double X,double Y)
     const float East=F.Elevation(A+50.,B),North=F.Elevation(A,B+50.);
     const float H=U+V<1.f ? (1.f-U-V)*F.Elevation(A,B)+U*East+V*North
         : (U+V-1.f)*F.Elevation(A+50.,B+50.)+(1.f-V)*East+(1.f-U)*North;
-    return 8.7f*(H-136.f);
+    return 8.7f*(H-ShelfDatum);
 }
 
 static FVector ShelfNormal(const FLumeFrame& F,const FVector& P)
@@ -59,7 +59,7 @@ static void Scree(const FLumeFrame& F,FPatch& M,bool Showcase)
     FRandomStream Rng(int32(F.Seed^0x665d259fu));
     // Scatter groups along a shared fault direction. Near-flat surfaces get
     // thin flakes, while the edges of steeper shelves expose thicker blocks.
-    for(int32 K=0;K<(Showcase?6570:4480);++K)
+    for(int32 K=0;K<(Showcase?5810:3720);++K)
     {
         const float X=Rng.FRandRange(155.f,FLumeFrame::Width-155.f);
         const float Y=Rng.FRandRange(155.f,FLumeFrame::Depth-155.f);
@@ -146,10 +146,74 @@ static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
                    FLinearColor(.98f,.62f,.20f,.43f));
 }
 
+// A sparse set of natural points, chosen once per terrain. Keep the same
+// outlines in Showcase and normal play, including across a tide change.
+static void Outcrops(const FLumeFrame& F,FPatch& Stone,FPatch& Leaves,FPatch& Lamps)
+{
+    constexpr int32 Columns=181;
+    constexpr int32 Rows=118;
+    constexpr int32 Span=3;
+    constexpr int32 Margin=2*Span;
+    const auto& Bed=F.Height;
+    const auto Relief=[&](int32 I)
+    {
+        if(Bed[I]<124||Bed[I]>194)return 0;
+        const int32 West=Bed[I-Span];
+        const int32 East=Bed[I+Span];
+        const int32 South=Bed[I-Span*Columns];
+        const int32 North=Bed[I+Span*Columns];
+        if(FMath::Square(West-East)+FMath::Square(South-North)<=16)return 0;
+        return 4*Bed[I]-West-East-South-North;
+    };
+    const auto Prominent=[&](int32 I,int32 Score)
+    {
+        for(int32 Row=-Span;Row<=Span;++Row)
+        for(int32 Col=-Span;Col<=Span;++Col)
+        {
+            const int32 Other=I+Row*Columns+Col;
+            const int32 Nearby=Relief(Other);
+            if(Nearby>Score||(Nearby==Score&&Other<I))return false;
+        }
+        return true;
+    };
+    for(int32 Row=Margin;Row<Rows-Margin;++Row)
+    for(int32 Col=Margin;Col<Columns-Margin;++Col)
+    {
+        const int32 I=Row*Columns+Col;
+        const int32 Score=Relief(I);
+        if(Score<26||!Prominent(I,Score))continue;
+        const FVector Root(100.*Col,100.*Row,0.);
+        const FVector Fall=FVector(Bed[I-Span]-Bed[I+Span],Bed[I-Span*Columns]-Bed[I+Span*Columns],0.).GetSafeNormal();
+        const FVector Along(-Fall.Y,Fall.X,0.);
+        FRandomStream Rng(int32(F.Seed^(uint32(I)*0x9e3779b9u)));
+        const float Exposure=Fade(26.f,69.f,float(Score));
+        const FLinearColor Dye=Mix(FLinearColor(.25f,.206f,.164f),FLinearColor(.36f,.166f,.076f),Exposure);
+        // Overlapping flakes follow the contour. Even the broadest flake
+        // hugs the bed, with less than ten centimetres of vertical relief.
+        const int32 Count=Rng.RandRange(2,4);
+        for(int32 K=0;K<Count;++K)
+        {
+            const FVector Point=Root+Along*Rng.FRandRange(-72.f,72.f)+Fall*(31.f*K);
+            const FVector Axis=(Along+Fall*Rng.FRandRange(-.3f,.3f)).GetSafeNormal();
+            const float Scale=Rng.FRandRange(70.f,114.f)/(1.f+.24f*K);
+            Basalt(Stone,F,Point,Axis,2,Scale,5.f+4.f*Exposure,Dye,Rng);
+        }
+        // Leave some points bare. A tuft at the back of the others can
+        // break the skyline without tracing a line of flowers at the rim.
+        if(Rng.FRand()<.38f)continue;
+        FVector Tuft=Root-Fall*48.+Along*Rng.FRandRange(-65.f,65.f);
+        Tuft.Z=ShelfPoint(F,Tuft.X,Tuft.Y)-2.6;
+        const FVector Normal=ShelfNormal(F,Tuft);
+        if(Normal.Z<.61)continue;
+        const float Size=Rng.FRandRange(67.f,94.f)+26.f*Exposure;
+        Rosette(Leaves,Lamps,Rng,Tuft,Normal,Size,Rng.FRand()*Tau,Exposure>.5f?0:2,false);
+    }
+}
+
 static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps,bool Showcase)
 {
     FRandomStream Rng(static_cast<int32>(F.Seed^0x49de182eu));
-    for(int32 K=0;K<(Showcase?4130:2900);++K)
+    for(int32 K=0;K<(Showcase?3970:2740);++K)
     {
         const float X=Rng.FRandRange(130.f,FLumeFrame::Width-130.f);
         const float Y=Rng.FRandRange(130.f,FLumeFrame::Depth-130.f);
@@ -174,6 +238,96 @@ static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps,bool Showcase)
         }
     }
 }
+
+// The exposed edge holds a thin blue-black film. Rebuild only when the
+// integer tide changes. Keep the stone, its scree and its shadows static.
+struct FWetBank
+{
+    struct FSample
+    {
+        float Height;
+        float DryAt;
+    };
+    TArray<FSample> Samples;
+    FPatch Film;
+    TArray<FVector2D> Tissue;
+
+    void Cache(const FPatch& Soil)
+    {
+        Samples.SetNumUninitialized(ShelfRows*ShelfColumns);
+        for(int32 I=0;I<Samples.Num();++I)
+        {
+            // Sheltered, porous faces stay damp farther up the bank.
+            const float Retention=Soil.Colours[I].A*float(Soil.N[I].Z);
+            Samples[I]={float(Soil.P[I].Z),32.f+54.f*Retention};
+        }
+    }
+
+    void Build(int32 Level)
+    {
+        Film.Reset();
+        Tissue.Reset();
+        if(Level>=256)return;
+        const float Datum=(Level-ShelfDatum)*8.7f;
+        int32 Indices[2][ShelfColumns];
+        float Opacity[2][ShelfColumns];
+        const auto Vertex=[&](int32 Row,int32 Col)
+        {
+            int32& Index=Indices[Row%2][Col];
+            if(Index>=0)return Index;
+            const FSample& Sample=Samples[Row*ShelfColumns+Col];
+            const float Height=Sample.Height-Datum;
+            const FVector Point(ShelfCoordinate(Col),ShelfCoordinate(Row),Height+.36f);
+            Index=Film.V(Point,Up,FLinearColor(.009f,.029f,.039f,Opacity[Row%2][Col]),FVector2D(.5,.5));
+            // Glass8 UV1.x=4 selects the existing soft contact material.
+            Tissue.Emplace(4.,0.);
+            return Index;
+        };
+        for(int32 Row=0;Row<ShelfRows;++Row)
+        {
+            const int32 Current=Row%2;
+            const int32 Previous=1-Current;
+            for(int32 Col=0;Col<ShelfColumns;++Col)
+            {
+                const FSample& Sample=Samples[Row*ShelfColumns+Col];
+                const float Height=Sample.Height-Datum;
+                float Alpha=0.f;
+                if(Height>-16.f&&Height<Sample.DryAt)
+                    Alpha=.39f*Fade(-16.f,-2.f,Height)*(1.f-Fade(6.f,Sample.DryAt,Height));
+                Opacity[Current][Col]=Alpha<1.f/255.f?0.f:Alpha;
+                Indices[Current][Col]=-1;
+            }
+            if(!Row)continue;
+            for(int32 Col=1;Col<ShelfColumns;++Col)
+            {
+                // A triangle fades to nothing if all three corners are dry
+                // or submerged. Only the shared diagonal needs both sides.
+                const bool Diagonal=Opacity[Previous][Col]>0.f||Opacity[Current][Col-1]>0.f;
+                const bool Lower=Diagonal||Opacity[Previous][Col-1]>0.f;
+                const bool Upper=Diagonal||Opacity[Current][Col]>0.f;
+                if(!Lower&&!Upper)continue;
+                const int32 SE=Vertex(Row-1,Col);
+                const int32 NW=Vertex(Row,Col-1);
+                if(Lower)Film.Face(Vertex(Row-1,Col-1),NW,SE);
+                if(Upper)Film.Face(SE,NW,Vertex(Row,Col));
+            }
+        }
+    }
+
+    void Draw(UProceduralMeshComponent* Mesh,int32 Level)
+    {
+        Build(Level);
+        if(Film.Tri.IsEmpty())
+        {
+            if(Mesh->GetNumSections())Mesh->ClearAllMeshSections();
+            return;
+        }
+        // Equal counts at two levels do not imply the same triangle list.
+        const TArray<FVector2D> Empty;
+        Mesh->CreateMeshSection_LinearColor(0,Film.P,Film.Tri,Film.N,Film.UV,Tissue,Empty,Empty,
+            Film.Colours,Film.Tangents,false,false);
+    }
+};
 
 // Broken, low ledges sit in front of the more distant watershed. A tilted
 // shelf falls away at its seaward edge and breaks into small terraces.
