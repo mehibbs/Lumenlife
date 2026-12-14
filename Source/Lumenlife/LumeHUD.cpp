@@ -25,6 +25,7 @@
 #include "LumeRenewal.h"
 #include "JustNowSession.h"
 #include "FrondSession.h"
+#include "RevisitSession.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -229,6 +230,11 @@ void ALandfallHUD::DrawHUD()
         return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
     };
 #include "SoundPanel.inl"
+    if (A->Revisit)
+    {
+#include "RevisitPanel.inl"
+        return;
+    }
     if (A->JustNow)
     {
         if (const auto* Piece = A->SelectedFrond(); Piece && !Hero)
@@ -355,8 +361,20 @@ void ALandfallHUD::DrawHUD()
             const TCHAR* Status = A->Orbiting() ? TEXT("Orbiting") : Following ? TEXT("Following")
                 : Staying ? TEXT("Staying here") : Still ? TEXT("Still camera") : TEXT("Free roam");
             Bar(Mid, CameraY, 570);
-            Label(Status, Mid + 12 * K, CameraY + 1 * K, 17, Mint);
-            Label(TEXT("Middle drag to pan"), Mid + 12 * K, CameraY + 20 * K, 14, Gray);
+            if (A->CanRevisit())
+            {
+                const bool Hot = Target(Mid, CameraY, 146, 38, EKeys::Period);
+                Box(Mid, CameraY, 146, 38, Hot ? Petrol : Navy);
+                Fit(Status, Mid + 10 * K, CameraY + K, 15, 95, Mint);
+                Label(TEXT("Revisit"), Mid + 10 * K, CameraY + 17 * K, 18, Hot ? Mint : White);
+                Box(Mid + 111 * K, CameraY + 7 * K, 24, 24, Alpha(Gray, .22f));
+                Label(TEXT("."), Mid + 123 * K, CameraY + K, 24, White, .5f);
+            }
+            else
+            {
+                Label(Status, Mid + 12 * K, CameraY + K, 17, Mint);
+                Label(TEXT("Middle drag to pan"), Mid + 12 * K, CameraY + 20 * K, 14, Gray);
+            }
             if (Hero || Frond)
                 RailButton(Following ? TEXT("5   Release") : Frond ? TEXT("5   Follow frond") : TEXT("5   Follow"),
                     Mid + 150 * K, CameraY, 120, EKeys::Five, Following);
@@ -714,7 +732,7 @@ void ALandfallHUD::DrawHUD()
         const FGuideRow Guide[]={
             {TEXT("Enter   /   Enter"),TEXT("Look closer, then replay up to six seconds with Just now")},
             {TEXT("Click   /   Tab   /   J"),TEXT("Select, cycle the selection or follow a relative")},
-            {TEXT("5   /   6   /   7"),TEXT("Follow, stay here or lock the lens. Repeat to release.")},
+            {TEXT("5   /   6   /   7   /   Period"),TEXT("Follow, mark this view with Stay here, lock or revisit")},
             {TEXT("Click rib   /   9   /   Backspace"),TEXT("Select a frond, browse fronds or return to your view")},
             {TEXT("Middle drag   /   Shift + arrows"),TEXT("Pan across the sea. Any camera movement takes over.")},
             {Sim.HasSocialMemory()?TEXT("I   /   F10   /   G   /   F   /   H"):TEXT("I   /   G   /   F   /   H"),
