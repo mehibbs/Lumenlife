@@ -1,6 +1,8 @@
 'use strict';
 const assert = require('node:assert/strict');
-const {archive,read,index,write,fixtures,horizons,arms,blocks,mean,round} = require('./Tables.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+const {archive,read,index,write,fixtures,horizons,arms,blocks,mean,round,root} = require('./Tables.cjs');
 const {history,summary,boundaries} = require('./History.cjs');
 
 function controls(audit) {
@@ -197,6 +199,18 @@ function check(full) {
     }
     console.log('PASS',audit.length,'pins including',audit.filter(r=>horizons.includes(r.tick)).length,
         'archive matches,',lives.length,'independent birth reconstructions and',starts.length,'grabs');
+    const compare=full ? ['Audit','Opportunities','Blocks'] : ['Plain','Differences'];
+    const normalized=file=>fs.readFileSync(file,'utf8').replaceAll('\r\n','\n');
+    for (const name of [...compare,'Boundary','Cases','Preview','Loss']) {
+        const file=name+'.csv';
+        assert(normalized(file)===normalized(path.join(root,'11.0/Field',file)),'Changed '+file);
+    }
+    if (!full) {
+        const pins=index(archive('11.0','Audit'),['seed','tick']);
+        for (const r of audit) if (horizons.includes(r.tick) || ![4800,7900].includes(r.tick))
+            assert.deepEqual(r,pins(r.seed,r.tick));
+    }
+    console.log('PASS matching archived controls and recording tables');
 }
 const phase=process.argv[2];
 assert(['Fixtures','Replicate','Check'].includes(phase));
