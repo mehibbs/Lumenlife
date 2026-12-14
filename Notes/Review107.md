@@ -1,5 +1,46 @@
 # The Long Shore · independent review
 
+**10.7 keeps the 10.6 Windows game and save format.** We saw no repeatable same-rule slowdown that justified a change to the game. All 16 [matched frame comparisons](Data/10.7/Frames/Summary.csv) with the preserved 9.6 game stayed within the 10% limit. Paired p95 changes ranged from −1.20% to +1.66%. The four playable rules recovered their own two-hour histories. Ordinary wild remains the default.
+
+## Where the time went
+
+The [first pass](Data/10.7/Modes/Modes.csv) repeated the 9.7 protocol with 64 clean launches. The full comparison used four alternating pairs per cell. It retained 256 launches and repeated three pairs after detecting other activity. The same seed can produce different populations under different rules. These five comparisons exceeded the 10% p95 guide in both passes.
+
+| Workload | First pass | Repeat | Same rule, 10.6 against 10.5 |
+| --- | ---: | ---: | ---: |
+| Working Shore against ordinary, busy ¼× | +26.23% | +50.89% | +0.22% |
+| Working Shore against ordinary, busy 1× | +11.44% | +19.47% | −0.41% |
+| Body study against Working Shore, quiet 3× | +15.66% | +10.96% | +0.77% |
+| Body study against Working Shore, busy 3× | +10.47% | +14.39% | +0.49% |
+| Body study against Working Shore, quiet 10× | +28.43% | +27.56% | −0.03% |
+
+The [follow-up](Data/10.7/FollowUp/Summary.csv) repeated those cells and held the rule fixed across releases. We discarded an interrupted session after a power change and restart. We also repeated a pair with detected overlap and replaced one [whole round](Data/10.7/FollowUp/Excluded.csv) because another job ran during it. The repeated timings show substantial variation. The matched controls give no evidence that the new map caused the differences.
+
+On the quiet 10× route, the body study ran with 30–36 animals against 3–7. Across eight [native repeats](Data/10.7/Review/Windows.csv) the median raw tick cost rose 419% there and 29% in the busy sea. In the [fixed pose comparisons](Data/10.7/Review/Poses.csv), the same starting bodies and loads stayed inside the 20% native limit. All same-rule native medians passed too. A constructed sweep at 320 coincident lights took about 136 µs at the median, against 0.83 µs for one light. That is a stress test.
+
+### Does 10× keep up?
+
+All [ten elapsed-time windows](Data/10.7/Live/LiveSummary.csv) delivered the expected ticks to within one tick over at least 30 seconds. Rates were 159.970–159.998 ticks/s. The separate reader matched the decision order, including the encounter with Tavi. Nine windows included a clamped frame. Catching up on simulation time can still leave a visible pause.
+
+The fixed-step test advances the simulation by 10/60 of a second per draw at 10×. The busy 10× windows missed 160 ticks/s in two of four social runs, two Working Shore runs and all four body runs. These are the medians of the four run statistics. Tail counts sum the four 720-frame samples.
+
+| Busy 10× | Mean ms | p50 ms | p95 ms | p99 ms | Over 33 / 33.333 ms | Ticks/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 14.85 | 14.91 | 20.06 | 21.29 | 0 / 0 | 179.58 |
+| Second Nature | 16.67 | 17.08 | 21.51 | 22.91 | 0 / 0 | 159.94 |
+| Working Shore | 16.64 | 17.09 | 21.65 | 23.17 | 0 / 0 | 160.25 |
+| Body study | 18.99 | 18.93 | 23.06 | 24.27 | 0 / 0 | 140.44 |
+
+The [draw breakdown](Data/10.7/Draw/Draw-stages.csv) puts geometry generation at 2.47–2.66 ms per frame and upload at 2.51–2.80 ms across the four busy 10× ordinary and social trials. [Game, render and GPU counters](Data/10.7/Engine/Frames.csv) can overlap. Adding them would overstate elapsed frame time.
+
+## Returning to an old shore
+
+In the [instrumented Shipping build](Data/10.7/Live/LiveOperations.csv), restoring Sea 709 at tick 9,600 took 297–358 ms across the four rules. Tick 115,200 took 5.60–5.91 s. The allocated rewind ring stayed at 92,420,576 bytes. Ledger capacity rose from 114,720 to 229,408 bytes. Each rule returned from 115,199 and continued to 116,080 with the expected history. These are single packaged observations per age and rule. The [separate clock check](Data/10.7/Review/Long.csv) repeats the routes in reverse order.
+
+The [observer measurements](Data/10.7/Engine/Operations.csv) include the wait for the next game tick after the view was ready. The historical Places controls took 421–466 ms. Opening site history took 0.20–0.29 ms. In the two journey worlds the Places book took 558–569 ms, followed by 140–179 ms to show a live trip. Reconstructing the separate recording took 2.44–2.59 s. It can be cancelled. The headless 150,000-row family query took 5.31 ms on first open, excluding drawing.
+
+The host used a Ryzen 7 7735HS, 31.19 GiB usable memory, an RTX 4070 Laptop GPU, driver 552.44, the Acer power plan, Unreal 5.8.4, MSVC 14.44.35207 and SDK 10.0.26100.0. Offscreen measurements used 1920 × 1080 with 90 warm frames and 720 measured intervals at 100%, 100%, 87% and 75% resolution for ¼×, 1×, 3× and 10×. These short repeated windows cannot establish longer-session performance, physical display latency or performance on other machines.
+
 **What can change while the same sea is being watched?** Reopening a save should recover its rule, cursor, family and material history. Replacing the world should give the observer a new run identity. Two views can show different numbers of journeys if they use different places or periods. A shorter interval, a missing cause or an empty map cannot establish loss of a service.
 
 The [reader](../Tests/Performance107/Run.ps1) measures the four playable wild modes in the 10.6 game. Ordinary wild is rule 3, Second Nature is 4, Working Shore is 100 and the body study is 101. The [9.7 review](Performance97.md) kept the 9.6 runtime. The native sources under `Bridge` and `Source/ThirdParty/Lumen` are identical at 10.5 and 10.6. Separate builds of those two revisions measure repeatability. A speed difference between them cannot establish a change to the simulation.
@@ -15,6 +56,30 @@ The [reader](../Tests/Performance107/Run.ps1) measures the four playable wild mo
 | [10.6 frame comparisons](Data/10.6/Performance/Frames.csv) retained four overlapping launches and accepted 32. | Two clean orders per cell outside Places do not measure the time to assemble a route, build a long family list or reconstruct a two-hour save. |
 
 ## Reproduce
+
+Check the published data offline from the repository root with Node.js 24.
+
+```powershell
+node Tests/LongShore/Check.cjs
+node Tests/Performance107/Check.cjs Notes/Data/10.7/Review
+node Tests/Performance97/Check.cjs Notes/Data/10.7/Native Native
+```
+
+For new measurements point `$Windows96`, `$Windows105` and `$Windows106` at the original archived Windows directories. The paired frame runner checks their executable hashes. Use fresh tags and one command at a time on an otherwise idle machine. The two diagnostic builds use separate scratch directories and the same 10.6 cook.
+
+```powershell
+./Scripts/BuildCore.ps1 -Test
+./Tests/Performance97/Frames.ps1 -Windows $Windows106 -Tag Modes107 -Rounds 4
+./Tests/LongShore/Frames.ps1 -Windows $Windows106 -Baseline $Windows96 -Tag Full107
+./Tests/LongShore/Frames.ps1 -Windows $Windows106 -Baseline $Windows105 -FollowUp -Tag Repeat107
+./Tests/Performance100/LiveBuild.ps1 -Windows $Windows106 -Tag LiveProbe107 -Build
+./Tests/Performance100/Live.ps1 -Tag Live107 -BuildTag LiveProbe107 -Body -Rounds 2 -Readback
+./Tests/Performance97/Native.ps1 -Tag Native107
+./Tests/Performance97/BuildProbe.ps1 -Windows $Windows106 -Tag Engine107
+./Tests/Performance97/Probe.ps1 -Windows Saved/Engine107/Windows -Tag Engine107 -NativeTag Native107 -Rounds 2
+./Tests/Performance97/BuildProbe.ps1 -Windows $Windows106 -Tag Engine107 -Draw
+./Tests/Performance97/Frames.ps1 -Windows Saved/Engine107/Draw/Windows -Tag Draw107 -Study Draw -Rounds 2
+```
 
 Use the [Windows native toolchain](Build.md#build-on-windows), PowerShell 7, Node.js and a Git checkout with the pinned commits available locally. The exports in [Prepare.ps1](../Tests/Performance107/Prepare.ps1) pin 9.7, 10.0, 10.5 and 10.6. The 10.0 DLL supplies the historical pose control. The game clock comes from 10.6. Only copies of the profiling sources and headless adapter are instrumented or extended.
 
@@ -55,6 +120,6 @@ The runner checks binary and harness digests between jobs. It samples known inte
 - The current pools allow 256 living slots, 192 fronds with three links each and 320 lights. [Rule 101](BodyMechanics.md) allocates a fixed capacity among two to four pairs. There is one grip pressure and one held piece. Bias, reach and power are inherited. Support and tilt change with the load. Terrain under individual toes, independently controlled appendages and new topologies are outside the model. [The field comparison](BodySelection.md) found lost shared shade and did not establish selection for a gait.
 - A 2,833,280-byte context plus 53,660 bytes of history occupies 2,886,940 bytes per stamp. Thirty-two stamps carry 92,382,080 bytes before container overhead, up 82,048 bytes from the 9.7 payload. The five-minute replay limit is shorter than the ring's full span. The event ring holds 512 entries. Schema 106001 checks a reconstructed candidate from seed and rule. Its seven-day resume ceiling is a format limit. The two-hour workload does not establish performance at that ceiling.
 - A life row takes 112 bytes on the tested ABI. The synthetic rows alone occupy 16,800,000 bytes. Ledger payload counts used rows. Track capacity counts point and hold vectors. Reel, working buffers and rewind payload are separate. Process snapshots include the adapter, independent verification state and retained allocations. They do not identify transient allocation counts or establish absence of a leak.
-- The map displays at most eight sites, 32 journeys and 16 interrupted departures. The [recording](Build.md#cities-of-the-tide-verification) retains 15 temporary native stamps totalling 42,499,200 bytes. A truncated or unavailable map stays distinct from an observed zero.
+- The map shows at most eight sites and 32 journeys. It counts other exits and keeps 16 recent exit records. The [recording](Build.md#cities-of-the-tide-verification) retains 15 temporary native stamps totalling 42,499,200 bytes. A truncated or unavailable map stays distinct from an observed zero.
 
 The review makes no production change. A cost over the threshold calls for a repeat on the same inputs. Any isolated change would need the same hashes and pictures, a repeat in both orders and at least 5% improvement in both mean and p95 on the affected workloads. Stop after one full repeat if the gain is inconsistent. No latency result alone supports raising a capacity or changing the default rules.

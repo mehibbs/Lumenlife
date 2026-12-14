@@ -170,6 +170,8 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 **Lumenlife 10.6 · Cities of the Tide** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
+The [10.7 performance review](Notes/Review107.md) keeps the 10.6 game and saves. All four modes reopened two-hour worlds and continued from the same histories. The Body study can be slower when it sustains a larger population.
+
 1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
 2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
 3. **Find the next generation.** Press **F5**, choose **Siblings** on a life card and compare the lessons each child has copied. **F6** shows how the whole population has changed.
@@ -396,5 +398,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v10.4` | [The Short Crossing](Notes/Guide.md#the-short-crossing) | Compare travel, footing, wear and shade across the same channel. |
 | `v10.5` | [What Survives](Notes/Guide.md#what-survives) | Trace a release at death, a later rejoin and an empty shelter. |
 | `v10.6` | [Cities of the Tide](Notes/Guide.md#journeys) | Follow a traveller between two locations and see who came back. |
+| `v10.7` | [The Long Shore](Notes/Review107.md) | Compare four modes, revisit the recorded shore and check a two-hour save. The Windows build stays at 10.6. |
 
 </details>

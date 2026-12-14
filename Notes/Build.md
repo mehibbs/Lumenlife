@@ -1,5 +1,7 @@
 # Build, test and capture Lumenlife 10.6
 
+The [10.7 review](Review107.md) retains the verified 10.6 runtime, Windows package and schema 106001. Its [reproduction instructions](Review107.md#reproduce) cover the matched frame, native, observer and save checks.
+
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
 ## Build on Windows
