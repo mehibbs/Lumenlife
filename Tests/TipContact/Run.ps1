@@ -30,6 +30,10 @@ try {
     if($LASTEXITCODE){throw 'C++17 compilation failed'}
     & ./Reader.exe
     if($LASTEXITCODE){throw 'C++17 contact test failed'}
+    & $compiler @flags /TC /std:c11 /FeNative.exe "$PSScriptRoot/Native.c"
+    if($LASTEXITCODE){throw 'Native reference compilation failed'}
+    & ./Native.exe
+    if($LASTEXITCODE){throw 'Native reference comparison failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
