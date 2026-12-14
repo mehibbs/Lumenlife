@@ -1,5 +1,13 @@
 # Lumenlife 12.1 · When the Hand Opens
 
+## When the Hand Opens
+
+Click a frond or press **9** to find one. Select the piece, then choose **Follow** or press **5**. When a hand opens, the camera stays with the piece. **Backspace** returns to the previous view. Look for the vein along the rib and the tie between two connected leaves. A useful shelter can form even when the mover dies.
+
+Choose **Fast-forward** or press **8** during live play. Pick **100×** or **300×** with Left or Right. Use Up and Down for 10 minutes, one hour, six hours or continuous play. Save first if you want to come back to this point. Press **Enter** to start. The progress view shows how quickly the sea is actually advancing. The normal rewind window still holds at most five simulated minutes.
+
+**Space** stops early. On completion the sea stays paused, ready to inspect at 1×. Births and deaths can change the population without showing why a trait spread. Check a surviving family, a lost one or an empty shore before drawing conclusions.
+
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
 
 ## A Face in the Shoal

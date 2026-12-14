@@ -1,5 +1,11 @@
 # Build, test and capture Lumenlife 12.1
 
+## When the Hand Opens verification
+
+Run `./Tests/ContactView/Run.ps1`, `./Tests/CoverView/Run.ps1`, `./Tests/FrondFollow/Run.ps1` and `./Tests/FastForward/Session.ps1`. Use `./Scripts/VerifyObservation.ps1 -Editor -Route Frond` for the join in Sea 71003 or replace `-Editor` with `-Windows $Windows` to check a package. Use `-Route Camera` for the opening and replay.
+
+Start from a clean checkout. Run `./Tests/FastForward/Verify.ps1 -Phase Check -Tag Pace121` to prepare independent native references. Reserve an idle machine for `-Phase Run` with the same tag. For the packaged game supply `-Windows $Windows -ExpectedSHA256 $Hash` with the inner Shipping executable's SHA-256. The test runs two ordinary seas at each speed and checks every recorded endpoint, including an interrupted advance. Keep missed speed targets in the results.
+
 The [10.7 review](Review107.md) retains the verified 10.6 runtime, Windows package and schema 106001. Its [reproduction instructions](Review107.md#reproduce) cover the matched frame, native, observer and save checks.
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)

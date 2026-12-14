@@ -1,5 +1,7 @@
 Lumenlife 12.1   /   When the Hand Opens
 
+Follow a frond after release or press 8 to advance a live sea.
+
 After the opening you can roam freely. Drag with the middle mouse button
 or hold Shift and use the arrows to pan. Right-drag to turn and use the
 wheel to zoom. Click a Lume to inspect it. Choose Follow or press 5 to
