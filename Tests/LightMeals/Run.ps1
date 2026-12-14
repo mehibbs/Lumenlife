@@ -23,6 +23,14 @@ try {
     $cc="$vc/bin/Hostx64/x64/cl.exe"
     $flags='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8','/WX'
     Write-Output "MSVC $ver, Windows SDK $sdk"
+    & $cc @flags /TC /std:c11 /W4 /FeContractC.exe "$PSScriptRoot/Contract.c"
+    if($LASTEXITCODE){throw 'C11 contract compilation failed'}
+    & ./ContractC.exe
+    if($LASTEXITCODE){throw 'C11 contract failed'}
+    & $cc @flags /TP /std:c++17 /EHsc /W4 /FeContractCpp.exe "$PSScriptRoot/Contract.c"
+    if($LASTEXITCODE){throw 'C++17 contract compilation failed'}
+    & ./ContractCpp.exe
+    if($LASTEXITCODE){throw 'C++17 contract failed'}
     & $cc @flags /TC /std:c11 /LD /FeReference.dll "$root/Tests/FoodCatalogue/Reference.c"
     if($LASTEXITCODE){throw 'Reference compilation failed'}
 
