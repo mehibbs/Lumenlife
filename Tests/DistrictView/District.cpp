@@ -2,21 +2,13 @@
 #include <cassert>
 #include <cstdio>
 #include <limits>
+#include "Canvas.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
 using namespace LumeDistrict;
 
-// Supply a track reader only for this standalone synthetic fixture.
-bool FMap::Sample(const LumePlaces::FBook& Book,int Index,int Tick,FPoint& Out) const
-{
-    const auto& T=Trips.at(Index);
-    const auto It=Book.Tracks.find(T.Id);
-    if(It==Book.Tracks.end()||It->second.Birth!=T.Birth||
-        Tick<It->second.First||Tick>It->second.Last())return false;
-    Out=It->second.At(Tick);return true;
-}
-
+// Feed synthetic observations through the production district reader.
 struct FFixture
 {
     LumePlaces::FBook Book{21,2,1,20,840};
@@ -26,24 +18,29 @@ struct FFixture
         Book.Start=20;Book.SeenThrough=840;Book.Ready=true;
         Clip.Sea={{4,3,2,1},21,3,2};Clip.Archived=true;Clip.Verified=true;Clip.Initial=6;
         Clip.Book=&Book;
-        auto& M=Clip.Map;
-        M.Seed=21;M.Epoch=2;M.First=20;M.Through=840;M.Ready=M.Complete=M.Archived=true;
-        M.SiteCount=2;M.TripCount=M.TotalTrips=8;
-        M.Sites[0].Site=17;M.Sites[0].Pin={200,200};M.Sites[0].Enrol=30;
-        M.Sites[1].Site=13;M.Sites[1].Pin={456,200};M.Sites[1].Enrol=40;
-        M.Sites[0].Shade=5;M.Sites[1].Food=4;M.Sites[1].Crossings=2;
-        M.Sites[0].EmptyFirst=380;M.Sites[0].EmptyTicks=41;
+        FArchive A;
+        A.Seed=21;A.Epoch=2;A.Centres={{17,30,{200,200}},{13,40,{456,200}}};
+        Book.Sites.resize(2);
+        Book.Sites[0].Kind=LumePlaces::EKind::Food;
+        Book.Sites[1].Kind=LumePlaces::EKind::Crossing;
         for(int I=0;I<8;I++){
-            auto& T=M.Trips[I];
-            T.Id=42+I;T.Birth=21+I;T.Generation=I+1;
-            T.From=I%2;T.To=1-T.From;T.First=60+I*100;T.Last=T.First+64;
-            T.Depart=T.First+25;T.Arrive=T.First+40;
-            T.FromUse=T.First+7;T.FromPiece=9;T.ToUse=T.First+49;T.ToPiece=22;
-            auto& Track=Book.Tracks[T.Id];
-            Track.Birth=T.Birth;Track.Generation=T.Generation;Track.First=T.First;
+            const int Id=42+I,First=60+I*100;
+            auto& Track=Book.Tracks[Id];
+            Track.Birth=21+I;Track.Generation=I+1;Track.First=First;
             for(int J=0;J<=64;J++)Track.Points.push_back({
                 (I%2)?456.f-4*J:200.f+4*J,200.f+(J==33?11.f:0.f)});
+            if(I>=6){
+                Track.HoldsKnown=true;
+                if(I==6)Track.Holds={{First+17,First+53,19,12,First+17}};
+                else Track.Holds={{First+17,First+31,19,12,First+17},{First+33,First+52,19,12,First+33}};
+            }
+            A.Guests.push_back({I%2?13:17,Id,Track.Birth,First+7,9,14,First+2});
+            A.Guests.push_back({I%2?17:13,Id,Track.Birth,First+49,22,15,First+43});
+            Book.Sites[0].Uses.push_back({First+5,Id});
+            Book.Sites[1].Uses.push_back({First+61,Id});
         }
+        assert(Clip.Map.Build(Book,&A)&&Clip.Map.TripCount==8);
+        assert(Clip.Map.Trips[6].Carry==19&&!Clip.Map.Trips[7].Carry);
     }
 };
 static FFrame FrameAt(const FPanel& P)
@@ -93,7 +90,7 @@ static void Travel()
     P.Input(EKey::V);assert(!P.Overhead());
     P.Input(EKey::End);assert(P.Returning()&&!P.HasFrame()&&!P.Camera(1.8).Valid());
     auto& C=R.Clip;
-    C.Archived=C.Map.Archived=false;C.Map.TripCount=C.Map.TotalTrips=C.Map.SiteCount=0;
+    C.Archived=false;R.Book.Sites.clear();assert(C.Map.Build(R.Book));
     assert(P.Open(C)&&P.Active()&&!P.HasTrip()&&P.Index()==-1&&P.Tick()==840);
     assert(P.Enabled(EKey::Tab)&&!P.Enabled(EKey::Space)&&P.Present(FrameAt(P)));
     std::puts("PASS loading, eight trips, both jump directions, 16 Hz replay, sampled bend, empty live map and return");
@@ -149,10 +146,68 @@ static void Coastline()
     std::puts("PASS projected waterline, bank strips, missing topography and tick invalidation");
 }
 
+static void Chart()
+{
+    namespace Keys=DistrictCheck::EKeys;
+    FFixture R;
+    FPanel P;
+    DistrictCheck::FSurface Screen;
+    Screen.Paint(P);
+    assert(Screen.Says(L"Tracing")&&Screen.Has(Keys::Escape));
+    assert(P.Open(R.Clip));
+    const auto Present=[&](){
+        assert(P.Present(FrameAt(P)));
+        assert(P.SampleShore([](float X,float Y){return X+.4f*Y-402.f;}));
+        Screen.Paint(P);
+    };
+    for(const auto Size:{std::pair{1280,720},std::pair{1920,1080},std::pair{3440,1440}}){
+        Screen.W=float(Size.first);Screen.H=float(Size.second);
+        for(float Scale:{1.f,1.5f,2.f}){
+            P.TextScale=Scale;P.Reduced=false;Present();
+            assert(Screen.Says(L"Trip 7 of 8")&&Screen.Says(L"17 → 13")&&Screen.Says(L"8 completed"));
+            assert(Screen.Says(L"Guest shade #9 at 667")&&Screen.Says(L"Guest shade #22 at 709"));
+            assert(Screen.Says(L"Meals")&&Screen.Says(L"Bank entries")&&Screen.Says(L"Longest empty"));
+            assert(Screen.Says(L"Carried #19")&&Screen.Says(L"96-unit radius"));
+            assert(Screen.Has(Keys::Tab)&&Screen.Has(Keys::PageDown)&&Screen.Has(Keys::Up));
+            assert(!Screen.Has(Keys::Down)&&Screen.Has(Keys::SpaceBar)&&Screen.Has(Keys::V));
+            assert(Screen.Has(Keys::Escape)&&!Screen.Has(Keys::Right)&&Screen.Has(Keys::Left));
+            assert(!Screen.Says(L"city")&&!Screen.Says(L"service")&&!Screen.Says(L"bridge"));
+            P.Input(EKey::Up);Present();
+            assert(P.Tick()==709&&Screen.Has(Keys::Down)&&Screen.ButtonsSeen.size()==10);
+            P.Input(EKey::Up);Present();
+            assert(Screen.Says(L"Entered 700")&&!Screen.Says(L"at 709"));
+            const auto Full=Screen.Strokes.size();
+            P.Reduced=true;Screen.Paint(P);
+            assert(Screen.Strokes.size()<Full);
+            for(int I=0;I<2;I++){
+                P.Input(EKey::V);Screen.Paint(P);
+                const auto Pos=P.Frame().Position;
+                ShoreCanvas::FVector2D At;
+                assert(Screen.ProjectWorldLocationToScreen({Pos.X*10.,Pos.Y*10.,Pos.Z*10.},At));
+                assert(std::abs(At.X/Screen.W-(1.+P.MapFraction())*.5)<.001);
+                assert(std::abs(At.Y/Screen.H-.5)<.001);
+            }
+            P.Input(EKey::PageDown);Present();
+            assert(Screen.Says(L"Trip 8 of 8")&&Screen.Says(L"#49")&&!Screen.Says(L"Carried"));
+            assert(!Screen.Has(Keys::PageDown)&&Screen.Has(Keys::PageUp));
+            P.Input(EKey::PageUp);
+        }
+    }
+    auto C=R.Clip;
+    C.Archived=false;R.Book.Sites.clear();assert(C.Map.Build(R.Book)&&P.Open(C));
+    Screen.Paint(P);
+    assert(Screen.Says(L"No completed journeys")&&Screen.Says(L"Tab   Open the recorded example"));
+    assert(Screen.Has(Keys::Tab)&&Screen.Has(Keys::Escape)&&Screen.ButtonsSeen.size()==2);
+    P.Input(EKey::Escape);Screen.Paint(P);
+    assert(P.Returning()&&Screen.ButtonsSeen.empty());
+    std::puts("PASS clickable HUD at 720p, 1080p and ultrawide, text 100/150/200%, both cameras and mark dates");
+}
+
 int main()
 {
     Travel();
     Reject();
     Coastline();
+    Chart();
     std::printf("PASS panel %zu bytes including chart %zu bytes\n",sizeof(FPanel),sizeof(FShore));
 }
