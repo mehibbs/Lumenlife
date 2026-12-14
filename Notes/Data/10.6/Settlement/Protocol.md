@@ -1,0 +1,19 @@
+# Disrupting worked shade
+
+This comparison is fixed before the interruption runs. It reuses the [9.6 histories](../../../Continuity9.md) and the [district selection](../../../../Tests/Districts/README.md). All are previously examined seas.
+
+## Selection and endpoint
+
+Keep every disjoint pair of tracked 96-unit disks in the same seed, ecology and founding era. One 9.6 neighbouring shelter pair defines one midpoint. Use the original single-precision centres, enrol in time order with site number breaking ties, and remove any disk touching or overlapping an earlier retained disk. The later enrolment fixes the interruption tick and the later disk is the source. This choice permits an exact comparison with the existing local supply experiment. No selection depends on subsequent journeys or disruption outcomes. Use 71014 ordinary as a smoke check. Count it once. Retain both destinations sharing a single late interruption in 71009.
+
+Count one body-tick per living centre in the **earlier** disk at every completed tick from enrolment plus one through plus 1,920. Subtract the interrupted total from the intact total under identical incoming supply. A practically important loss requires at least **480 body-ticks**. That is one 30-second resident-equivalent in two minutes. For scale, the median absolute local change across the 23 full 9.6 neighbouring-pair supply comparisons was 448 body-ticks. That older comparison measures activity in the changed disk. It cannot estimate the effect in a different disk.
+
+Stop at the earliest of 1,920 ticks, the end of the founding era and tick 28,800. Keep truncated observations with their actual lengths and withhold the full-window decision. Include worlds with no visits, no effective intervention or missing controls. Report each pair separately. Pairs overlapping in one history are dependent.
+
+## Copies and checks
+
+Start each copy at the same completed native state. Interrupt only worked shade for a movement sample inside the source disk. As in the [9.6 supply check](../../../../Tests/Continuity9/Supply.c), retain cover from never-gripped, unlinked fronds without a mover. Leave weathering, material, links, grip costs, food, movement, learning and all other mechanics in place. An unworked reed can still win. Count changed movement costs separately from mere opportunities.
+
+Run intact, sham and interrupted copies with ordinary supply, then all three with the intact light arrivals fixed by tick, position and type. The sham evaluates the same mask without excluding any reed. Require identical sham and intact states, unchanged controls against the original history, and agreement with both archived same-place outcomes under fixed supply. Check the target observation against the original presence intervals. Reject failed tape alignment. Record first divergence, including changes to random state, target occupancy, available food and physical cover. Holding arrivals fixed cannot hold local food stocks, fertility or other services fixed once behaviour diverges.
+
+Reuse the 9.6 settlement screen at each location separately, including all original makers, used renewal, resident turnover, 60-second vacancy, strong natural alternatives and the same-place controls. Repeat at 30 and 120 seconds. Retain comparison failures separately from unknown outcomes. The extension admits only verified services and requires the same evidence at a single qualifying location, plus two disjoint districts, different verified functions, independent travellers, travel in both directions and recurrence across successive generations. Require both balanced natural matches, complete observations, an effective interruption, agreeing sham and intact copies, equal supply, local availability and unrelated services for a positive downstream finding. Historical meal retention and support do not qualify as extra functions. A local repair does not establish Legacy.
