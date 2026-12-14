@@ -51,8 +51,8 @@ void ALumeStage::ReedTest()
             Rate==Speed&&Silent==bSilent;
     };
     using namespace LumeReach;
-    if(Capture>=3&&Capture<=16&&!Unchanged())return Fail(TEXT("Archive changed its host sea"));
-    if(Capture>=4&&Capture<=15&&!Reach)return Fail(TEXT("Archive unexpectedly closed"));
+    if(Capture>=3&&Capture<=23&&!Unchanged())return Fail(TEXT("Archive changed its host sea"));
+    if(Capture>=4&&Capture<=23&&!Reach)return Fail(TEXT("Archive unexpectedly closed"));
     switch(Capture++){
         case 0:
             IFileManager::Get().MakeDirectory(*Dir,true);
@@ -114,30 +114,98 @@ void ALumeStage::ReedTest()
             if(!Reach->ShowOffMeal()||Reach->OffMealTick!=10872)return Fail(TEXT("Delayed meal"));
             Snap(TEXT("Timing"));break;
         case 16:
-            if(!Reach)return Fail(TEXT("Return"));
-            Act(EKeys::End);break;
+            Act(EKeys::Tab);break;
         case 17:
+            if(Reach->View.Tick()!=9404||!Reach->View.IsAttempt()||!Reach->HasScene()||
+               Reach->Attempt.Start!=EPossession::Unavailable||Reach->Attempt.Subject.Piece||
+               Reach->Attempt.Medium!=EMedium::Upland||Reach->Enabled(EKey::PageUp)||
+               Reach->Progress().HasEffort||!FMath::IsNearlyEqual(Reach->Attempt.Gap,6.85433f,.001f))
+                return Fail(TEXT("No reed within reach"));
+            Snap(TEXT("EmptyHand"));break;
+        case 18:
+            for(int I=0;I<97;I++)Act(EKeys::Right);
+            if(Reach->View.Facts().End!=EEnd::Uneaten||Reach->Progress().Pushes||
+               !Click(EKeys::PageDown))return Fail(TEXT("Empty hand result"));
+            break;
+        case 19:
+            if(Reach->View.Tick()!=9620||Reach->Attempt.Subject.Piece!=139||
+               !FMath::IsNearlyEqual(Reach->Attempt.Gap,18.171949f,.001f))return Fail(TEXT("First grip"));
+            for(int I=0;I<97;I++)Act(EKeys::Right);
+            if(Reach->Progress().Pushes!=1||!Reach->Progress().HasEffort||
+               Reach->View.Facts().End!=EEnd::Uneaten)return Fail(TEXT("Single push"));
+            Snap(TEXT("Unclaimed"));break;
+        case 20:
+            Act(EKeys::PageDown);break;
+        case 21:
+            if(Reach->View.Tick()!=10063||Reach->Attempt.Subject.Piece!=136||Reach->Enabled(EKey::PageDown)||
+               !FMath::IsNearlyEqual(Reach->Attempt.Gap,16.767759f,.001f))return Fail(TEXT("Later grip"));
+            for(int I=0;I<26;I++)Act(EKeys::Right);
+            if(Reach->View.Tick()!=10089||Reach->Progress().Pushes!=26||Reach->Progress().Carry<=0||
+               Reach->View.Facts().End!=EEnd::Unknown)return Fail(TEXT("Repeated movement"));
+            Snap(TEXT("Series"));break;
+        case 22:
+            for(int I=0;I<6;I++)Act(EKeys::Right);
+            if(!Reach->View.Facts().HolderAte()||Reach->View.Facts().Reach!=EReach::Unknown||
+               !FMath::IsNearlyEqual(Reach->View.Facts().Absorbed,13.563921f,.001f)||
+               Reach->Progress().Pushes!=26||Reach->ShowOffMeal())return Fail(TEXT("Meal after release"));
+            Snap(TEXT("Recipient"));break;
+        case 23:
+            if(!Click(EKeys::PageUp))return Fail(TEXT("Previous opportunity"));
+            break;
+        case 24:
+            if(!Reach||Reach->View.Tick()!=9620||Reach->Progress().Pushes||!Unchanged())
+                return Fail(TEXT("Stale outcome"));
+            Act(EKeys::Tab);Capture=33;break;
+        case 33:
+            if(!Reach||Reach->View.Tick()!=6242||!Unchanged())return Fail(TEXT("Changed recipient"));
+            Act(EKeys::Right);
+            if(Reach->ShowOffMeal())return Fail(TEXT("Early recipient"));
+            Act(EKeys::Right);
+            if(!Reach->ShowOffMeal()||Reach->OffEater!=61||Reach->OffMealTick!=6244||
+               Reach->View.Facts().Eater.Id!=56||Reach->View.Facts().EndTick!=6244)
+                return Fail(TEXT("Recipient comparison"));
+            Snap(TEXT("Neighbour"));break;
+        case 34:
+            Capture=25;
+            Act(EKeys::End);break;
+        case 25:
             if(Reach||!bLibrary||!Unchanged()||!bFreeze||!CameraPose.Equals(Lens->GetComponentTransform()))
                 return Fail(TEXT("Return to library"));
             if(!Click(EKeys::W)||!Simulation.IsWorkingShore())return Fail(TEXT("Working Shore entry"));
             BeginWild(709,false,LL_RULE_WORKING_SHORE_V1);
             Simulation.Seek(10872.25);Simulation.Render();Choose(107);bFreeze=true;
             Act(EKeys::B);Snap(TEXT("Notes"));break;
-        case 18:
+        case 26:
             Remember();
             if(!bWorks||!Click(EKeys::V)||!Reach||Reach->Archived)return Fail(TEXT("Live history entry"));
             break;
-        case 19:
+        case 27:
             if(!Reach||!Unchanged()||Reach->View.Tick()!=10868)return Fail(TEXT("Live readback"));
             Act(EKeys::Right);Act(EKeys::B);Snap(TEXT("Live"));break;
-        case 20:
+        case 28:
             if(!Reach||!Reach->HasScene()||!Reach->View.Outline())return Fail(TEXT("Live outline"));
             Act(EKeys::Two);Act(EKeys::SpaceBar);break;
-        case 21:
+        case 29:
+            if(Reach&&Reach->View.IsAttempt()&&Reach->View.AtEnd())Act(EKeys::End);
             if(Reach){--Capture;return;}
             if(!Unchanged()||!bWorks||!bFreeze||!CameraPose.Equals(Lens->GetComponentTransform()))
                 return Fail(TEXT("Completed return"));
             if(!Simulation.Library().IsEmpty())return Fail(TEXT("Unexpected preview save"));
+            Simulation.Seek(10089.25);Simulation.Render();Choose(104);Remember();
+            Act(EKeys::V);break;
+        case 30:
+            if(!Reach||!Unchanged()||Reach->View.Tick()!=10063||Reach->Attempt.Count!=2)
+                return Fail(TEXT("Live series"));
+            for(int I=0;I<40;I++)Act(EKeys::Right);
+            if(Reach->View.Tick()!=10089||Reach->Progress().Pushes!=26||Reach->View.Facts().HolderAte()||
+               !Click(EKeys::PageUp))return Fail(TEXT("Future visible through rewind"));
+            break;
+        case 31:
+            if(!Reach||Reach->View.Tick()!=9620||!Unchanged())return Fail(TEXT("Previous live attempt"));
+            Act(EKeys::End);break;
+        case 32:
+            if(Reach||!Unchanged())return Fail(TEXT("Rewound return"));
+            Simulation.Seek(10872.25);Simulation.Render();Choose(107);
             Simulation.Seek(10869);Simulation.Render();
             if(Simulation.Export().IsEmpty())return Fail(TEXT("Mid-carry export"));
             Simulation.Seek(10965);Simulation.Render();

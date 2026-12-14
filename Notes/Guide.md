@@ -1,6 +1,18 @@
-# Lumenlife 10.1 · The Weight of a Reed
+# Lumenlife 10.2 · A Second Try
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## A second try
+
+Choose **Home → V** and press **Tab** three times, waiting for each recording to open. In Sea 709, Suki #104 is close to food. Watch the light. Can the Lume pick up a reed here?
+
+Press **2** and **Space** to play at normal speed. Use **Page Down** to try the next recording and **Page Up** to look back. These three clips pause at the end. Each starts one tick before the observation. The gap is the distance from the animal to the light less its feeding radius. The habitat is measured at the light. Grip and carrying costs accumulate while you watch. They are already part of the animal’s energy balance.
+
+The first clip starts with every free reed out of reach. The second shows one push and nobody eats that light. In the last clip, a different light moves 26 times in a single grip. The Lume eats it after releasing the reed. A copy that skips the last push eats at exactly the same time. Effort totals include other grips by that animal through the tick shown. See the [wild observations](Attempts.md) and the separate [practice and teaching tests](Practice.md).
+
+In a Working Shore sea, open **B** and then **V** for the selected animal. Use the same keys to step between recorded movements when several are available. This list covers recent movements up to the time you selected. A live list can miss an earlier approach without a push.
+
+**Tab** from the study opens another Sea 71002 recording. A fifth push moves light #159 away from Cyra #61. Step twice. Fable #56 eats it. On the copy without that last push the holder eats instead, at the very same tick.
 
 ## The weight of a reed
 
@@ -18,7 +30,7 @@ Open **Home** and choose **V · Follow a reed**. The first encounter opens one t
 
 **Space** plays the recording. **1** slows it to a quarter of normal speed and **2** restores normal speed. **V** switches between the low and overhead cameras. **F5** shows the holder’s family and **F7** shows the site. **Esc** backs out and **End** returns directly to the original sea. Finishing a clip also returns you to the same tick.
 
-**Tab** cycles through three encounters. In Sea 71028, the same light goes uneaten for six seconds on the copy without the final push. In Sea 71002 the reed just misses. In Sea 709 the same Lume eats on both paths, two ticks apart. The comparison changes one push. It cannot tell us whether the Lume meant to do it.
+**Tab** moves through three encounters and then opens [A Second Try](#a-second-try). In Sea 71028, the same light goes uneaten for six seconds on the copy without the final push. In Sea 71002 the reed just misses. In Sea 709 the same Lume eats on both paths, two ticks apart. The comparison changes one push. It cannot tell us whether the Lume meant to do it.
 
 For a new experimental sea, choose **Home → W · Working Shore**. A moving reed can push a food light closer or farther away. In the field tests, holders lost immediate reach much more often than they gained it. **X** follows a carrier. Open **B · Field notes**, then **V** to inspect a recent recorded sweep by the selected Lume. A short history or a missed opportunity can leave no sweep to show. The ordinary wild sea remains the default.
 
@@ -283,12 +295,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.1 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.2 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds101`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.0 keeps its saves in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds102`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.1 keeps its saves in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

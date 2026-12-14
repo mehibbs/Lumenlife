@@ -81,7 +81,7 @@ public:
     bool bLibrary=false,bSavedPause=false;
     TSharedPtr<LumeReach::FPanel> Reach;
     TSharedPtr<FReedSession> ReedSession;
-    void OpenReed(bool Archived,int32 Example=0);
+    void OpenReed(bool Archived,int32 Example=0,int32 Attempt=INDEX_NONE);
     void ReedInput(FKey Button);
     void UpdateReed(float Dt);
     void CloseReed();

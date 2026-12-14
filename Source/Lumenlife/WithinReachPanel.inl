@@ -29,9 +29,10 @@ if(A->Reach){
     const bool Trace=AtPass&&View.Outline()&&Reach.HasScene()&&Reach.CanTrace();
     const float Small=17*Size,Large=23*Size;
     EdgeWash(false,(Study?178:144)*Size);
-    Fit(FString::Printf(TEXT("%s    /    WORKING SHORE    /    SEA %u"),
+    Fit(FString::Printf(TEXT("%s    /    %s    /    SEA %u"),
         Study?(Reach.Archived?TEXT("STUDY"):TEXT("ATTEMPTS")):
-        Reach.Archived?TEXT("ARCHIVE"):TEXT("RECORDED"),View.Sea().Seed),
+        Reach.Archived?TEXT("ARCHIVE"):TEXT("RECORDED"),
+        View.Sea().Rules==LL_RULE_WORKING_SHORE_V2?TEXT("BODY STUDY"):TEXT("WORKING SHORE"),View.Sea().Seed),
         30*K,18*K,Small,W*.56f/K-40,Mint);
     Fit(FString::Printf(TEXT("Tick %d    ·    %s    ·    %s"),View.Tick(),
         View.Running()?TEXT("Playing"):TEXT("Paused"),View.QuarterSpeed()?TEXT("¼×"):TEXT("1×")),

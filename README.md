@@ -151,7 +151,7 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 10.1 · The Weight of a Reed** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 10.2 · A Second Try** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
 1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
 2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
@@ -160,6 +160,10 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 ![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
 *Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### A Second Try
+
+Choose **Home → V** and press **Tab** three times to [follow Suki in Sea 709](Notes/Guide.md#a-second-try). Use **Page Down** to go from an empty hand to a single push, then to a long sweep. Suki lets go and eats the light. Would Suki still have eaten [without the last push](Notes/Attempts.md#a-useful-failure)?
 
 ### The Weight of a Reed
 
@@ -225,7 +229,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds101`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds102`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -346,5 +350,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v9.7` | [Performance review](Notes/Performance97.md) | Measurements and tests for the 9.6 game. The Windows build and saved worlds stay at 9.6. |
 | `v10.0` | [Within Reach](Notes/WorkingShore.md) | Follow a held reed and compare the fate of a single food light with and without a push. |
 | `v10.1` | [The Weight of a Reed](Notes/BodyMechanics.md) | Inspect birth traits, growth and a change of posture under load. |
+| `v10.2` | [A Second Try](Notes/Practice.md) | Follow repeated attempts and compare them with practice and teaching controls. |
 
 </details>

@@ -59,6 +59,12 @@ jobs:
           ./Tests/Tools/Run.ps1 -At 709,10869,27,270,71002,13315,63,281,71028,23838,51,172
           ./Tests/ShoreReplay/Run.ps1
           ./Tests/ShoreView/Run.ps1
+          ./Tests/ShoreReplay/Run.ps1 -Lights
+          ./Tests/AttemptControls/Run.ps1
+          ./Tests/AttemptEvidence/Run.ps1 -Phase Check
+          ./Tests/AttemptEvidence/Run.ps1 -Phase Anchors -Verify
+          ./Tests/AttemptEvidence/Run.ps1 -Phase Swap
+          node Tests/Practice/Check.cjs
           ./Tests/WorkingShore/Run.ps1 -Phase Check
           node Tests/ReedOutcomes/Check.cjs
           node Tests/Performance100/NativeCheck.cjs --archive

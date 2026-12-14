@@ -1,4 +1,8 @@
-Lumenlife 10.1   /   The Weight of a Reed
+Lumenlife 10.2   /   A Second Try
+
+Choose Home, then V. Press Tab three times, waiting for each recording.
+Use Page Down to compare three opportunities for one Lume in Sea 709.
+Page Up goes back. End returns to your own sea.
 
 Open Start Second Nature.cmd for a new sea with social memory.
 In the game use Home, then B. Lumenlife.exe and N start ordinary seas.
@@ -53,5 +57,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds101. Open older worlds in the
+This version keeps its own saves in Worlds102. Open older worlds in the
 version that saved them.
