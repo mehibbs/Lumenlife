@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <limits>
 #include <type_traits>
+#include "Canvas.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -135,6 +136,118 @@ void Navigation(FClip C)
     assert(P.Returning()&&!P.Light()&&!P.Meal()&&!P.Running()&&!P.Enabled(EKey::Escape));
     std::puts("PASS picker, earlier parent meal, replay, rewind, cancellation and detached copy");
 }
+
+void Layout(const FClip& C,int Width,int Height,float Scale)
+{
+    FMealCanvas Canvas(Width,Height);
+    FPanel P,Cancel;
+    P.TextScale=Cancel.TextScale=Scale;
+    P.Reduced=Width==1920;
+    const bool Capture=Width==1280&&Scale==2;
+    const auto Click=[&](EKey Key){Canvas.Click(P,Key);};
+    Canvas.Render(Cancel);
+    assert(Canvas.Has("Checking"));
+    Canvas.Click(Cancel,EKey::Escape);
+    assert(Cancel.Returning()&&Canvas.Captions.empty());
+    assert(P.Open(C));
+    Canvas.Render(P);
+    assert(Canvas.Has("appears")&&!Canvas.Has("#55")&&!Canvas.Has("1002")&&!Canvas.Has("Reed 15"));
+    if(Capture)Canvas.Save(L"FixtureArrival.png");
+    Click(EKey::L);
+    assert(Canvas.Has("Pick a light")&&Canvas.Has("Fleck")&&Canvas.Has("Grain")&&!Canvas.Has("#55"));
+    if(Capture)Canvas.Save(L"FixturePicker.png");
+    Click(EKey::One);
+    Click(EKey::Right);
+    assert(Canvas.Has("Reed 15 moved")&&Canvas.Has("#42")&&!Canvas.Has("#55")&&!Canvas.Has("1002"));
+    if(Capture)Canvas.Save(L"FixturePush.png");
+    Click(EKey::Right);
+    assert(Canvas.Has("#55")&&Canvas.Has("1002")&&Canvas.Has("8.0000")&&Canvas.Has("2.0000"));
+    assert(Canvas.Has("survived from era 1 into era 2"));
+    if(Capture)Canvas.Save(L"FixtureContact.png");
+    Click(EKey::C);
+    assert(Canvas.Has("erased")&&Canvas.Has("10.1050")&&Canvas.Has("9.8950"));
+    if(Capture)Canvas.Save(L"FixtureCopies.png");
+    Click(EKey::D);
+    assert(Canvas.Has("P2909")&&Canvas.Has("49157")&&Canvas.Has("Pearls")&&Canvas.Has("earlier lights were removed"));
+    if(Capture)Canvas.Save(L"FixtureDiet.png");
+    Click(EKey::F);
+    assert(Canvas.Has("#42")&&Canvas.Has("#55")&&Canvas.Has("980"));
+    if(Capture)Canvas.Save(L"FixtureFamily.png");
+    Click(EKey::F);
+    assert(P.Tick()==980&&!Canvas.Has("#55")&&!Canvas.Has("1002")&&!Canvas.Has("1001"));
+    Click(EKey::D);assert(Canvas.Has("No verified intake"));
+    Click(EKey::F);assert(Canvas.Has("No earlier meal")&&Canvas.Has("Founder"));
+    Click(EKey::R);Click(EKey::Tab);
+    assert(!P.Meal()&&!P.Pushes());
+    Click(EKey::M);Click(EKey::Left);
+    assert(!Canvas.Has("#55")&&!Canvas.Has("1002"));
+    Click(EKey::A);assert(!Canvas.Has("1001"));
+    Click(EKey::Space);
+    P.Advance(.25f);Canvas.Render(P);assert(P.Tick()==1001);
+    Click(EKey::Space);assert(!P.Running());
+    Click(EKey::Escape);assert(P.Returning());
+    std::printf("PASS %d frames %dx%d at %.0f%%, minimum text fit %.2f%%\n",
+        Canvas.Frames,Width,Height,100.*Scale,100.*Canvas.MinFit);
+    assert(Canvas.MinFit>.97f);
+}
+
+void Boundaries(FClip C)
+{
+    FMealCanvas Canvas(1280,720);
+    FPanel P;
+    P.TextScale=2;
+    // Six unrelated recorded items and three appearances. Artwork and
+    // position in the list cannot select a meal by themselves.
+    for(int I=2;I<6;++I){
+        auto& M=C.Meals[I];
+        M=C.Meals[1];
+        M.Light.Slot+=I;
+        M.Tick+=I;
+        M.Light.Food={49150+I,2900+I,500,I==2?EPattern::Plain:EPattern::Halo};
+        M.Other=M.Light.Food;
+        ++C.Count;
+    }
+    auto& Full=C.Meals[4];
+    Full.Before=122;
+    Full.Ordinal=2;
+    Full.Light.Era=Full.Sea.Era;
+    Full.Inherited.Absorbed=Full.Ordinary.Absorbed=Full.Reversed.Absorbed=Full.Swapped.Absorbed=0;
+    auto& Diet=C.Meals[0].Diet;
+    for(int I=Diet.Count;I<MaxFoods;++I){
+        Diet.Lights[I]={{313+I,450+I,500,EPattern::Rim},1,0,7};
+        ++Diet.Count;
+    }
+    Diet.Pearls=12;
+    Diet.Remains=2;
+    Diet.Lost=1;
+    Diet.Received=5.25;
+    Diet.Given=4.5;
+    assert(P.Open(C));
+    Canvas.Render(P);
+    const auto Click=[&](EKey K){Canvas.Click(P,K);};
+    Click(EKey::M);Click(EKey::D);
+    assert(Canvas.Has("P457")&&Canvas.Has("5.2500")&&Canvas.Has("4.5000"));
+    Click(EKey::L);
+    assert(Canvas.Has("Page 1 of 2")&&Canvas.Has("P2902")&&!Canvas.Has("P2905"));
+    Click(EKey::Four);
+    assert(P.Index()==3&&Canvas.Has("P2903"));
+    Click(EKey::L);Click(EKey::Tab);
+    assert(Canvas.Has("Page 2 of 2")&&Canvas.Has("P2905")&&!P.Enabled(EKey::Three));
+    Click(EKey::Two);assert(P.Index()==5&&Canvas.Has("P2905"));
+    Click(EKey::L);Click(EKey::One);Click(EKey::M);
+    assert(Canvas.Has("Meal 2")&&Canvas.Has("zero energy"));
+    Click(EKey::C);assert(Canvas.Has("Every copy kept zero"));
+    Click(EKey::Escape);
+    FClip Empty;
+    Empty.Verified=true;
+    FPanel NoMeal,Gap;
+    assert(NoMeal.Open(Empty));Canvas.Render(NoMeal);assert(Canvas.Has("No verified contact"));
+    Empty.Interrupted=true;
+    assert(Gap.Open(Empty));Canvas.Render(Gap);assert(Canvas.Has("interrupted"));
+    std::printf("PASS %d frames, six choices, eight profiles, zero credit and interrupted record, fit %.2f%%\n",
+        Canvas.Frames,100.*Canvas.MinFit);
+    assert(Canvas.MinFit>.97f);
+}
 }
 
 int main()
@@ -145,4 +258,13 @@ int main()
     Validation(Clip);
     Navigation(Clip);
     std::printf("PASS value clip %zu bytes, three profiles, earlier creation era, saturation\n",sizeof Clip);
+    Gdiplus::GdiplusStartupInput Setup;
+    ULONG_PTR Token=0;
+    assert(Gdiplus::GdiplusStartup(&Token,&Setup,nullptr)==Gdiplus::Ok);
+    for(float Scale:{1.f,2.f}){
+        Layout(Clip,1280,720,Scale);
+        Layout(Clip,1920,1080,Scale);
+    }
+    Boundaries(Clip);
+    Gdiplus::GdiplusShutdown(Token);
 }
