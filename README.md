@@ -2,11 +2,13 @@
 
 **Lumenlife is an artificial life game. Follow one creature from birth to death, then watch what its descendants do with the world it leaves behind.**
 
-Each wild sea starts with 30 luminous creatures called Lumes. As the tide recedes, swimmers find themselves walking on six legs. Two Lumes can open a pearl together or steal energy from each other. On shore they can drag wet fronds together to form a shelter. Each has its own neural network and learns as it goes.
+Each wild sea starts with 30 luminous creatures called Lumes. As the tide recedes, swimmers have to walk on the limbs they used to paddle. Two Lumes can open a pearl together or steal energy from each other. On shore they can drag wet fronds together to form a shelter. Each has its own neural network and learns as it goes.
 
 You’re the observer. Pick a swimmer, slow time and watch it make a decision. Wind back ten seconds to see what it sensed. Then speed through generations, find its children in the family tree and see which traits survived.
 
 [How it works](#inside-a-lume) · [Research](#research) · [Highlights](#highlights) · [Play on Windows](#watch-a-world) · [Build from source](#build-and-run) · [Releases](#release-history)
+
+**Start with a single reed.** In a wild sea, open **Home → V**. Step forward with **→**, then press **B** to see where the reed started. Tavi sweeps a food light into reach and eats it one tick later. [What happens without the last push?](#within-reach) Back in your own sea, try **F7 → J** for [a longer journey](#cities-of-the-tide).
 
 ![A translucent, six-legged Lume steps onto the wet shore as lightning strikes beyond the bay.](Notes/Images/Lumenlife-8-Rain.png)
 
@@ -30,6 +32,8 @@ A young Lume can also **copy an adult**. At birth it inherits a mutated version 
 
 There’s no command for “hunt” or “build”. A Lume can pull a frond across the shore. If another animal walks in its shade, the walk costs less energy. The game recognises shared shelters, but gives no bonus for building one. **Can a behaviour like that spread through a population?**
 
+In the optional [Body study](Notes/BodyMechanics.md), each family can pass down a different division of strength among two to four pairs of limbs. A pair occupied with gripping can’t paddle at the same time. You can watch a Lume shift its weight, then compare its children at the same age. An upright moment under load is a change in posture. Finding out whether an inherited shape helped a family survive takes many more observations.
+
 <details>
 <summary>Explore the network, reinforcement learning and inheritance</summary>
 
@@ -48,6 +52,19 @@ Press **F12** during play to [experiment with a decision](Notes/Learn.md). Silen
 </details>
 
 ## Research
+
+### What did the reeds change?
+
+| Observation | What the comparison showed |
+| --- | --- |
+| [A held reed moved food](Notes/ReedOutcomes.md) | In 106,215 moves, the holder gained immediate reach 241 times and lost it 6,961 times. A particular meal can depend on a push even when the wider feeding benefit is uncertain. |
+| [A Lume tried again](Notes/Attempts.md) | Suki’s long sweep ended in a meal. The [practice comparisons](Notes/Practice.md) did not establish a learning or teaching advantage. |
+| [A shelter grew](Notes/Service.md) | A guest saved energy under a rejoined piece. The earlier break left other cover in place, so we couldn’t establish that the work restored a lost service. |
+| [Animals travelled between sites](Notes/Routes.md) | The four replayed seas contained 45 journeys. Two travellers carried a reed throughout. Two others took shade at both ends with each exposure entirely inside the relevant visit. |
+
+The longer question is whether tool use, construction and eventually cities can emerge from ordinary decisions. The [six pairs of sites](Notes/Districts.md) all lacked a second verified function. [Interrupting shade at one site](Notes/Settlement106.md) did not establish that another depended on it. The game shows the paths and leaves the question open.
+
+### Two earlier field studies
 
 **2,156 world simulations · 1,600 simulated hours · 1,167,181 births**
 
@@ -163,7 +180,11 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ### Cities of the Tide
 
-Open **F7 → J · Journeys**. **Tab** switches between the local map and a recorded shore. In Sea 71014, press **Space** to watch #312 leave one shelter and reach another. Try **V** for a closer look. **Page Down** follows #324 in the other direction. Both found shade at each end. The [map](Notes/Guide.md#journeys) also shows visits that ended without a trip.
+![Grace’s path between two shade visits on the left and the same animal under frond 176 at tick 22,270 on the right.](Notes/Images/Lumenlife-106-Grace.png)
+
+Open **F7 → J · Journeys**. **Tab** switches between your sea and the recorded example. In Sea 71014, press **Space** to watch Grace #312 leave one shelter and reach another. Grace found shade at both ends and went 50 ticks without any in between. Try **V** for a closer look.
+
+From Grace, press **Page Up** once. Asa #280 carried reed #91 back the other way. Step through the arrival at 22,080 and the placement at 22,095. The new position [moved shade between the two sites](Notes/Footprint.md). **Esc** returns to the [original selection in Places](Notes/Guide.md#journeys).
 
 ### What Survives
 
@@ -236,7 +257,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **1 – 4** | Set the speed to ¼×, 1×, 3× or 10×. |
 | **F2** / **F3** | Toggle captions or watch highlights from this sea. |
 | **F4** | Open the pursuit log. Press **E** to cycle through the study. |
-| **F7** | Open [Places](Notes/Guide.md#places). Trace visits to a shelter, feeding place or crossing. |
+| **F7** | Open [Places](Notes/Guide.md#places). Inside Places, **J** opens Journeys and **L** opens What Survives. |
 | **F8** | Take a clean photograph, even during a replay. |
 | **F** / **J** | Trace a family or visit a living parent or child. |
 | **Y** / **G** | Find the first shore or open the world journal. |
@@ -294,6 +315,10 @@ Press **F9** to adjust the mix. With the mix open during live play, press **Ente
 # Check the wild pursuit study and the single-tick shade comparison
 ./Scripts/Hunt.ps1 -CheckOnly
 ./Scripts/Study.ps1 -CheckOnly
+
+# Replay Tavi’s encounter and verify the eight recorded journeys
+./Tests/Tools/Run.ps1 -At 71028,23838,51,172
+./Tests/JourneyStudy/Run.ps1
 ```
 
 The first two commands write CSVs under `Saved/Trials/Replay` and `Saved/Trials/Probe`. Compare them with the [archived results](Notes/Data/6.0).
@@ -302,7 +327,7 @@ Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` 
 
 ### Play in Unreal Engine
 
-The 9.6 reference build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The 10.6 Windows build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -334,7 +359,7 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 ## Release history
 
 <details>
-<summary>From the first WebAssembly sea to The Weight of a Reed</summary>
+<summary>From the first WebAssembly sea to The Long Shore</summary>
 
 ![Lightning over the coast as a Lume walks ashore in The First Shore, version 4.1.](Notes/Images/Lumenlife-4.1-First-Storm.png)
 
