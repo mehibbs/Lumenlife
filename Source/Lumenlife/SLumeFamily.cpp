@@ -726,7 +726,7 @@ namespace LumeFamily
             return Control;
         }
 
-        TSharedRef<SWidget> RelativeTab(ERelatives Group,const TCHAR* Caption,int32 Count,FName Tag)
+        TSharedRef<SWidget> RelativeTab(ERelatives Group,const TCHAR* Caption,int32 Count,FName ControlTag)
         {
             const auto Title=FString::Printf(TEXT("%s   %d"),Caption,Count);
             return Key(Title,[this,Group]{
@@ -735,7 +735,7 @@ namespace LumeFamily
                 State.Relatives=Group;
                 State.RelativePage=0;
                 Model->Refresh();
-            },Model->State.Relatives==Group,Tag);
+            },Model->State.Relatives==Group,ControlTag);
         }
 
         void DrawOutline(const TSharedRef<SVerticalBox>& List,const FLifeRow& Subject)
