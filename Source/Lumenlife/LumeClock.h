@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "LumeFrame.h"
 #include "LumeFlow.h"
+#include "LumeFooting.h"
 #include "LumenCore.h"
 #include "LumeHistory.h"
 #include "LumeInquiry.h"
@@ -87,6 +88,17 @@ private:
     int32 Live=0;
 };
 
+// A selected traveller at a completed tick, including the tick of death.
+// Read one-based foot and held slots only against this same frozen bearing
+// array. bMasked describes the step. Only the caller knows the omitted ID.
+struct FFootingSample
+{
+    LLShoreScope Scope{};
+    LLFootingActor Actor{};
+    int32 Level=0,Pieces=0;
+    bool bMasked=false;
+};
+
 // A single completed step in the archive. Paths use native XY. A recorded
 // drift can stall. An unrecorded drift does not establish an endpoint.
 struct FFlowSample
@@ -154,6 +166,8 @@ public:
     bool ResetRules(uint32 Seed,uint32 Rules);
     // Disposable projector only. The archive owns the native trajectory.
     bool ResetStudy(uint32 Seed,uint32 Rules);
+    static bool ReadFootingSample(const LLFootingTick& Footing,const LLShoreTick& Shore,
+                                  int32 Id,int32 Birth,FFootingSample& Out);
     // Key must belong to the caller's contiguous observation of this light.
     // bExpired marks the scheduled boundary. Verify survival through the
     // preceding tick on that copy before attributing a loss to expiry.

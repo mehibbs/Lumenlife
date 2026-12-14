@@ -14,6 +14,10 @@ namespace
     {
         return Rules==LL_RULE_FLOW||Rules==LL_RULE_FLOW_CURRENT||Rules==LL_RULE_FLOW_UNTOUCHED;
     }
+    bool FootingRule(uint32 Rules)
+    {
+        return Rules==LL_RULE_FOOTING||Rules==LL_RULE_FOOTING_FLOW;
+    }
     bool ShoreMode()
     {
         return !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"));
@@ -159,7 +163,8 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
 }
 bool FLumeClock::ResetStudy(uint32 Seed,uint32 Rules)
 {
-    if((Rules!=LL_RULE_WORKING_SHORE_V1&&!FlowRule(Rules))||(!Active.IsEmpty()&&!bStudy))return false;
+    if((Rules!=LL_RULE_WORKING_SHORE_V1&&!FlowRule(Rules)&&!FootingRule(Rules))||
+       (!Active.IsEmpty()&&!bStudy))return false;
     TArray<uint8> Fresh;
     Fresh.SetNumUninitialized(ll_size());
     if(!ll_init_rules(Fresh.GetData(),Seed,Rules)||ll_rules(Fresh.GetData())!=Rules)return false;
@@ -206,9 +211,66 @@ namespace
     {
         return A.slot>0&&A.generation&&A.slot==B.slot&&A.born==B.born&&A.generation==B.generation;
     }
-    bool FlowPoint(float X,float Y)
+    bool NativePoint(float X,float Y)
     {
         return X>=0&&X<=FLumeFrame::Width/10&&Y>=0&&Y<=FLumeFrame::Depth/10;
+    }
+    bool Nonnegative(float X){return X>=0&&std::isfinite(X);}
+    bool Fraction(float X){return X>=0&&X<=1;}
+    bool BearingValid(const LLFootingTick& Step,int32 Slot,int32 Owner)
+    {
+        if(Slot<1||Slot>Step.pieces)return false;
+        const auto& B=Step.bearing[Slot-1];
+        auto Time=[&](int32 Tick){return Tick==0||(Tick>=B.reed.born&&Tick<=Step.scope.tick);};
+        return B.reed.slot==Slot&&B.reed.born>=0&&B.reed.born<=Step.scope.tick&&B.owner==Owner&&
+            B.maker>=0&&B.revision>=0&&Time(B.grabTick)&&Time(B.placed)&&Time(B.joined)&&
+            NativePoint(B.pose.x,B.pose.y)&&std::isfinite(B.pose.angle)&&
+            B.half>=14&&B.half<=27&&B.width>=6&&B.width<=10&&Fraction(B.wet)&&Fraction(B.wear0)&&
+            Fraction(B.strength)&&Nonnegative(B.demand)&&Nonnegative(B.wearDemand)&&Fraction(B.wear);
+    }
+    bool LinkedOnce(const LLFootingBearing& B,int32 Slot)
+    {
+        int32 Count=0;
+        for(int32 Link:B.links)if(Link==Slot)++Count;
+        return Count==1;
+    }
+    bool FootingValid(const LLFootingTick& Step,const LLFootingActor& A)
+    {
+        if(A.pairs<2||A.pairs>LL_SHORE_PAIRS||A.heldPair<0||A.heldPair>A.pairs||
+           !NativePoint(A.x0,A.y0)||!NativePoint(A.x1,A.y1)||!std::isfinite(A.angle)||
+           !(A.radius>0&&std::isfinite(A.radius))||!Fraction(A.dry)||!Nonnegative(A.weight)||
+           !(A.support>=0&&A.support<=1.000001f)||!Fraction(A.balanceSlip)||
+           !Nonnegative(A.contact)||(A.contact>0&&!Fraction(A.slip))||
+           !Fraction(A.edge)||!(A.relief>=0&&A.relief<=.5f)||(!A.contact&&A.relief)||
+           !std::isfinite(A.baseSpeed)||!std::isfinite(A.speed)||!Nonnegative(A.cost)||!Nonnegative(A.wear)||
+           A.shadeKnown<0||A.shadeKnown>1||(A.shadeKnown&&!Nonnegative(A.shade))||
+           !std::isfinite(A.energy0)||!std::isfinite(A.energy1)||A.died<0||A.died>1)return false;
+        if(A.heldPair){
+            if(!BearingValid(Step,A.held.slot,A.id)||Step.bearing[A.held.slot-1].reed.born!=A.held.born)return false;
+        }else if(A.held.slot||A.held.born)return false;
+        float Support=0,Contact=0;
+        for(int32 I=0;I<LL_FOOTING_FEET;++I){
+            const auto& F=A.foot[I];
+            if(!F.support){
+                if(F.piece||F.peer||F.load)return false;
+                continue;
+            }
+            if(I>=2*A.pairs||I/2+1==A.heldPair||!Fraction(F.support)||!Nonnegative(F.load)||
+               !std::isfinite(F.x)||!std::isfinite(F.y))return false;
+            Support+=F.support;
+            if(!F.piece){
+                if(F.peer)return false;
+                continue;
+            }
+            if(F.piece==F.peer||!BearingValid(Step,F.piece,0)||!BearingValid(Step,F.peer,0))return false;
+            const auto& P=Step.bearing[F.piece-1];
+            const auto& Q=Step.bearing[F.peer-1];
+            // Both links must exist. The peer can have a stronger joint of its own.
+            if(P.peer!=F.peer||!LinkedOnce(P,F.peer)||!LinkedOnce(Q,F.piece)||
+               !P.wet||!Q.wet||P.wear0>=1||Q.wear0>=1||!(F.load>0))return false;
+            Contact+=F.support;
+        }
+        return std::abs(Support-A.support)<=.000001f&&std::abs(Contact-A.contact)<=.000001f;
     }
     double FlowDistance2(float X,float Y,float U,float V)
     {
@@ -216,7 +278,7 @@ namespace
     }
     bool FlowPathValid(const LLFlowPath& P,const LLShoreScope& S)
     {
-        if(!FlowPoint(P.x0,P.y0)||!FlowPoint(P.freeX,P.freeY)||!FlowPoint(P.x1,P.y1))return false;
+        if(!NativePoint(P.x0,P.y0)||!NativePoint(P.freeX,P.freeY)||!NativePoint(P.x1,P.y1))return false;
         // The current is bounded to three units per second. Obstructions
         // can shorten that step, including a zero-length resolved motion.
         const double Free2=FlowDistance2(P.x0,P.y0,P.freeX,P.freeY);
@@ -232,7 +294,7 @@ namespace
             P.kind>=LL_FLOW_UNTOUCHED&&P.kind<=LL_FLOW_PLACED&&P.contenders>=1&&P.contenders<=MAT_MAX&&
             P.limit>=LL_FLOW_CLEAR&&P.limit<=LL_FLOW_ROUNDING&&(!P.limit||Actual2==0)&&
             P.fraction>=0&&P.fraction<=1&&std::isfinite(P.contactX)&&std::isfinite(P.contactY)&&
-            FlowPoint(P.pose.x,P.pose.y)&&std::isfinite(P.pose.angle)&&P.half>=14&&P.half<=27&&
+            NativePoint(P.pose.x,P.pose.y)&&std::isfinite(P.pose.angle)&&P.half>=14&&P.half<=27&&
             P.width>=6&&P.width<=10&&P.radius>0&&P.radius<=P.width*.5f&&
             P.wet>0&&P.wet<=1&&P.wear>=0&&P.wear<1;
     }
@@ -246,6 +308,30 @@ namespace
         for(int32 I=0;I<Step.hauls;++I)if(Step.haul[I].holder==Id)return &Step.haul[I];
         return nullptr;
     }
+}
+
+bool FLumeClock::ReadFootingSample(const LLFootingTick& Footing,const LLShoreTick& Shore,
+                                  int32 Id,int32 Birth,FFootingSample& Out)
+{
+    Out={};
+    const auto& S=Footing.scope;
+    const auto& H=Shore.scope;
+    if(S.complete!=1||H.complete!=1||S.version!=LL_FOOTING_ABI||H.version!=LL_SHORE_ABI||
+       !FootingRule(S.rules)||S.rules!=H.rules||S.seed!=H.seed||S.epoch<1||S.epoch!=H.epoch||
+       S.tick!=H.tick||S.tick<1||S.tick>2000000000||Id<1||Birth< -24*LL_SHORE_HZ||Birth>S.tick||
+       Footing.count<1||Footing.count>MAT_VISITORS||Footing.pieces<0||Footing.pieces>MAT_MAX||
+       Footing.level<0||Footing.level>256||Footing.masked<0||Footing.masked>1)return false;
+    const LLFootingActor* Found=nullptr;
+    for(int32 I=0;I<Footing.count;++I){
+        const auto& A=Footing.actor[I];
+        if(A.id!=Id)continue;
+        if(Found||A.birth!=Birth)return false;
+        Found=&A;
+    }
+    if(!Found||!FootingValid(Footing,*Found))return false;
+    Out.Scope=S;Out.Actor=*Found;
+    Out.Level=Footing.level;Out.Pieces=Footing.pieces;Out.bMasked=Footing.masked!=0;
+    return true;
 }
 
 bool FLumeClock::ReadFlowSample(const LLFlowTick& Flow,const LLShoreTick& Shore,
@@ -287,7 +373,7 @@ bool FLumeClock::ReadFlowSample(const LLFlowTick& Flow,const LLShoreTick& Shore,
         const LLShoreMeal& M=Shore.meal[I];
         if(M.light.slot!=Key.slot)continue;
         if(Sample.bExpired||Sample.bMeal||!SameSingle(M.light,Key)||M.eater<1||
-           !FlowPoint(M.x,M.y)||!std::isfinite(M.absorbed)||M.absorbed<0||
+           !NativePoint(M.x,M.y)||!std::isfinite(M.absorbed)||M.absorbed<0||
            (Sample.bHasDrift&&(M.x!=Sample.DriftX||M.y!=Sample.DriftY)))return false;
         Sample.bMeal=Sample.bHasEndpoint=true;
         Sample.Eater=M.eater;Sample.Absorbed=M.absorbed;Sample.EndX=M.x;Sample.EndY=M.y;
@@ -298,7 +384,7 @@ bool FLumeClock::ReadFlowSample(const LLFlowTick& Flow,const LLShoreTick& Shore,
         const auto* Haul=FindHaul(Shore,E.holder);
         const double D2=FlowDistance2(E.fromX,E.fromY,E.toX,E.toY);
         if(Sample.bExpired||Sample.bMeal||Sample.bHeldMove||!SameSingle(E.light,Key)||
-           !FlowPoint(E.fromX,E.fromY)||!FlowPoint(E.toX,E.toY)||D2<=0||D2>4||
+           !NativePoint(E.fromX,E.fromY)||!NativePoint(E.toX,E.toY)||D2<=0||D2>4||
            (Sample.bHasDrift&&(E.fromX!=Sample.DriftX||E.fromY!=Sample.DriftY))||
            !Haul||Haul->release!=LL_SHORE_HELD||E.holder<1||E.pair<1||E.pair>LL_SHORE_PAIRS||E.pair!=Haul->pair||
            E.reed.slot<1||E.reed.slot>MAT_MAX||E.reed.born<0||E.reed.born>S.tick||E.revision<0||
