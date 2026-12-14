@@ -196,7 +196,13 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if (FParse::Param(FCommandLine::Get(), TEXT("LumeFastForwardProof")))
+    if (FParse::Param(FCommandLine::Get(), TEXT("LumeGuideProof")))
+    {
+        BeginGuideProof(Seed);
+        if (!GuideProof)
+            return;
+    }
+    else if (FParse::Param(FCommandLine::Get(), TEXT("LumeFastForwardProof")))
     {
         BeginFastForwardProof(Seed);
         if (!TravelProof)
@@ -443,7 +449,7 @@ void ALumeStage::LeaveFilm(bool bFinish)
 }
 void ALumeStage::Advance(float DeltaSeconds)
 {
-    if (JustNow || FastTravel.Active())
+    if (JustNow || FastTravel.Active() || GuideOpen())
         return;
     if(Simulation.Review)return;
     if(Wild.Open){WildAdvance(DeltaSeconds);return;}
@@ -600,6 +606,17 @@ void ALumeStage::Inputs(float DeltaSeconds)
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
     const bool Fullscreen = !Button.IsValid() && Key(EKeys::Enter)
         && (PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt));
+    if (GuideOpen())
+    {
+        if (!Fullscreen)
+            GuideInput(Button);
+        return;
+    }
+    if (Key(EKeys::Zero) && !Fullscreen && CanOpenGuide())
+    {
+        OpenGuide();
+        return;
+    }
     if (JustNow)
     {
         if (Key(EKeys::F8))
@@ -732,11 +749,20 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(!File.IsEmpty()){Note(Simulation.CanResume()?FString(TEXT("World saved    /    L to return here")):
             FString(TEXT("Over seven simulated days    /    Snapshot export only")));UE_LOG(LogTemp,Display,TEXT("LUMEN_EXPORT %s"),*File);}
         else Note(TEXT("Could not write the save file"));
+        if (!File.IsEmpty() && Simulation.CanResume() && !BindGuideSave(File))
+            Note(TEXT("World saved. Field guide link unavailable."));
     }
     if(Key(EKeys::L)){
         const TArray<FSeaSave> Before=Simulation.Library();
         if(!Before.IsEmpty())AutoSave();
-        for(const FSeaSave& Item:Before)if(Simulation.Restore(Item)){Restored();return;}
+        for (const FSeaSave& Item : Before)
+        {
+            if (!Simulation.Restore(Item))
+                continue;
+            Restored();
+            RestoreGuideSave(Item);
+            return;
+        }
         if(Film>=0)LeaveFilm(true);
         if(Genesis>=0.)EndTide(true);
         bHiddenUI=false;bHelp=false;
@@ -1094,7 +1120,8 @@ void ALumeStage::Tick(float DeltaSeconds)
     const bool ShoreFrame=Studying();
     const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame;
     if(SettingsMenu)UpdateSettings();
-    if(!Reading && !JustNow){
+    const bool WasGuide = GuideOpen();
+    if(!Reading && !JustNow && !WasGuide){
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     }
     const bool MenuFrame=Exploring();
@@ -1109,6 +1136,9 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    if (Guide)
+        UpdateGuide();
+    const bool GuideFrame = WasGuide || GuideOpen();
     const bool TravelFrame = WasTravelling || FastTravel.Active();
     if (TravelFrame)
     {
@@ -1119,10 +1149,10 @@ void ALumeStage::Tick(float DeltaSeconds)
     if (bOrbiting && (Reading || Learning() || Mapping() || SettingsMenu || Studying() || Exploring()
         || Wild.Open || Simulation.Review || bLibrary || bMixOpen || bHelp || AgeFilm >= 0. || Film >= 0.))
         bOrbiting = false;
-    if (JustNow)
+    if (JustNow && !GuideFrame)
         UpdateJustNow(Dt);
     const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
-        !TravelFrame&&!BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
+        !GuideFrame&&!TravelFrame&&!BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
         Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
     SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
@@ -1151,7 +1181,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         return;
     }
     const bool ReturnedView = BorrowedView && !Wild.Open && !Simulation.Review && AgeFilm < 0. && Film < 0.;
-    const bool QuietReturn = TravelFrame || MenuFrame || bRefreshSea || ReturnedView || JustNow.IsValid();
+    const bool QuietReturn = GuideFrame || TravelFrame || MenuFrame || bRefreshSea || ReturnedView || JustNow.IsValid();
     bRefreshSea=false;
     Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
@@ -1160,11 +1190,12 @@ void ALumeStage::Tick(float DeltaSeconds)
         Prime(56-PrimeLeft);
         --PrimeLeft;
     }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(SeaStep);
-    ApplyQuality();
-    if(!Exploring() && !JustNow)Camera(QuietReturn||bDawnProof?0.f:Dt);
+    if (!GuideOpen())
+        ApplyQuality();
+    if(!Exploring() && !JustNow && !GuideOpen())Camera(QuietReturn||bDawnProof?0.f:Dt);
     const FVector Eye=Lens->GetComponentLocation();
     if(!bProof&&!bWalkthrough&&(!bBench||bLiveTrial)&&!QuietReturn)HearContact(Dt);
-    if (!JustNow)
+    if (!JustNow && !GuideFrame)
         UpdateSeaSound(Dt);
     if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn){
         if(Genesis<0.&&Film<0.&&AgeFilm<0.)Idle+=Dt;
@@ -1262,6 +1293,11 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if (GuideProof)
+    {
+        GuideTest();
+        return;
+    }
     if (TravelProof)
     {
         FastForwardTest();
