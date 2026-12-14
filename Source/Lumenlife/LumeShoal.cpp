@@ -353,6 +353,7 @@ namespace LumeAnatomy
         int32 HandPair=1;
         const LLShoreBody* Pose=nullptr;
         LumeReach::FStance Stance;
+        LumeReach::FGrowthHand GrowthHand;
         float HandMorph=0.f, Carry=0.f, SpineClearance=0.f;
         FVector Grasp=FVector::ZeroVector, FingerSpan=FVector::ZeroVector;
 
@@ -376,9 +377,20 @@ namespace LumeAnatomy
             Ground=Ease(B.Ground);
             float Sn,Cs; FMath::SinCos(&Sn,&Cs,B.Angle);
             Forward=FVector(Cs,Sn,0); Side=FVector(-Sn,Cs,0);
-            if (!Frame.Fronds.IsEmpty()||LumeReach::HasLoadModel(Frame.Rules))
+            const auto* Piece=B.Holding>0&&Frame.Fronds.IsValidIndex(B.Holding-1)?&Frame.Fronds[B.Holding-1]:nullptr;
+            if (Frame.Rules==LL_RULE_BLUEPRINT)
             {
-                const auto* Piece=B.Holding>0&&Frame.Fronds.IsValidIndex(B.Holding-1)?&Frame.Fronds[B.Holding-1]:nullptr;
+                GrowthHand=LumeReach::GrowthHandFor(B,Piece,Frame);
+                HandPair=GrowthHand.Valid?1:0;
+                HandMorph=GrowthHand.Valid?1.f:0.f;
+                if(GrowthHand.Loaded&&Piece){
+                    Grasp=FVector(GrowthHand.X,GrowthHand.Y,Piece->Position.Z);
+                    SpineClearance=FMath::Clamp(.11f*Piece->Width/R,.04f,.10f);
+                    Carry=1.f;
+                }
+            }
+            else if (!Frame.Fronds.IsEmpty()||LumeReach::HasLoadModel(Frame.Rules))
+            {
                 auto Hand=LumeReach::HandFor(B,Piece,Frame);
                 if(LumeReach::HasLoadModel(Frame.Rules)){
                     Pose=LumeReach::PoseFor(B,Frame,Hand);
@@ -627,7 +639,7 @@ namespace LumeAnatomy
         }
 
         FVector Paw(const FVector& Toe, float Sign, float Load, float Lift,
-                    float Morph, float Clasp, float Scale) const
+                    float Morph, float Clasp, float Scale, bool Developed) const
         {
             // A single soft metapodial pad seals the wrist. On touchdown
             // the sole adopts the local tangent plane, and its three lobes
@@ -662,7 +674,16 @@ namespace LumeAnatomy
             const FLinearColor Underside=Tint(Dye(Base,.12f),FLinearColor(.041f,.012f,.039f),.44f);
             const FLinearColor Palm=Tint(Dye(Base,.59f),Dye(Pale,.57f),Weight);
             const float Height=(.110f-.035f*Weight)*Scale*R;
-            const FVector CentrePad=Contact(Pose&&Clasp==0.f?Toe:Toe+X*(.036f*R*Scale),Height);
+            // For a developed hand the input is the terminal contact.
+            // Put the wrist behind it by the middle lobe's reach, or by
+            // the midpoint of the opposing .146 and .174 clasp lobes.
+            FVector Pad=Pose&&Clasp==0.f?Toe:Toe+X*(.036f*R*Scale);
+            if(Developed){
+                const float Back=Clasp>0.f?.16f:.134f*.91f+.033f*Body.Reach;
+                const float Drop=Clasp>0.f?0.f:.021f+.027f*Curl;
+                Pad=Toe+Sole.Dir(-Back,0.f,Drop)*(R*Scale);
+            }
+            const FVector CentrePad=Contact(Pad,Height);
             const float Shore=Frame.Bed(CentrePad.X,CentrePad.Y);
             const float Wet=(1.f-Clasp)*(1.f-Ease(Shore,0.f,58.f));
             if (SupportedFeet && Weight>(Pose?0.f:.015f) && Clasp==0.f && Lift<.08f && Unfold>=1.f && Frame.Level<256)
@@ -741,6 +762,7 @@ namespace LumeAnatomy
             const float Timing=Cycle-FMath::FloorToFloat(Cycle);
             const float Pace=Body.Traits[0], Mass=Body.Traits[2], Affinity=Body.Traits[5];
             const bool Hand=Index+1==HandPair;
+            const bool Developed=Hand&&GrowthHand.Valid;
             const float Morph=Hand?HandMorph:0.f, Clasp=Hand?Carry:0.f;
             const float Extension=Morph*(Body.Reach-.4f);
             const float Muscle=Morph*(Body.Power-.4f);
@@ -750,7 +772,12 @@ namespace LumeAnatomy
             const FVector Paddle=Hip+Axes.Dir(-.96f-.26f*Pace+.21f*Osc,Sign*(.39f+.09f*Osc),.16f+.12f*Osc)*R;
             FVector Toe=Paddle;
             float Lift=0.f;
-            if(Pose&&Clasp==0.f){
+            if(Developed){
+                const auto Tip=GrowthHand.Tip(Frame,Body.Radius,Half);
+                Toe=FVector(Tip.X,Tip.Y,Tip.Z);
+                Unfurl=Lift=1.f;
+                Load=0.f;
+            }else if(Pose&&Clasp==0.f){
                 const auto Pad=Stance.Place(Body,Frame,Index,Half,R,Paddle.Z);
                 Load=Unfurl=Pad.Weight;
                 if(Pad.Visible)Toe=FVector(Pad.X,Pad.Y,Pad.Z);
@@ -764,7 +791,7 @@ namespace LumeAnatomy
             }
             const float Flex=FMath::Max(Clasp,.55f*Unfurl+.45f*Ground);
             const float Scale=(.46f+.54f*Flex)*(1.f+.27f*Muscle);
-            if (Clasp>0.f)
+            if (Clasp>0.f&&!Developed)
             {
                 // Both palms follow the same terrain drape as the carried reed.
                 // Keep the web behind the split lobes, clear of the midrib.
@@ -783,7 +810,7 @@ namespace LumeAnatomy
             }
             // Use the displaced palm as the endpoint of the wrist, even
             // during the brief transition from paddle to planted foot.
-            if(Detail)Toe=Paw(Toe,Sign,Load*(1.f-Clasp),Lift,Morph,Clasp,Scale);
+            if(Detail)Toe=Paw(Toe,Sign,Load*(1.f-Clasp),Lift,Morph,Clasp,Scale,Developed);
             const FVector Root=Hip+Axes.Dir(-.065f*ForwardHip,-.29f*HipSide,.04f+.13f*Flex)*R;
             // Slip lowers the arch over the recorded support. The loaded
             // point already includes slip, so its position never moves twice.
@@ -1195,7 +1222,8 @@ namespace LumeAnatomy
         void Metamorphosis(float Mature) const
         {
             Pelagic(Mature);
-            if(Mature<=0.f)return;
+            const bool HasFront=GrowthHand.Valid&&Frame.Level<256;
+            if(Mature<=0.f&&!HasFront)return;
             for(int32 Half=0;Half<2;++Half)
             {
                 const float Sign=Half?1.f:-1.f;
@@ -1213,6 +1241,12 @@ namespace LumeAnatomy
                 });
                 for(int32 I=0;I<Body.Pairs;++I)
                 {
+                    // A young carrier can already have a full-length
+                    // physical grip while its decorative tissue unfolds.
+                    if(I==0&&HasFront){
+                        Leg(I,Half);
+                        continue;
+                    }
                     const float Offset=float(I)/(Body.Pairs-1);
                     Bud(At(.4f-.8f*Offset,Sign*.37f,-.09f),Ease(Mature,.48f+.13f*Offset,.935f+.057f*Offset),
                         [&](){Leg(I,Half);});
