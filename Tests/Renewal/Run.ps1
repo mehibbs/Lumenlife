@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Timeline','Placement')][string]$Phase='Timeline',
+    [ValidateSet('Timeline','Placement','Pilot')][string]$Phase='Timeline',
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag='Renewal105J',
     [switch]$Check
 )
@@ -26,7 +26,7 @@ try {
     if($LASTEXITCODE){throw "$Phase compilation failed"}
     & "$out/$Phase.exe"
     if($LASTEXITCODE){throw "$Phase verification failed"}
-    $files=if($Phase -eq 'Timeline'){'Timeline','Changes','Shade'}else{'Placement'}
+    $files=if($Phase -eq 'Timeline'){'Timeline','Changes','Shade'}elseif($Phase -eq 'Pilot'){'Pilot','Turns'}else{'Placement'}
     if($Check){
         foreach($name in $files){
             $expected=Get-Content -LiteralPath "$root/Notes/Data/10.5/Renewal/$name.csv"
