@@ -78,11 +78,41 @@ void ALandfallHUD::DrawHUD()
         Label(Text,X,Y,Px*FMath::Min(1.f,Max/FMath::Max(Actual,1.f)),Colour,Align);
     };
     const FLinearColor Panel(.003f,.012f,.026f,.937f),Petrol(.016f,.096f,.112f,.93f);
+    // Older panels also supply dynamic captions. Only separate a leading
+    // shortcut when it actually describes this hit target.
+    const auto ActionLabel = [&](const FString& Caption, float X, float Y, float Span, FKey Key, FLinearColor Colour){
+        const int32 Separator = Caption.Find(TEXT("  "));
+        if(Separator > 0 && Separator <= 6){
+            const FString Hint = Caption.Left(Separator);
+            const bool Matches = Hint.Equals(Key.GetFName().ToString(), ESearchCase::IgnoreCase)
+                || (Key == EKeys::Escape && Hint == TEXT("Esc"))
+                || (Key == EKeys::SpaceBar && Hint == TEXT("Space"))
+                || (Key == EKeys::One && Hint == TEXT("1"))
+                || (Key == EKeys::Two && Hint == TEXT("2"))
+                || (Key == EKeys::Three && Hint == TEXT("3"))
+                || (Key == EKeys::Seven && Hint == TEXT("7"));
+            if(Matches){
+                const FString Action = Caption.Mid(Separator).TrimStart();
+                const float HintWidth = FMath::Max(23.f, TextWidth(Hint, 14.f) + 12.f);
+                const float Available = Span - HintWidth - 25.f;
+                if(Available >= TextWidth(Action, 16.f)){
+                    Fit(Action, X + 10 * K, Y + 8 * K, 18, Available, Colour);
+                    const float HintLeft = X + (Span - HintWidth - 7) * K;
+                    Box(HintLeft, Y + 8 * K, HintWidth, 22, Alpha(Gray, .17f));
+                    Label(Hint, HintLeft + HintWidth * K * .5f, Y + 10 * K, 14, Gray, .5f);
+                }else{
+                    Fit(Action, X + Span * .5f * K, Y + 8 * K, 18, Span - 12, Colour, .5f);
+                }
+                return;
+            }
+        }
+        Fit(Caption, X + Span * .5f * K, Y + 8 * K, 18, Span - 12, Colour, .5f);
+    };
     const auto Button=[&](const FString& Caption,float X,float Y,float Span,FKey Key,bool Active=false){
         const bool Hot=Target(X,Y,Span,38,Key);
         Box(X,Y,Span,38,Active?Petrol:Hot?FLinearColor(.029f,.14f,.17f,.95f):Alpha(Navy,.84f));
         if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
-        Fit(Caption,X+Span*.5f*K,Y+8*K,18,Span-12,Hot||Active?Mint:White,.5f);
+        ActionLabel(Caption, X, Y, Span, Key, Hot || Active ? Mint : White);
     };
 #include "SettingsSheet.inl"
 #include "PlaceSheet.inl"
@@ -164,7 +194,7 @@ void ALandfallHUD::DrawHUD()
             Box(X,Y,Span,38,Hot?FLinearColor(.032f,.162f,.191f,.95f):Petrol);
             Box(X+8*K,Y+36*K,Span-16,2,Mint);
         }
-        Fit(Caption,X+.5f*Span*K,Y+8*K,18,Span-12,Active||Hot?Mint:White,.5f);
+        ActionLabel(Caption, X, Y, Span, Key, Active || Hot ? Mint : White);
     };
     // One interpolated wash per edge keeps text readable over sunlit water.
     const auto EdgeWash=[&](bool Bottom,float Extent){
@@ -273,7 +303,7 @@ void ALandfallHUD::DrawHUD()
         }else if(Sim.Sample().materials.firstSite)Label(TEXT("III    CIVILISATION"),X0,Top+56*K,14,Gold);
         const bool OverLives=Target(X0,Top+28*K,300,27,EKeys::F5);
         if(OverLives)Box(X0,Top+28*K,300,27,Petrol);
-        Fit(FString::Printf(TEXT("%d alive   /   Gen %d   /   F5   Explore"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+31*K,17,300,OverLives?White:Mint);
+        Fit(FString::Printf(TEXT("%d alive   /   Gen %d   /   Explore"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+31*K,17,300,OverLives?White:Mint);
         const LLMaterials& Reeds=Sim.Sample().materials;
         const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
         const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!SidePanel&&!A->bHelp;

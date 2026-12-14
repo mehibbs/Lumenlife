@@ -75,6 +75,27 @@ void ALumeStage::WildTest()
             for(const auto& Item:Seas)Autos+=Item.bAuto;
             if(!Test(bLibrary&&Autos==4&&Seas.Num()>=5,TEXT("save rotation")))return;
         }else if(Capture==15){
+            // Hit-test the painted menu before exercising the keyboard restore.
+            // Only a target with an unobstructed centre counts.
+            const auto HasMenuAction = [&](FKey Key){
+                for(const FObserverHit& Hit : Hits){
+                    if(Hit.Key != Key) continue;
+                    const FVector2D Centre = Hit.Area.GetCenter();
+                    if(PickAction(Centre.X, Centre.Y) == Key) return true;
+                }
+                return false;
+            };
+            const FKey WorldActions[] = {
+                EKeys::Home, EKeys::N, EKeys::R, EKeys::B, EKeys::W, EKeys::P,
+                EKeys::E, EKeys::J, EKeys::V, EKeys::G, EKeys::H, EKeys::U,
+                EKeys::K, EKeys::F, EKeys::T, EKeys::D, EKeys::Up, EKeys::Down, EKeys::Enter
+            };
+            for(const FKey& Key : WorldActions){
+                if(!Test(HasMenuAction(Key), *FString::Printf(TEXT("worlds action %s"), *Key.ToString()))) return;
+            }
+            for(int32 Row = 0; Row < SeaRows; ++Row){
+                if(!Test(HasMenuAction(FWildlife::RowKey(Row)), TEXT("saved world hit area"))) return;
+            }
             Act(EKeys::Enter);
             if(!Test(!bLibrary&&bFreeze&&F.bWild&&F.Focus==FocusId&&Simulation.StateHash()==Original&&
                 Simulation.TideHash()==Ecology&&!Simulation.Forebears(FocusId).IsEmpty(),TEXT("verified restore")))return;
