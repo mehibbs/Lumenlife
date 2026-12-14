@@ -1,11 +1,15 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Fixtures','Pilot')][string]$Phase='Fixtures',
-    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag=$Phase
+    [ValidateSet('Fixtures','Pilot','Survey','Check')][string]$Phase='Fixtures',
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag=$Phase,
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$PilotTag='Pilot'
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if($Phase -eq 'Check' -and !$PSBoundParameters.ContainsKey('Tag')){$Tag='Survey'}
 $out=Join-Path $root "Saved/TipOracle/$Tag"
+if($Phase -in 'Survey','Pilot' -and (Test-Path -LiteralPath $out)){throw 'Use a fresh tag for this run'}
+if($Phase -eq 'Check' -and !(Test-Path -LiteralPath "$out/Audit.csv")){throw 'Missing survey'}
 $null=New-Item -Path $out -ItemType Directory -Force
 $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
@@ -20,6 +24,28 @@ function Add-OracleObservation([string]$Source,[string]$Match,[string]$Value){
 }
 Push-Location -LiteralPath $out
 try {
+    if($Phase -in 'Survey','Check'){
+        if($Phase -eq 'Survey'){
+            $pilot=Join-Path $root "Saved/TipOracle/$PilotTag"
+            $verified=(Get-Content -LiteralPath "$pilot/Passed.txt" -Raw).Trim()
+            Copy-Item -LiteralPath "$pilot/History.exe" -Destination ./History.exe
+            $hash=(Get-FileHash -LiteralPath ./History.exe -Algorithm SHA256).Hash
+            if($verified -ne $hash){throw 'Pilot binary changed'}
+            Write-Output "Verified pilot SHA-256 $hash"
+            $job=Start-Process -FilePath "$out/History.exe" -ArgumentList Survey -PassThru -WindowStyle Hidden -RedirectStandardOutput "$out/Run.log" -RedirectStandardError "$out/Error.log"
+            if(!$job.WaitForExit(1470000)){
+                $job.Kill()
+                $job.WaitForExit()
+                throw 'Incomplete survey at the run limit'
+            }
+            if($job.ExitCode){throw "Survey failed. See $out/Error.log"}
+        }
+        & node "$PSScriptRoot/Check.cjs" Survey
+        if($LASTEXITCODE){throw 'Survey results failed verification'}
+        return
+    }
+    & node "$PSScriptRoot/Check.cjs" Pins
+    if($LASTEXITCODE){throw 'Missing or changed historical reference'}
     $core=Get-Content -LiteralPath "$root/Bridge/LumenCore.c" -Raw
     $engine=Get-Content -LiteralPath "$root/Bridge/Core/engine.c" -Raw
     $material=Get-Content -LiteralPath "$root/Bridge/Core/materials.h" -Raw
@@ -56,6 +82,7 @@ static float materials_drag(Mote *a){
     if($LASTEXITCODE){throw 'Native comparison failed'}
     & node "$PSScriptRoot/Check.cjs" $Phase
     if($LASTEXITCODE){throw 'Historical check failed'}
+    if($Phase -eq 'Pilot'){Set-Content -LiteralPath ./Passed.txt -Value $hash}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib

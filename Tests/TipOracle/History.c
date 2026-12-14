@@ -6,6 +6,7 @@
 #include <math.h>
 #include <string.h>
 #include "tip_line.h"
+#include "tip_contact.h"
 #pragma warning(push)
 #pragma warning(disable:4244)
 #include "Observed.h"
@@ -24,6 +25,9 @@ static int close_value(double a,double b){
 #define SAME(a,b) CHECK(close_value((a),(b)))
 #include "Geometry.h"
 #include "Pull.h"
+#include "Contact.h"
+#include "Fixtures.h"
+#include "Pins.h"
 
 typedef struct {
     int era,entry,birth,parent,origin,units,last,death;
@@ -36,6 +40,8 @@ typedef struct {
     int freeHands,attempts,grips,retained,held,releases,allNine,anySingle;
     double gripCost,carryCost;
     Comparison spread[5];
+    int coincident,exposedGrips;
+    Comparison projected;
 } Counts;
 typedef struct {
     int id,piece,newGrip,born,revision,grabTick,release;
@@ -48,7 +54,7 @@ static Counts tally;
 static Expected paid[MAX];
 static int checking,visits,serials[MAX],population;
 static Motion predicted;
-static FILE *audit,*spreadTable;
+static FILE *audit,*spreadTable,*projection,*encounters;
 
 static uint32_t mix32(uint32_t x){
     x=(x^(x>>16))*0x7feb352du;
@@ -128,7 +134,7 @@ static void compare_pickup(Comparison *c,const Nearby *list,const Pads *single,i
     c->uniqueShaft+=!matched;
     CHECK(!matched||any);
 }
-static Hit attempts(const LLBlueprintBody *b,int units){
+static Hit attempts(const LLBlueprintBody *b,int units,float pressure){
     Nearby list;
     collect(&list,s.materials.pieces,s.materials.count,b->x,b->y);
     Pads singles[9];
@@ -143,10 +149,33 @@ static Hit attempts(const LLBlueprintBody *b,int units){
         any|=one.slot!=0;n+=one.slot!=0;
     }
     tally.allNine+=n==9;tally.anySingle+=any;tally.attempts++;
+    verify_choice(b,singles+units+4,0,list.pieces,s.materials.count,actual,pressure);
     for(int step=1;step<=4;step++){
         Pads split=pads(b,1,2,step);
         Hit choice=first_hit(&split,&list);
+        verify_choice(b,&split,step,list.pieces,s.materials.count,choice,pressure);
         compare_pickup(&tally.spread[step],&list,singles,any,actual,&split,choice);
+    }
+    const Instruction *e=arms[0].expected+who;
+    Pads trial=pads(b,e->tips[0].key,e->tips[1].key,e->spread);
+    Hit projected=first_hit(&trial,&list);
+    verify_choice(b,&trial,e->spread,list.pieces,s.materials.count,projected,pressure);
+    if(!e->spread){
+        CHECK(projected.slot==actual.slot&&exact_float(projected.along,actual.along));
+        tally.coincident+=e->tips[1].key!=0;
+    }else{
+        Comparison earlier=tally.projected;
+        compare_pickup(&tally.projected,&list,singles,any,actual,&trial,projected);
+        tally.exposedGrips+=actual.slot!=0;
+        if(projected.slot||actual.slot){
+            const int shaft=projected.slot?projected.slot:actual.slot;
+            const LLFrond *r=list.pieces+shaft-1;
+            Hit second=projected.slot?second_hit(&trial,r,projected):(Hit){0};
+            fprintf(encounters,"%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+                world.seed,s.epoch,who,b->birth,s.tick,1,e->spread,e->tips[0].key,e->tips[1].key,
+                actual.slot,projected.slot,projected.key,second.key,shaft,r->born,r->revision,
+                any,tally.projected.uniqueShaft-earlier.uniqueShaft,n);
+        }
     }
     if(world.seed==71038&&who==47&&s.tick==3857)CHECK(actual.slot==157);
     if(world.seed==71038&&who==52&&s.tick==4699)CHECK(!actual.slot);
@@ -165,7 +194,7 @@ static void observe_turn(const Mote *a){
         tally.freeHands++;
         if(a->grip>.15f){
             LLBlueprintBody body=body_from(a,p->units);
-            Hit actual=attempts(&body,p->units);
+            Hit actual=attempts(&body,p->units,a->grip);
             e->piece=actual.slot;
             e->newGrip=actual.slot!=0;
             e->along=actual.along;
@@ -189,12 +218,11 @@ static void before_pull(const Mote *a){
     CHECK(e->id==who&&e->piece==a->holding&&e->piece);
     const LLFrond *r=s.materials.pieces+e->piece-1;
     CHECK(r->owner==who&&r->born==e->born&&r->revision==e->revision&&
-          r->grabTick==e->grabTick&&r->grabOffset==e->along);
+          r->grabTick==e->grabTick&&exact_float(r->grabOffset,e->along));
     LLBlueprintBody b=body_from(a,lives[who].units);
-    Pads one=pads(&b,1,0,0);
     Hit anchor={e->piece,0,1,0,0,e->along};
     int stop=a->energy<=0||s.tick-a->birth>=a->ageLimit;
-    predicted=pull(&b,r,&one,anchor,(Hit){0},a->grip,stop,1,0);
+    predicted=held_controls(&b,r,anchor,a->grip,stop?LL_SHORE_RELEASE_DEATH:0);
     e->release=predicted.release?predicted.release:LL_SHORE_HELD;
 }
 static void after_pull(const Mote *a){
@@ -242,20 +270,32 @@ static void checkpoint(void){
     LLShoreHashes h;
     unsigned int blueprint;
     CHECK(ll_shore_hashes(&world,&h)&&ll_blueprint_hash(&world,&blueprint)&&ll_valid(&world));
-    fprintf(audit,"%u,110,%d,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,"
-                  "%d,%d,%d,%d,%d,%d,%d,%d,%.9f,%.9f\n",
+    char row[512];
+    int bytes=snprintf(row,sizeof row,"%u,110,%d,%u,%u,%u,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,"
+                  "%d,%d,%d,%d,%d,%d,%.9f,%.9f",
         world.seed,s.tick,ll_hash(&world),ll_tide_hash(&world),ll_social_hash(&world),h.rules,h.body,h.lights,
         blueprint,s.rng,s.epoch,s.n,s.births,s.deaths,tally.serial,tally.nonzero,tally.mutated,tally.reflected,
-        tally.freeHands,tally.attempts,tally.grips,tally.retained,tally.held,tally.releases,tally.anySingle,
-        tally.allNine,tally.gripCost,tally.carryCost);
+        tally.freeHands,tally.attempts,tally.grips,tally.retained,tally.held,tally.releases,
+        tally.gripCost,tally.carryCost);
+    int index=4*(world.seed-71001)+(s.tick==1920?0:s.tick==9600?1:s.tick==11520?2:3);
+    CHECK(bytes>0&&bytes<(int)sizeof row&&index>=0&&index<192);
+    if(strcmp(row,pins[index])){
+        fprintf(stderr,"Expected %s\nObserved %s\n",pins[index],row);
+        CHECK(0);
+    }
+    fprintf(audit,"%s,%d,%d\n",row,tally.anySingle,tally.allNine);
     for(int i=1;i<=4;i++){
         Comparison *c=tally.spread+i;
         fprintf(spreadTable,"%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",world.seed,s.tick,i,
             c->attempts,c->hits,c->dual,c->gains,c->losses,c->switches,c->only,c->uniqueShaft);
     }
-    CHECK(!fflush(audit)&&!fflush(spreadTable));
+    Comparison *c=&tally.projected;
+    fprintf(projection,"%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",world.seed,s.tick,tally.coincident,
+        c->attempts,tally.exposedGrips,c->hits,c->dual,c->gains,c->losses,c->switches,c->only,c->uniqueShaft);
+    CHECK(!fflush(audit)&&!fflush(spreadTable)&&!fflush(projection)&&!fflush(encounters));
     printf("Sea %u tick %d, %d buds, %d attempts, %d grips, %d retained, %d held ticks\n",
            world.seed,s.tick,s.births,tally.attempts,tally.grips,tally.retained,tally.held);
+    fflush(stdout);
 }
 
 static void replay(unsigned seed,int horizon){
@@ -285,20 +325,31 @@ static void replay(unsigned seed,int horizon){
 
 int main(int argc,char **argv){
     int pilot=argc==2&&!strcmp(argv[1],"Pilot");
-    CHECK(pilot||argc==1);
+    int survey=argc==2&&!strcmp(argv[1],"Survey");
+    CHECK(survey||pilot||argc==1);
+    fixtures();
     audit=fopen("Audit.csv","wb");
     spreadTable=fopen("Spread.csv","wb");
     family=fopen("Family.csv","wb");
-    CHECK(audit&&spreadTable&&family);
+    projection=fopen("Projection.csv","wb");
+    encounters=fopen("Encounters.csv","wb");
+    CHECK(audit&&spreadTable&&family&&projection&&encounters);
+    fputs("seed,tick,coincident,attempts,grips,hits,dual,gains,losses,switches,only,uniqueShaft\n",projection);
+    fputs("seed,era,id,birth,tick,pair,spread,key0,key1,actual,projected,primary,secondary,slot,born,"
+          "revision,anySingle,uniqueShaft,singleCount\n",encounters);
     fputs("seed,era,id,parent,birth,entry,death,root,units,key0,from0,key1,from1,proposal,accepted,"
           "lost,inherited,step,spread,duplicate,links,silent,topologyKey,spreadKey\n",family);
     fputs("seed,rules,tick,hash,tideHash,socialHash,ruleHash,bodyHash,lightHash,blueprintHash,rng,"
           "epoch,population,births,deaths,serial,nonzero,mutated,reflected,freeHands,attempts,grips,"
-          "retained,held,releases,anySingle,allNine,allGrip,allLoad\n",audit);
+          "retained,held,releases,allGrip,allLoad,anySingle,allNine\n",audit);
     fputs("seed,tick,spread,attempts,hits,dual,gains,losses,switches,only,uniqueShaft\n",spreadTable);
-    replay(71001,9600);
-    replay(71038,9600);
-    if(pilot)replay(71013,28800);
-    CHECK(!fclose(audit)&&!fclose(spreadTable)&&!fclose(family));
+    if(survey){
+        for(unsigned seed=71001;seed<=71048;seed++)replay(seed,28800);
+    }else{
+        replay(71001,9600);
+        replay(71038,9600);
+        if(pilot)replay(71013,28800);
+    }
+    CHECK(!fclose(audit)&&!fclose(spreadTable)&&!fclose(family)&&!fclose(projection)&&!fclose(encounters));
     return 0;
 }

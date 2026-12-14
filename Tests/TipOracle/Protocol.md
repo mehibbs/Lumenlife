@@ -117,3 +117,26 @@ inputs independently. The first native check used no candidate helper.
 * Stop at 25 minutes for the single serial historical survey. Limit the
   reader to 4,095 admissions per sea. Count every previously seen sea
   only once. Keep the pilot, fixture and full outputs separate.
+
+## Historical admission
+
+The contact header now includes `f74d5e8`, which rejects invalid poses
+and a hand already holding another shaft. The signed-zero and input guard
+updates preceded the first candidate comparison. No outcome definitions
+or tolerances changed. C11, MSVC 14.44.35207, SDK 10.0.26100.0, strict
+floating point. Use the successful pilot binary unchanged. Each checkpoint
+must match the reference numbers embedded from the two pinned archives.
+
+| Pilot input or output | SHA-256 |
+| --- | --- |
+| Executable | `a84b40ae09960eff3662acb888c1a51b2885eda00d9984f97c30d6bef08d44ec` |
+| Audit | `f6acaec5ef3a1b7bcd1d51cc4179f801828017a9541cb5325e3f8c4b42006c86` |
+| Family | `7d86db9d108bfa8adb6ebc9a5291e105186794947de3559ee39f3629bf284581` |
+| Projection | `427a5c8239aad4d10013a458c1f803c0cc00d170beb1a3fbc2ee488bdfe40f19` |
+| Encounters | `7c78bf4c2a31077db8d579d02f3674023098bb350003ba8f7cdd6d8b2f548af1` |
+| Spread | `22dc3bdcd63e0f8c338c7b0a2bbe97e9b4d000c6cc17a72222e7f71bcf421fe3` |
+
+The two short pilots had 70,692 free attempts, none with separated
+projected tips. The longer 71013 check had 30,862 such attempts, 187
+double contacts and 557 lost pickups at the same poses. No full-history
+outcomes entered the pilot.
