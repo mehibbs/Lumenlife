@@ -216,7 +216,96 @@ static void Poses()
     std::puts("PASS free unbound hand, held second pair, mixed shoreline, pair counts and excluded transitions");
 }
 
+static LumeBodies::FRecord Observe(FLumeClock& Clock,int Id,int Tick)
+{
+    Clock.Seek(Tick);Clock.Render();
+    auto& F=Clock.Frame;
+    F.Focus=Id;
+    const auto* B=F.Get(Id);
+    assert(B&&B->bHasShoreBody);
+    TArray<uint8> Before,After;
+    assert(Clock.CopyShore(Before));
+    LLShoreBody NativeBody{};
+    assert(ll_shore_body(Before.GetData(),Id,&NativeBody)&&NativeBody.poseValid);
+    const auto& G=NativeBody.grip;
+    assert(!std::memcmp(&NativeBody,&B->ShoreBody,sizeof NativeBody));
+    const auto* Reed=B->Holding?&F.Fronds[B->Holding-1]:nullptr;
+    const auto Hand=LumeReach::HandFor(*B,Reed,F);
+    const auto* Pose=LumeReach::PoseFor(*B,F,Hand);
+    assert(Pose&&Hand.Loaded==bool(G.activePair));
+    if(Hand.Loaded)assert(Hand.UseSample&&Hand.Pair==G.activePair&&Hand.X==G.loadedX&&Hand.Y==G.loadedY);
+    LumeReach::FStance Stance;
+    Stance.Set(*Pose,B->Angle);
+    assert(std::abs(std::atan2(Stance.Rise,Stance.Along)-NativeBody.tilt)<1.e-6f);
+    TArray<FLifeRow> Rows;
+    Clock.Ledger.ReadAt(Tick,Rows);
+    LumeBodies::FRecord R;
+    assert(LumeBodies::ReadFamily(Clock,Rows,Id,Tick,R)&&R.Current.Valid()&&R.Count==3);
+    assert(R.Current.Radius==NativeBody.radius&&R.Stage(0,false)==NativeBody.growth);
+    assert(R.Current.Tilt==NativeBody.tilt&&R.Current.Slip==NativeBody.slip&&R.Current.Load==NativeBody.load);
+    assert(R.Current.Pair==G.activePair&&R.Current.Supports==NativeBody.supportCount);
+    assert(R.Members[0].HasBias&&R.Members[0].Bias==NativeBody.birth.bias);
+    int Supports=0;
+    for(int I=0;I<G.pairs;I++){
+        bool Ground=false;
+        for(int Half=0;Half<2;Half++){
+            const auto& Pair=NativeBody.pair[I];
+            const int Side=1-Half;
+            const auto Pad=Stance.Place(*B,F,I,Half,B->Radius,-12.);
+            const auto& Point=R.Current.Marks.at(I*2+Half);
+            if(I+1==G.activePair){
+                assert(!Pad.Visible&&Point.Use==LumeBodies::EUse::Grip);
+                assert(Pair.x[Side]==Hand.X&&Pair.y[Side]==Hand.Y);
+                continue;
+            }
+            // Paused endpoints must land on the projected XY of this
+            // exact completed tick, regardless of pad tessellation.
+            assert(Pad.Visible&&std::abs(Pad.X-10.*Pair.x[Side])<.003&&std::abs(Pad.Y-10.*Pair.y[Side])<.003);
+            const double C=std::cos(NativeBody.angle),S=std::sin(NativeBody.angle);
+            const double FX=NativeBody.x+C*Point.Forward-S*Point.Side;
+            const double FY=NativeBody.y+S*Point.Forward+C*Point.Side;
+            assert(std::abs(FX-Pair.x[Side])<.001&&std::abs(FY-Pair.y[Side])<.001);
+            if(Pair.support[Side]>0){
+                Ground=true;
+                assert(Pad.Weight>0&&Pad.Z==F.Surface(Pad.X,Pad.Y)+.063f*B->Radius);
+            }else assert(!Pad.Weight&&Point.Use==LumeBodies::EUse::Paddle);
+        }
+        Supports+=Ground;
+    }
+    assert(Supports==R.Current.Supports);
+    assert(Clock.CopyShore(After)&&After==Before&&Clock.Cursor()==Tick&&F.Focus==Id);
+    return R;
+}
+
+static void Carry(FLumeClock& Clock,int Id,int Parent,int Grandparent,int Free,int Tick,int Release,int Piece,int Pair)
+{
+    const auto Before=Observe(Clock,Id,Free);
+    assert(!Before.Current.Pair);
+    const auto Held=Observe(Clock,Id,Tick);
+    assert(Held.Members[1].Id==Parent&&Held.Members[2].Id==Grandparent);
+    assert(Held.Current.Pair==Pair&&Held.Current.Piece==Piece&&Held.Current.Load>0);
+    assert(Held.Earlier.Valid()&&Held.Earlier.Tick==Free&&!Held.Earlier.Pair);
+    assert(Held.Earlier.Tilt==Before.Current.Tilt&&Held.Earlier.Supports==Before.Current.Supports);
+    const auto Released=Observe(Clock,Id,Release);
+    assert(!Released.Current.Pair&&Released.Earlier.Valid()&&Released.Earlier.Tick==Release-1);
+    assert(Released.Earlier.Pair==Pair&&Released.Earlier.Piece==Piece);
+    for(int I=0;I<3;I++)assert(Held.Members[I].Bias==Before.Members[I].Bias&&
+        Held.Members[I].Bias==Released.Members[I].Bias);
+    if(Id==52)assert(Held.Current.Tilt>1&&Held.Current.Slip>.6f&&Released.Current.Tilt<Held.Current.Tilt);
+    if(Id==51)assert(Held.Current.Tilt==0);
+    std::printf("PASS 709 rule 101 #%d reed %d pair %d/%d ticks %d %d %d, tilt %.6f / %.6f / %.6f, supporting pairs %d / %d / %d\n",
+        Id,Piece,Pair,Held.Members[0].Pairs,Free,Tick,Release,Before.Current.Tilt,Held.Current.Tilt,Released.Current.Tilt,
+        Before.Current.Supports,Held.Current.Supports,Released.Current.Supports);
+}
+
 int main()
 {
     Synthetic();Diagram();Native();Penn();Poses();
+    FLumeClock Clock;
+    assert(Clock.ResetRules(709,LL_RULE_WORKING_SHORE_V2));
+    Clock.Seek(4154);Clock.Render();
+    const auto Run=Clock.Ledger.RunId();
+    Carry(Clock,52,40,23,3987,3992,3997,104,1);
+    Carry(Clock,51,48,39,4111,4116,4154,18,2);
+    assert(Clock.Present()==4154&&Clock.Ledger.RunId()==Run);
 }

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$CheckLegacy)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $out=New-Item -ItemType Directory -Force -Path "$root/Saved/Shore101E"
@@ -28,6 +28,14 @@ try {
     if($LASTEXITCODE){throw 'Family fixture compilation failed'}
     & ./Family.exe
     if($LASTEXITCODE){throw 'Family comparison regression'}
+    if($CheckLegacy){
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoEncounter.obj "$root/Tests/ShoreView/Encounter.c"
+        if($LASTEXITCODE){throw 'Working Shore v1 fixture compilation failed'}
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FeObserver.exe "$root/Tests/ShoreView/Observer.cpp" Encounter.obj
+        if($LASTEXITCODE){throw 'Working Shore v1 observer compilation failed'}
+        & ./Observer.exe
+        if($LASTEXITCODE){throw 'Working Shore v1 observer regression'}
+    }
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
