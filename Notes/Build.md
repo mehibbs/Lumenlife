@@ -1,5 +1,9 @@
 # Build, test and capture Lumenlife 12.4
 
+## Look Closer verification
+
+Run `./Tests/Observation/Run.ps1`, `./Tests/Family124/Run.ps1` and `./Tests/JustNow/Run.ps1`. Verify the packaged path with `./Scripts/VerifyObservation.ps1 -Windows $Windows -Route Observation`. The Explorer proof also writes `Branches.txt`. Include `-LumeBranchPictures` with the Explorer proof to capture the dated outline separately.
+
 ## A Bend in the Shore verification
 
 Run `./Tests/CoastView/Run.ps1`, `./Tests/CoverView/Run.ps1` and `./Tests/Revisit/Run.ps1`. Compare the marked lens, position and event cutoff after visiting the same place at a later tick. Keep the missing-footage case in the comparison.

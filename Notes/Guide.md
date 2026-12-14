@@ -1,5 +1,11 @@
 # Lumenlife 12.4 · Look Closer
 
+## Look Closer
+
+Select a Lume or a frond and open **Look closer**. **What’s here?** lists overlapping subjects. **What happened?** opens dated evidence. A visit can lead to the supporting frond, the Lume that moved it and the relevant placement. **Why this caption?** explains what the record supports. Use **Back** to retrace a step or **Return to my view** to leave the whole investigation.
+
+Choose **Keep for this session** to set aside a moment. **Kept moments** appears when there is an entry at this date. Session entries end when you change worlds. In **Family**, choose **Outline** to browse parents, siblings and children with their dates. A missing parent, an ended branch and a life beyond the current date have different meanings.
+
 ## A Bend in the Shore
 
 Press **6** to stay by a pool or shelter. Let the sea run, then press **.** to revisit that place. Left and Right switch between dates. **Enter** leaves you at the marked view. **Esc** restores the view you came from.

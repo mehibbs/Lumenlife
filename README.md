@@ -441,5 +441,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v12.1` | [When the Hand Opens](Notes/Guide.md#when-the-hand-opens) | Follow a frond after release or press 8 to advance a live sea. |
 | `v12.2` | [A Ripple in the Light](Notes/Guide.md#a-ripple-in-the-light) | Watch movement, light and contact unfold on the water and beneath overlapping leaves. |
 | `v12.3` | [A Bend in the Shore](Notes/Guide.md#a-bend-in-the-shore) | Mark a place with 6 and press the period key to compare it later. |
+| `v12.4` | [Look Closer](Notes/Guide.md#look-closer) | Use Look closer to move between a visitor, the frond it used and its family. |
 
 </details>
