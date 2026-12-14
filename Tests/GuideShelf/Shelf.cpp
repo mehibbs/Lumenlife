@@ -36,7 +36,7 @@ namespace
 using namespace LumeGuide;
 #include "Canvas.inl"
 constexpr auto Ok = EResult::Ok;
-constexpr unsigned Schema = 121001;
+constexpr unsigned Schema = 125001;
 #include "Stage.inl"
 
 FView Visit(FLumeClock& Clock, FGuide& Book, double Cursor)
@@ -173,8 +173,8 @@ void CheckShelf()
     assert(Shelf.CanVisit(*Shelf.Entry(), Clock.Oldest()) && !Shelf.CanVisit(*Shelf.Entry(), 278));
     FBytes Pixels;
     assert(Cold.Pixels(Page, First, Shelf.Scope(), Pixels) == Ok && Pixels.front() == 7);
-    assert(!FS::exists(Saved / "FieldGuide1") && !FS::exists(Saved / "Worlds121"));
-    assert(FS::remove(Saved / "ProofWorlds121" / Leaf.c_str()));
+    assert(!FS::exists(Saved / "FieldGuide1") && !FS::exists(Saved / "Worlds125"));
+    assert(FS::remove(Saved / "ProofWorlds125" / Leaf.c_str()));
     assert(Cold.Lookup(Leaf, Link) != Ok && Cold.Read(Page, Shelf.Scope(), Shelf.Page) == Ok);
     assert(Cold.Detach(Page, Shelf.Scope(), Second) == Ok && Cold.Remove(Page, true) == Ok);
     std::puts("PASS keep, duplicate, Unicode, retry, search, question, reorder, clipping, restart, cold restore and missing save");
