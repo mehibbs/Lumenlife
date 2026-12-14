@@ -82,6 +82,18 @@ static inline int ll_tip_shaft_valid(const LLFrond *p){
         p->wet>=0&&p->wet<=1&&p->wear>=0&&p->wear<=1&&
         isfinite(p->slipX)&&isfinite(p->slipY)&&fabsf(p->torque)<=.175f;
 }
+static inline int ll_tip_pose_valid(const LLTipPose *pose){
+    if(!pose||pose->id<=0||pose->tick<0||pose->tick>2000000000||
+       !(pose->power>=.03f&&pose->power<=.97f)||pose->count<1||pose->count>2||
+       pose->spread< -4||pose->spread>4||(pose->count==1&&pose->spread))return 0;
+    for(int i=0;i<pose->count;i++){
+        const LLTipPad *pad=pose->tip+i;
+        if(pad->key<=0||pad->area!=(pose->count==1?1.f:.5f)||
+           !isfinite(pad->x)||!isfinite(pad->y)||
+           !(pad->pickupRadius>0.f&&isfinite(pad->pickupRadius)))return 0;
+    }
+    return pose->count==1||pose->tip[0].key!=pose->tip[1].key;
+}
 static inline int ll_tip_touch(const LLTipPad *pad,const LLFrond *p,float *offset,float *distance2){
     // Use mat_grab's hand-minus-centre order for the stored axial offset.
     // Negating the search delta instead changes the sign of an exact zero.
@@ -101,20 +113,24 @@ static inline int ll_tip_touch(const LLTipPad *pad,const LLFrond *p,float *offse
 static inline int ll_tip_primary(const LLTipPose *pose,const LLFrond *pieces,int count,LLTipAnchor *out){
     if(!out)return 0;
     memset(out,0,sizeof *out);
-    if(!pose||pose->count<1||pose->count>2||count<0||count>MAT_MAX||(!pieces&&count))return 0;
+    if(!ll_tip_pose_valid(pose)||count<0||count>MAT_MAX||(!pieces&&count))return 0;
     LLTipAnchor best=*out;
-    int cell=0;
+    int order=0;
     for(int j=0;j<count;j++){
         const LLFrond *p=pieces+j;
         if(!ll_tip_shaft_valid(p)||p->born>pose->tick)return 0;
+        if(p->owner==pose->id)return 1;
         if(p->owner)continue;
         for(int i=0;i<pose->count;i++){
             const LLTipPad *pad=pose->tip+i;
             float offset,d2;
             if(!ll_tip_touch(pad,p,&offset,&d2))continue;
             int z=(int)ll_tip_clamp(p->x/120.f,0,14)+15*(int)ll_tip_clamp(p->y/120.f,0,9);
-            if(best.key&&(d2>best.distance2||(d2==best.distance2&&
-               (z>cell||(z==cell&&(j+1<best.slot||(j+1==best.slot&&pad->key>best.key)))))))continue;
+            int rank=z*MAT_MAX+(MAT_MAX-1-j);
+            if(best.key){
+                if(d2>best.distance2)continue;
+                if(d2==best.distance2&&(rank>order||(rank==order&&pad->key>best.key)))continue;
+            }
             best.slot=j+1;
             best.born=p->born;
             best.revision=p->revision;
@@ -123,7 +139,7 @@ static inline int ll_tip_primary(const LLTipPose *pose,const LLFrond *pieces,int
             best.key=pad->key;
             best.offset=offset;
             best.distance2=d2;
-            cell=z;
+            order=rank;
         }
     }
     *out=best;
@@ -131,8 +147,8 @@ static inline int ll_tip_primary(const LLTipPose *pose,const LLFrond *pieces,int
 }
 
 static inline int ll_tip_index(const LLTipPose *pose,const LLFrond *p,const LLTipAnchor *a){
-    if(!pose||!a||!ll_tip_shaft_valid(p)||a->slot<1||a->slot>MAT_MAX||
-       pose->count<1||pose->count>2||pose->id!=a->holder||pose->tick<a->grabTick||
+    if(!ll_tip_pose_valid(pose)||!a||!ll_tip_shaft_valid(p)||a->slot<1||a->slot>MAT_MAX||
+       pose->id!=a->holder||pose->tick<a->grabTick||
        a->grabTick<p->born||p->born!=a->born||p->revision!=a->revision||
        a->key<=0||!(fabsf(a->offset)<=p->half))return -1;
     for(int i=0;i<pose->count;i++)if(pose->tip[i].key==a->key)return i;
