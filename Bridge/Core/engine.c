@@ -232,7 +232,9 @@ static float shore_mutation(uint key,int parent){
 static void shore_birth(Mote *a,Mote *parent){
   ShoreState *state=&activeContext->shore;
   int i=slot(a);
-  state->pair[i]=1;state->bias[i]=0;
+  // V1 binds the front pair for life. V2 starts with no sensor reading.
+  state->pair[i]=state->rules==LL_RULE_WORKING_SHORE_V1?1:0;
+  state->bias[i]=0;
   if(!shore_v2(state->rules)||state->rules==LL_RULE_SHORE_FIXED)return;
   float inherited=parent?state->bias[slot(parent)]:0;
   float value=inherited+shore_mutation(shore_birth_key(activeContext,a),a->parent);
