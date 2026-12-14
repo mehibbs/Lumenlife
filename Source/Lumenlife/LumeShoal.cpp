@@ -1,5 +1,6 @@
 #include "LumeShoal.h"
 #include "LumeFrame.h"
+#include "LumePortrait.h"
 #include "WithinReachGrip.h"
 #include "LumeRings.h"
 #include "Misc/CommandLine.h"
@@ -196,6 +197,9 @@ namespace LumeAnatomy
     {
         const int32 Start=Layer.Points.Num();
         const FRingSample* Samples=UnitRing(Sides);
+        // Keep the opaque brow inside the existing eye sockets, even on
+        // a sharply tapered mantle. The outer film can wrap around them.
+        const float Brow=Part==1.f ? FMath::Min(.11f,Pear) : Pear;
         for (int32 J=0; J<=Stacks; ++J)
         {
             const float V=float(J)/Stacks;
@@ -213,7 +217,9 @@ namespace LumeAnatomy
             {
                 const auto [U,S,C]=Samples?Samples[I]:FRingSample(I,Sides);
                 const float X=C*Width, Y=S*Width;
-                const float Swell=1.f+Pear*X;
+                // A quadratic taper joins the brow with a continuous normal.
+                const float Aft=(Pear-Brow)*FMath::Min(0.f,X);
+                const float Swell=1.f+(Brow-Aft)*X;
                 // The mantle fills out under the face as the eyes emerge.
                 // Leave a clear chamber at the flanks around the light organs.
                 // Differentiate both radii so the brow takes one continuous
@@ -225,7 +231,7 @@ namespace LumeAnatomy
                     Fill+=Cheeks*Vx*Vx*(3.f-2.f*Vx);
                     Slope=Cheeks*(6.f/.64f)*Vx*(1.f-Vx)/Fill;
                 }
-                const float Front=1.f+X*Slope, SideRate=Pear+Swell*Slope;
+                const float Front=1.f+X*Slope, SideRate=Brow-2.f*Aft+Swell*Slope;
                 const FVector Offset=Axes.Dir(X*Radius.X,Y*Radius.Y*Swell,Z*Radius.Z*Swell)*Fill;
                 FVector Normal=FVector::ZeroVector, Tangent=FVector::ZeroVector;
                 if(bFrame)
@@ -482,6 +488,65 @@ namespace LumeAnatomy
         void Pearl(const FVector& P,float Size,const FLinearColor& Colour) const
         {
             Oval(Glow,P,Axes,FVector(R*Size),Colour,Colour,Detail==2?6:5,Detail==2?4:3);
+        }
+
+        LumePortrait::FPattern Pattern{};
+        LumePortrait::FStroke Stroke{};
+
+        // A burst swimmer tapers aft. A shield or veil fills the trailing edge.
+        float Shoulder() const
+        {
+            return .13f+.15f*Jet-.075f*Shield-.042f*Plume;
+        }
+
+        // Sample the actual deformed triangles, including the coarse skin
+        // when the adult no longer has a separate translucent film.
+        void MantleMarks(const FLayer& Surface, int32 First, int32 Sides, int32 Rows) const
+        {
+            // Keep the same control points and winding on both flanks.
+            // The distant strip drops only the translucent upper lip.
+            const int32 Steps=Detail==2 ? 9 : (Detail ? 6 : 3);
+            const int32 Across=Detail ? 2 : 1;
+            const float Clearance=R*(Detail==2 ? .004f : (Detail ? .012f : .038f));
+            const FLinearColor Dyes[]={
+                {.012f,.022f,.058f,.98f},
+                {.96f,.91f,.73f,.96f},
+                {.70f,.92f,.96f,.26f}
+            };
+            for(float Sign : {-1.f,1.f})
+            for(bool Second : {false,true})
+            {
+                const int32 Start=Glass.Points.Num();
+                for(int32 Step=0; Step<=Steps; ++Step)
+                {
+                    const float T=float(Step)/Steps;
+                    const auto Band=Pattern.Band(Sign,Second,Sign>0.f ? T : 1.f-T);
+                    const float Column=Band.U*Sides;
+                    const int32 I=int32(Column);
+                    const float X=Column-I;
+                    for(int32 Lane=0; Lane<=Across; ++Lane)
+                    {
+                        const float AcrossBand=Detail ? float(Lane-1) : (1.6f*Lane-1.f);
+                        const float Row=(Band.V+AcrossBand*Band.HalfWidth)*Rows;
+                        const int32 J=int32(Row);
+                        const float Y=Row-J;
+                        const int32 Corner=First+J*(Sides+1)+I;
+                        // FGrid splits each quad along the descending diagonal.
+                        const auto Interpolate=[&](const TArray<FVector>& Values)
+                        {
+                            const FVector& A=Values[Corner+1];
+                            const FVector& B=Values[Corner+Sides+1];
+                            if(X+Y<=1.f) return A*X+B*Y+Values[Corner]*(1.f-X-Y);
+                            return A*(1.f-Y)+B*(1.f-X)+Values[Corner+Sides+2]*(X+Y-1.f);
+                        };
+                        const FVector Normal=Interpolate(Surface.Normals).GetSafeNormal();
+                        const FVector Point=Interpolate(Surface.Points)+Normal*Clearance;
+                        const FVector Tangent=FVector::CrossProduct(Normal,Axes.X).GetSafeNormal();
+                        Glass.Push(Point,Normal,Tangent,Dyes[Lane],.5f*Lane,T);
+                    }
+                }
+                Glass.Grid(Start,Across,Steps);
+            }
         }
 
         void Face(float Sign) const
@@ -847,33 +912,25 @@ namespace LumeAnatomy
 
         void Fin(int32 Index,float Sign) const
         {
-            // The shoulder web folds aft on land. A wave travels down
-            // each rib and the entire row banks with the applied turn.
-            const int32 Steps=Detail==2?22:(Detail?10:5);
-            const int32 Across=Detail==2?8:(Detail?4:2);
+            // Keep the first and last rib even at distance. The sheet
+            // spreads on propulsion and trails the measured turn.
+            const int32 Steps=Detail==2?22:(Detail?10:3);
+            const int32 Across=Detail==2?8:(Detail?4:1);
             const int32 Start=Glass.Points.Num();
             const float Sensory=Body.Traits[1];
             const float Offset=Index*.5f;
             const FVector Root=At((.33f-.96f*Offset)*L,Sign*(.48f+.09f*Offset)*W,(.59f-.16f*Offset)*H);
             const float Length=(.91f+.44f*Sensory+.15f*Offset)*(1.f+.25f*(1-Ground));
             const float Shape=(.151f+.078f*Sensory)*(1.f+.68f*Plume-.24f*Jet);
-            const float Turn=FMath::Clamp(Body.Motor[0],-1.f,1.f);
-            // A delayed root-to-tip flex follows the recorded curve of
-            // the swim path. It evaluates identically on reverse seeks.
-            float Drag=0.f;
-            if(Body.TrailCount>=3)
-            {
-                const FVector2D& Old=Body.Trail[2];
-                const FVector Wake(Old.X-Body.Position.X,Old.Y-Body.Position.Y,0.);
-                Drag=FMath::Clamp(float((Wake|Side)/R),-.56f,.56f);
-            }
-            const float Beat=Phase*2.57f-Index*1.07f+Sign*.44f;
+            const float Beat=Stroke.Phase-Index*.84f+Sign*.26f;
+            const float Spread=Stroke.Drive*FMath::Sin(Beat);
             const auto Spine=[&](float U)
             {
-                const float Curl=FMath::Sin(Beat-3.1f*U);
+                const float Curl=Stroke.Drive*FMath::Sin(Beat-3.1f*U);
                 const float Edge=.47f*U+.27f*(1-Ground)*U+.17f*FMath::Sin(.5f*Tau*U);
                 const float Up=U*(.59f-.24f*Offset)+.118f*FMath::Sin(U*.5f*Tau)+U*U*Curl*(.12f+.13f*(1-Ground));
-                return Root+Axes.Dir(-Length*U,Sign*(Edge+.05f*U*Curl)+(.29f*Drag*U-.26f*Turn)*U*U,Up)*R;
+                const float Fan=Edge+(.16f*Spread+.09f*Plume-.08f*Jet)*U;
+                return Root+Axes.Dir(-Length*U,Sign*Fan+.54f*Stroke.Wake*U*U,Up)*R;
             };
             FJoint Midrib[23];
             for (int32 J=0; J<=Steps; ++J)
@@ -881,12 +938,12 @@ namespace LumeAnatomy
                 const float U=float(J)/Steps;
                 const FVector P=Spine(U);
                 const FVector Along=(Spine(U+.005f)-Spine(U-.005f)).GetSafeNormal();
-                const float Angle=.49f+.25f*FMath::Sin(Beat-.76f*U)+Sign*.38f*Turn;
+                const float Angle=.49f+.25f*Stroke.Drive*FMath::Sin(Beat-.76f*U)-Sign*.38f*Stroke.Wake;
                 const FVector Up=Axes.Dir(0,Sign*FMath::Cos(Angle),FMath::Sin(Angle));
                 const FVector Normal=FVector::CrossProduct(Up,Along).GetSafeNormal();
                 const FVector Rib=FVector::CrossProduct(Along,Normal);
                 const float Width=R*Shape*(.04f+.96f*FMath::Sqrt(FMath::Max(0.f,FMath::Sin(U*.5f*Tau))))
-                    *(1.18f-.36f*U);
+                    *(1.18f-.36f*U)*(.91f+.21f*Spread);
                 const float Pulse=.5f+.5f*FMath::Cos(U*Tau*2.5f-Beat*1.65f);
                 const FLinearColor Hue=Tint(Base,Signal,.1f+.59f*Pulse);
                 for (int32 I=0; I<=Across; ++I)
@@ -983,16 +1040,16 @@ namespace LumeAnatomy
             const float Flash=FMath::Clamp(Body.Flash,0.f,1.f);
             const float Message=FMath::Abs(Body.Signal);
             const float Charge=FMath::Sqrt(Flash);
-            const float Beat=Phase*(1.94f+.32f*Body.Traits[0]);
-            const float Pump=.5f+.5f*FMath::Sin(Beat);
-            const float Turn=Body.Motor[0];
+            const float Beat=Stroke.Phase;
+            const float Pump=.5f+(.12f+.38f*Stroke.Drive)*FMath::Sin(Beat);
+            const float Turn=Body.Motor[0]*Stroke.Drive;
             const float Swum=float(Body.Velocity.Size()*.125*9.6);
             const float Health=Ease(Body.Energy,4.f,90.f);
             const int32 Lobes=Body.Pairs+2;
             const float Clock=.071f*Phase+.087f*Body.Memory[2];
             const float Length=FMath::Lerp(.948f+.15f*Body.Traits[0]+.032f*Pump+.155f*Jet-.13f*Action.Recoil,L,Mature);
-            const float Breadth=FMath::Lerp(.832f+.111f*Body.Traits[2]-.045f*Pump+.069f*Shield+.043f*Action.Digest,W,Mature);
-            const float Depth=FMath::Lerp(.606f+.052f*Pump+.051f*Action.Digest+.06f*Shield,H,Mature);
+            const float Breadth=FMath::Lerp(.857f+.111f*Body.Traits[2]-.095f*Pump+.10f*Shield-.09f*Jet+.043f*Action.Digest,W,Mature);
+            const float Depth=FMath::Lerp(.58f+.094f*Pump+.051f*Action.Digest+.11f*Shield-.065f*Jet,H,Mature);
             const FVector Size=FVector(Length,Breadth,Depth)*R;
             const FLinearColor C=Tint(Body.Colour,Base,.56f*Plume+.46f*Action.Recoil);
             const FLinearColor Ink(C.R*C.R*C.R,C.G*C.G*C.G,C.B*C.B*C.B);
@@ -1017,7 +1074,7 @@ namespace LumeAnatomy
                 float Sn,Cs; FMath::SinCos(&Sn,&Cs,A);
                 const float Lat=FMath::Sqrt(FMath::Max(0.f,1.f-Z*Z));
                 const float Width=Lat*(1.f+Edge(A)*Lat*Lat);
-                const float X=Width*Cs, Swell=1.f+.11f*X;
+                const float X=Width*Cs, Swell=1.f+Shoulder()*Lat*Cs;
                 return At(Length*Scale*X,Breadth*Width*Sn*Swell*Scale,Depth*Z*Swell*Scale);
             };
 
@@ -1029,7 +1086,7 @@ namespace LumeAnatomy
             Oval(Skin,Core,Axes,Nucleus+(Size*(Detail?.842f:.94f)-Nucleus)*Solid,
                 Tint(Dye(Tissue,.049f),Dye(Base,.28f),Mature),
                 Tint(Dye(Tissue,.53f),Dye(Tint(ShellBase,Pale,.36f),.68f+.19f*Health),Mature),
-                Detail==2?44:(Detail?17:7),Detail==2?23:(Detail?9:4),.11f*Mature,
+                Detail==2?44:(Detail?17:7),Detail==2?23:(Detail?9:4),Shoulder()*Mature,
                 (Detail?.175f:.048f)*Ease(Mature,.58f,.985f),1.f);
             const int32 Sides=Detail==2?104:(Detail?34:16);
             const int32 Rows=Detail==2?36:(Detail?14:6);
@@ -1037,7 +1094,7 @@ namespace LumeAnatomy
             const float Visible=(Detail?1.f:Water)*(1.f-.46f*Plume);
             Oval(Glass,Centre,Axes,Size,
                 Dye(Tint(Tissue,Base,Mature),.34f+.24f*Mature,Visible*(.33f+.29f*Mature)),
-                Dye(Tint(Tissue,Pale,Mature),.62f+.21f*Mature,Visible*(.43f+.33f*Mature)),Sides,Rows,.11f,0.f,2.f+Mature,0.f,true);
+                Dye(Tint(Tissue,Pale,Mature),.62f+.21f*Mature,Visible*(.43f+.33f*Mature)),Sides,Rows,Shoulder(),0.f,2.f+Mature,0.f,true);
             // Deform a real closed film, then recover surface derivatives
             // so reflected light follows the moving contour at macro scale.
             TArray<float,TInlineAllocator<104>> Flutes;
@@ -1072,6 +1129,8 @@ namespace LumeAnatomy
                     Glass.Normals[K]=FVector::CrossProduct(Across,Along).GetSafeNormal();
                     Glass.Tangents[K]=FProcMeshTangent(Across,false);
                 }
+
+            MantleMarks(Glass,Start,Sides,Rows);
 
             // The nucleus is nested inside moving, differently coloured
             // membranes. Its warm centre expands while outer tissues flex.
@@ -1156,6 +1215,8 @@ namespace LumeAnatomy
             // the camera is tracking between samples.
             const float Now=Frame.Time*8.f;
             const float Fraction=Now-FMath::FloorToFloat(Now);
+            const float Spread=.32f+.32f*Pump+.13f*Plume-.11f*Jet;
+            const float Flex=.25f+.75f*Stroke.Drive;
             const int32 Filaments=Detail==2?5:(Detail?3:2);
             for(int32 K=0;K<Filaments;++K)
             {
@@ -1180,8 +1241,8 @@ namespace LumeAnatomy
                     }
                     const float Swing=FMath::Sin(8.61f*U-Beat*1.23f+2.14f*Slot);
                     const float Swirl=FMath::Cos(5.31f*U-Beat*.89f+2.64f*Slot);
-                    const FVector P=At(-.61f*Length-Reach*U,.38f*Slot+(.49f*Slot-.26f*Turn)*U*U+.186f*Swing*U,
-                        -.047f+.14f*Slot+.16f*Swirl*U)+History*(.47f*U);
+                    const FVector P=At(-.61f*Length-Reach*U,.38f*Slot+(Spread*Slot-.26f*Turn)*U*U+.186f*Swing*U*Flex,
+                        -.047f+.14f*Slot+.16f*Swirl*U*Flex)+History*(.47f*U);
                     const float Pulse=Surge(.4f+.6f*U);
                     const float Sweep=.5f+.5f*FMath::Sin(14.6f*U-Beat*1.62f+K);
                     const float Width=.004f+(.069f+.041f*FMath::Abs(Slot)+.12f*Plume)*FMath::Square(1.f-U);
@@ -1229,7 +1290,7 @@ namespace LumeAnatomy
                 const float Sign=Half?1.f:-1.f;
                 Bud(At(.48f,Sign*.43f,.11f),Ease(Mature,.41f,.86f),[&](){Face(Sign);});
                 Bud(At(-.29f,Sign*.33f,.13f),Ease(Mature,.04f,.69f),[&](){
-                    for(int32 I=0;I<(Detail?3:1);++I)Fin(I,Sign);
+                    for(int32 I=0; I<3; I+=Detail ? 1 : 2) Fin(I,Sign);
                 });
                 if(Detail)
                 {
@@ -1255,8 +1316,10 @@ namespace LumeAnatomy
         }
 
         void Anatomy() const;
-        void Emit() const
+        void Emit(LumePortrait::FCacheEntry& Cached)
         {
+            Pattern=Cached.Resolve(Frame,Body);
+            Stroke=LumePortrait::FStroke::At(Body,Frame.Time,Side,Pattern.Phase);
             if(Detail&&Frame.Level<256)
             {
                 // Occlusion from the belly is broad and soft. Draw it before
@@ -1297,16 +1360,19 @@ namespace LumeAnatomy
             const FVector Shell=FVector(L,W,H)*R;
             const float Health=Ease(Body.Energy,4.f,90.f);
             const FLinearColor ShellBase=Tint(Base,Signal,Strength*.28f);
+            const FLayer& Surface=Detail ? Glass : Skin;
+            const int32 First=Surface.Points.Num();
             Oval(Skin,Centre,Axes,Shell*(Detail?.842f:.94f),Dye(Base,.28f),
-                 Dye(Tint(ShellBase,Pale,.36f),.68f+.19f*Health),Sides,Rows,.11f,Detail?.175f:.048f,1.f);
+                 Dye(Tint(ShellBase,Pale,.36f),.68f+.19f*Health),Sides,Rows,Shoulder(),Detail?.175f:.048f,1.f);
             if (Detail)
-                Oval(Glass,Centre,Axes,Shell,Dye(Base,.58f,.62f-.29f*Plume),Dye(Pale,.83f,.76f-.32f*Plume),Sides,Rows,.11f,0.f,3.f);
+                Oval(Glass,Centre,Axes,Shell,Dye(Base,.58f,.62f-.29f*Plume),Dye(Pale,.83f,.76f-.32f*Plume),Sides,Rows,Shoulder(),0.f,3.f);
+            MantleMarks(Surface,First,Sides,Rows);
             for (int32 Half=0; Half<2; ++Half)
             {
                 const float Sign=Half?1.f:-1.f;
                 Face(Sign);
                 for (int32 I=0; I<Body.Pairs; ++I) Leg(I,Half);
-                for (int32 I=0; I<(Detail?3:1); ++I) Fin(I,Sign);
+                for(int32 I=0; I<3; I+=Detail ? 1 : 2) Fin(I,Sign);
                 if (Detail)
                 {
                     Feelers(Sign);
@@ -1330,12 +1396,15 @@ struct FLumeShoal::FBuffers
     TWeakObjectPtr<UMaterialInstanceDynamic> Film;
     TArray<FVector4> Pads;
     TArray<FLumeBody> LastBodies;
+    TArray<LumePortrait::FCacheEntry> Portraits;
     TArray<FLumeBeat> LastEvents;
     TArray<FLumeRemains> LastRemains;
     bool bLastWild=false;
     FVector LastCamera=FVector::ZeroVector, LastLook=FVector::ZeroVector;
     bool bCull=!FParse::Param(FCommandLine::Get(),TEXT("LumeFullGeometry"));
     uint32 LastSeed=0;
+    uint32 LastRules=0;
+    int32 LastEra=0;
     int32 LastTick=INDEX_NONE,LastFocus=0,LastLevel=0,LastTier=-1;
     float LastTime=0.f,LastDay=0.f;
 
@@ -1345,7 +1414,7 @@ struct FLumeShoal::FBuffers
     bool AlreadyDrawn(const FLumeFrame& F,const FVector& Camera,const FVector& Look,int32 Tier)
     {
         if (Tier==LastTier&&LastTick==F.Tick && LastTime==F.Time && LastDay==F.Daylight &&
-            LastSeed==F.Seed && LastFocus==F.Focus && LastLevel==F.Level &&
+            LastSeed==F.Seed && LastRules==F.Rules && LastEra==F.Epoch && LastFocus==F.Focus && LastLevel==F.Level &&
             LastCamera==Camera && LastLook==Look && LastBodies.Num()==F.Bodies.Num() &&
             bLastWild==F.bWild && LastEvents.Num()==F.Beats.Num() && LastRemains.Num()==F.Remains.Num() &&
             (F.Beats.IsEmpty() || FMemory::Memcmp(LastEvents.GetData(),F.Beats.GetData(),
@@ -1357,6 +1426,9 @@ struct FLumeShoal::FBuffers
             return true;
         LastTier=Tier;LastTick=F.Tick; LastTime=F.Time; LastDay=F.Daylight;
         LastSeed=F.Seed; LastFocus=F.Focus; LastLevel=F.Level;
+        LastRules=F.Rules;
+        LastEra=F.Epoch;
+        Portraits.SetNum(F.Bodies.Num(),EAllowShrinking::No);
         LastCamera=Camera; LastLook=Look; LastBodies=F.Bodies;
         bLastWild=F.bWild; LastEvents=F.Beats; LastRemains=F.Remains;
         return false;
@@ -1483,7 +1555,8 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     {
         LumeAnatomy::FShape Shape(*Item.Body,Frame,B.Skin,B.Glass,B.Glow,B.Eye,Item.Detail);
         if (Item.Body->Id==Frame.Focus) Shape.SupportedFeet=&B.Pads;
-        Shape.Emit();
+        const int32 Slot=int32(Item.Body-Frame.Bodies.GetData());
+        Shape.Emit(B.Portraits[Slot]);
         Poses.Add(LumeAnatomy::FAnchor{Item.Body->Id,Shape.Centre,Shape.At(1.06f*Shape.L,0.,-.09f),
                                          Shape.R,Item.Detail});
         if (Light && Item.Body->Id==Frame.Focus)
