@@ -130,6 +130,24 @@ static float Shelf(const FLumeFrame& F,float X,float Y)
     return FMath::Max(-18.f,H-Fall*.0005f*(OX*OX+OY*OY));
 }
 
+// Compare the lip with the surrounding three metres. Pale beds crop out
+// on convex shoulders, while sheltered channels collect dark sediment.
+// The veins follow fixed height contours as the shelf emerges.
+static FLinearColor Strata(const FLumeFrame& F,float X,float Y,float Height,float GrainValue,FLinearColor Base)
+{
+    const float Neighbours=F.Elevation(X-300,Y)+F.Elevation(X+300,Y)
+        +F.Elevation(X,Y-300)+F.Elevation(X,Y+300);
+    const float Relief=Height-.25f*Neighbours;
+    const float Gully=Fade(1.f,10.f,-Relief);
+    const float Spur=Fade(2.f,12.f,Relief);
+    const float Layer=Height+2.7f*GrainValue;
+    const float Seam=FMath::Min(FMath::Abs(Layer-132.f),FMath::Abs(Layer-157.f));
+    const float Vein=(1.f-Fade(.55f,3.8f,Seam))*(.32f+.38f*Spur);
+    Base=Mix(Base,FLinearColor(.023f,.052f,.066f),.62f*Gully);
+    Base=Mix(Base,FLinearColor(.36f,.187f,.091f),.51f*Spur);
+    return Mix(Base,FLinearColor(.41f,.349f,.234f),Vein);
+}
+
 // A single mesh with extra rows beyond the simulated rectangle. Its anchors
 // are the original height samples. Midpoints also use the C core's bilerp.
 // Level changes simply translate this mesh, preserving all of its detail.
@@ -159,6 +177,7 @@ static void BuildBed(const FLumeFrame& F,FPatch& M)
             C=Mix(C,FLinearColor(.37f,.139f,.062f)*(.59f+.84f*Mineral),.83f*High);
             C=Mix(C,FLinearColor(.061f,.203f,.148f),.41f*(1.f-High)*Lichen);
         }
+        if(H>-210.f)C=Strata(F,X,Y,H/8.7f+136.f,V,C);
         C.A=.26f+.35f*Lichen;
         const int32 Id=M.V(FVector(X,Y,H),N,C,FVector2D(X/320.f,Y/320.f));
         if(I&&J) M.Strip(Id-NX-1,NX);
@@ -986,6 +1005,7 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
         S.LastDay=-1.f;
         FPatch Soil,Plants,Lanterns;
         BuildBed(F,Soil);
+        Outcrops(F,Soil,Plants,Lanterns);
         Scree(F,Soil,S.Showcase);
         Soil.Publish(S.Rock);
         Grow(F,Plants,Lanterns,S.Showcase);

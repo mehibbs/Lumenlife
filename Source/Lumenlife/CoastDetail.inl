@@ -59,7 +59,7 @@ static void Scree(const FLumeFrame& F,FPatch& M,bool Showcase)
     FRandomStream Rng(int32(F.Seed^0x665d259fu));
     // Scatter groups along a shared fault direction. Near-flat surfaces get
     // thin flakes, while the edges of steeper shelves expose thicker blocks.
-    for(int32 K=0;K<(Showcase?6570:4480);++K)
+    for(int32 K=0;K<(Showcase?5810:3720);++K)
     {
         const float X=Rng.FRandRange(155.f,FLumeFrame::Width-155.f);
         const float Y=Rng.FRandRange(155.f,FLumeFrame::Depth-155.f);
@@ -146,10 +146,74 @@ static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
                    FLinearColor(.98f,.62f,.20f,.43f));
 }
 
+// A sparse set of natural points, chosen once per terrain. Keep the same
+// outlines in Showcase and normal play, including across a tide change.
+static void Outcrops(const FLumeFrame& F,FPatch& Stone,FPatch& Leaves,FPatch& Lamps)
+{
+    constexpr int32 Columns=181;
+    constexpr int32 Rows=118;
+    constexpr int32 Span=3;
+    constexpr int32 Margin=2*Span;
+    const auto& Bed=F.Height;
+    const auto Relief=[&](int32 I)
+    {
+        if(Bed[I]<124||Bed[I]>194)return 0;
+        const int32 West=Bed[I-Span];
+        const int32 East=Bed[I+Span];
+        const int32 South=Bed[I-Span*Columns];
+        const int32 North=Bed[I+Span*Columns];
+        if(FMath::Square(West-East)+FMath::Square(South-North)<=16)return 0;
+        return 4*Bed[I]-West-East-South-North;
+    };
+    const auto Prominent=[&](int32 I,int32 Score)
+    {
+        for(int32 Row=-Span;Row<=Span;++Row)
+        for(int32 Col=-Span;Col<=Span;++Col)
+        {
+            const int32 Other=I+Row*Columns+Col;
+            const int32 Nearby=Relief(Other);
+            if(Nearby>Score||(Nearby==Score&&Other<I))return false;
+        }
+        return true;
+    };
+    for(int32 Row=Margin;Row<Rows-Margin;++Row)
+    for(int32 Col=Margin;Col<Columns-Margin;++Col)
+    {
+        const int32 I=Row*Columns+Col;
+        const int32 Score=Relief(I);
+        if(Score<26||!Prominent(I,Score))continue;
+        const FVector Root(100.*Col,100.*Row,0.);
+        const FVector Fall=FVector(Bed[I-Span]-Bed[I+Span],Bed[I-Span*Columns]-Bed[I+Span*Columns],0.).GetSafeNormal();
+        const FVector Along(-Fall.Y,Fall.X,0.);
+        FRandomStream Rng(int32(F.Seed^(uint32(I)*0x9e3779b9u)));
+        const float Exposure=Fade(26.f,69.f,float(Score));
+        const FLinearColor Dye=Mix(FLinearColor(.25f,.206f,.164f),FLinearColor(.36f,.166f,.076f),Exposure);
+        // Overlapping flakes follow the contour. Even the broadest flake
+        // hugs the bed, with less than ten centimetres of vertical relief.
+        const int32 Count=Rng.RandRange(2,4);
+        for(int32 K=0;K<Count;++K)
+        {
+            const FVector Point=Root+Along*Rng.FRandRange(-72.f,72.f)+Fall*(31.f*K);
+            const FVector Axis=(Along+Fall*Rng.FRandRange(-.3f,.3f)).GetSafeNormal();
+            const float Scale=Rng.FRandRange(70.f,114.f)/(1.f+.24f*K);
+            Basalt(Stone,F,Point,Axis,2,Scale,5.f+4.f*Exposure,Dye,Rng);
+        }
+        // Leave some points bare. A tuft at the back of the others can
+        // break the skyline without tracing a line of flowers at the rim.
+        if(Rng.FRand()<.38f)continue;
+        FVector Tuft=Root-Fall*48.+Along*Rng.FRandRange(-65.f,65.f);
+        Tuft.Z=ShelfPoint(F,Tuft.X,Tuft.Y)-2.6;
+        const FVector Normal=ShelfNormal(F,Tuft);
+        if(Normal.Z<.61)continue;
+        const float Size=Rng.FRandRange(67.f,94.f)+26.f*Exposure;
+        Rosette(Leaves,Lamps,Rng,Tuft,Normal,Size,Rng.FRand()*Tau,Exposure>.5f?0:2,false);
+    }
+}
+
 static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps,bool Showcase)
 {
     FRandomStream Rng(static_cast<int32>(F.Seed^0x49de182eu));
-    for(int32 K=0;K<(Showcase?4130:2900);++K)
+    for(int32 K=0;K<(Showcase?3970:2740);++K)
     {
         const float X=Rng.FRandRange(130.f,FLumeFrame::Width-130.f);
         const float Y=Rng.FRandRange(130.f,FLumeFrame::Depth-130.f);
