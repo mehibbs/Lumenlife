@@ -172,8 +172,14 @@ static void pilot(unsigned seed){
     assert(positive && negative && pushed);
 }
 
+#include "Bounds.inc"
+
 int main(void){
     legacy();
+    replacement();
+    reuse();
+    last_meal();
+    corruption();
     assert(!fopen_s(&stops,"Stops.csv","wb"));
     fputs("seed,tick,hash,tide,rng,blueprint,liveBlueprint,taste,eaten,pushes,gain,loss,zero,absorbed\n",stops);
     pilot(71001);
