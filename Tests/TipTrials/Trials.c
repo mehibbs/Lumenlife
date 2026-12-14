@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "LumenCore.c"
+#include "Core/tip_contact.h"
 #ifdef NDEBUG
 #error Enable assertions
 #endif
@@ -17,7 +18,7 @@ typedef struct {
     LLFrond shaft;
 } Frame;
 typedef struct {
-    int number,frames;
+    int number,frames,side;
     LLBlueprintPickup start;
     LLBlueprintTest single[UNITS];
     Frame path[TICKS];
@@ -146,6 +147,11 @@ static void save_pose(const Input *r){
         a->x,a->y,a->angle,a->half,a->width,p->actual.gap,p->actual.offset,f->paid.grip,f->paid.carry);
 }
 
+#include "Layouts.inc"
+#include "Mechanics.inc"
+#include "Free.inc"
+#include "Sweep.inc"
+
 static int enrolled,known;
 static void enrol(int id,int piece){
     int delta=ll_tick(&sea)-1-ll_tick(&prior);
@@ -157,12 +163,15 @@ static void enrol(int id,int piece){
     const LLBlueprintPickup *p=&recording.start;
     if(sea.seed==71038&&p->scope.tick==3857&&id==47){
         assert(piece==157&&p->picked==157&&p->actual.body.d==.0625f&&!recording.single[4].winner);
+        adult=p->actual.body;
         known++;
     }else if(sea.seed==71038&&p->scope.tick==4699&&id==52){
         assert(piece==111&&!p->picked&&p->actual.body.d==.0625f&&recording.single[4].winner==111);
         known++;
     }else assert(p->picked==piece);
     save_pose(&recording);
+    sweep(&recording,frozen.state.materials.pieces,frozen.state.materials.count,HELD);
+    sweep(&recording,frozen.state.materials.pieces,frozen.state.materials.count,FREE);
 }
 
 static const struct { uint seed,world,tide,lights,rng; } stops[]={
@@ -198,7 +207,10 @@ static void observe(int index){
         seed,retained,enrolled-previous-retained);
 }
 
-int main(void){
+int main(int argc,char **argv){
+    assert(argc==1||(argc==2&&!strcmp(argv[1],"reserved")));
+    int reserved=argc==2;
+    open_results(reserved);
     poses=table("Poses.csv","case,seed,rules,era,id,birth,tick,piece,born,revision,gripTick,pair,"
         "sensedThisTick,sensed,picked,frames,links,x,y,angle,radius,stage,reach,power,d,targetX,targetY,"
         "pickupRadius,pressure,shaftX,shaftY,shaftAngle,half,width,gap,offset,grip,carry\n");
@@ -206,5 +218,7 @@ int main(void){
     assert(known==2&&enrolled<=20);
     finish(poses);
     printf("PASS %d poses, nine growth swaps each, every recorded step byte-identical\n",enrolled);
+    physical_cases(reserved);
+    finish(results);
     return 0;
 }
