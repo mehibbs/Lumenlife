@@ -10,11 +10,14 @@ New-Item -ItemType Directory -Path "$generated/Core" | Out-Null
 
 function Write-MealSource([string]$File,[System.Collections.IDictionary]$Sites){
     $source=(Get-Content -Raw -LiteralPath "$root/Bridge/$File").Replace([string][char]13,'')
-    foreach($anchor in $Sites.Keys){
+    foreach($key in $Sites.Keys){
+        # Multiline literals inherit the script's checkout line endings.
+        $anchor=$key.Replace([string][char]13,'')
+        $replacement=$Sites[$key].Replace([string][char]13,'')
         if([regex]::Matches($source,[regex]::Escape($anchor)).Count -ne 1){
             throw "Review the meal hook in $File at $anchor"
         }
-        $source=$source.Replace($anchor,$Sites[$anchor])
+        $source=$source.Replace($anchor,$replacement)
     }
     Set-Content -LiteralPath "$generated/$File" -Value $source -Encoding utf8 -NoNewline
 }
@@ -24,8 +27,7 @@ Write-MealSource 'LumenCore.c' ([ordered]@{
     '#include "Core/engine.c"'='#include "Core/MealRecords.h"
 #include "Core/engine.c"'
 })
-Add-Content -LiteralPath "$generated/LumenCore.c" -Value '
-#include "Core/MealCore.inc"' -Encoding utf8
+Add-Content -LiteralPath "$generated/LumenCore.c" -Value ("`n"+'#include "Core/MealCore.inc"') -Encoding utf8
 
 Write-MealSource 'Core/engine.c' ([ordered]@{
     '#include "wild.h"'='#include "MealHooks.h"
