@@ -103,7 +103,16 @@ case 27:
     if(!Assert(Mapping()&&bFreeze&&Untouched(),TEXT("Places after siblings")))return;
     Act(EKeys::Escape);
     if(!Assert(!Mapping()&&!SettingsMenu&&!bFreeze&&Untouched(),TEXT("close Places")))return;
-    Act(EKeys::Escape);Act(EKeys::Q);
+    // The explicit visit to #83 can still own the lens after Places closes.
+    if (WatchMode() == LumeWatch::EMode::Follow)
+    {
+        Act(EKeys::Escape);
+        if (!Assert(WatchMode() == LumeWatch::EMode::FreeRoam && !SettingsMenu && !bFreeze && Untouched(),
+                    TEXT("release follow after siblings"))) return;
+    }
+    Act(EKeys::Escape);
+    if (!Assert(SettingsMenu && bFreeze && Untouched(), TEXT("open settings after siblings"))) return;
+    Act(EKeys::Q);
     if(!Assert(SettingsMenu&&ExitWindow>0.f&&bFreeze&&Untouched(),TEXT("quit confirmation after siblings")))return;
     Act(EKeys::Escape);Act(EKeys::Escape);
     if(!Assert(!SettingsMenu&&!bFreeze&&Untouched(),TEXT("cancel quit and leave settings")))return;
