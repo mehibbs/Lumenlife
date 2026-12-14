@@ -101,7 +101,7 @@ int ll_shore_hashes(const void *ctx,LLShoreHashes *out){
 int ll_shore_step(void *ctx,LLShoreTick *out){
     if(!out||shoreRecord)return 0;
     out->scope=(LLShoreScope){0};
-    out->mouths=out->meals=out->hauls=out->effects=out->blocked=out->unresolved=0;
+    out->mouths=out->meals=out->hauls=out->effects=out->blocked=out->unresolved=out->efforts=0;
     uint rules=ll_rules(ctx);
     if(!shore_rule(rules))return 0;
     shoreRecord=out;
