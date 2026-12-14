@@ -1,4 +1,4 @@
-Lumenlife 11.2   /   A Taste for Light
+Lumenlife 12.0   / A Face in the Shoal
 
 Meet Bram opens a paused sea one tick before a grain reaches his mouth.
 Press Space to continue. I shows how much energy he kept from each kind.
@@ -85,5 +85,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds112. Open older worlds in the
+This version keeps its own saves in Worlds120. Open older worlds in the
 version that saved them.
