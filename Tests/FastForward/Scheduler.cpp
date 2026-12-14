@@ -103,7 +103,7 @@ void CheckInterruptions()
     Frame(Advance, Clock, 5101250);
     assert(Clock.Tick == 98); // 60 ms charged at the 40 ms cap.
     Advance.BeginFrame(5121874);
-    Frame(Advance, Clock, 5221874); // A stall discards both whole and fractional credit.
+    Frame(Advance, Clock, 5221874); // A stalled frame itself cannot jump.
     Frame(Advance, Clock, 5221875);
     assert(Clock.Tick == 98);
     Frame(Advance, Clock, 5221874);
@@ -116,6 +116,35 @@ void CheckInterruptions()
     assert(Advance.Start(Clock, 300, 5, 0) == EState::Running);
     Frame(Advance, Clock, 20000);
     assert(Clock.Tick == 103 && Advance.State() == EState::Complete);
+}
+
+void CheckActiveHitch(int Speed)
+{
+    FAdvance Advance;
+    FTestClock Clock;
+    assert(Advance.Start(Clock, Speed, FAdvance::Continuous, 0) == EState::Running);
+    const int NormalTicks = Speed * 16 / 100;
+    Frame(Advance, Clock, 10000);
+    Frame(Advance, Clock, 810000);
+    assert(Clock.Tick == NormalTicks);
+    Frame(Advance, Clock, 820000);
+    assert(Clock.Tick == 2 * NormalTicks);
+    for (int FrameIndex = 83; FrameIndex <= 242; ++FrameIndex)
+    {
+        const int Before = Clock.Tick;
+        Frame(Advance, Clock, FrameIndex * 10000LL);
+        assert(Clock.Tick - Before == NormalTicks + NormalTicks / 2);
+    }
+    assert(Clock.Tick == 242 * NormalTicks);
+    Frame(Advance, Clock, 3020000);
+    Frame(Advance, Clock, 6020000);
+    Frame(Advance, Clock, 6030000);
+    Frame(Advance, Clock, 6040000);
+    assert(Clock.Tick == 244 * NormalTicks);
+    Frame(Advance, Clock, 6640000);
+    Advance.Cancel();
+    Frame(Advance, Clock, 6650000);
+    assert(Clock.Tick == 244 * NormalTicks);
 }
 
 void CheckLimits()
@@ -173,6 +202,8 @@ int main()
         for (int Minutes : {10, 60, 360})
             CheckDuration(Speed, Minutes);
     CheckInterruptions();
+    CheckActiveHitch(100);
+    CheckActiveHitch(300);
     CheckLimits();
     CheckRejections();
     std::puts("PASS 100x/300x exact durations, fractional pacing, stops, stalls, resume ceiling and refusals");

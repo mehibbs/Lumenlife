@@ -58,20 +58,53 @@ public:
             return;
         }
 
-        // Replace unused demand every frame. Keep sub-tick credit only.
-        // Bound overload to 40 ms and never bill a long gap on return.
+        // Do not repeat unfinished slices. During uninterrupted active play,
+        // recover a short hitch gradually once input is being serviced again.
+        // Focus loss cancels separately, even if it spans less than one frame.
         constexpr int FrameCapUs = 40000;
         constexpr int StallUs = 100000;
         constexpr int UsPerSecond = 1000000;
+        constexpr int SuspensionUs = 2 * UsPerSecond;
         const auto ElapsedUs = NowUs - LastUs;
         LastUs = NowUs;
+        if (Pending > 0 || ElapsedUs >= SuspensionUs)
+        {
+            RecoveryUs = 0;
+            WaitForInput = false;
+        }
         Pending = 0;
-        if (ElapsedUs >= StallUs)
+        if (ElapsedUs >= SuspensionUs)
         {
             Fraction = 0;
             return;
         }
-        const int ChargedUs = ElapsedUs > FrameCapUs ? FrameCapUs : int(ElapsedUs);
+        int ChargedUs = int(ElapsedUs);
+        if (ElapsedUs > FrameCapUs)
+        {
+            ChargedUs = ElapsedUs >= StallUs ? 0 : FrameCapUs;
+            if (!ChargedUs)
+                Fraction = 0;
+            RecoveryUs += int(ElapsedUs) - ChargedUs;
+            if (RecoveryUs > SuspensionUs)
+                RecoveryUs = SuspensionUs;
+            WaitForInput = true;
+        }
+        else if (WaitForInput)
+        {
+            WaitForInput = false;
+        }
+        else if (RecoveryUs > 0)
+        {
+            // Allow up to half a normal interval extra. The frame cap and
+            // independent 16-tick stop opportunities still apply.
+            int ExtraUs = ChargedUs / 2;
+            if (ExtraUs > FrameCapUs - ChargedUs)
+                ExtraUs = FrameCapUs - ChargedUs;
+            if (ExtraUs > RecoveryUs)
+                ExtraUs = RecoveryUs;
+            ChargedUs += ExtraUs;
+            RecoveryUs -= ExtraUs;
+        }
         const int Credit = Fraction + ChargedUs * Rate;
         Fraction = Credit % UsPerSecond;
         Pending = Credit / UsPerSecond;
@@ -118,6 +151,8 @@ private:
     {
         Pending = 0;
         Fraction = 0;
+        RecoveryUs = 0;
+        WaitForInput = false;
         Status = Result;
         return Status;
     }
@@ -126,6 +161,8 @@ private:
     std::int64_t LastUs = 0;
     int Rate = 0;
     int Fraction = 0;
+    int RecoveryUs = 0;
+    bool WaitForInput = false;
     int Pending = 0;
     int Completed = 0;
     int EndTick = 0;
