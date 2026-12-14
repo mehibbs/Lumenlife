@@ -23,11 +23,18 @@ static int shore_light_valid(const LLContext *ctx,int index){
 static int shore_valid(void){
     const ShoreState *state=&activeContext->shore;
     if(!state->rules)return shore_disabled(state);
-    if(state->rules!=LL_RULE_WORKING_SHORE_V1||activeContext->livingShore!=1||
+    if(!shore_rule(state->rules)||activeContext->livingShore!=1||
        activeContext->tide.wild!=1||activeContext->social.enabled||
        s.epoch<1||s.epoch>s.tick+1||s.serial<s.n)return 0;
+    // Fixed and v1 have no varying trait. Unoccupied slots in every mode
+    // must be byte-zero, including the sign bit of floating-point zero.
+    static const float zero[MAX]={0};
+    int varying=state->rules==LL_RULE_WORKING_SHORE_V2||state->rules==LL_RULE_SHORE_MARKER;
+    int used=varying?s.n:0;
+    if(memcmp(state->bias+used,zero,(MAX-used)*sizeof(float)))return 0;
     for(int i=0;i<MAX;i++){
         if(i>=s.n){if(state->pair[i])return 0;continue;}
+        if(!(state->bias[i]>=-1&&state->bias[i]<=1))return 0;
         const Mote *a=s.life+i;
         ShoreBodyPose pose;
         if(a->id>s.serial||!shore_body_pose(a,state->pair[i],&pose))return 0;
