@@ -46,7 +46,17 @@ jobs:
           ./Scripts/Hunt.ps1 -CheckOnly
           ./Scripts/Study.ps1 -CheckOnly
       - name: Check archived performance measurements
-        run: node Tests/Performance97/Check.cjs
+        run: |
+          node Tests/Performance97/Check.cjs
+          if ($LASTEXITCODE) { exit 1 }
+          node Tests/Performance97/Check.cjs Notes/Data/10.7/Native Native
+          if ($LASTEXITCODE) { exit 1 }
+          node Tests/Performance107/Check.cjs Notes/Data/10.7/Review
+          if ($LASTEXITCODE) { exit 1 }
+          node Tests/LongShore/Check.cjs
+          if ($LASTEXITCODE) { exit 1 }
+          ./Tests/LongShore/Frames.ps1 -PlanOnly | Out-Null
+          ./Tests/LongShore/Frames.ps1 -PlanOnly -FollowUp | Out-Null
       - name: Check Working Shore contact, replay and paired comparisons
         run: |
           ./Tests/ShoreCore/Run.ps1 -Body101

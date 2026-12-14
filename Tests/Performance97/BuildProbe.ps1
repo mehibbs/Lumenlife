@@ -31,6 +31,7 @@ if($Reuse){
 #include "HAL/PlatformMemory.h"
 #include "Misc/ScopeExit.h"
 #include "PlaceView.h"
+#include "DistrictPanel.h"
 #include "SiblingComparison.h"
 '@
     Edit-Once $stage 'const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);' @'
@@ -47,10 +48,10 @@ const double SoundStart97=Now97();
 Audio97=(Now97()-SoundStart97)*1000.;
     if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn){
 '@
-    Edit-Once $stage '&&(!OpeningFrame||Genesis>=0.))Advance(Dt);' @'
+    Edit-Once $stage '&&(!OpeningFrame||Genesis>=0.))Advance(SeaStep);' @'
 &&(!OpeningFrame||Genesis>=0.)){
         const double Start97=Now97();
-        Advance(Dt);
+        Advance(SeaStep);
         Clock97=(Now97()-Start97)*1000.;
     }
 '@
@@ -62,7 +63,8 @@ int32 Num() const{return Rows.Num();}
 '@
     Edit-Once "$module/LumeClock.h" 'int32 Present() const{return ll_tick(Active.GetData());}' @'
 int32 Present() const{return ll_tick(Active.GetData());}
-    uint64 PortraitBytes() const{return Portraits.GetAllocatedSize();}
+    // Since 10.1 the family ledger replaces the separate portrait cache.
+    uint64 PortraitBytes() const{return 0;}
     uint64 RewindBytes() const{
         uint64 Bytes=Rewind.GetAllocatedSize();
         for(const auto& Stamp:Rewind)Bytes+=Stamp.Data.GetAllocatedSize()+sizeof(LLHistory);

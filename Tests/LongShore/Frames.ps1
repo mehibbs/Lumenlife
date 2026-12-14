@@ -5,6 +5,8 @@ param(
     [Parameter(Mandatory,ParameterSetName='Run')][string]$Windows,
     [Parameter(Mandatory,ParameterSetName='Run')][string]$Baseline,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Tag='Shore',
+    [switch]$FollowUp,
+    [ValidateRange(1,4)][int]$RepeatRound,
     [Parameter(Mandatory,ParameterSetName='Plan')][switch]$PlanOnly,
     [Parameter(Mandatory,ParameterSetName='Report')][switch]$ReportOnly,
     [Parameter(Mandatory,ParameterSetName='Endpoints')][switch]$CheckEndpoints
@@ -38,6 +40,33 @@ foreach($pair in ($plan | Group-Object round,cell)){
     if($a.comparison -eq 'Load' -and ($a.mode -ne 'Working' -or $a.build -ne 'Candidate' -or
        $a.options -notmatch ' -LumeWorkingShore$' -or $b.options -notmatch ' -LumeLoad$')){throw 'Wrong load pair'}
 }
+# The five mixed cells over 10% in the full run. Repeat each in both
+# orders and compare the same resulting population between 10.5 and 10.6.
+if($FollowUp){
+    $again=@(foreach($r in $plan){
+        if($r.cell -notin 6,9,29,30,31){continue}
+        $r
+        if($r.order -ne 2){continue}
+        foreach($order in 1,2){
+            $same=$r.PSObject.Copy()
+            $same.cell+=40
+            $same.order=$order
+            $same.arm=if($order -eq 2){1-$r.arm}else{$r.arm}
+            $same.build=if($same.arm){'Candidate'}else{'Reference'}
+            $same.mode=$r.comparison
+            $modeFlag=if($same.mode -eq 'Load'){' -LumeLoad'}else{' -LumeWorkingShore'}
+            $same.options=($r.options -replace ' -Lume(Load|WorkingShore)','')+$modeFlag
+            $same
+        }
+    })
+    $plan=$again
+    if($plan.Count -ne 80){throw 'Incomplete follow-up'}
+}
+if($RepeatRound){
+    if(!$FollowUp){throw 'Repeat only a full follow-up round'}
+    $plan=@($plan | Where-Object round -eq $RepeatRound)
+    if($plan.Count -ne 20){throw 'Incomplete replacement round'}
+}
 if($PlanOnly){return $plan}
 $bins=@{}
 if(!$ReportOnly){
@@ -60,8 +89,9 @@ if($ReportOnly){
     @{digests=$hashes;endpoints=(Get-FileHash "$out/Endpoints.csv").Hash} | ConvertTo-Json |
         Set-Content -LiteralPath "$out/Session.json" -Encoding utf8
 }
-if($hashes.Reference -ne $reference96 -or $hashes.Candidate -ne '8CEE042B9A6AD7796158F0B38CC618EDA3737C2C942ACCE9E4AD7FB3633A7C15'){
-    throw 'Expected the archived 9.6 and 10.6 executables'
+$prior=if($FollowUp){'3B68B68FB0B2F8579239BA1D21B24BD7D3F169DF060EEF82A378EF81487DEF84'}else{$reference96}
+if($hashes.Reference -ne $prior -or $hashes.Candidate -ne '8CEE042B9A6AD7796158F0B38CC618EDA3737C2C942ACCE9E4AD7FB3633A7C15'){
+    throw 'Unexpected executable pair'
 }
 Invoke-BodyFrames $plan $out $bins $hashes $map -ReportOnly:$ReportOnly
 foreach($b in $bins.Keys){if($hashes[$b] -ne (Get-FileHash $bins[$b]).Hash){throw 'Changed executable'}}

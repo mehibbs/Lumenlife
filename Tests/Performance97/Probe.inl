@@ -1,7 +1,8 @@
 // Included inside the scratch stage Tick. Index 0 is the first draw.
 // Scope exit sees the tick actually rendered even on paused early returns.
 const bool Profiling=bLiveTrial&&FParse::Param(FCommandLine::Get(),TEXT("LumeProbe"));
-enum EView97 { Quiet,Busy,Normal,Triple,Fast,Wall,Dawn,OldSea,Family,Siblings,Light,Route,Timeline,Faces,Done };
+enum EView97 { Quiet,Busy,Normal,Triple,Fast,Wall,Dawn,OldSea,Family,Siblings,Light,Route,Timeline,
+    LocalTrip,RecordedTrip,Faces,Done };
 struct FFrame97 {
     double WallMs,GameMs,RenderMs,RhiMs,GpuMs,ClockMs,AudioMs;
 };
@@ -17,7 +18,7 @@ struct FSession97 {
 static FSession97 P97;
 static const TCHAR* const Names97[]={TEXT("quiet"),TEXT("busy"),TEXT("normal"),TEXT("triple"),TEXT("fast"),TEXT("wall"),
     TEXT("dawn"),TEXT("old"),TEXT("family"),TEXT("siblings"),TEXT("light"),
-    TEXT("route"),TEXT("timeline"),TEXT("faces")};
+    TEXT("route"),TEXT("timeline"),TEXT("journeys"),TEXT("recording"),TEXT("faces")};
 const bool Social97=FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
 const bool Smoke97=FParse::Param(FCommandLine::Get(),TEXT("LumeProbeSmoke"));
 const int32 Warm97=Smoke97?12:P97.View<=OldSea?90:30;
@@ -145,6 +146,14 @@ if(Profiling){
             const double Took97=(Now97()-Mark97)*1000.;
             if(!Places->History.Open||!Places->History.Complete)return Fail97(TEXT("timeline"));
             Note97(TEXT("history"),Took97);
+        }else if(View==LocalTrip){
+            Visit(Social97?71002u:71014u,23203,false,true,Social97);Shot=0;
+            Remember97();
+            P97.ReadStart=Now97();Act(EKeys::F7);
+            if(!Mapping())return Fail97(TEXT("journey book"));
+        }else if(View==RecordedTrip){
+            P97.ReadStart=Now97();Act(EKeys::Tab);
+            if(!District)return Fail97(TEXT("journey example"));
         }else if(View==Faces){
             Visit(709u,1744,false,true,true);Choose(1);Shot=0;
             Remember97();
@@ -169,6 +178,27 @@ if(Profiling){
             Note97(TEXT("map"),(Now97()-P97.ReadStart)*1000.);
             Act(EKeys::Q);Act(FWildlife::RowKey(0));
             if(!Places->Selection.Current(Places->Reader->Book))return Fail97(TEXT("selection"));
+        }
+    }
+    if((View==LocalTrip||View==RecordedTrip)&&!P97.Index){
+        if(!Mapping()||Places->Reader->Failed||P97.Wait>1200)return Fail97(TEXT("journey timeout"));
+        if(!District&&Places->Reader->Book.Ready){
+            if(View!=LocalTrip)return Fail97(TEXT("example failed"));
+            Note97(TEXT("journeyBook"),(Now97()-P97.ReadStart)*1000.);
+            P97.ReadStart=Now97();Act(EKeys::J);
+            if(!District)return Fail97(TEXT("map unavailable"));
+        }
+        if(!District||!District->HasFrame()){
+            ++P97.Wait;Sample97=false;
+        }else{
+            if(!District->HasTrip()||District->Location().Archived!=(View==RecordedTrip))
+                return Fail97(TEXT("wrong journey"));
+            if(View==RecordedTrip&&(District->Id()!=312||District->Tick()!=22286))
+                return Fail97(TEXT("wrong traveller"));
+            Note97(View==LocalTrip?TEXT("liveTrip"):TEXT("exampleTrip"),(Now97()-P97.ReadStart)*1000.);
+            // Time play on the same recorded path, with 30 warm frames.
+            // Report the paused host hashes separately from the traveller.
+            if(View==RecordedTrip)Act(EKeys::SpaceBar);
         }
     }
     if(View<=Fast||View==OldSea){
@@ -217,6 +247,11 @@ ON_SCOPE_EXIT {
         return Fail97(TEXT("wall clock"));
     if(P97.View==Siblings||P97.View==Faces)CloseExplorer();
     if(P97.View==Light||P97.View==Timeline)Act(EKeys::Escape);
+    if(P97.View==RecordedTrip){
+        if(!District||!District->HasFrame()||District->Id()!=312||District->Tick()<=District->First())
+            return Fail97(TEXT("recorded playback"));
+        CloseDistrict();Act(EKeys::Escape);
+    }
     if(P97.View>=Family&&(!Same97()||P97.Run!=Simulation.Ledger.RunId()))return Fail97(TEXT("observer state"));
     if(P97.View==OldSea)Note97(TEXT("afterLive"),0.);
     if(!FFileHelper::SaveStringToFile(P97.Frames,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Frames.csv")))||

@@ -34,7 +34,8 @@ foreach($round in 1..$Rounds){
                     @{n='attempt';e={$attempt}},@{n='order';e={$order}},*
                 if(!$table -or ($table | Where-Object { [int]$_.social -ne $social })){throw "Wrong mode $dir"}
                 if($file -eq 'Frames'){
-                    if($table.Count -ne (13+$social)*7){throw "Incomplete probe $dir"}
+                    $views=if($ReportOnly -and 'journeys' -notin $table.scene){13}else{15}
+                    if($table.Count -ne ($views+$social)*7){throw "Incomplete probe $dir"}
                     $rows+=$table
                     $table | Where-Object metric -eq frame | Format-Table social,scene,first,last,seconds,mean,p95
                 }else{$events+=$table}

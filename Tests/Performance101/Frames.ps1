@@ -60,7 +60,8 @@ function Read-LoadCapture($Run,[string]$Dir,[string]$Digest,$Endpoints){
     $job=@(Import-Csv -LiteralPath "$Dir/Load.csv")
     if(!$ref -or $job.Count -ne 1){throw "Missing load record $Dir"}
     $job=$job[0]
-    if($job.build -cne 'Candidate' -or $job.sha256 -ne $Digest -or $job.options -cne $Run.options){
+    if($Run.build -cnotin 'Candidate','Reference' -or $job.build -cne $Run.build -or
+       $job.sha256 -ne $Digest -or $job.options -cne $Run.options){
         throw "Wrong load executable or flags $Dir"
     }
     foreach($field in 'overlap','polls','peakWS','maxPrivate'){
