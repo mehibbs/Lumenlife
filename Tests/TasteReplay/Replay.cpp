@@ -257,14 +257,14 @@ struct FFile
         assert(Entry&&Entry->bAuto==Auto&&Entry->Rules==C.Frame.Rules&&Entry->Seed==C.Frame.Seed);
         assert(Entry->Focus==C.Frame.Focus&&Entry->Tick==C.Frame.Tick&&Entry->bWild&&!Entry->bSocial);
         Item=*Entry;
-        assert(Json.StartsWith("{\"format\":\"lumen-12.8\",\"schema\":128001,"));
+        assert(Json.StartsWith("{\"format\":\"lumen-12.9\",\"schema\":129001,"));
     }
 };
 
 void Resume(FLumeClock& C,const FPoint& Original)
 {
     const FFile Written(C);
-    assert(Written.Item.Leaf.StartsWith("Lumenlife-128Taste-"));
+    assert(Written.Item.Leaf.StartsWith("Lumenlife-129Taste-"));
     const auto Fields=FString::Printf(",\"blueprintHash\":%u,\"tasteHash\":%u,\"origin\":\"",Original.Growth,Original.Taste);
     assert(Written.Json.find(Fields)!=FString::npos);
     FLumeClock Cold;
@@ -320,7 +320,7 @@ void Damage(FLumeClock& C,const FFile& Saved)
     Text.replace(Text.find("\"rules\":112"),11,"\"rules\":110");
     Reject(Text,112);
     auto Mismatched=Saved.Json;
-    Mismatched.replace(Mismatched.find("128001"),6,"127001");
+    Mismatched.replace(Mismatched.find("129001"),6,"128001");
     Reject(Mismatched,112);
     Reject(Saved.Json.Left(Saved.Json.Len()-1),112);
     assert(!C.ResetRules(C.Frame.Seed,LL_RULE_BLUEPRINT_MARKER)&&!C.ResetStudy(C.Frame.Seed,112));
@@ -348,7 +348,7 @@ void Boundaries()
             Visit(C,I*32);
             C.Frame.Focus=C.Frame.Bodies[0].Id;
             const auto File=C.Export(true);
-            const char* Prefix=Rule==112?"Lumenlife-128TasteAuto-":"Lumenlife-128FormsAuto-";
+            const char* Prefix=Rule==112?"Lumenlife-129TasteAuto-":"Lumenlife-129FormsAuto-";
             assert(!File.IsEmpty()&&FPaths::GetCleanFilename(File).StartsWith(Prefix));
         }
     }
@@ -373,14 +373,14 @@ void Boundaries()
     C.Frame.Focus=C.Frame.Bodies[0].Id;
     const FFile FormsSave(C);
     // Rule 110, same version and canonical fields as before Taste support.
-    FString Expected=FString::Printf("{\"format\":\"lumen-12.8\",\"schema\":128001,\"rules\":110,"
+    FString Expected=FString::Printf("{\"format\":\"lumen-12.9\",\"schema\":129001,\"rules\":110,"
         "\"shore\":1,\"wild\":1,\"policy\":\"civilisation-5\",\"hz\":16,\"cells\":10,\"mask\":1023,"
         "\"seed\":71038,\"name\":\"Sea 71038\",\"tick\":9600,\"focus\":%d,\"pins\":\"\","
         "\"tide\":2823720450,\"social\":0,\"checksum\":850338290,\"rulesHash\":655854939,"
         "\"bodyHash\":352620193,\"lightsHash\":3724902761,\"blueprintHash\":3934307313,\"origin\":\"",C.Frame.Focus);
     Expected+=FBase64::Encode(ll_bytes(FDistrictSession::Image(C).GetData()),ll_state_size());
     Expected+="\"}";
-    assert(FormsSave.Json==Expected&&FormsSave.Item.Leaf.StartsWith("Lumenlife-128Forms-"));
+    assert(FormsSave.Json==Expected&&FormsSave.Item.Leaf.StartsWith("Lumenlife-129Forms-"));
     assert(C.ResetRules(71038,112)&&C.Restore(FormsSave.Item));
     CheckDisabled(C);
     LLBlueprintBirth B{};
@@ -539,7 +539,7 @@ int main(int argc,char** argv)
     std::setvbuf(stdout,nullptr,_IONBF,0);
     assert(argc==2&&!FS::exists(*FPaths::ProjectSavedDir()));
     FCommandLine::Flags="-LumeProof";
-    assert(SaveFolder().EndsWith("ProofWorlds128",ESearchCase::CaseSensitive));
+    assert(SaveFolder().EndsWith("ProofWorlds129",ESearchCase::CaseSensitive));
     if(std::string(argv[1])=="Long")Long();
     else{
         assert(std::string(argv[1])=="Pilot");

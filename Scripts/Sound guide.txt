@@ -1,4 +1,4 @@
-Lumenlife 12.8   /   A Habit of Its Own?
+Lumenlife 12.9   /   The Long Return
 
 Compare seven recorded turns with controlled copies and see why the learning question remains open.
 
@@ -110,5 +110,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds128. Open older worlds in the
+This version keeps its own saves in Worlds129. Open older worlds in the
 version that saved them.

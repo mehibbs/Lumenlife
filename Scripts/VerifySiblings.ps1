@@ -41,10 +41,10 @@ if($record.LastWriteTimeUtc -lt $start -or $line -cne $expected){
 }
 $saves=@(Get-ChildItem -LiteralPath $dest -File -Recurse -Filter '*.lumen')
 if($Bodies){
-    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds128' -or
-        $saves[0].Name -notlike 'Lumenlife-128Weight-709-4116-51-*'){throw 'Wrong body proof save'}
+    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds129' -or
+        $saves[0].Name -notlike 'Lumenlife-129Weight-709-4116-51-*'){throw 'Wrong body proof save'}
     $save=Get-Content -LiteralPath $saves[0].FullName -Raw | ConvertFrom-Json
-    if($save.rules -ne 101 -or $save.schema -ne 128001 -or $save.checksum -ne 885333702 -or
+    if($save.rules -ne 101 -or $save.schema -ne 129001 -or $save.checksum -ne 885333702 -or
         $save.tide -ne 1716197801 -or $save.bodyHash -ne 1098258621){throw 'Wrong loaded checkpoint'}
 }elseif($saves.Count){throw 'Sibling comparison created a world save'}
 Add-Type -AssemblyName System.Drawing
