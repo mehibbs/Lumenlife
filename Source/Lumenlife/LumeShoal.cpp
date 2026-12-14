@@ -352,7 +352,7 @@ namespace LumeAnatomy
         float R,Phase,Ground,L,W,H,Strength;
         int32 HandPair=1;
         const LLShoreBody* Pose=nullptr;
-        float PoseSin=0.f,PoseCos=1.f;
+        LumeReach::FStance Stance;
         float HandMorph=0.f, Carry=0.f, SpineClearance=0.f;
         FVector Grasp=FVector::ZeroVector, FingerSpan=FVector::ZeroVector;
 
@@ -382,7 +382,7 @@ namespace LumeAnatomy
                 auto Hand=LumeReach::HandFor(B,Piece,Frame);
                 if(LumeReach::HasLoadModel(Frame.Rules)){
                     Pose=LumeReach::PoseFor(B,Frame,Hand);
-                    if(Pose)FMath::SinCos(&PoseSin,&PoseCos,B.Angle-Pose->angle);
+                    if(Pose)Stance.Set(*Pose,B.Angle);
                     else Hand={};
                 }
                 HandPair=Hand.Pair;
@@ -418,9 +418,7 @@ namespace LumeAnatomy
             if(Pose){
                 // Positive tilt raises the front of the trunk. Never add
                 // the gait's cosmetic pitch on top of measured balance.
-                float TiltSin,TiltCos;
-                FMath::SinCos(&TiltSin,&TiltCos,Pose->tilt);
-                Axes.X=Forward*TiltCos+FVector::UpVector*TiltSin;
+                Axes.X=Forward*Stance.Along+FVector::UpVector*Stance.Rise;
             }else Axes.X=(Forward+FVector::UpVector*Pitch).GetSafeNormal();
             Axes.Z=FVector::CrossProduct(Axes.X,Side+FVector::UpVector*Roll).GetSafeNormal();
             Axes.Y=FVector::CrossProduct(Axes.Z,Axes.X);
@@ -667,7 +665,7 @@ namespace LumeAnatomy
             const FVector CentrePad=Contact(Pose&&Clasp==0.f?Toe:Toe+X*(.036f*R*Scale),Height);
             const float Shore=Frame.Bed(CentrePad.X,CentrePad.Y);
             const float Wet=(1.f-Clasp)*(1.f-Ease(Shore,0.f,58.f));
-            if (SupportedFeet && Weight>.015f && Clasp==0.f && Lift<.08f && Unfold>=1.f && Frame.Level<256)
+            if (SupportedFeet && Weight>(Pose?0.f:.015f) && Clasp==0.f && Lift<.08f && Unfold>=1.f && Frame.Level<256)
             {
                 const double BaseZ=CentrePad.Z-Height/Up.Z;
                 SupportedFeet->Emplace(CentrePad.X,CentrePad.Y,BaseZ,Weight*R);
@@ -753,19 +751,9 @@ namespace LumeAnatomy
             FVector Toe=Paddle;
             float Lift=0.f;
             if(Pose&&Clasp==0.f){
-                const auto Pad=LumeReach::ContactFor(*Pose,Index,Half);
-                Load=Unfurl=0.f;
-                if(Pad.Kind==LL_SHORE_FOOT||Pad.Kind==LL_SHORE_PADDLE){
-                    // Keep the completed stance rigid relative to the
-                    // interpolated body. Neither detail tier invents a step.
-                    const double X=10.*(Pad.X-double(Pose->x)),Y=10.*(Pad.Y-double(Pose->y));
-                    Toe.X=Body.Position.X+PoseCos*X-PoseSin*Y;
-                    Toe.Y=Body.Position.Y+PoseSin*X+PoseCos*Y;
-                    Load=Unfurl=Pad.Support/(Pad.Support+Pad.Stroke);
-                    const double Floor=Frame.Bed(Toe.X,Toe.Y)+.063f*R;
-                    const double Bank=Frame.Surface(Toe.X,Toe.Y)+.063f*R;
-                    Toe.Z=Pad.Support>0?Bank:FMath::Max(Floor,Paddle.Z);
-                }
+                const auto Pad=Stance.Place(Body,Frame,Index,Half,R,Paddle.Z);
+                Load=Unfurl=Pad.Weight;
+                if(Pad.Visible)Toe=FVector(Pad.X,Pad.Y,Pad.Z);
             }else if (Unfurl>0 && Clasp<1.f)
             {
                 const float Lateral=Sign*(.705f+.086f*Affinity+.063f*Mass-.078f*FMath::Abs(Slot));

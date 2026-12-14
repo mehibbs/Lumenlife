@@ -1,5 +1,6 @@
 #pragma once
 #include "LumeShore.h"
+#include <algorithm>
 #include <cmath>
 
 namespace LumeReach
@@ -42,6 +43,42 @@ inline FContact ContactFor(const LLShoreBody& Body,int Index,int Half)
     }else if(Kind==LL_SHORE_GRASP||!(P.support[Side]+P.stroke[Side]>0))return {};
     return {Kind,P.x[Side],P.y[Side],P.support[Side],P.stroke[Side]};
 }
+
+struct FPad
+{
+    double X=0,Y=0,Z=0;
+    float Weight=0;
+    bool Visible=false;
+};
+
+// The model stores completed XY in simulation units. Hold the measured
+// stance rigid about the body only while the clock interpolates that body.
+// Mesh detail changes tessellation, never the endpoint or trunk direction.
+struct FStance
+{
+    float Along=1,Rise=0,TurnCos=1,TurnSin=0;
+    void Set(const LLShoreBody& Pose,float Heading)
+    {
+        Along=std::cos(Pose.tilt);Rise=std::sin(Pose.tilt);
+        TurnCos=std::cos(Heading-Pose.angle);TurnSin=std::sin(Heading-Pose.angle);
+    }
+    template<class Body,class Frame>
+    FPad Place(const Body& B,const Frame& F,int Index,int Half,float Radius,double PaddleZ) const
+    {
+        const auto& Pose=B.ShoreBody;
+        const auto Pad=ContactFor(Pose,Index,Half);
+        if(Pad.Kind!=LL_SHORE_FOOT&&Pad.Kind!=LL_SHORE_PADDLE)return {};
+        const double DX=10.*(Pad.X-double(Pose.x)),DY=10.*(Pad.Y-double(Pose.y));
+        FPad P;
+        P.X=B.Position.X+TurnCos*DX-TurnSin*DY;
+        P.Y=B.Position.Y+TurnSin*DX+TurnCos*DY;
+        P.Weight=Pad.Support/(Pad.Support+Pad.Stroke);
+        const float Sole=.063f*Radius;
+        P.Z=Pad.Support>0?F.Surface(P.X,P.Y)+Sole:std::max(double(F.Bed(P.X,P.Y)+Sole),PaddleZ);
+        P.Visible=true;
+        return P;
+    }
+};
 
 // The binding can be visible while the hand is free. A loaded pose also
 // requires the reciprocal hold on this particular incarnation of the reed.
