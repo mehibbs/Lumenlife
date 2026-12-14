@@ -17,13 +17,14 @@ static void ramp(int gx,int gy,int h){
         topo[i+GW*j]=(byte)(value<0?0:value>255?255:value);
     }
 }
-static void arrange(void){
-    assert(ll_init_rules(&sea,0x5343524eu,LL_RULE_WORKING_SHORE_V1));
+static void arrange_rule(unsigned rules){
+    assert(ll_init_rules(&sea,0x5343524eu,rules));
     s.tick=PEAK;s.firstLand=3300;
     memset(s.lights,0,sizeof s.lights);
     memset(sea.shore.generation,0,sizeof sea.shore.generation);
     ramp(0,10,-12);
 }
+static void arrange(void){arrange_rule(LL_RULE_WORKING_SHORE_V1);}
 static void single(int slot,float x,float y){
     s.lights[slot-1]=(Light){x,y,1,s.tick};
     activeContext->shore.generation[slot-1]++;

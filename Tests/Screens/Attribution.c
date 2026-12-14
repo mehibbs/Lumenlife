@@ -1,7 +1,7 @@
 // Construct a long placement and a different holder's later short move.
 // Both use actual native releases. No wild trajectories or test-only hooks.
 #include "Scene.h"
-#include "Attribution.h"
+#include "Trace.h"
 
 static LLContext forkState;
 static LLShoreTick recordTick;
@@ -140,10 +140,58 @@ static void interruption(void){
     assert(window.reason==SCREEN_GAP&&window.stop==PEAK+1);
     puts("PASS own meal, guest, cap, foreign sweep, mismatched generation and post-feed mask stop");
 }
+static void incoming(void){
+    static ScreenSample a,b;
+    arrange_rule(LL_RULE_FLOW_CURRENT);
+    s.tick=PEAK-1;s.n=0;s.wipe=PEAK+30;
+    memset(sea.shore.pair,0,sizeof sea.shore.pair);
+    s.rain=.99f;
+    single(17,599.95f,600);
+    assert(ll_valid(&sea));
+    forkState=sea;
+    assert(ll_flow_step(&sea,&a.flow,&a.shore));
+    screen_check_sample(&sea,&a);
+    assert(ll_flow_step(&forkState,&b.flow,&b.shore));
+    screen_check_sample(&forkState,&b);
+    assert(!memcmp(&sea,&forkState,sizeof sea));
+    assert(screen_supply_matches(&sea,&a,&forkState,&b));
+    int fresh=0;
+    for(int i=0;i<FOOD;i++)if(sea.state.lights[i].birth==PEAK){
+        fresh++;
+        forkState.shore.generation[i]++;
+        assert(!screen_supply_matches(&sea,&a,&forkState,&b));
+        forkState.shore.generation[i]--;
+    }
+    assert(fresh==1);
+    // Reconstruct the arrival of a single consumed after drift. Vary
+    // just the incoming position while preserving the same final site.
+    LLFlowPath *path=a.flow.move;
+    assert(path->light.slot==17&&path->x0==599.95f&&path->x1>600);
+    sea.state.lights[16].birth=path->light.born=PEAK;
+    sea.state.lights[16].type=0;
+    a.shore.meals=1;a.shore.meal[0].light=path->light;
+    ScreenInput input=screen_input(&sea,&a,16);
+    assert(input.type==1&&input.x==599.95f&&input.y==600);
+    forkState=sea;b=a;
+    b.flow.move[0].x0+=.125f;
+    assert(!screen_supply_matches(&sea,&a,&forkState,&b));
+    a.flow.count=0;
+    assert(screen_input(&sea,&a,16).type==1);
+    a.shore.meals=0;
+    assert(screen_input(&sea,&a,16).type==2);
+    a.shore.effects=1;
+    a.shore.effect[0].light=path->light;
+    a.shore.effect[0].fromX=600;a.shore.effect[0].fromY=601;
+    sea.state.lights[16].type=1;
+    input=screen_input(&sea,&a,16);
+    assert(input.type==1&&input.x==600&&input.y==601);
+    puts("PASS native current records, incoming supply mismatch, immediate meal, pearl and sweep");
+}
 int main(void){
     provenance();
     duration();
     visit(2,40);visit(3,40);visit(3,122);
     interruption();
+    incoming();
     return 0;
 }
