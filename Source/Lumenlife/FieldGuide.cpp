@@ -1,0 +1,304 @@
+#include "FieldGuide.h"
+#include "FieldGuideStorage.h"
+#include <chrono>
+
+namespace LumeGuide
+{
+using namespace Storage;
+namespace fs = std::filesystem;
+
+namespace
+{
+FPath Slot(const FPath& Root, FId Id, std::uint64_t Revision)
+{
+    return Root / (Hex(Id) + (Revision % 2 ? ".page" : ".prior"));
+}
+
+std::uint64_t Stamp()
+{
+    using namespace std::chrono;
+    return duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
+}
+
+void Clip(FPage& Page, int Through)
+{
+    auto& Entries = Page.Entries;
+    Entries.erase(std::remove_if(Entries.begin(), Entries.end(), [Through](const FEntry& Entry)
+    {
+        return Entry.Known > Through;
+    }), Entries.end());
+    Page.Revision = 0;
+    Page.Saved = 0;
+    for (auto& Entry : Entries)
+    {
+        if (Entry.Picture.Known > Through)
+            Entry.Picture = {};
+        Page.Saved = std::max(Page.Saved, Entry.Saved);
+    }
+    if (Page.Edited > Through)
+    {
+        Page.Text = {};
+        Page.Edited = 0;
+        std::sort(Entries.begin(), Entries.end(), [](const FEntry& A, const FEntry& B)
+        {
+            return A.Saved < B.Saved;
+        });
+    }
+}
+
+std::string Fold(std::string Text)
+{
+    for (char& Letter : Text)
+        if (Letter >= 'A' && Letter <= 'Z')
+            Letter += 'a' - 'A';
+    return Text;
+}
+
+bool Matches(const FPage& Page, const FQuery& Query)
+{
+    const auto& Text = Page.Text;
+    if ((!Query.IncludeArchived && Text.Archived) || (Query.Questions && (Text.Question.empty() || Text.Closed)))
+        return false;
+    if (Query.Search.empty())
+        return true;
+    const auto Needle = Fold(Query.Search);
+    const auto Has = [&](const std::string& Value) { return Fold(Value).find(Needle) != std::string::npos; };
+    if (Has(Text.Title) || Has(Text.Question) || Has(Text.Note) || Has(std::to_string(Page.World.Seed)))
+        return true;
+    for (const auto& Entry : Page.Entries)
+    {
+        if (Entry.Subject.Kind == ESubject::Piece && Has("#" + std::to_string(Entry.Subject.Key)))
+            return true;
+        for (int Serial : {Entry.Actor.Id, Entry.Other.Id, Entry.Mover.Id})
+            if (Serial && (Has("#" + std::to_string(Serial)) || (Query.Name && Has(Query.Name(Serial, Page.World.Seed)))))
+                return true;
+    }
+    return false;
+}
+}
+
+bool FWorld::Same(const FWorld& Other) const
+{
+    return Lineage != FId{} && Lineage == Other.Lineage && Schema == Other.Schema
+        && Rules == Other.Rules && Seed == Other.Seed && Era == Other.Era && Origin == Other.Origin;
+}
+
+const FEntry* FPage::Find(FId Entry) const
+{
+    for (const auto& Item : Entries)
+        if (Item.Id == Entry)
+            return &Item;
+    return nullptr;
+}
+
+FGuide::FGuide(FPath Saved, bool Proof, unsigned Schema, std::uint64_t MaxMedia)
+    : Root(Saved / (Proof ? "ProofFieldGuide1" : "FieldGuide1")),
+      Worlds(Saved / ((Proof ? "ProofWorlds" : "Worlds") + std::to_string(Schema / 1000))),
+      Version(Schema), Budget(std::min(MediaLimit, MaxMedia))
+{
+}
+
+EResult FGuide::Prepare() const
+{
+    if (!Version || Root.parent_path().empty() || !Root.is_absolute())
+        return EResult::Invalid;
+    std::error_code Error;
+    fs::create_directories(Root, Error);
+    return !Error && Directory(Root) ? EResult::Ok : EResult::Unsaved;
+}
+
+// Alternate immutable generations. Opening a damaged page never writes a
+// repair over its good slot. An unknown version must survive a downgrade.
+EResult FGuide::Load(FId Id, FPage& Out) const
+{
+    Out = {};
+    if (Id == FId{})
+        return EResult::Invalid;
+    EResult Failure = EResult::Missing;
+    for (unsigned Parity : {1u, 0u})
+    {
+        FBytes Bytes;
+        auto Result = ReadFileBytes(Slot(Root, Id, Parity), MaxManifest, Bytes);
+        if (Result == EResult::Missing)
+            continue;
+        FPage Candidate;
+        if (Result == EResult::Ok)
+            Result = DecodePage(Bytes, Candidate);
+        if (Result == EResult::Incompatible)
+        {
+            Out = {};
+            return Result;
+        }
+        if (Result != EResult::Ok || Candidate.Id != Id || Candidate.Revision % 2 != Parity)
+            Failure = EResult::Corrupt;
+        else if (Candidate.Revision > Out.Revision)
+            Out = std::move(Candidate);
+    }
+    return Out.Revision ? EResult::Ok : Failure;
+}
+
+EResult FGuide::Save(FPage& Page) const
+{
+    ++Page.Revision;
+    Page.Saved = Stamp();
+    if (!ValidPage(Page))
+        return EResult::Invalid;
+    auto Bytes = EncodePage(Page);
+    FPage RoundTrip;
+    if (DecodePage(Bytes, RoundTrip) != EResult::Ok)
+        return EResult::Invalid;
+    return Commit(Slot(Root, Page.Id, Page.Revision), Bytes, Page.Revision > 1);
+}
+
+bool FGuide::Accept(const FView& Scope) const
+{
+    auto Expected = Current;
+    Expected.Era = Scope.World.Era;
+    return Scope.Run != FId{} && Scope.Run == ActiveRun && Expected.Same(Scope.World) && Expected.Era > 0
+        && Scope.Cutoff >= 0 && Scope.Cutoff <= Scope.Tick && Scope.Tick <= Scope.Present
+        && Scope.Checkpoint != FHash{};
+}
+
+EResult FGuide::Read(FId Id, const FView* Scope, FPage& Out) const
+{
+    Out = {};
+    if (Scope && !Accept(*Scope))
+        return EResult::Stale;
+    FPage Page;
+    auto Result = Load(Id, Page);
+    if (Result != EResult::Ok)
+        return Result;
+    if (Scope)
+    {
+        if (!Page.World.Same(Scope->World))
+            return EResult::Missing;
+        Clip(Page, Scope->Cutoff);
+        if (Page.Entries.empty() && !Page.Edited && Page.Text.Title.empty()
+            && Page.Text.Question.empty() && Page.Text.Note.empty())
+            return EResult::Missing;
+        for (const auto& Entry : Page.Entries)
+            if (Entry.Frame == Scope->Tick && Entry.Checkpoint != Scope->Checkpoint)
+                return EResult::Incompatible;
+    }
+    Out = std::move(Page);
+    return EResult::Ok;
+}
+
+EResult FGuide::Writable(FId Id, const FView* Scope, FPage& Out) const
+{
+    if (!Scope)
+        return Load(Id, Out);
+    FPage Visible;
+    const auto Result = Read(Id, Scope, Visible);
+    if (Result != EResult::Ok)
+        return Result;
+    if (Load(Id, Out) != EResult::Ok || Out.Entries.size() != Visible.Entries.size()
+        || Out.Edited > Scope->Cutoff || Scope->Present != Scope->Cutoff)
+        return EResult::Stale;
+    return EResult::Ok;
+}
+
+EResult FGuide::Shelf(const FView* Scope, const FQuery& Query, std::vector<FSummary>& Out) const
+{
+    Out.clear();
+    if (!ValidText(Query.Search, 4096))
+        return EResult::Invalid;
+    if (Scope && !Accept(*Scope))
+        return EResult::Stale;
+    if (!Directory(Root))
+        return EResult::Missing;
+    // Sort only compact identifiers. Materialise at most one window of text.
+    std::vector<std::pair<std::uint64_t, FId>> Order;
+    std::error_code Error;
+    for (fs::directory_iterator It(Root, Error), End; !Error && It != End; It.increment(Error))
+    {
+        const auto& Path = It->path();
+        FId Id{};
+        if ((Path.extension() != ".page" && Path.extension() != ".prior") || !ParseId(Path, Id))
+            continue;
+        if (Path.extension() == ".prior" && fs::exists(Slot(Root, Id, 1), Error))
+            continue;
+        FPage Page;
+        if (Read(Id, Scope, Page) != EResult::Ok || !Matches(Page, Query))
+            continue;
+        if (Order.size() >= 65536)
+            return EResult::Full;
+        Order.emplace_back(Page.Saved, Id);
+    }
+    if (Error)
+        return EResult::Unsaved;
+    std::sort(Order.rbegin(), Order.rend());
+    for (auto Index = Query.Offset; Index < Order.size() && Out.size() < ShelfLimit; ++Index)
+    {
+        FPage Page;
+        if (Read(Order[Index].second, Scope, Page) != EResult::Ok)
+            continue;
+        int Last = 0;
+        for (const auto& Entry : Page.Entries)
+            Last = std::max(Last, Entry.Tick);
+        Out.push_back({Page.Id, Page.World, std::move(Page.Text), Page.Saved, Last, unsigned(Page.Entries.size())});
+    }
+    return EResult::Ok;
+}
+
+EResult FGuide::Edit(FId Id, const FView* Scope, const FEdit& Draft)
+{
+    FPage Page;
+    const auto Result = Writable(Id, Scope, Page);
+    if (Result != EResult::Ok)
+        return Result;
+    Page.Text = Draft;
+    Page.Edited = Scope ? Scope->Present : INT32_MAX;
+    return Save(Page);
+}
+
+EResult FGuide::Move(FId Id, const FView* Scope, FId Entry, unsigned Position)
+{
+    FPage Page;
+    const auto Result = Writable(Id, Scope, Page);
+    if (Result != EResult::Ok)
+        return Result;
+    auto& Items = Page.Entries;
+    const auto* Item = Page.Find(Entry);
+    if (!Item || Position >= Items.size())
+        return EResult::Invalid;
+    const auto Copy = *Item;
+    Items.erase(Items.begin() + (Item - Items.data()));
+    Items.insert(Items.begin() + Position, Copy);
+    Page.Edited = Scope ? Scope->Present : INT32_MAX;
+    return Save(Page);
+}
+
+EResult FGuide::Detach(FId Id, const FView* Scope, FId Entry)
+{
+    FPage Page;
+    const auto Result = Writable(Id, Scope, Page);
+    if (Result != EResult::Ok)
+        return Result;
+    auto& Items = Page.Entries;
+    const auto* Item = Page.Find(Entry);
+    if (!Item)
+        return EResult::Missing;
+    Items.erase(Items.begin() + (Item - Items.data()));
+    Page.Edited = Scope ? Scope->Present : INT32_MAX;
+    return Save(Page);
+}
+
+EResult FGuide::Remove(FId Id, bool Confirmed)
+{
+    if (!Confirmed)
+        return EResult::Cancelled;
+    FPage Page;
+    const auto Result = Load(Id, Page);
+    if (Result != EResult::Ok)
+        return Result;
+    std::error_code Error;
+    // Remove the fallback first, so interruption cannot revive an old page.
+    fs::remove(Slot(Root, Id, Page.Revision + 1), Error);
+    if (Error || !fs::remove(Slot(Root, Id, Page.Revision), Error))
+        return EResult::Unsaved;
+    if (Pending.Page == Id)
+        Cancel();
+    return EResult::Ok;
+}
+}
