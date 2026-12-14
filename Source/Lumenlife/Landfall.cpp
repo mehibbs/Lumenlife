@@ -130,6 +130,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
 {
     Observer=Controller;
     AddTickPrerequisiteActor(Controller);
+    OnEndPlay.AddDynamic(this, &ALumeStage::EndFastTravel);
     bAudioProof=FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof"));
     bWatch=FParse::Param(FCommandLine::Get(),TEXT("LumeWatch"));
     bWatchViewProof = FParse::Param(FCommandLine::Get(), TEXT("LumeProof"))
@@ -195,7 +196,13 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||
+    if (FParse::Param(FCommandLine::Get(), TEXT("LumeFastForwardProof")))
+    {
+        BeginFastForwardProof(Seed);
+        if (!TravelProof)
+            return;
+    }
+    else if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||
        bFormsProof||bTipProof||bMealProof||bTasteProof){
         BeginWild(709u);bFreeze=true;
     }else if(bPlaceProof){
@@ -314,6 +321,13 @@ void ALumeStage::Choose(int32 Id)
 }
 void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool Social,uint32 WorkingRules)
 {
+    if (FastTravel.Active())
+    {
+        if (FastTravel.Running())
+            Simulation.Render();
+        RestoreTravelViewport();
+        FastTravel.Reset();
+    }
     if(Explorer)CloseExplorer();
     LastKeep=-1;
     AutoSave();
@@ -429,7 +443,7 @@ void ALumeStage::LeaveFilm(bool bFinish)
 }
 void ALumeStage::Advance(float DeltaSeconds)
 {
-    if (JustNow)
+    if (JustNow || FastTravel.Active())
         return;
     if(Simulation.Review)return;
     if(Wild.Open){WildAdvance(DeltaSeconds);return;}
@@ -594,6 +608,12 @@ void ALumeStage::Inputs(float DeltaSeconds)
             JustNowInput(Button);
         return;
     }
+    if (FastTravel.Active())
+    {
+        if (!Fullscreen && !TravelLostFocus())
+            HandleFastTravel(FastTravel.Input(Simulation, Key, TravelNowUs()));
+        return;
+    }
     if(Meals){MealInput(Button);return;}
     if(Tips){TipInput(Button);return;}
     if(Blueprint){BlueprintInput(Button);return;}
@@ -612,6 +632,11 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if (Key(EKeys::F8))
     {
         Photograph();
+        return;
+    }
+    if (Key(EKeys::Eight) && !Key(EKeys::Enter) && CanFastTravel())
+    {
+        OpenFastTravel();
         return;
     }
     if(Simulation.Review){LessonInput(Button);return;}
@@ -1049,7 +1074,15 @@ void ALumeStage::ApplyQuality()
 void ALumeStage::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if(!Observer)return;
+    if (!Observer)
+    {
+        if (FastTravel.Active())
+        {
+            RestoreTravelViewport();
+            FastTravel.Reset();
+        }
+        return;
+    }
     bPhoto=false;
     const double FrameStart=FPlatformTime::Seconds();
     const bool WasFast=Rate==10.&&!bFreeze&&!Simulation.InPast();
@@ -1065,6 +1098,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     }
     const bool MenuFrame=Exploring();
+    const bool WasTravelling = FastTravel.Active();
     const bool OpeningFrame=Genesis>=0.;
     const bool BorrowedView = Wild.Open || Simulation.Review || AgeFilm >= 0. || Film >= 0.;
     if(MenuFrame)UpdateExplorer();
@@ -1075,13 +1109,20 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    const bool TravelFrame = WasTravelling || FastTravel.Active();
+    if (TravelFrame)
+    {
+        UpdateFastTravel();
+        if (FastTravel.Running())
+            return;
+    }
     if (bOrbiting && (Reading || Learning() || Mapping() || SettingsMenu || Studying() || Exploring()
         || Wild.Open || Simulation.Review || bLibrary || bMixOpen || bHelp || AgeFilm >= 0. || Film >= 0.))
         bOrbiting = false;
     if (JustNow)
         UpdateJustNow(Dt);
     const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
-        !BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
+        !TravelFrame&&!BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
         Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
     SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
@@ -1110,7 +1151,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         return;
     }
     const bool ReturnedView = BorrowedView && !Wild.Open && !Simulation.Review && AgeFilm < 0. && Film < 0.;
-    const bool QuietReturn = MenuFrame || bRefreshSea || ReturnedView || JustNow.IsValid();
+    const bool QuietReturn = TravelFrame || MenuFrame || bRefreshSea || ReturnedView || JustNow.IsValid();
     bRefreshSea=false;
     Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
@@ -1221,6 +1262,11 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if (TravelProof)
+    {
+        FastForwardTest();
+        return;
+    }
     if (bWatchViewProof)
     {
         WatchViewTest();
