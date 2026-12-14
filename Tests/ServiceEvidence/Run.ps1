@@ -10,7 +10,7 @@ $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $dir
 try {
-    if($Phase -in 'Cases','Build'){
+    if($Phase -in 'Cases','Build','Fixtures'){
         $pf=[Environment]::GetFolderPath('ProgramFilesX86')
         $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
         if(!$vs){throw 'Install MSVC Desktop C++'}
@@ -22,6 +22,15 @@ try {
         if(!$sdk){throw 'Install Windows SDK'}
         $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
         $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /FoRotation.obj /FeRotation.exe "$PSScriptRoot/Rotation.c"
+        if($LASTEXITCODE){throw 'Rotation fixture compilation failed'}
+        & ./Rotation.exe
+        if($LASTEXITCODE){throw 'Rotation controls failed'}
+        if($Phase -eq 'Fixtures'){
+            & node "$PSScriptRoot/Study.cjs" fixtures
+            if($LASTEXITCODE){throw 'Service fixtures failed'}
+            return
+        }
         foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen'){
             $dest=New-Item -ItemType Directory -Force -Path "src/$source"
             Get-ChildItem -LiteralPath "$root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
