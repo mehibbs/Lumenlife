@@ -5,6 +5,7 @@
 #include "LessonMemory.cpp"
 #include "SiteMemory.cpp"
 #include "BlueprintRecord.cpp"
+#include "BlueprintLine.h"
 
 #ifdef NDEBUG
 #error These checks require assertions
@@ -603,6 +604,8 @@ void DeathAndBirth()
 }
 }
 
+#include "Line.inl"
+
 int main(int argc,char** argv)
 {
     std::setvbuf(stdout,nullptr,_IONBF,0);
@@ -610,17 +613,18 @@ int main(int argc,char** argv)
     const std::string Phase=argv[1];
     std::printf("bytes context %u history %zu stamp %zu life %zu\n",ll_size(),sizeof(LLHistory),
                 ll_size()+sizeof(LLHistory),sizeof(FLifeRow));
-    if(Phase!="Family"){
+    if(Phase=="All"||Phase=="Saves"){
         RoundTrip(LL_RULE_REFERENCE,4800);
         RoundTrip(LL_RULE_SHORE,11520);
         for(const auto& Expected:Checks)RoundTrip(Expected.Rule,9600,&Expected);
         StudyBoundary();
         Damage();
     }
-    if(Phase!="Saves"){
+    if(Phase=="All"||Phase=="Family"){
         Captures();
         LiveFamily();
         EraChange();
         DeathAndBirth();
     }
+    if(Phase=="All"||Phase=="Line")CheckLine::Run();
 }
