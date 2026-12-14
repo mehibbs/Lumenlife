@@ -17,7 +17,10 @@ bool Current(const FPatientInput& Input, const FPatientTarget& Target)
 {
     const auto& Picture = Input.Now;
     const auto& Terrain = Input.Frame;
-    return Input.Run != FRun{} && Target.Run == Input.Run && Target.Era > 0 && Target.Era == Picture.epoch &&
+    // Frond allocations can outlive a reseeding, unlike an observation
+    // about one life or a dated place in that era.
+    return Input.Run != FRun{} && Target.Run == Input.Run && Picture.epoch > 0 &&
+        (Target.Kind == EPatientSubject::Frond || Target.Era == Picture.epoch) &&
         Picture.tick >= 0 && Picture.tick <= Input.Through && Picture.tick == Terrain.Tick &&
         Picture.seed == Terrain.Seed && Picture.epoch == Terrain.Epoch && Picture.level == Terrain.Level &&
         Terrain.Height.Num() == 181 * 118 && Terrain.Rules != LL_RULE_UNKNOWN &&
@@ -152,10 +155,11 @@ struct FExtent
 struct FScene
 {
     const FFocus& Focus;
-    std::array<FExtent, 12> Bounds{};
+    // Two animals (trunk, face and fan) plus two tips and a grip.
+    std::array<FExtent, 9> Bounds{};
     int Count = 0;
     int Peer = 0;
-    bool Action = false;
+    bool Action = false, Contact = false;
 
     void Include(FPoint Position, double Radius, bool CheckSight = true, int Body = 0)
     {
@@ -202,7 +206,11 @@ struct FScene
             Include(Focus.Aim, Focus.Radius);
             return;
         }
-        if (Focus.Piece) Material(Input.Frame, *Focus.Piece);
+        if (Focus.Piece)
+        {
+            Material(Input.Frame, *Focus.Piece);
+            Contact = Focus.Body && Input.Now.tick - Focus.Piece->grabTick <= 1;
+        }
         if (!Focus.Body) return;
         const auto& Body = *Focus.Body;
         Animal(Input.Frame, Body);
@@ -219,6 +227,7 @@ struct FScene
             const bool Pair = Beat.kind != LL_FEED && Beat.kind != LL_SCAVENGE;
             if (Beat.a != Body.id && !(Pair && Beat.b == Body.id)) continue;
             Action = true;
+            if (Input.Now.tick - Beat.tick <= 1) Contact = true;
             if (!Pair) continue;
             const int Id = Beat.a == Body.id ? Beat.b : Beat.a;
             if (Id <= 0 || Id == Body.id || Beat.tick < Latest || (Beat.tick == Latest && Id >= Peer)) continue;
@@ -382,8 +391,10 @@ FDirection Choose(const FPatientInput& Input, const FScene& Scene, const FView& 
         const double Facing = (View.Heading - Bearing) * Radians;
         const double Cross = std::sin(Facing) * Side < 0. ? 1. : 0.;
         const double Travel = std::abs(std::log(View.Distance / Last.Distance));
+        const double EndOn = Focus.Piece ?
+            std::abs(std::cos(View.Heading * Radians - Focus.Piece->angle)) * Orbit.Flat : 0.;
         const double Cost = .42 * Turn + .18 * Travel + .012 * std::abs(Altitude - Last.Altitude) +
-            (Place ? 0. : .95 * std::abs(std::cos(Facing)) + Cross);
+            (Place ? 0. : .95 * std::abs(std::cos(Facing)) + Cross) + 1.2 * EndOn;
         if (Cost + .08 >= Lowest) return;
         Lowest = Cost;
         Best = {EDirection::Cut, View, Framing, Scene.Peer, true};
@@ -412,10 +423,11 @@ EFraming Desired(const FPatientInput& Input, bool Active)
 }
 
 FDirection FPatientCamera::Compose(const FPatientInput& Input, const FPatientTarget& Target,
-                                    const FView& Presented)
+                                    const FView& Presented, EMode Mode)
 {
     FFocus Focus;
-    if (Input.ReducedMotion || !Presented.Valid() || !Current(Input, Target) || !Focus.Resolve(Input, Target))
+    if (Mode == EMode::Still || Input.ReducedMotion || !Presented.Valid() ||
+        !Current(Input, Target) || !Focus.Resolve(Input, Target))
         return {EDirection::Hold, Presented};
     FScene Scene{Focus};
     Scene.Gather(Input);
@@ -504,7 +516,9 @@ FDirection FPatientCamera::Direct(const FPatientInput& Input, const FView& Prese
         Shot.Companion = Scene.Peer;
         Result.Companion = Scene.Peer;
         const double Hold = Shot.Framing == EFraming::Action ? ActionHold : EstablishingHold;
-        if (Shot.Framing == Kind || Dwell < MinimumHold || (Kind != EFraming::Wide && Dwell < Hold))
+        // Never spend an expired dwell timer on the very tick of contact.
+        if (Scene.Contact || Shot.Framing == Kind || Dwell < MinimumHold ||
+            (Kind != EFraming::Wide && Dwell < Hold))
             return Result;
     }
     // If a shot becomes unusable, favour a wider angle over a sequence

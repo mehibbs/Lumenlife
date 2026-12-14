@@ -27,14 +27,14 @@ struct FPatientTarget
         return {EPatientSubject::Animal, Life.Run, Life.Era, Life.Id, Life.Birth, {}, 0.};
     }
 
-    static FPatientTarget Place(FRun Run, int Era, FPoint Centre, double Radius)
+    static FPatientTarget Place(FPlace Location, double Extent)
     {
-        return {EPatientSubject::Place, Run, Era, 0, 0, Centre, Radius};
+        return {EPatientSubject::Place, Location.Run, Location.Era, 0, 0, Location.Centre, Extent};
     }
 
-    static FPatientTarget Frond(FRun Run, int Era, int Slot, int Birth)
+    static FPatientTarget Frond(FMaterial Key)
     {
-        return {EPatientSubject::Frond, Run, Era, Slot, Birth, {}, 0.};
+        return {EPatientSubject::Frond, Key.Run, 0, Key.Id, Key.Born, {}, 0.};
     }
 };
 
@@ -78,9 +78,13 @@ public:
         if (Target.Kind == EPatientSubject::Animal &&
             !State.Selected.Same({Target.Run, Target.Era, Target.Id, Target.Born}))
             return false;
+        if (Target.Kind == EPatientSubject::Frond &&
+            !State.Material.Same({Target.Run, Target.Id, Target.Born}))
+            return false;
         if (!Start(Input, Target))
             return false;
         Selected = State.Selected;
+        Material = State.Material;
         Player.Release();
         return true;
     }
@@ -93,7 +97,8 @@ public:
     {
         const auto& State = Player.State();
         if (Active() && (Interrupted || Input.ReducedMotion || Player.NeedsPlacement() ||
-            State.Mode != EMode::FreeRoam || !State.Selected.Same(Selected) || State.Run != Input.Run))
+            State.Mode != EMode::FreeRoam || !State.Selected.Same(Selected) ||
+            !State.Material.Same(Material) || State.Run != Input.Run))
             Stop();
         if (!Active())
             return {EDirection::Hold, State.View};
@@ -111,12 +116,13 @@ public:
     // Stateless composition for one already verified frame. A retrospective
     // editor supplies its own ordered moments and never starts a live watch.
     static FDirection Compose(const FPatientInput& Input, const FPatientTarget& Target,
-                              const FView& Presented);
+                              const FView& Presented, EMode Mode);
 
 private:
     EPatientState Status = EPatientState::Idle;
     FPatientTarget Subject;
     FLife Selected;
+    FMaterial Material;
     unsigned Rules = 0, Seed = 0;
     int LastTick = 0, HeldSlot = 0, Holder = 0;
     double Dwell = 0., UntilReview = 0., Rest = 0., Activity = 0.;

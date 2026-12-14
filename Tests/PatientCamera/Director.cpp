@@ -204,7 +204,7 @@ void Interruptions()
 void PlaceAndLoss()
 {
     FTake Take;
-    const auto Pool = FPatientTarget::Place(Run, 1, {8000., 6000., 0.}, 430.);
+    const auto Pool = FPatientTarget::Place({Run, 1, {8000., 6000., 0.}}, 430.);
     Take.Picture->count = 0;
     assert(Take.Director.Begin(Take.Camera, Take.Input(), Pool));
     const auto Establish = Take.Step(0.);
@@ -259,24 +259,79 @@ void Framing()
     Take.Picture->numBeats = 2;
     auto Input = Take.Input();
     const auto Current = Take.Camera.State().View;
-    const auto One = FPatientCamera::Compose(Input, Animal, Current);
+    assert(!FPatientCamera::Compose(Input, Animal, Current, EMode::Still).Visible);
+    const auto One = FPatientCamera::Compose(Input, Animal, Current, EMode::FreeRoam);
     assert(One.Visible && One.Companion == 11 && One.Framing == EFraming::Action);
     std::swap(Take.Picture->actors[1], Take.Picture->actors[2]);
     std::swap(Take.Picture->beats[0], Take.Picture->beats[1]);
-    const auto Two = FPatientCamera::Compose(Input, Animal, Current);
+    const auto Two = FPatientCamera::Compose(Input, Animal, Current, EMode::FreeRoam);
     assert(Two.Companion == One.Companion && Same(One.View, Two.View));
     assert(!Take.Director.Active() && !Take.Camera.NeedsPlacement());
     Input.SafeHeight = .35;
-    const auto Room = FPatientCamera::Compose(Input, Animal, Current);
+    const auto Room = FPatientCamera::Compose(Input, Animal, Current, EMode::FreeRoam);
     assert(Room.Visible && Room.View.Distance > One.View.Distance);
     Input.SafeHeight = .001;
-    assert(!FPatientCamera::Compose(Input, Animal, Current).Visible);
+    assert(!FPatientCamera::Compose(Input, Animal, Current, EMode::FreeRoam).Visible);
     Take.Picture->level = 0;
     std::fill(Take.Terrain.Height.begin(), Take.Terrain.Height.end(), uint8(255));
-    const auto Buried = FPatientTarget::Place(Run, 1, {9100., 4200., 1.}, 120.);
+    const auto Buried = FPatientTarget::Place({Run, 1, {9100., 4200., 1.}}, 120.);
     assert(Take.Director.Begin(Take.Camera, Take.Input(), Buried));
     assert(Take.Step(0.).Change == EDirection::Hold && Take.Director.State() == EPatientState::OutOfView);
     std::puts("PASS peer tie, array compaction, safe area, blocked terrain and stateless composition");
+}
+
+void ShotChanges()
+{
+    FTake Take;
+    assert(Take.Director.Begin(Take.Camera, Take.Input(), Animal));
+    const auto Start = Take.Step(0.);
+    Take.Picture->tick = 192;
+    Take.Picture->numBeats = 1;
+    Take.Picture->beats[0] = {192, LL_FEED, 1, 0, 700, 500, 3};
+    assert(Take.Step(12.).Change == EDirection::Hold);
+    Take.Picture->tick += 4;
+    const auto Action = Take.Step(.25);
+    assert(Action.Change == EDirection::Cut && Action.Framing == EFraming::Action);
+    assert(Action.View.Distance < Start.View.Distance);
+    Take.Picture->tick += 92;
+    assert(Take.Step(5.75).Change == EDirection::Hold);
+    Take.Picture->tick += 4;
+    assert(Take.Step(.25).Framing == EFraming::Establishing);
+    const auto Place = FPatientTarget::Place(Take.Camera.Place(1), 400.);
+    assert(Take.Director.Begin(Take.Camera, Take.Input(), Place));
+    assert(Take.Camera.InspectFrond({Run, 4, 0}));
+    assert(Take.Step(.01).Change == EDirection::Hold && !Take.Director.Active());
+    std::puts("PASS hold through contact, closer action, six-second dwell, return to quiet and material selection interrupt");
+}
+
+void Occlusion()
+{
+    FTake Take;
+    // A ring of nearby bodies blocks the low angles. Only the high wide
+    // shot clears them. A second body at the very same centre hides it.
+    auto& Picture = *Take.Picture;
+    Picture.level = 130;
+    Picture.count = 13;
+    constexpr double Turn = 6.283185307179586;
+    for (int I = 1; I < Picture.count; ++I)
+    {
+        const double Angle = I * Turn / 12.;
+        auto& Other = Picture.actors[I];
+        Other = Picture.actors[0];
+        Other.id = I + 1;
+        Other.x += float(20. * std::cos(Angle));
+        Other.y += float(20. * std::sin(Angle));
+        Other.radius = 14;
+        Other.ground = 1;
+    }
+    assert(Take.Director.Begin(Take.Camera, Take.Input(), Animal));
+    const auto Wide = Take.Step(0.);
+    assert(Wide.Visible && Wide.Framing == EFraming::Wide);
+    Picture.actors[1] = Picture.actors[0];
+    Picture.actors[1].id = 2;
+    assert(Take.Step(.25).Change == EDirection::Hold);
+    assert(Take.Director.State() == EPatientState::OutOfView && Same(Take.Camera.State().View, Wide.View));
+    std::puts("PASS occlusion favours high wide shot, complete obstruction keeps the last safe composition");
 }
 
 FLife Select(FTake& Take, int Id)
@@ -324,6 +379,51 @@ void Miss()
     assert(Take.Step(10.).Change == EDirection::Hold);
     std::puts("PASS Working Shore 71038 #56 miss at 5504, #55 caught 5505, release 5507, stop during recovery");
 }
+
+void ReleaseAtDeath()
+{
+    World Data(ll_size());
+    ll_init_wild(Data.data(), 71003);
+    ll_step(Data.data(), 12584);
+    assert(ll_hash(Data.data()) == 3372576946u && ll_tide_hash(Data.data()) == 3923410349u);
+    const World Before = Data;
+    FTake Finn, Leaf;
+    ll_map(Data.data(), Finn.Terrain.Height.data());
+    Leaf.Terrain.Height = Finn.Terrain.Height;
+    ll_view(Data.data(), Finn.Picture.get());
+    ll_view(Data.data(), Leaf.Picture.get());
+    const auto Swimmer = FPatientTarget::Animal(Select(Finn, 105));
+    constexpr FMaterial Key{Run, 118, 4058};
+    const auto Target = FPatientTarget::Frond(Key);
+    assert(!Leaf.Director.Begin(Leaf.Camera, Leaf.Input(), Target));
+    assert(Leaf.Camera.InspectFrond(Key));
+    assert(Leaf.Director.Begin(Leaf.Camera, Leaf.Input(), Target));
+    assert(Finn.Director.Begin(Finn.Camera, Finn.Input(), Swimmer));
+    const auto Held = Leaf.Step(0.);
+    const auto Alive = Finn.Step(0.);
+    assert(Held.Visible && Alive.Visible && Data == Before);
+    assert(Leaf.Picture->materials.pieces[Key.Id-1].owner == 105);
+    ll_step(Data.data(), 1);
+    assert(ll_hash(Data.data()) == 884318756u && ll_tide_hash(Data.data()) == 1857522478u);
+    const World After = Data;
+    ll_view(Data.data(), Finn.Picture.get());
+    ll_view(Data.data(), Leaf.Picture.get());
+    const auto& Joined = Leaf.Picture->materials.pieces[Key.Id-1];
+    assert(!Joined.owner && Joined.born == Key.Born && Joined.placed == 12585);
+    assert(std::find(std::begin(Joined.links), std::end(Joined.links), 115) != std::end(Joined.links));
+    assert(Finn.Step(.0625).Change == EDirection::Hold && Finn.Director.State() == EPatientState::Lost);
+    assert(Same(Finn.Camera.State().View, Alive.View));
+    assert(Leaf.Step(.0625).Change == EDirection::Hold && Leaf.Director.Active());
+    assert(Leaf.Step(1.99).Change == EDirection::Hold && Same(Leaf.Camera.State().View, Held.View));
+    Leaf.Step(.02);
+    assert(Leaf.Director.Active() && Leaf.Camera.State().Material.Same(Key));
+    assert(Data == After);
+    ++Leaf.Picture->epoch;
+    assert(Leaf.Step(.1).Change != EDirection::Cut && Leaf.Director.Active());
+    ++Leaf.Picture->materials.pieces[Key.Id-1].born;
+    assert(Leaf.Step(.1).Change == EDirection::Hold && Leaf.Director.State() == EPatientState::Lost);
+    std::puts("PASS wild 71003 ticks 12584/12585, Finn lost, #118 retained through #115 join, rest, reseed and slot reuse");
+}
 }
 
 int main()
@@ -333,5 +433,8 @@ int main()
     Interruptions();
     PlaceAndLoss();
     Framing();
+    ShotChanges();
+    Occlusion();
     Miss();
+    ReleaseAtDeath();
 }
