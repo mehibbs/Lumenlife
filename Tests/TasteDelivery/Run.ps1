@@ -28,6 +28,11 @@ if($Phase -eq 'Check'){
     New-TasteProbe $head "$check/Probe"
     New-TasteReader "$check/Reader" $head
     Invoke-TasteReference "$check/Reader" -Smoke
+    foreach($name in 'SmokeOpenings.csv','SmokeEndpoints.csv','SmokeLive.csv'){
+        $expected=Get-Content -LiteralPath "$root/Notes/Data/11.2/Delivery/Smoke/$name" -Raw
+        $actual=Get-Content -LiteralPath "$check/Reader/$name" -Raw
+        if($actual.Replace("`r`n","`n") -cne $expected.Replace("`r`n","`n")){throw "Smoke change in $name"}
+    }
     Write-Host 'PASS untimed checks. No game build or launch.'
     return
 }

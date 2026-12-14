@@ -166,4 +166,7 @@ const fixedRows=read(file('Frames.csv')).map(r=>Object.fromEntries(Object.entrie
 assert.deepEqual(fixedRows.slice(0,4).map(r=>r.accepted),[0,0,1,1]);
 for(const r of fixedRows)if(r.arm&&r.cell===1)r.p95=11.01;
 assert(analyse(fixedRows).summary[0].over10);
+const {audit}=require('./Archive.cjs');
+audit(out,'both',binary,probe);
+assert.throws(()=>audit(out,'frames',probe));
 console.log('PASS synthetic schedule, hash domains, live decisions, autosaves, retries, 10% and one-tick boundaries');
