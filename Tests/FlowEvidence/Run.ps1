@@ -32,7 +32,7 @@ try {
         @($engine,'static void spawnLight(int type,float x,float y){','static void spawnLight(int type,float x,float y){audit.offered++;'),
         @($engine,'if(activeContext->shore.rules)activeContext->shore.generation[i]++;','if(activeContext->shore.rules)activeContext->shore.generation[i]++;supply_added(i);'),
         @($engine,'if(flow_rule(activeContext->shore.rules))drift_lights();','before_flow();if(flow_rule(activeContext->shore.rules))drift_lights();'),
-        @($habitat,'habitat_sample(x,y,type==2?.28f:.12f);','double initial=fertility_total();habitat_sample(x,y,type==2?.28f:.12f);feeding_cost(x,y,type,initial);')
+        @($habitat,'habitat_sample(x,y,type==2?.28f:.12f);','float initial[HAB_COUNT];memcpy(initial,s.fertility,sizeof initial);habitat_sample(x,y,type==2?.28f:.12f);feeding_cost(x,y,type,initial);')
     )){
         $path,$key,$replacement=$hook
         $body=Get-Content -Raw -LiteralPath $path
