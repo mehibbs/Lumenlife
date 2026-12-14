@@ -206,10 +206,22 @@ Run these checks from the repository root. The [historical checks](../Tests/Rene
 node Tests/Renewal/Check.cjs
 node Tests/Renewal/Fixtures.cjs
 ./Tests/Renewal/Run.ps1 -Phase Timeline -Check
+./Tests/Renewal/Run.ps1 -Phase Placement -Check
+./Tests/Renewal/Run.ps1 -Phase Pilot -Check
+./Tests/ServiceEvidence/Run.ps1 -Phase Check
+./Tests/ServiceEvidence/Run.ps1 -Phase Fixtures
+./Tests/ServiceEvidence/Run.ps1 -Phase Cases -Verify
+./Tests/ServiceEvidence/Run.ps1 -Phase Compare
+node Tests/Renewal/Audit.cjs Notes/Data/10.5/Service
+./Tests/Renewal/Run.ps1 -Phase Guests -Check
 ./Scripts/VerifyStudy.ps1 -Study Renewal -Editor
 ```
 
 For Shipping use `-Windows $Windows` instead of `-Editor`. The proof enters a live history in Places, cancels a read, reopens, verifies the event on either side of Finn’s death, follows the later join and checks the 2,067-tick vacancy. Closing must restore the exact selected visit, history page, camera, time, focus and pause state.
+
+The [independent replay](Service.md) follows both ordinary sites and the social vacancy. It compares 3,074 releases, 1,109 changes to links and 185,064 shade increments with a second reader. The controlled placement exercise also reproduces all 18 rows, including the far side where a contact supplied no saving.
+
+To repeat the full census, run `./Tests/Renewal/Extend.ps1 -Check` after the checked pilot above. Leave its executable and output together. Of 153,237 releases across 48 Working Shore seas, 414 moved the tip far enough while the centre stayed close. Three made new eligible joints on experimental copies. None yielded qualifying guest credit on the new placement in the next six seconds. This rule remains a [research experiment](../Tests/Renewal/README.md).
 
 ## The Short Crossing verification
 

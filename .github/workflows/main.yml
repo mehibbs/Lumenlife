@@ -86,6 +86,11 @@ jobs:
           node Tests/Renewal/Check.cjs
           node Tests/Renewal/Fixtures.cjs
           ./Tests/Renewal/Run.ps1 -Phase Timeline -Check
+          ./Tests/Renewal/Run.ps1 -Phase Placement -Check
+          ./Tests/ServiceEvidence/Run.ps1 -Phase Fixtures
+          ./Tests/ServiceEvidence/Run.ps1 -Phase Check
+          node Tests/Renewal/Audit.cjs Notes/Data/10.5/Service
+          ./Tests/Renewal/Run.ps1 -Phase Guests -Check
           ./Tests/WorkingShore/Run.ps1 -Phase Check
           node Tests/ReedOutcomes/Check.cjs
           node Tests/Performance100/NativeCheck.cjs --archive

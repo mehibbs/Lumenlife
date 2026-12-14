@@ -12,7 +12,7 @@ In a wild sea, press **F7** for Places. Choose a shelter and press **R** to insp
 2. **A broken link.** In ordinary Sea 71012 the connection between #130 and #45 broke at 11,995. A child of #98 joined another frond to #45. The child died. At 12,687, #98 released #130 and the original pieces rejoined. Guest #124 took shade there. Other cover was present during the break. The broken link alone cannot tell us whether the service had failed.
 3. **An empty place.** In Second Nature Sea 71012, #214 was last inside the 96-unit circle around frond #95 at 19,644. The next visitor entered at 21,712. All 2,067 intervening ticks were empty. The [earlier study](Continuity9.md) also measured a circle centred between two shelters. Its vacancy lasted 2,122 ticks.
 
-The study withholds **Legacy** when it cannot verify that a lost service returned through the work of a living later generation after the original makers died. Inherited shelter, a new link and a guest benefit are separate observations.
+The study withholds **Legacy** when it cannot verify that a lost service returned through the work of a living later generation after the original makers died. In the [matched copies of the second history](Service.md#what-the-addition-changed), guest #124 saved 0.069936 energy under #130 and zero without its shade. The living mover helped a guest. We still lack evidence that shade had failed before the rejoin.
 
 ## The short crossing
 
