@@ -1,6 +1,6 @@
 # Shallow-water fixtures
 
-Run `./Tests/Screens/Run.ps1` using the [native Windows tools](../../Notes/Build.md#build-on-windows). The four C11 programs run serially and write build products under `Saved/Shore103H`. They construct terrain, lights and reed poses in Working Shore rule 100 storage. The fixtures call [shore_flow.h](../../Bridge/Core/shore_flow.h) directly. They do not activate a new sea or change rule 100.
+Run `./Tests/Screens/Run.ps1` using the [native Windows tools](../../Notes/Build.md#build-on-windows). The four C11 programs run serially and write build products under `Saved/Shore103H`. They construct terrain, lights and reed poses in Working Shore rule 100 storage and call [shore_flow.h](../../Bridge/Core/shore_flow.h) directly. A separate check uses the native current-only rule on a constructed scene.
 
 ## What moves
 
@@ -23,3 +23,5 @@ Feeding uses fixed mouth positions and the native contact order specified by the
 ## Following the same pair
 
 [Attribution.c](Attribution.c) checks a placement followed by another holder's shorter movement. The last recorded release must agree with the current material, grab, pose and era. A guest must be a different individual who absorbs positive energy. The comparison copy may omit one reed for one light from the first contact through the following 95 ticks. Check eligibility before each drift using that copy's previous completed tick. A regrip or meal after drift ends the intervention before the next step. Once stopped, the mask stays off. A later sweep interrupts attribution even when the meal itself can still be observed.
+
+[Trace.h](Trace.h) compares incoming light allocations by native slot, generation, type and original XY. It recovers the supply site before drift, a held sweep or feeding on the arrival tick. The comparison assumes complete observations without nudges.
