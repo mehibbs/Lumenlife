@@ -200,6 +200,17 @@ void Story()
     assert(Film.Export(File) == EResult::Stale);
     assert(Film.Review() == Ok && Film.SetCaption(Join, "One tick later") == Ok);
     assert(Film.Export(File) == EResult::Stale);
+    assert(Film.ReviewNext(false) == Ok && Film.Reviewed().size() == 1);
+    assert(Film.ExportNext(File) == EResult::Stale && File.empty());
+    Film.CancelReview();
+    assert(Film.Review() == Ok);
+    for (int Shot = 0; Shot < 3; ++Shot)
+        assert(Film.ExportNext(File) == Ok && File.empty());
+    Film.CancelReview();
+    assert(Film.ExportNext(File) == EResult::Stale && File.empty());
+    for (const auto& Item : FS::directory_iterator(Saved / "ProofFilms1"))
+        assert(Item.path().extension() == ".film");
+    std::puts("PASS incomplete review and cancellation after the final picture, no partial files");
     assert(Film.Review() == Ok && Film.Reviewed().size() == 3);
     assert(Film.Reviewed()[0].Bgra.empty() && Film.Reviewed()[0].Width == 2);
     assert(Film.Export(File) == Ok && File.extension() == ".html");

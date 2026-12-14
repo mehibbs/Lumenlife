@@ -123,48 +123,78 @@ void FFilm::CancelReview()
 {
     Recipe = false;
     Summary.clear();
+    FBytes{}.swap(Story);
+    Written = 0;
 }
 
 EResult FFilm::Review(bool IncludeRecipe)
 {
     ResetPreview();
-    Recipe = IncludeRecipe;
+    do
+    {
+        const auto Result = ReviewNext(IncludeRecipe);
+        if (Result != EResult::Ok)
+            return Result;
+    }
+    while (Summary.size() < Cut.size());
+    return EResult::Ok;
+}
+
+EResult FFilm::ReviewNext(bool IncludeRecipe)
+{
     if (Cut.empty())
         return EResult::Invalid;
-    for (int i = 0; i < int(Cut.size()); ++i)
+    if (Summary.empty() || Summary.size() == Cut.size() || IncludeRecipe != Recipe)
+        ResetPreview();
+    Recipe = IncludeRecipe;
+    FFilmFrame Card;
+    const auto Result = ReadFrame(int(Summary.size()), Card);
+    if (Result != EResult::Ok)
     {
-        FFilmFrame Card;
-        const auto Result = ReadFrame(i, Card);
-        if (Result != EResult::Ok)
-        {
-            CancelReview();
-            return Result;
-        }
-        FBytes{}.swap(Card.Bgra);
-        Summary.push_back(std::move(Card));
+        CancelReview();
+        return Result;
     }
+    FBytes{}.swap(Card.Bgra);
+    Summary.push_back(std::move(Card));
     return EResult::Ok;
 }
 
 EResult FFilm::Export(FPath& File)
 {
+    do
+    {
+        const auto Result = ExportNext(File);
+        if (Result != EResult::Ok)
+            return Result;
+    }
+    while (File.empty());
+    return EResult::Ok;
+}
+
+EResult FFilm::ExportNext(FPath& File)
+{
     File.clear();
     if (Summary.empty() || Summary.size() != Cut.size())
         return EResult::Stale;
-    FBytes Html;
+    auto& Html = Story;
     const auto Append = [&](const std::string& Text) { Html.insert(Html.end(), Text.begin(), Text.end()); };
-    Append(Start);
-    Append(Escape(Heading) + "</title></head><body><header id=\"top\"><p>LUMENLIFE · PICTURE STORY</p>");
-    Append("<h1 dir=\"auto\">" + Escape(Heading) + "</h1><p>" + to_string(Cut.size())
-        + (Cut.size() == 1 ? " moment" : " moments") + " · 16 ticks per simulated second</p>");
-    Append("Photographs and dated records only. Gaps show time outside this cut. "
-           "The title and personal captions are the editor’s words.<nav>");
-    for (int i = 0; i < int(Cut.size()); ++i)
-        if (Cut[i].Entry == Front)
-            Append("<a href=\"#s" + to_string(i + 1) + "\">Cover · " + to_string(i + 1) + "</a>");
-    Append("<a href=\"#s1\">Start at the beginning</a></nav></header><main>");
-    for (int i = 0; i < int(Cut.size()); ++i)
+    if (!Written)
     {
+        Stop();
+        Append(Start);
+        Append(Escape(Heading) + "</title></head><body><header id=\"top\"><p>LUMENLIFE · PICTURE STORY</p>");
+        Append("<h1 dir=\"auto\">" + Escape(Heading) + "</h1><p>" + to_string(Cut.size())
+            + (Cut.size() == 1 ? " moment" : " moments") + " · 16 ticks per simulated second</p>");
+        Append("Photographs and dated records only. Gaps show time outside this cut. "
+               "The title and personal captions are the editor’s words.<nav>");
+        for (int i = 0; i < int(Cut.size()); ++i)
+            if (Cut[i].Entry == Front)
+                Append("<a href=\"#s" + to_string(i + 1) + "\">Cover · " + to_string(i + 1) + "</a>");
+        Append("<a href=\"#s1\">Start at the beginning</a></nav></header><main>");
+    }
+    if (Written < int(Cut.size()))
+    {
+        const int i = Written;
         FFilmFrame Card;
         const auto Result = ReadFrame(i, Card);
         if (Result != EResult::Ok || Card.Status != Summary[i].Status)
@@ -181,7 +211,10 @@ EResult FFilm::Export(FPath& File)
             Append("<img alt=\"" + Escape(Card.Status + " · Record for " + Card.Subject)
                 + "\" src=\"data:image/bmp;base64,");
             if (!Embed(Html, PictureCopy(Card)))
+            {
+                CancelReview();
                 return EResult::Full;
+            }
             Append("\">");
         }
         if (!Card.Caption.empty())
@@ -192,21 +225,28 @@ EResult FFilm::Export(FPath& File)
         if (i + 1 < int(Cut.size()))
             Append("<a href=\"#s" + to_string(i + 2) + "\">Next</a>");
         Append("<a href=\"#top\">Title</a></nav></article>\n");
+        ++Written;
+        return EResult::Ok;
     }
     Append("</main></body></html>");
     if (Html.size() > StoryLimit)
+    {
+        CancelReview();
         return EResult::Full;
+    }
+    const auto Check = CheckSource();
+    if (Check != EResult::Ok)
+    {
+        CancelReview();
+        return Check;
+    }
     std::error_code Error;
     std::filesystem::create_directories(Root, Error);
-    if (Error)
-        return EResult::Unsaved;
     const auto Destination = Root / ("Story-" + Storage::Hex(Storage::NewId()) + ".html");
-    const auto Result = Storage::Commit(Destination, Html);
+    const auto Result = Error ? EResult::Unsaved : Storage::Commit(Destination, Html);
+    CancelReview();
     if (Result == EResult::Ok)
-    {
         File = Destination;
-        CancelReview();
-    }
     return Result;
 }
 }

@@ -141,7 +141,7 @@ EResult FFilm::Show(int Index)
         return Result;
     }
     Position = Index;
-    if (!Summary.empty() && Summary[Index].Status != Current.Status)
+    if (!Summary.empty() && (Summary.size() != Cut.size() || Summary[Index].Status != Current.Status))
     {
         CancelReview();
         return EResult::Stale;

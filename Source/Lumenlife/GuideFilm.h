@@ -39,6 +39,7 @@ public:
 
     const std::vector<FFilmShot>& Shots() const { return Cut; }
     const std::vector<FEntry>& Entries() const { return Source.Entries; }
+    const FEntry* Entry(FId Id) const { return Source.Find(Id); }
     const std::string& Title() const { return Heading; }
     FId Cover() const { return Front; }
     EResult Add(FId Entry);
@@ -67,6 +68,10 @@ public:
     const std::vector<FFilmFrame>& Reviewed() const { return Summary; }
     EResult Review(bool IncludeRecipe = false);
     EResult Export(FPath& File);
+    // UI variants do at most one photo per call. Stop at a full review
+    // or a nonempty filename. CancelReview discards all partial work.
+    EResult ReviewNext(bool IncludeRecipe);
+    EResult ExportNext(FPath& File);
     void CancelReview();
 
 private:
@@ -84,6 +89,8 @@ private:
     FFilmFrame Current;
     bool Recipe = false;
     std::vector<FFilmFrame> Summary;
+    FBytes Story;
+    int Written = 0;
 
     const FView* Scope() const { return Library ? nullptr : &Here; }
     EResult CheckSource() const;

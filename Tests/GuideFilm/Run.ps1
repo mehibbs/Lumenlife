@@ -1,10 +1,8 @@
 [CmdletBinding()]
-param([string]$GuideSource)
+param()
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $source = "$root/Source/Lumenlife"
-if (!$GuideSource) { $GuideSource = $source }
-$GuideSource = (Resolve-Path -LiteralPath $GuideSource).Path
 $out = New-Item -ItemType Directory -Path "$root/Saved/Film/$([guid]::NewGuid().ToString('N'))"
 $pf = [Environment]::GetFolderPath('ProgramFilesX86')
 $vs = & "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -30,9 +28,9 @@ try {
     & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Native core compilation failed' }
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" `
-        "/I$GuideSource" "/I$source" /FeFilm.exe "$PSScriptRoot/Film.cpp" "$GuideSource/FieldGuide.cpp" `
+        "/I$source" /FeFilm.exe "$PSScriptRoot/Film.cpp" "$source/FieldGuide.cpp" `
         "$source/GuideFilm.cpp" "$source/GuideFilmEdit.cpp" "$source/GuideFilmView.cpp" "$source/GuideFilmStory.cpp" `
-        "$GuideSource/FieldGuideStorage.cpp" "$GuideSource/FieldGuideFormat.cpp" "$GuideSource/FieldGuideMedia.cpp" Core.obj Crypt32.lib
+        "$source/FieldGuideStorage.cpp" "$source/FieldGuideFormat.cpp" "$source/FieldGuideMedia.cpp" Core.obj Crypt32.lib
     if ($LASTEXITCODE) { throw 'Film compilation failed' }
     & ./Film.exe | Tee-Object -FilePath Results.txt
     if ($LASTEXITCODE) { throw 'Film regression' }
