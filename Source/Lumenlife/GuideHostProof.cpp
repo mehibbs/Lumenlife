@@ -1,5 +1,6 @@
 #include "Landfall.h"
 #include "GuideHost.h"
+#include "GuideFilmProof.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Texture2D.h"
 #include "HAL/FileManager.h"
@@ -25,6 +26,7 @@ struct FGuideProof
     LumeGuide::FId Entry{};
     LumeGuide::FHash Image{};
     FTransform Lens;
+    TSharedPtr<FGuideFilmProof> FilmProof;
     double Cursor = 0.;
 };
 
@@ -35,7 +37,10 @@ void ALumeStage::BeginGuideProof(uint32 Seed)
     const FString Folder = FPaths::Combine(Saved, TEXT("GuideProof"));
     FString User;
     auto& Files = IFileManager::Get();
+    const bool FilmRequested = FParse::Param(Args, TEXT("LumeFilmProof"));
     if (!FParse::Param(Args, TEXT("LumeProof")) || !FParse::Param(Args, TEXT("RenderOffscreen"))
+        || (FilmRequested && (!FParse::Param(Args, TEXT("NoSound"))
+            || Files.DirectoryExists(*FPaths::Combine(Saved, TEXT("ProofFilms1")))))
         || !FParse::Value(Args, TEXT("UserDir="), User) || User.IsEmpty() || Seed != 709u
         || !FPaths::IsUnderDirectory(Saved, FPaths::ConvertRelativePathToFull(User))
         || Files.DirectoryExists(*Folder) || Files.DirectoryExists(*FPaths::Combine(Saved, TEXT("ProofFieldGuide1")))
@@ -48,6 +53,8 @@ void ALumeStage::BeginGuideProof(uint32 Seed)
     }
     GuideProof = MakeShared<FGuideProof>();
     GuideProof->Folder = Folder;
+    if (FilmRequested)
+        GuideProof->FilmProof = MakeShared<FGuideFilmProof>();
     BeginTide(true, Seed);
     Act(EKeys::Enter);
     bFreeze = true;
@@ -66,7 +73,7 @@ void ALumeStage::GuideTest()
         SetActorTickEnabled(false);
         FPlatformMisc::RequestExitWithStatus(false, 9);
     };
-    if (Draws > 1800)
+    if (Draws > (Proof.FilmProof ? 7200 : 1800))
         return Fail(TEXT("proof did not complete"));
     if (Draws < 45 || FScreenshotRequest::IsScreenshotRequested())
         return;
@@ -107,6 +114,11 @@ void ALumeStage::GuideTest()
         return Simulation.Frame.Seed == 709u && Simulation.Frame.Tick == 277 && Simulation.Cursor() == Cursor
             && Simulation.Present() == 277 && Simulation.StateHash() == 15181611u && Simulation.TideHash() == 2013595611u;
     };
+    if (Proof.FilmProof && Proof.Step == EStep::Details)
+    {
+        Proof.FilmProof->Step(*this, *Lens, Proof.Folder, Click, Fail, [this]() { Advance(1.f); });
+        return;
+    }
     switch (Proof.Step)
     {
     case EStep::Open:

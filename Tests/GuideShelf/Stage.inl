@@ -9,6 +9,14 @@ struct FTestHost
     FId Preferred{};
     int Focus = 7;
     bool Editor = false;
+    int Films = 0;
+    template<class Stage, class Controller>
+    void StartFilm(Stage&, Controller&)
+    {
+        ++Films;
+        Editor = true;
+        Shelf.Pane = EPane::Detail;
+    }
     bool CanLoad = true;
     struct FStatus
     {
@@ -97,7 +105,28 @@ void CheckDispatch(const FPath& Saved)
     Stage.Press(EKeys::Q);
     assert(Shelf.Query.Questions && Shelf.Size() == 1);
     Stage.GuideInput(EKeys::One);
+    const FId Kept = Shelf.Entry()->Id;
+    Stage.Press(EKeys::I);
+    assert(!Host.Editor && !Host.Films);
     Stage.Press(EKeys::M);
+    Host.Capture.Ticket.Request[0] = 1;
+    Stage.GuideInput(EKeys::I);
+    assert(!Host.Editor && !Host.Films);
+    Stage.Press(EKeys::Escape);
+    Stage.GuideInput(EKeys::I);
+    assert(Host.Editor && Host.Films == 1);
+    Stage.Press(EKeys::F8);
+    Stage.Press(EKeys::Escape);
+    Stage.Press(EKeys::I);
+    assert(Host.Films == 1 && Host.Editor && !Stage.Closed && Stage.Gallery == 1);
+    assert(Shelf.Pane == EPane::Detail && Shelf.Entry()->Id == Kept);
+    Host.Editor = false;
+    Stage.Press(EKeys::M);
+    Stage.Press(EKeys::I);
+    assert(Host.Editor && Host.Films == 2 && Shelf.Entry()->Id == Kept);
+    Host.Editor = false;
+    Stage.Press(EKeys::M);
+    std::puts("PASS Tools I via key and pointer, capture and editor exclusion, same selected entry");
     Stage.Press(EKeys::F);
     assert(Shelf.Page.Text.Starred);
     Stage.Press(EKeys::Delete);

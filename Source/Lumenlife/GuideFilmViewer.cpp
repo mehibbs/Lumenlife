@@ -150,6 +150,7 @@ private:
     TSharedRef<SWidget> Button(const FString& Text, Action Press, bool Enabled = true)
     {
         return SNew(SButton).ContentPadding(FMargin(12, 8)).IsEnabled(Enabled)
+            .PressedSoundOverride(FSlateSound()).ClickedSoundOverride(FSlateSound()).HoveredSoundOverride(FSlateSound())
             .ButtonColorAndOpacity(FLinearColor(.025f, .16f, .18f))
             .OnClicked_Lambda([Press]()
             {
