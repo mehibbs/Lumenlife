@@ -124,22 +124,34 @@ namespace
         assert(FFileHelper::SaveStringToFile(Text,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
     }
 
+    void OlderFiles(bool Create)
+    {
+        // Also leave prior names in both current folders. Neither listing
+        // nor rotation may touch those files even when copied by hand.
+        for(const char* Version:{"96","100","101","102","103"})for(const char* Prefix:{"Worlds","ProofWorlds"}){
+            const auto Dir=FPaths::Combine(FPaths::ProjectSavedDir(),FString(Prefix)+Version);
+            if(Create)FS::create_directories(*Dir);
+            for(const char* Kind:{"96H","100ReachAuto","101WeightAuto","102ReachAuto"}){
+                const auto Path=FPaths::Combine(Dir,FString::Printf("Lumenlife-%s-709-160-1-11223344-12345678.lumen",Kind));
+                if(Create)Write(Path,Kind);
+                else{
+                    FString Text;
+                    assert(FFileHelper::LoadFileToString(Text,*Path)&&Text==Kind);
+                }
+            }
+        }
+    }
+
     void Paths()
     {
         for(const auto* Flag:{"-LumeProof","-LumeAudioProof","-LumeDawnProof","-LumeLearnProof",
             "-LumeWatch","-LumeCapture","-LumeBench","-LumeTour"}){
             FCommandLine::Flags=Flag;
-            assert(SaveFolder()=="ReplayFixture/ProofWorlds102");
+            assert(SaveFolder()=="ReplayFixture/ProofWorlds103");
         }
         FCommandLine::Flags="";
-        assert(SaveFolder()=="ReplayFixture/Worlds102");
-        for(const char* Name:{"Worlds96","ProofWorlds96","Worlds100","ProofWorlds100","Worlds101","ProofWorlds101","Worlds102","ProofWorlds102"}){
-            const auto Dir=FPaths::Combine(FPaths::ProjectSavedDir(),Name);
-            FS::create_directories(*Dir);
-            Write(Dir+"/Lumenlife-96H-709-160-1-11223344-12345678.lumen","older");
-            Write(Dir+"/Lumenlife-100ReachAuto-709-160-1-11223344-12345678.lumen","prior shore");
-            Write(Dir+"/Lumenlife-101WeightAuto-709-160-1-11223344-12345678.lumen","prior study");
-        }
+        assert(SaveFolder()=="ReplayFixture/Worlds103");
+        OlderFiles(true);
         FLumeClock Clock;
         assert(Clock.Library().IsEmpty());
         Clock.Reset(709,true);
@@ -158,15 +170,16 @@ namespace
         assert(Clock.Library().IsEmpty()&&!Clock.Restore(Player));
         FSeaSave Item;
         FString Nonce;
-        const auto Name=[](int Tick){return SaveLeaf("Lumenlife-102V-",~0u,Tick,1,"8888FEEE","test");};
+        const auto Name=[](int Tick){return SaveLeaf("Lumenlife-103V-",~0u,Tick,1,"8888FEEE","test");};
         assert(ReadSaveName(Name(FLumeClock::MaxReplayTicks),Item,Nonce)&&Item.Seed==~0u&&Item.Tick==FLumeClock::MaxReplayTicks);
         assert(!ReadSaveName(Name(FLumeClock::MaxReplayTicks+1),Item,Nonce)&&!ReadSaveName(Name(-1),Item,Nonce));
         assert(!ReadSaveName(SaveLeaf("Lumenlife-100Reach-",709,10869,107,"11223344","old"),Item,Nonce));
         assert(!ReadSaveName(SaveLeaf("Lumenlife-101Weight-",709,4116,51,"11223344","old"),Item,Nonce));
-        assert(!ReadSaveName("Lumenlife-102Export-709-4800-00001111.lumen",Item,Nonce));
-        assert(!ReadSaveName("Lumenlife-102V-0709-40-1-00000000-AAAAAAAA.lumen",Item,Nonce));
-        assert(!ReadSaveName("Lumenlife-102V-709-40-1-0000000G-AAAAAAAA.lumen",Item,Nonce));
-        assert(!ReadSaveName("Lumenlife-102V-709-40-1-00000000-AAAAAAAQ.lumen",Item,Nonce));
+        assert(!ReadSaveName(SaveLeaf("Lumenlife-102Reach-",709,10064,104,"11223344","old"),Item,Nonce));
+        assert(!ReadSaveName("Lumenlife-103Export-709-4800-00001111.lumen",Item,Nonce));
+        assert(!ReadSaveName("Lumenlife-103V-0709-40-1-00000000-AAAAAAAA.lumen",Item,Nonce));
+        assert(!ReadSaveName("Lumenlife-103V-709-40-1-0000000G-AAAAAAAA.lumen",Item,Nonce));
+        assert(!ReadSaveName("Lumenlife-103V-709-40-1-00000000-AAAAAAAQ.lumen",Item,Nonce));
         std::puts("PASS player, proof, reference and old folders isolated, seven-day metadata boundary");
     }
 
@@ -238,7 +251,7 @@ namespace
         Clock.Frame.Focus=107;
         CheckGrip(Clock,107,0,1);
         const auto Before=Save(Clock);
-        assert(Before.Leaf.StartsWith("Lumenlife-102Reach-709-10868-107-"));
+        assert(Before.Leaf.StartsWith("Lumenlife-103Reach-709-10868-107-"));
         TArray<uint8> Expected,Copy;
         assert(Clock.CopyShore(Expected));
         auto Info=MakeUnique<LLShoreTick>();
@@ -425,7 +438,7 @@ namespace
         const auto File=FPaths::Combine(SaveFolder(),Original.Leaf);
         FString Json;
         assert(FFileHelper::LoadFileToString(Json,*File));
-        assert(Json.StartsWith("{\"format\":\"lumen-10.2\",\"schema\":102001,\"rules\":3,"));
+        assert(Json.StartsWith("{\"format\":\"lumen-10.3\",\"schema\":103001,\"rules\":3,"));
         assert(Json.find("\"rulesHash\":0,\"bodyHash\":0,\"lightsHash\":0,")!=FString::npos);
 
         // Try every bad file from a fractional past cursor in another ecology.
@@ -473,7 +486,7 @@ namespace
         // Even a matching file checksum cannot substitute for reconstruction.
         const auto Reseal=[&](const FString& Text){
             FSeaSave Bad=Original;
-            Bad.Leaf=SaveLeaf("Lumenlife-102V-",Bad.Seed,Bad.Tick,Bad.Focus,"CAFEBABE",Text);
+            Bad.Leaf=SaveLeaf("Lumenlife-103V-",Bad.Seed,Bad.Tick,Bad.Focus,"CAFEBABE",Text);
             const auto Path=FPaths::Combine(SaveFolder(),Bad.Leaf);
             Write(Path,Text);
             Reject(Bad);
@@ -481,10 +494,11 @@ namespace
         };
         Reseal(Altered);
         // A new filename and a recomputed checksum do not upgrade a save.
-        for(const auto& Old:{std::pair{"lumen-10.0","100001"},std::pair{"lumen-10.1","101001"}}){
+        for(const auto& Old:{std::pair{"lumen-10.0","100001"},std::pair{"lumen-10.1","101001"},
+                             std::pair{"lumen-10.2","102001"}}){
             FString Previous=Json;
-            Previous.replace(Previous.find("lumen-10.2"),10,Old.first);
-            Previous.replace(Previous.find("102001"),6,Old.second);
+            Previous.replace(Previous.find("lumen-10.3"),10,Old.first);
+            Previous.replace(Previous.find("103001"),6,Old.second);
             Reseal(Previous);
         }
         for(const char* Field:{"schema","rules","hz","tick","seed","checksum","tide","social","rulesHash","bodyHash","lightsHash"}){
@@ -514,7 +528,7 @@ namespace
         Reseal(Nudged);
         Trace("after rejection",Clock);
         const auto Social=Save(Clock);
-        assert(Social.Leaf.StartsWith("Lumenlife-102W-709-9600-"));
+        assert(Social.Leaf.StartsWith("Lumenlife-103W-709-9600-"));
         assert(Clock.Restore(Social)&&Clock.SocialHash()==1353585997u&&Clock.Present()==9600);
         assert(Clock.Restore(Original)&&Clock.Frame.Rules==LL_RULE_WILD&&Clock.Present()==160);
         Clock.Seek(161);
@@ -535,15 +549,7 @@ int main()
     Sweep();
     SecondPair();
     Reseed();
-    for(const auto* Dir:{"Worlds96","ProofWorlds96","Worlds100","ProofWorlds100","Worlds101","ProofWorlds101","Worlds102","ProofWorlds102"}){
-        FString Text;
-        const auto File=FPaths::Combine(FPaths::ProjectSavedDir(),Dir)+"/Lumenlife-96H-709-160-1-11223344-12345678.lumen";
-        assert(FFileHelper::LoadFileToString(Text,File.c_str())&&Text=="older");
-        const auto Prior=FPaths::Combine(FPaths::ProjectSavedDir(),Dir)+"/Lumenlife-100ReachAuto-709-160-1-11223344-12345678.lumen";
-        assert(FFileHelper::LoadFileToString(Text,Prior.c_str())&&Text=="prior shore");
-        const auto Study=FPaths::Combine(FPaths::ProjectSavedDir(),Dir)+"/Lumenlife-101WeightAuto-709-160-1-11223344-12345678.lumen";
-        assert(FFileHelper::LoadFileToString(Text,Study.c_str())&&Text=="prior study");
-    }
+    OlderFiles(false);
     PROCESS_MEMORY_COUNTERS Memory{};
     assert(GetProcessMemoryInfo(GetCurrentProcess(),&Memory,sizeof Memory));
     std::printf("bytes context=%u world=%u history=%zu ring=%zu life=%zu peak-working-set=%zu\n",
