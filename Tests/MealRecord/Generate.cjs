@@ -43,7 +43,7 @@ const births=index(read('Births'),r => life(r));
 const lights=index(read('Items'),key);
 const meals=index(read('Meals'),key);
 const ledger=read('Ledger'),decisions=read('Decisions'),mouths=read('Mouths');
-const nearby=read('Nearby'),tracks=read('Tracks'),pins=read('Pins'),pushes=read('Pushes');
+const nearby=read('Nearby'),tracks=read('Tracks'),pins=read('Pins'),pushes=read('Pushes'),stops=read('Stops');
 const bites=read('Bites').sort((a,b) => a.index-b.index);
 const expected=[
     [71038,32,1002,1,162,872,2],[71038,32,1193,1,69,0,1],
@@ -83,7 +83,7 @@ for(const supply of read('Supply')){
     assert(Math.abs(sum(group('remains'),'credit')-supply.remains)<1e-8);
     assert(Math.abs(sum(drain,'removed')-supply.taken)<1e-8);
     assert(Math.abs(sum(drain,'credit')-supply.drain)<1e-8);
-    const stop=read('Stops').find(s => s.seed===supply.seed&&s.tick===9600);
+    const stop=stops.find(s => s.seed===supply.seed&&s.tick===9600);
     assert(Math.abs(sum(group('gift'),'removed')-stop.giftEnergy)<1e-8);
 }
 
@@ -114,7 +114,7 @@ function local(b) {
     const all=index(present,r => key({...r,seed:b.seed}));
     for(const item of live){
         const r=all.get(key(item)),last=item.path.findLast(move => move.tick<b.tick);
-        assert(r.created===item.created&&r.profile===item.mixedProfile&&r.source===item.mixedSource);
+        assert(r&&r.created===item.created&&r.profile===item.mixedProfile&&r.source===item.mixedSource);
         assert.equal(r.x,last?.toX??item.originX);
         assert.equal(r.y,last?.toY??item.originY);
         assert.equal(distance(b,r),f(r.distance2));
@@ -148,10 +148,10 @@ function route(b,item) {
     assert(contact.actorX===b.x&&contact.actorY===b.y&&contact.angle===b.angle);
     assert.equal(f(f(contact.radius)+7),f(b.reach));
     assert(distance(b,item)<squared(b.reach));
-    const stops=selected(pins);
-    assert.deepEqual(stops.map(p => p.tick),[b.born,b.tick-1,b.tick]);
-    assert(stops.every(p => p.seed===b.seed&&p.rules===110&&p.world&&p.tide&&p.growth&&p.lights));
-    assert(stops[0].era===item.created&&stops[2].era===b.era);
+    const points=selected(pins);
+    assert.deepEqual(points.map(p => p.tick),[b.born,b.tick-1,b.tick]);
+    assert(points.every(p => p.seed===b.seed&&p.rules===110&&p.world&&p.tide&&p.growth&&p.lights));
+    assert(points[0].era===item.created&&points[2].era===b.era);
     return moves;
 }
 
@@ -231,6 +231,7 @@ function opportunity(b,present) {
 function record(b,k) {
     assert.equal(b.index,k);
     const item=lights.get(key(b)),m=meals.get(key(b)),actor=births.get(life(b));
+    assert(item&&m&&actor);
     const parent=b.parent?births.get(life(b,b.parent)):null;
     assert(!b.parent||parent&&parent.entry<actor.entry);
     assert(actor.birth===b.birth&&actor.entry===b.entered&&actor.parent===b.parent);
@@ -244,6 +245,7 @@ function record(b,k) {
     summary.push({index:k,seed:b.seed,actor:b.actor,tick:b.tick,ordinal:b.ordinal,
         parent:b.parent,units:actor.units,parentUnits:parent?.units??0,slot:b.slot,born:b.born,generation:b.generation,
         created:item.created,era:b.era,source:item.mixedSource,profile:item.mixedProfile,pushes:item.pushes,
+        originX:item.originX,originY:item.originY,atX:item.x,atY:item.y,
         before:m.before,base:m.base,gross:m.gross,debit:m.debit,ordinary:m.ordinary,credit:m.marker,
         projectedOffer:m.mixedOffer,projected:m.mixed,swappedOffer:m.exchangeOffer,swapped:m.exchange,
         reversedOffer:m.oppositeOffer,reversed:m.opposite,range:b.vision,flecks:fleck.nearby,grains:grain.nearby,
@@ -263,7 +265,10 @@ assert(summary[5].grainMeals===1&&summary[5].fleckMeals===0&&exposure[5].preBite
 write('Summary',summary);
 write('Exposure',exposure);
 write('Local',opportunities);
-write('Payments',ledger.filter(r => dietEvents.has(r)));
+write('Payments',ledger.filter(r => dietEvents.has(r)).map(r => {
+    const item=r.kind==='solo'?lights.get(key(r)):null;
+    return {...r,created:item?.created??0,source:item?.mixedSource??0,profile:item?.mixedProfile??0};
+}));
 console.log('PASS six precise cutoffs, transfers, all moves, native intake and local availability');
 
 module.exports=records;

@@ -141,8 +141,10 @@ static void note_single(int actor,int index,float amount){
         if(world.seed!=target->seed||s.tick!=target->tick||meals+1!=target->ordinal)continue;
         const LLFoodItem *item=current(index);
         assert(a->id==target->actor&&target->slot==index+1&&target->born==(int)item->born);
-        assert(target->generation==item->generation&&!recorded[k]++);
+        assert(target->generation==item->generation&&!recorded[k]);
+        recorded[k]++;
         assert(account[a->id].atMouth==s.tick);
+        assert(frame.mouths>0);
         const LLShoreMouth *mouth=frame.mouth+frame.mouths-1;
         assert(mouth->id==a->id&&a->x==mouth->x&&a->y==mouth->y&&mouth->radius==rBody(a)+7);
         const TideBody *body=tide_body(a);
