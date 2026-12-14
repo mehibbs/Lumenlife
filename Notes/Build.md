@@ -179,6 +179,21 @@ Run `./Scripts/BuildCore.ps1 -Carry` to locate the two recorded carries. Use `-L
 
 The last check needs the packaged Windows folder. It visits the family of Penn under the original rules and both recorded carriers in the body study. The proof uses a fresh profile, saves Gale during a carry, checks an actual later birth, restarts the study and restores the earlier state. The [field report](BodySelection.md) explains the loss of shared shade and the decision to keep these rules in the separate study.
 
+### 10.1 performance
+
+The [matched native checks](Data/10.1/Performance/Hot.csv) stayed inside the 20% limit at both repetition counts. These are short, warm steps from the same body and material inputs, with and without a load. The [24 offscreen Shipping launches](Data/10.1/Performance/Frames.csv) had no detected overlap. The [two-order comparisons](Data/10.1/Performance/Summary.csv) with 10.0 changed p95 by +0.60% in busy ordinary 1×, −0.22% in busy Second Nature 1× and −1.08% in busy Working Shore ¼×.
+
+Within 10.1 the body study took 5.14% longer at p95 than Working Shore at busy ¼× and 6.66% longer at busy 1×. The quiet 10× comparison exceeded the 10% target at +27.57%. The body study had 30–36 animals there, compared with 3–7 in Working Shore. The difference includes changes in population and camera. These fixed-step tests cannot establish sustained live playback.
+
+Use a quiet host, a fresh tag and the preserved 10.0 and 10.1 packages. The [runner](../Tests/Performance101/Run.ps1) verifies the executable and input hashes before timing. Keep both packages and the source revision unchanged for all four steps.
+
+```powershell
+./Tests/Performance101/Run.ps1 -Tag Compare101 -Load -Stage Seal -Windows $Windows -Baseline $Windows100
+./Tests/Performance101/Run.ps1 -Tag Compare101 -Load -Stage MeasureNative
+./Tests/Performance101/Run.ps1 -Tag Compare101 -Load -Stage MeasureFrames
+./Tests/Performance101/Run.ps1 -Tag Compare101 -Load -Stage Report
+```
+
 ## Within Reach verification
 
 Run these checks from the checkout being tested. The native fixtures need PowerShell 7, Node and MSVC. The replay test compiles the game clock against a small file and container adapter. It tests both sides of the Sea 709 sweep, a non-front binding, corrupted records and save rotation. The observer checks use the same three encounters as the in-game viewer.
