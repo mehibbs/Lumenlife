@@ -6,7 +6,7 @@ class FLumeClock;
 namespace LumeBlueprint
 {
 // A dated pickup that survived the end of its tick. Tip 1 is the single
-// terminal of the bound pair in rules 100 and 101. It has no left/right side.
+// terminal of the bound pair in rules 100, 101 and 110. It has no left/right side.
 struct FReceipt
 {
     FGuid Run{};
@@ -21,6 +21,7 @@ enum class ECoverage : uint8 { RecordOnly, Clipped, Complete };
 struct FMember
 {
     FLifeRow Life;
+    LLBlueprintBirth Instruction{}; // version zero for a life without the growth rule
     // Counts for this branch, including this animal in Living. LostAt is
     // the exclusive death of the last member, zero while anyone survives.
     int32 Children=0,Living=0,LostAt=0;
