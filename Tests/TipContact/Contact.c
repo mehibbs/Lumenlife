@@ -271,6 +271,8 @@ static void ablation(void){
         active.forceY,active.after.torque,equal.after.torque,active.effort);
 }
 
+#include "Motion.inc"
+
 int main(void){
     budget();
     duplication();
@@ -278,5 +280,9 @@ int main(void){
     competition();
     holding();
     ablation();
+    mirror();
+    stationary();
+    bounds();
+    interleaved();
     return 0;
 }
