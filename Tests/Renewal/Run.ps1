@@ -26,11 +26,14 @@ try {
     if($LASTEXITCODE){throw "$Phase compilation failed"}
     & "$out/$Phase.exe"
     if($LASTEXITCODE){throw "$Phase verification failed"}
+    $files=if($Phase -eq 'Timeline'){'Timeline','Changes','Shade'}else{'Placement'}
     if($Check){
-        $expected=Get-Content -LiteralPath "$root/Notes/Data/10.5/Renewal/$Phase.csv"
-        $actual=Get-Content -LiteralPath "$out/$Phase.csv"
-        if(($actual -join "`n") -cne ($expected -join "`n")){throw "$Phase records differ"}
-        Write-Output "Matched $($actual.Count-1) $Phase records"
+        foreach($name in $files){
+            $expected=Get-Content -LiteralPath "$root/Notes/Data/10.5/Renewal/$name.csv"
+            $actual=Get-Content -LiteralPath "$out/$name.csv"
+            if(($actual -join "`n") -cne ($expected -join "`n")){throw "$name records differ"}
+            Write-Output "Matched $($actual.Count-1) $name records"
+        }
     }
 } finally {
     $env:INCLUDE=$oldInc
