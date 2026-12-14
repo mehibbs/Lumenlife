@@ -255,7 +255,7 @@ namespace
                 if(F.piece||F.peer||F.load)return false;
                 continue;
             }
-            if(I>=2*A.pairs||I/2+1==A.heldPair||!Fraction(F.support)||!Nonnegative(F.load)||
+            if(I>=2*A.pairs||I/2+1==A.heldPair||!Fraction(F.support)||!(F.load>0&&std::isfinite(F.load))||
                !std::isfinite(F.x)||!std::isfinite(F.y))return false;
             Support+=F.support;
             if(!F.piece){
@@ -267,7 +267,7 @@ namespace
             const auto& Q=Step.bearing[F.peer-1];
             // Both links must exist. The peer can have a stronger joint of its own.
             if(P.peer!=F.peer||!LinkedOnce(P,F.peer)||!LinkedOnce(Q,F.piece)||
-               !P.wet||!Q.wet||P.wear0>=1||Q.wear0>=1||!(F.load>0))return false;
+               !P.wet||!Q.wet||P.wear0>=1||Q.wear0>=1||P.demand<F.load)return false;
             Contact+=F.support;
         }
         return std::abs(Support-A.support)<=.000001f&&std::abs(Contact-A.contact)<=.000001f;
@@ -311,7 +311,7 @@ namespace
 }
 
 bool FLumeClock::ReadFootingSample(const LLFootingTick& Footing,const LLShoreTick& Shore,
-                                  int32 Id,int32 Birth,FFootingSample& Out)
+                                  int32 Id,int32 Birth,FFootingSample& Out,const LLFootingOmit* Omit)
 {
     Out={};
     const auto& S=Footing.scope;
@@ -321,16 +321,27 @@ bool FLumeClock::ReadFootingSample(const LLFootingTick& Footing,const LLShoreTic
        S.tick!=H.tick||S.tick<1||S.tick>2000000000||Id<1||Birth< -24*LL_SHORE_HZ||Birth>S.tick||
        Footing.count<1||Footing.count>MAT_VISITORS||Footing.pieces<0||Footing.pieces>MAT_MAX||
        Footing.level<0||Footing.level>256||Footing.masked<0||Footing.masked>1)return false;
+    if(Footing.masked&&!Omit)return false;
+    if(Omit){
+        const auto& K=Omit->scope;
+        if(K.version!=S.version||K.complete!=1||K.rules!=S.rules||K.seed!=S.seed||K.epoch!=S.epoch||
+           K.tick<1||K.tick>S.tick||Omit->id<1||Omit->birth< -24*LL_SHORE_HZ||Omit->birth>K.tick)return false;
+    }
     const LLFootingActor* Found=nullptr;
+    const LLFootingActor* Masked=nullptr;
     for(int32 I=0;I<Footing.count;++I){
         const auto& A=Footing.actor[I];
+        if(Omit&&A.id==Omit->id&&A.birth==Omit->birth&&S.tick-Omit->scope.tick<LL_FOOTING_TICKS){
+            if(Masked||A.relief||A.wear||A.speed!=A.baseSpeed)return false;
+            Masked=&A;
+        }
         if(A.id!=Id)continue;
         if(Found||A.birth!=Birth)return false;
         Found=&A;
     }
-    if(!Found||!FootingValid(Footing,*Found))return false;
+    if(bool(Footing.masked)!=(Masked!=nullptr)||!Found||!FootingValid(Footing,*Found))return false;
     Out.Scope=S;Out.Actor=*Found;
-    Out.Level=Footing.level;Out.Pieces=Footing.pieces;Out.bMasked=Footing.masked!=0;
+    Out.Level=Footing.level;Out.Pieces=Footing.pieces;Out.bMasked=Found==Masked;
     return true;
 }
 
