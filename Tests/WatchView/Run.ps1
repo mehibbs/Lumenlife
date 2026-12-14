@@ -19,12 +19,18 @@ try {
     Write-Output "Watch view scratch $($out.FullName)"
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX `
-        "/I$root/Source/Lumenlife" /FeWatch.exe "$PSScriptRoot/View.cpp"
-    if($LASTEXITCODE){throw 'Watch view compilation failed'}
+    # Compile the production stage adapter against a small frame and lens.
+    # Input mapping, the UE component and projection need the offscreen proof.
+    $adapter=Get-Content -LiteralPath "$root/Source/Lumenlife/WatchCamera.cpp"
+    $adapter | Where-Object {$_ -notmatch '^#include '} | Set-Content -LiteralPath Adapter.inl -Encoding utf8
     "MSVC $ver, Windows SDK $sdk" | Set-Content -LiteralPath Results.txt
-    & ./Watch.exe | Tee-Object -FilePath Results.txt -Append
-    if($LASTEXITCODE){throw 'Watch view regression'}
+    foreach($test in 'View','Stage'){
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX `
+            /I. "/I$root/Source/Lumenlife" "/Fe$test.exe" "$PSScriptRoot/$test.cpp"
+        if($LASTEXITCODE){throw "Watch $test compilation failed"}
+        & "./$test.exe" | Tee-Object -FilePath Results.txt -Append
+        if($LASTEXITCODE){throw "Watch $test regression"}
+    }
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib

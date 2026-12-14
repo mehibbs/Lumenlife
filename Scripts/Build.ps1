@@ -83,7 +83,10 @@ try{
   if($Phase -in 'Proof','Bench','Tour','Gallery'){
     $arg=if($Phase -eq 'Gallery'){'-LumeCapture'}else{"-Lume$Phase"}
     $captureBegan=[DateTime]::UtcNow
-    if($Phase -eq 'Proof' -and $Extra -contains '-LumeLearnProof'){
+    if($Phase -eq 'Proof' -and $Extra -contains '-LumeWatchView'){
+      $userDir=Join-Path $logs ('Camera-'+[guid]::NewGuid().ToString('N').Substring(0,10))
+      $Extra+=('-UserDir="'+$userDir+'"')
+    }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeLearnProof'){
       $userDir=Join-Path $logs ('Learn-'+[guid]::NewGuid().ToString('N').Substring(0,10))
       $Extra+=('-UserDir="'+$userDir+'"')
     }
@@ -101,6 +104,25 @@ try{
         throw 'Incomplete learning panel proof'
       }
       & "$PSScriptRoot/CheckLearn.ps1" -UserDir $userDir -Since $captureBegan -Width $Width -Height $Height
+    }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeWatchView'){
+      $camera=Join-Path $userDir 'Saved/WatchView'
+      $verified=Get-Item -LiteralPath "$camera/Verified.txt"
+      $capture=Get-Item -LiteralPath "$camera/FreeRoam.png"
+      $report=(Get-Content -LiteralPath $verified.FullName -Raw).Trim()
+      if($verified.LastWriteTimeUtc -lt $captureBegan -or $capture.LastWriteTimeUtc -lt $captureBegan -or
+          $report -notmatch '^LUMEN_WATCH_VIEW_DONE seed=709 cursor=\d+\.\d{5} world=\d+ tide=\d+$' -or
+          !(Select-String -LiteralPath "$logs/Proof.log" -SimpleMatch -Pattern $report -Quiet)){
+          throw 'Missing or stale camera proof'
+      }
+      Add-Type -AssemblyName System.Drawing
+      $image=[System.Drawing.Bitmap]::new($capture.FullName)
+      try {
+          if($image.Width -ne $Width -or $image.Height -ne $Height){throw 'Unexpected camera screenshot size'}
+      } finally {
+          $image.Dispose()
+      }
+      if(Get-ChildItem -LiteralPath $userDir -Recurse -File -Filter '*.lumen'){throw 'Camera proof wrote a world'}
+      Write-Output "PASS $report at $Width x $Height"
     }elseif($Phase -eq 'Proof' -and $Extra -contains '-LumeExplorer'){
       $folder=Join-Path $root 'Saved/Explorer'
       & "$PSScriptRoot/CheckExplorer.ps1" -Folder $folder -Since $captureBegan -Width $Width -Height $Height
