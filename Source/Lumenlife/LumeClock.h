@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "LumeFrame.h"
+#include "LumeFlow.h"
 #include "LumenCore.h"
 #include "LumeHistory.h"
 #include "LumeInquiry.h"
@@ -86,11 +87,28 @@ private:
     int32 Live=0;
 };
 
+// A single completed step in the archive. Paths use native XY. A recorded
+// drift can stall. An unrecorded drift does not establish an endpoint.
+struct FFlowSample
+{
+    LLShoreScope Scope{};
+    LLShoreLight Light{};
+    int32 Expiry=0,Piece=0,Born=0,Revision=0,GrabTick=0,Kind=0,Contenders=0,Limit=0;
+    float StartX=0,StartY=0,FreeX=0,FreeY=0,DriftX=0,DriftY=0,EndX=0,EndY=0;
+    int32 Eater=0;
+    float Absorbed=0;
+    bool bHasDrift=false,bHasEndpoint=false,bObstructed=false,bHeldMove=false;
+    bool bMeal=false,bExpired=false,bAmbiguous=false,bRegripped=false;
+    LLFlowPath Path{}; // frozen contact geometry, only with bHasDrift
+    LLShoreEffect HeldMove{}; // subsequent sweep, only with bHeldMove
+};
+
 // All mutation is single-threaded on the game clock. Bodies are interpolated
 // between neighbouring real ticks, including over wraps and slot compaction.
 class FLumeClock
 {
     friend struct FReedSession;
+    friend struct FShoreStudySession;
     struct FStamp
     {
         int32 Tick=0;
@@ -119,6 +137,7 @@ class FLumeClock
     const TArray<uint8>& Source() const {return bPreview?Preview:Active;}
     bool bPreview=false;
     bool bShore=true;
+    bool bStudy=false;
     double At=0;
 public:
     struct FSite {
@@ -132,6 +151,13 @@ public:
     FLifeLedger Ledger;
     // An unavailable rule leaves the current run and observer state intact.
     bool ResetRules(uint32 Seed,uint32 Rules);
+    // Disposable projector only. The archive owns the native trajectory.
+    bool ResetStudy(uint32 Seed,uint32 Rules);
+    // Key must belong to the caller's contiguous observation of this light.
+    // bExpired marks the scheduled boundary. Verify survival through the
+    // preceding tick on that copy before attributing a loss to expiry.
+    static bool ReadFlowSample(const LLFlowTick& Flow,const LLShoreTick& Shore,
+                               LLShoreLight Key,FFlowSample& Out);
     bool Reset(uint32 Seed,bool Wild=false,bool Social=false,bool Working=false);
     TArray<FLumeBody> Forebears(int32 Id) const;
     void Seek(double Tick);
@@ -140,7 +166,7 @@ public:
     bool InPast() const{return bPreview;}
     double Cursor() const{return At;}
     int32 Present() const{return ll_tick(Active.GetData());}
-    int32 Oldest() const{return FMath::Max(Rewind[0].Tick,Present()-4800);}
+    int32 Oldest() const{return bStudy?Present():FMath::Max(Rewind[0].Tick,Present()-4800);}
     const LLPicture& Sample() const{return *Now;}
     void ObserveSiblings(LumeSiblings::FGroup& Group) const;
     bool Mind(int32 Id,LLMind& Out) const{return ll_mind(Source().GetData(),Id,&Out)!=0;}
@@ -169,7 +195,7 @@ public:
     }
     int32 Score() const;
     static constexpr int32 MaxReplayTicks=7*24*60*60*16;
-    bool CanResume() const{return Frame.Tick>=0&&Frame.Tick<=MaxReplayTicks;}
+    bool CanResume() const{return !bStudy&&Frame.Tick>=0&&Frame.Tick<=MaxReplayTicks;}
     FString Export(bool Auto=false) const;
     TArray<FSeaSave> Library() const;
     bool Restore(const FSeaSave& Save);

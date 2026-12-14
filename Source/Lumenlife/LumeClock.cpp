@@ -10,6 +10,10 @@
 
 namespace
 {
+    bool StudyRule(uint32 Rules)
+    {
+        return Rules==LL_RULE_FLOW||Rules==LL_RULE_FLOW_CURRENT||Rules==LL_RULE_FLOW_UNTOUCHED;
+    }
     bool ShoreMode()
     {
         return !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"));
@@ -131,6 +135,7 @@ bool FLumeClock::Reset(uint32 Seed,bool Wild,bool Social,bool Working)
 }
 bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
 {
+    if(bStudy)return false;
     const auto* Format=SaveFormat(Rules);
     if(!Format||Format->Shore()!=ShoreMode())return false;
     TArray<uint8> Fresh;
@@ -150,6 +155,23 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
     ll_map(Active.GetData(),Frame.Height.GetData());
     LastTick=INDEX_NONE;
     Site=FSite();Reel.Reset();Rewind.Reset();At=0;bPreview=false;Store();
+    return true;
+}
+bool FLumeClock::ResetStudy(uint32 Seed,uint32 Rules)
+{
+    if(!StudyRule(Rules)||(!Active.IsEmpty()&&!bStudy))return false;
+    TArray<uint8> Fresh;
+    Fresh.SetNumUninitialized(ll_size());
+    if(!ll_init_rules(Fresh.GetData(),Seed,Rules)||ll_rules(Fresh.GetData())!=Rules)return false;
+    // No player ledger, saves, history ring or lookahead simulation. The
+    // study session supplies one already verified, completed tick at a time.
+    Active=MoveTemp(Fresh);bStudy=true;At=0;LastTick=INDEX_NONE;
+    if(!Now)Now=MakeUnique<LLPicture>();
+    if(!LiveNotes)LiveNotes=MakeUnique<LLHistory>();
+    Frame=FLumeFrame();
+    Frame.Seed=Seed;Frame.Rules=Rules;Frame.bWild=true;
+    Frame.Height.SetNumUninitialized(181*118);
+    ll_map(Active.GetData(),Frame.Height.GetData());
     return true;
 }
 bool FLumeClock::CopyShore(TArray<uint8>& Out) const
@@ -184,6 +206,33 @@ namespace
     {
         return A.slot>0&&A.generation&&A.slot==B.slot&&A.born==B.born&&A.generation==B.generation;
     }
+    bool FlowPoint(float X,float Y)
+    {
+        return X>=0&&X<=FLumeFrame::Width/10&&Y>=0&&Y<=FLumeFrame::Depth/10;
+    }
+    double FlowDistance2(float X,float Y,float U,float V)
+    {
+        return FMath::Square(double(U)-X)+FMath::Square(double(V)-Y);
+    }
+    bool FlowPathValid(const LLFlowPath& P,const LLShoreScope& S)
+    {
+        if(!FlowPoint(P.x0,P.y0)||!FlowPoint(P.freeX,P.freeY)||!FlowPoint(P.x1,P.y1))return false;
+        // The current is bounded to three units per second. Obstructions
+        // can shorten that step, including a zero-length resolved motion.
+        const double Free2=FlowDistance2(P.x0,P.y0,P.freeX,P.freeY);
+        const double Actual2=FlowDistance2(P.x0,P.y0,P.x1,P.y1);
+        if(Free2<=0||Free2>FMath::Square(3./LL_SHORE_HZ)||Actual2>Free2)return false;
+        if(!P.reed.slot)return P.x1==P.freeX&&P.y1==P.freeY&&!P.kind&&!P.contenders&&!P.limit;
+        if(S.rules==LL_RULE_FLOW_CURRENT||(S.rules==LL_RULE_FLOW_UNTOUCHED&&P.kind!=LL_FLOW_UNTOUCHED))return false;
+        return P.reed.slot>0&&P.reed.slot<=MAT_MAX&&P.reed.born>=0&&P.reed.born<=S.tick&&P.revision>=0&&
+            (!P.grabTick||(P.grabTick>=P.reed.born&&P.grabTick<=S.tick))&&
+            P.kind>=LL_FLOW_UNTOUCHED&&P.kind<=LL_FLOW_PLACED&&P.contenders>=1&&P.contenders<=MAT_MAX&&
+            P.limit>=LL_FLOW_CLEAR&&P.limit<=LL_FLOW_ROUNDING&&(!P.limit||Actual2==0)&&
+            P.fraction>=0&&P.fraction<=1&&std::isfinite(P.contactX)&&std::isfinite(P.contactY)&&
+            FlowPoint(P.pose.x,P.pose.y)&&std::isfinite(P.pose.angle)&&P.half>=14&&P.half<=27&&
+            P.width>=6&&P.width<=10&&P.radius>0&&P.radius<=P.width*.5f&&
+            P.wet>0&&P.wet<=1&&P.wear>=0&&P.wear<1;
+    }
     void InterruptLight(FLightEncounter& Row,int32 Tick)
     {
         if(!Row.Interrupted)Row.Interrupted=Tick;
@@ -194,6 +243,70 @@ namespace
         for(int32 I=0;I<Step.hauls;++I)if(Step.haul[I].holder==Id)return &Step.haul[I];
         return nullptr;
     }
+}
+
+bool FLumeClock::ReadFlowSample(const LLFlowTick& Flow,const LLShoreTick& Shore,
+                               LLShoreLight Key,FFlowSample& Out)
+{
+    Out={};
+    const auto& S=Flow.scope;
+    const auto& H=Shore.scope;
+    if(!S.complete||!H.complete||S.version!=LL_FLOW_ABI||H.version!=LL_SHORE_ABI||
+       !StudyRule(S.rules)||S.rules!=H.rules||S.seed!=H.seed||S.epoch<1||S.epoch!=H.epoch||
+       S.tick!=H.tick||S.tick<1||S.tick>2000000000||Key.slot<1||Key.slot>LL_FLOW_LIGHTS||
+       !Key.generation||Key.born<0||Key.born>S.tick||Flow.count<0||Flow.count>Flow.shallow||
+       Flow.shallow>Flow.singles||Flow.singles>LL_FLOW_LIGHTS||Flow.contacts<0||Flow.contacts>Flow.count||
+       Shore.hauls<0||Shore.hauls>MAT_MAX||Shore.meals<0||Shore.meals>LL_FLOW_LIGHTS||
+       Shore.effects<0||Shore.effects>LL_FLOW_LIGHTS)return false;
+    FFlowSample Sample;
+    Sample.Scope=S;Sample.Light=Key;
+    Sample.Expiry=(Key.born/LL_SHORE_HZ+87)*LL_SHORE_HZ;
+    if(S.tick>Sample.Expiry)return false;
+    Sample.bExpired=S.tick==Sample.Expiry;
+    for(int32 I=0;I<Flow.count;++I){
+        const LLFlowPath& P=Flow.move[I];
+        if(P.light.slot!=Key.slot)continue;
+        if(Sample.bHasDrift||Sample.bExpired||!SameSingle(P.light,Key)||
+           P.expires!=Sample.Expiry||!FlowPathValid(P,S))return false;
+        Sample.Path=P;Sample.bHasDrift=Sample.bHasEndpoint=true;
+        Sample.StartX=P.x0;Sample.StartY=P.y0;Sample.FreeX=P.freeX;Sample.FreeY=P.freeY;
+        Sample.EndX=Sample.DriftX=P.x1;Sample.EndY=Sample.DriftY=P.y1;
+        Sample.Piece=P.reed.slot;Sample.Born=P.reed.born;Sample.Revision=P.revision;Sample.GrabTick=P.grabTick;
+        Sample.Kind=P.kind;Sample.Limit=P.limit;Sample.Contenders=P.contenders;
+        Sample.bObstructed=P.reed.slot!=0;
+        Sample.bAmbiguous=P.contenders>1||P.limit!=LL_FLOW_CLEAR;
+    }
+    // A meal occurs after drift and before a possible held sweep. Keep
+    // the actual receipt even when attribution to a reed is ambiguous.
+    for(int32 I=0;I<Shore.meals;++I){
+        const LLShoreMeal& M=Shore.meal[I];
+        if(M.light.slot!=Key.slot)continue;
+        if(Sample.bExpired||Sample.bMeal||!SameSingle(M.light,Key)||M.eater<1||
+           !FlowPoint(M.x,M.y)||!std::isfinite(M.absorbed)||M.absorbed<0||
+           (Sample.bHasDrift&&(M.x!=Sample.DriftX||M.y!=Sample.DriftY)))return false;
+        Sample.bMeal=Sample.bHasEndpoint=true;
+        Sample.Eater=M.eater;Sample.Absorbed=M.absorbed;Sample.EndX=M.x;Sample.EndY=M.y;
+    }
+    for(int32 I=0;I<Shore.effects;++I){
+        const LLShoreEffect& E=Shore.effect[I];
+        if(E.light.slot!=Key.slot)continue;
+        const auto* Haul=FindHaul(Shore,E.holder);
+        const double D2=FlowDistance2(E.fromX,E.fromY,E.toX,E.toY);
+        if(Sample.bExpired||Sample.bMeal||Sample.bHeldMove||!SameSingle(E.light,Key)||
+           !FlowPoint(E.fromX,E.fromY)||!FlowPoint(E.toX,E.toY)||D2<=0||D2>4||
+           (Sample.bHasDrift&&(E.fromX!=Sample.DriftX||E.fromY!=Sample.DriftY))||
+           !Haul||Haul->release!=LL_SHORE_HELD||E.holder<1||E.pair<1||E.pair!=Haul->pair||
+           E.reed.slot!=Haul->reed.slot||E.reed.born!=Haul->reed.born||E.revision!=Haul->revision)return false;
+        Sample.HeldMove=E;Sample.bHeldMove=Sample.bHasEndpoint=Sample.bAmbiguous=true;
+        Sample.EndX=E.toX;Sample.EndY=E.toY;
+    }
+    if(Sample.bObstructed)for(int32 I=0;I<Shore.hauls;++I){
+        const auto& Haul=Shore.haul[I];
+        if(Haul.reed.slot==Sample.Piece&&Haul.reed.born==Sample.Born)Sample.bRegripped=true;
+    }
+    if(!Sample.bMeal&&(Sample.bRegripped||Shore.unresolved))Sample.bAmbiguous=true;
+    Out=Sample;
+    return true;
 }
 
 bool FLightIndex::FScan::Advance(FLightIndex& Index,const FLumeFrame& Frame)
@@ -477,6 +590,7 @@ void FLumeClock::Store()
 }
 void FLumeClock::Seek(double Tick)
 {
+    if(bStudy)return;
     At=FMath::Clamp(Tick,double(Oldest()),2000000000.);
     const int32 Wanted=FMath::FloorToInt(At);
     if(Wanted<Present())
@@ -510,28 +624,31 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
 {
     auto& Image=Footage?Footage->Data:(bPreview?Preview:Active);
     const int32 Tick=ll_tick(Image.GetData());
-    const double CursorTime=Footage?Review->Position:At;
+    const double CursorTime=bStudy?double(Tick):Footage?Review->Position:At;
     const bool NewSample=Tick!=LastTick||bPreview!=bLastPreview;
-    const bool Working=IsWorkingShore();
+    const bool Working=IsWorkingShore()||bStudy;
+    const LLPicture* Following=bStudy?Now.Get():Next.Get();
     if(NewSample)
     {
         LastTick=Tick;bLastPreview=bPreview;
         ll_view(Image.GetData(),Now.Get());
-        LookAhead=Image;
-        if(Footage){
-            if(Tick<Review->End){
-                LL6Trial Probe=Footage->Trial;
-                LLHistory Notes=*Footage->Notes;
-                if(!ll6_step(LookAhead.GetData(),&Notes,&Probe))Review->Failed=true;
-            }
-        }else ll_step(LookAhead.GetData(),1);
-        ll_view(LookAhead.GetData(),Next.Get());
+        if(!bStudy){
+            LookAhead=Image;
+            if(Footage){
+                if(Tick<Review->End){
+                    LL6Trial Probe=Footage->Trial;
+                    LLHistory Notes=*Footage->Notes;
+                    if(!ll6_step(LookAhead.GetData(),&Notes,&Probe))Review->Failed=true;
+                }
+            }else ll_step(LookAhead.GetData(),1);
+            ll_view(LookAhead.GetData(),Next.Get());
+        }
         for(int32 I=0;I<Now->count;I++)
         {
             Neighbours[I]=INDEX_NONE;
-            if(I<Next->count&&Next->actors[I].id==Now->actors[I].id)Neighbours[I]=I;
-            else for(int32 J=0;J<Next->count;++J)
-                if(Next->actors[J].id==Now->actors[I].id){Neighbours[I]=J;break;}
+            if(I<Following->count&&Following->actors[I].id==Now->actors[I].id)Neighbours[I]=I;
+            else for(int32 J=0;J<Following->count;++J)
+                if(Following->actors[J].id==Now->actors[I].id){Neighbours[I]=J;break;}
         }
         Frame.Tick=Tick;Frame.FirstLanding=Now->firstLanding;Frame.Pioneer=Now->pioneer;
         Frame.Level=Now->level;Frame.Epoch=Now->epoch;
@@ -558,21 +675,21 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
     }
     const float T=float(CursorTime-double(Tick));
     Frame.Time=float(CursorTime/16.);
-    Frame.Daylight=FMath::Lerp(Now->daylight,Next->daylight,T);
+    Frame.Daylight=FMath::Lerp(Now->daylight,Following->daylight,T);
     const LLMaterials& M=Now->materials;
     const auto SameReed=[&](int32 I){
-        if(I<0||I>=M.count||I>=Next->materials.count)return false;
+        if(I<0||I>=M.count||I>=Following->materials.count)return false;
         const LLFrond& A=M.pieces[I];
-        const LLFrond& B=Next->materials.pieces[I];
+        const LLFrond& B=Following->materials.pieces[I];
         if(A.born!=B.born)return false;
-        return !Working||(Now->epoch==Next->epoch&&A.owner==B.owner&&A.revision==B.revision&&
+        return !Working||(Now->epoch==Following->epoch&&A.owner==B.owner&&A.revision==B.revision&&
             A.grabTick==B.grabTick&&!FMemory::Memcmp(A.links,B.links,sizeof A.links));
     };
     Frame.Fronds.Reset(M.count);
     for(int32 I=0;I<M.count;++I)
     {
         const LLFrond& A=M.pieces[I];
-        const LLFrond& B=SameReed(I)?Next->materials.pieces[I]:A;
+        const LLFrond& B=SameReed(I)?Following->materials.pieces[I]:A;
         FLumeFrond& P=Frame.Fronds.AddDefaulted_GetRef();
         P.Id=I+1;P.Owner=A.owner;P.Maker=A.maker;P.Generation=A.gen;P.Builder=A.builder;
         P.Born=A.born;P.Revision=A.revision;P.Placed=A.placed;
@@ -588,7 +705,7 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
     for(int32 I=0;I<Now->count;++I)
     {
         const LLActor& A=Now->actors[I];
-        const LLActor& Future=Neighbours[I]<0?A:Next->actors[Neighbours[I]];
+        const LLActor& Future=Neighbours[I]<0?A:Following->actors[Neighbours[I]];
         FLumeBody& Body=NewSample?Frame.Bodies.AddDefaulted_GetRef():Frame.Bodies[I];
         if(Working&&NewSample){
             LLShoreBody SampleBody{};
@@ -600,7 +717,7 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
                 Body.bHasShoreGrip=SampleBody.grip.boundPair!=0;
             }
         }
-        const bool Continuous=!Working||(Now->epoch==Next->epoch&&A.birthTick==Future.birthTick&&
+        const bool Continuous=!Working||(Now->epoch==Following->epoch&&A.birthTick==Future.birthTick&&
             A.holding==Future.holding&&(!A.holding||SameReed(A.holding-1)));
         const LLActor& B=Continuous?Future:A;
         Inheritance(Body,A);
@@ -683,6 +800,7 @@ FString FLumeClock::Export(bool Auto) const
 
 TArray<FSeaSave> FLumeClock::Library() const
 {
+    if(bStudy)return {};
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
@@ -714,6 +832,7 @@ bool FLumeClock::ResumeLatest()
 }
 bool FLumeClock::Restore(const FSeaSave& Save)
 {
+    if(bStudy)return false;
     FSeaSave Item;
     FString Nonce;
     const auto* Format=ReadSaveName(Save.Leaf,Item,Nonce);

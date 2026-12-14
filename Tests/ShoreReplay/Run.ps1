@@ -2,7 +2,8 @@
 [CmdletBinding(DefaultParameterSetName='Replay')]
 param(
     [Parameter(ParameterSetName='Birth')][switch]$Birth,
-    [Parameter(ParameterSetName='Lights')][switch]$Lights
+    [Parameter(ParameterSetName='Lights')][switch]$Lights,
+    [Parameter(ParameterSetName='Flow')][switch]$Flow
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -28,9 +29,9 @@ try {
     if($Birth){
         $core="$root/Tests/Birth101/Fixture.c"
         $client="$root/Tests/Birth101/Birth.cpp"
-    }elseif($Lights){
+    }elseif($Lights -or $Flow){
         $core="$root/Bridge/LumenCore.c"
-        $client="$PSScriptRoot/Lights.cpp"
+        $client=if($Flow){"$PSScriptRoot/Flow.cpp"}else{"$PSScriptRoot/Lights.cpp"}
     }else{
         $core="$PSScriptRoot/Pair.c"
         $client="$PSScriptRoot/Replay.cpp"
