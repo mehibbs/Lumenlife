@@ -118,6 +118,17 @@ int main(void){
     assert(pass.mouths==next.mouths&&!memcmp(pass.mouth,next.mouth,pass.mouths*sizeof *pass.mouth));
     assert(pass.meals==next.meals&&!memcmp(pass.meal,next.meal,pass.meals*sizeof *pass.meal));
     assert(pass.hauls==next.hauls&&!memcmp(pass.haul,next.haul,pass.hauls*sizeof *pass.haul));
+    assert(pass.efforts==next.efforts&&!memcmp(pass.effort,next.effort,pass.efforts*sizeof *pass.effort));
+    int charges=0;
+    for(int k=0;k<pass.efforts;k++){
+        const LLShoreEffort *cost=pass.effort+k;
+        assert(cost->grip>=0&&cost->carry>=0);
+        if(!cost->piece)assert(!cost->pair&&!cost->carry);
+        if(cost->id!=HOLDER)continue;
+        assert(cost->piece==REED&&cost->pair==1&&cost->grip>0&&cost->carry>0);
+        charges++;
+    }
+    assert(charges==1);
     const LLShoreEffect e=pass.effect[0];
     assert(e.holder==HOLDER&&e.reed.slot==REED&&e.reed.born==3890&&!e.revision&&e.pair==1);
     assert(e.light.slot==LIGHT&&e.light.born==10568&&e.light.generation==4&&e.contenders==1);

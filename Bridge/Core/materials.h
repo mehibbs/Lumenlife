@@ -299,12 +299,17 @@ static float materials_cost(Mote *a,float cost){
     a->assist=0;
     if(!m->count)return cost;
     mat_visit(a);
-    float effort=0.f;
+    float grip=0.f,carry=0.f;
     if(!(m->controls&MAT_NO_GRIP)){
-        effort=.011f*sq(mx(0.f,a->grip))/HZ;
-        if(a->holding)effort+=(.028f+.022f*mat_degree(m->pieces+a->holding-1))/
+        grip=.011f*sq(mx(0.f,a->grip))/HZ;
+        if(a->holding)carry=(.028f+.022f*mat_degree(m->pieces+a->holding-1))/
                              (HZ*(.66f+.58f*a->power));
     }
+    const float effort=grip+carry;
+#ifdef LL_DESKTOP
+    if(shoreRecord)shoreRecord->effort[shoreRecord->efforts++]=(LLShoreEffort){
+        a->id,a->holding,a->holding?activeContext->shore.pair[slot(a)]:0,grip,carry};
+#endif
     if(m->controls&MAT_NO_COVER)return cost+effort;
     int z=grid(a->x,a->y),best=-1;
     float high=0.f,other=0.f;
