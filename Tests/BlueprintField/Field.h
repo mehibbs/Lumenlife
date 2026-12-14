@@ -36,3 +36,18 @@ static void hashes(FILE *out,LLContext *ctx){
         ctx->seed,ll_rules(ctx),w->tick,ll_hash(ctx),ll_tide_hash(ctx),ll_social_hash(ctx),
         h.rules,h.body,h.lights,w->rng,w->epoch,w->n,w->births,w->deaths,w->serial,w->materials.grips);
 }
+
+static int same_physics(const LLContext *left,const LLContext *right){
+    return !memcmp(&left->state,&right->state,sizeof(World)) &&
+           !memcmp(&left->tide,&right->tide,sizeof(Tide));
+}
+static int same_receipts(const LLShoreTick *a,const LLShoreTick *b){
+    if(a->scope.seed!=b->scope.seed || a->scope.epoch!=b->scope.epoch ||
+       a->scope.version!=LL_SHORE_ABI || b->scope.version!=LL_SHORE_ABI ||
+       a->scope.tick!=b->scope.tick || !a->scope.complete || !b->scope.complete ||
+       a->blocked!=b->blocked || a->unresolved!=b->unresolved)return 0;
+#define SAME(count,values) (a->count==b->count && !memcmp(a->values,b->values,a->count*sizeof *a->values))
+    return SAME(mouths,mouth) && SAME(meals,meal) && SAME(hauls,haul) &&
+           SAME(effects,effect) && SAME(efforts,effort);
+#undef SAME
+}

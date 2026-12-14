@@ -156,4 +156,4 @@ if (require.main===module) {
     }
     console.log('PASS 960 historical checkpoints, 45 original and 405 allocation margins, rare and invalid cases');
 }
-module.exports = {reproduce};
+module.exports = {reproduce,estimate,values,resample};

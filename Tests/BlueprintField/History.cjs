@@ -29,7 +29,7 @@ function traits(row,parent) {
     assert.equal(row.pairs,2+Math.trunc(f(3*f(f(f(.65)*feet)+f(f(.35)*bulk)))));
 }
 
-function history(seed,end,lives,grabs) {
+function history(seed,end,lives,grabs,rules=100) {
     const actors = [null];
     for (const row of lives) {
         assert(row.seed===seed && row.id===actors.length && row.parent>=0 && row.parent<row.id);
@@ -51,7 +51,7 @@ function history(seed,end,lives,grabs) {
     const latest = new Map();
     let t = 0;
     for (const g of grabs) {
-        assert(g.rules===100 && g.seed===seed && g.tick>=t && g.tick<=end);
+        assert(g.rules===rules && g.seed===seed && g.tick>=t && g.tick<=end);
         t = g.tick;
         const a = actors[g.id];
         assert(a && a.birth===g.birth && a.era===g.era);
@@ -154,4 +154,4 @@ function boundaries() {
     assert.equal(rate(0,5),0);
 }
 
-module.exports={history,summary,boundaries};
+module.exports={history,summary,boundaries,mix};

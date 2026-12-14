@@ -1,12 +1,12 @@
-// Rule 100, active research counters, no changes to native stepping.
-// Keep one sea in memory. Only a replacement founder needs a scratch
-// population, to recover position on its first, already actionable tick.
+// Active research counters, no changes to native stepping. Only a
+// replacement founder needs a scratch population to recover its position
+// on its first, already actionable tick.
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #define LL_LAB 1
-#include "../../Bridge/LumenCore.c"
+#include <Bridge/LumenCore.c>
 #include "Field.h"
 #include "Pickup.h"
 
@@ -16,6 +16,9 @@ typedef struct {
     int turn,carried,current,followed,paid,pursued;
     double stolen;
     const Mote *live;
+#ifdef FIELD_GROWTH
+    LLBlueprintBirth instruction;
+#endif
 } Life;
 typedef struct {
     int actor,tick,slot,born,revision,release,reason;
@@ -26,14 +29,34 @@ typedef struct {
     double singleEnergy,gripCost,loadCost,allGrip,allLoad;
 } Counts;
 
-static LLContext sea,arrival;
-static LLShoreTick recordTick;
-static Life life[PEOPLE];
+typedef struct {
+    LLContext world;
+    LLShoreTick receipt;
+    Life actors[PEOPLE];
+    Start journal[65536];
+    Counts counts;
+    unsigned rules;
+#ifdef FIELD_GROWTH
+    unsigned char counters[sizeof lab];
+    int exposed,gained,lost,changed;
+#endif
+} Survey;
+static Survey *survey;
+#define sea (survey->world)
+#define recordTick (survey->receipt)
+#define totals (survey->counts)
+static LLContext arrival;
+static Life *life;
+static Start *starts;
 static Prior prior[MAX];
 static Shaft reeds[MAT_MAX];
-static Start starts[65536];
-static Counts totals;
 static FILE *livesFile,*startsFile,*samplesFile,*auditFile,*edgeFile,*previewFile;
+static void select_arm(Survey *arm){
+    survey=arm;
+    activeContext=&sea;
+    life=arm->actors;
+    starts=arm->journal;
+}
 
 static void admit(const Mote *a){
     assert(a->id>0 && a->id<PEOPLE && a->parent>=0 && a->parent<a->id);
@@ -47,6 +70,12 @@ static void admit(const Mote *a){
     p->reach=a->reach;p->power=a->power;p->originReach=a->originReach;p->originPower=a->originPower;
     p->root=p->parent?life[p->parent].root:a->id;
     assert(p->root && life[p->root].era==p->era && !life[p->parent].death);
+#ifdef FIELD_GROWTH
+    assert(ll_blueprint_birth(activeContext,a->id,&p->instruction));
+    assert(p->instruction.version==LL_BLUEPRINT_ABI && p->instruction.rules==survey->rules &&
+        p->instruction.id==a->id && p->instruction.birth==a->birth && p->instruction.epoch==p->era &&
+        p->instruction.seed==sea.seed && p->instruction.parent==a->parent);
+#endif
 }
 static int before(void){
     totals.exposure+=s.n;
@@ -117,6 +146,12 @@ static void living(void){
         if(!p->era)admit(a);
         assert(!p->live && !p->death && p->era==s.epoch && p->birth==a->birth &&
                p->reach==a->reach && p->power==a->power && p->parent==a->parent);
+#ifdef FIELD_GROWTH
+        const BlueprintGene *g=sea.blueprint.gene+j;
+        const LLBlueprintBirth *b=&p->instruction;
+        assert(g->id==a->id && g->origin==b->origin && g->parentOrigin==b->parentOrigin &&
+                g->inherited==b->inherited && g->delta==b->delta && g->units==b->units);
+#endif
         p->live=a;
         const int turn=(a->motor[0]>.7f)-(a->motor[0]<-.7f);
         p->turn=turn*p->turn>0?p->turn+turn:turn;
@@ -161,10 +196,12 @@ static Hand developed(const Prior *pre,const Mote *a,const Life *p,float reach,f
     if(stage>1)stage=1;
     if(!d)return tip(pre,a->angle,p->bulk,stage,reach);
     const float body=(7.4f+9*p->bulk)*(.65f+.35f*stage);
-    const float hip=body*(.49f+.105f*a->gene[0]);
+    const float attachment=.49f+.105f*a->gene[0];
     const float scale=1.f+stage*d;
-    const float extension=body*(1.06f+.52f*reach)-hip;
-    const float arm=hip+extension*scale;
+    // Subtract in body radii before scaling to native lengths. Subtracting
+    // two already rounded world lengths shifts #66's anchor at 7772.
+    const float extension=body*((1.06f+.52f*reach)-attachment);
+    const float arm=body*attachment+extension*scale;
     return (Hand){pre->x+arm*cs(a->angle),pre->y+arm*sn(a->angle),(6.f+9.f*reach)/sqrtf(scale)};
 }
 
@@ -223,6 +260,9 @@ static void preview(const Prior *pre,const Life *p,int phase){
     }
 }
 
+#ifdef FIELD_GROWTH
+static void matched(const Prior *pre,const Life *p,const LLShoreEffort *e,Hand hand,Choice choice);
+#endif
 static void pickups(int people){
     const LLMaterials *m=&s.materials;
     const LLShoreTick *log=&recordTick;
@@ -243,8 +283,8 @@ static void pickups(int people){
         assert(pre->id==e->id && e->piece>=0 && e->piece<=m->count);
         Life *p=life+pre->id;
         const Mote *a=p->live;
-        if(sea.seed==71038 && s.tick==5254 && pre->id==52)edge_case(pre,a,p);
-        if(sea.seed==71038 && (s.tick==5302 || s.tick==5504) && pre->id==56){
+        if(survey->rules==100 && sea.seed==71038 && s.tick==5254 && pre->id==52)edge_case(pre,a,p);
+        if(survey->rules==100 && sea.seed==71038 && (s.tick==5302 || s.tick==5504) && pre->id==56){
             preview(pre,p,0);
             Prior end={a->id,a->holding,s.tick,a->x,a->y,a->angle};
             preview(&end,p,1);
@@ -270,14 +310,34 @@ static void pickups(int people){
                 else {
                     float stage=(float)(s.tick-p->birth)/(p->mature-p->birth);
                     if(stage>1)stage=1;
+#ifdef FIELD_GROWTH
+                    const Hand hand=developed(pre,a,p,p->reach,p->instruction.applied/32.f);
+#else
                     const Hand hand=tip(pre,a->angle,p->bulk,stage,p->reach);
+#endif
                     const Choice choice=closest(hand,reeds,m->count);
                     assert(choice.slot==e->piece);
+#ifdef FIELD_GROWTH
+                    if(p->instruction.applied)matched(pre,p,e,hand,choice);
+#endif
                     totals.blocked+=!choice.slot && choice.occupied;
                     if(choice.slot){
+#ifdef FIELD_GROWTH
+                        if(choice.along!=m->pieces[choice.slot-1].grabOffset){
+                            LLBlueprintBody b;
+                            assert(ll_blueprint_body(&sea,a->id,&b));
+                            fprintf(stderr,"offset mismatch %u/%u/%d #%d reed %d, %.9g vs %.9g, "
+                                "prior %.9g %.9g, facing %.9g %.9g, radius %.9g stage %.9g reach %.9g "
+                                "swift %.9g hip %.9g d %.9g ext %.9g, end %.9g %.9g shoulder %.9g %.9g "
+                                "target %.9g %.9g, pre-target %.9g %.9g\n",
+                                sea.seed,survey->rules,s.tick,a->id,choice.slot,choice.along,m->pieces[choice.slot-1].grabOffset,
+                                pre->x,pre->y,b.fx,b.fy,b.radius,b.stage,b.reach,a->gene[0],b.hipForward,b.d,b.extension,
+                                b.x,b.y,b.shoulderX,b.shoulderY,b.targetX,b.targetY,hand.x,hand.y);
+                        }
+#endif
                         assert(choice.along==m->pieces[choice.slot-1].grabOffset);
-                        if((sea.seed==71038 && (a->id==46 || a->id==51 || a->id==56)) ||
-                           (sea.seed==71013 && a->id==67))sample(pre,e,hand,choice,stage);
+                        if(survey->rules==100 && ((sea.seed==71038 && (a->id==46 || a->id==51 || a->id==56)) ||
+                           (sea.seed==71013 && a->id==67)))sample(pre,e,hand,choice,stage);
                     }
                 }
             }
@@ -377,29 +437,36 @@ static void audit(void){
         c->freeHands,c->attempts,c->unseen,c->misses,c->blocked,c->retained,c->releases,
         c->allGrip,c->allLoad,lab.cost);
 }
-static void run(unsigned seed,int last){
-    assert(seed>=71001 && seed<=71048 && last>0 && last<=LAST_TICK);
-    memset(life,0,sizeof life);
-    memset(reeds,0,sizeof reeds);
-    totals=(Counts){0};
+static void initialise(Survey *arm,unsigned seed,unsigned rules){
+    assert(seed>=71001 && seed<=71048);
+    memset(arm,0,sizeof *arm);
+    arm->rules=rules;
+    select_arm(arm);
     configure("active");
-    assert(ll_init_rules(&sea,seed,100));
+    assert(ll_init_rules(&sea,seed,rules));
     for(int i=0;i<s.n;i++)admit(&s.life[i]);
-    for(int t=1;t<=last;t++){
-        int head=sea.tide.head;
-        int people=before();
-        assert(ll_shore_step(&sea,&recordTick));
-        LLShoreScope scope=recordTick.scope;
-        assert(scope.version==LL_SHORE_ABI && scope.complete && scope.rules==100 && scope.seed==seed &&
-               scope.epoch==s.epoch && scope.tick==t && s.tick==t && s.serial<PEOPLE);
-        living();
-        read_beats(head);
-        pickups(people);
-        if(pin(seed,t,last))audit();
-    }
+}
+static void observe(int t){
+    int head=sea.tide.head;
+    int people=before();
+    assert(ll_shore_step(&sea,&recordTick));
+    LLShoreScope scope=recordTick.scope;
+    assert(scope.version==LL_SHORE_ABI && scope.complete && scope.rules==survey->rules && scope.seed==sea.seed &&
+           scope.epoch==s.epoch && scope.tick==t && s.tick==t && s.serial<PEOPLE);
+    living();
+    read_beats(head);
+    pickups(people);
+}
+static void ledger(void){
+    const unsigned seed=sea.seed;
     for(int id=1;id<=s.serial;id++){
         Life *p=life+id;
         assert(p->era && (!!p->death != !!p->live));
+#ifdef FIELD_GROWTH
+        const LLBlueprintBirth *b=&p->instruction;
+        fprintf(livesFile,"%u,%d,%d,%d,%u,%d,%d,%d,%d,",survey->rules,b->origin,b->parentOrigin,
+            b->operation,b->mutationKey,b->inherited,b->delta,b->units,b->applied);
+#endif
         fprintf(livesFile,"%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g\n",
             seed,p->era,id,p->birth,p->entry,p->death,p->parent,p->generation,p->root,p->pairs,p->mature,p->band,
             p->bulk,p->feet,p->reach,p->power,p->originReach,p->originPower);
@@ -407,12 +474,37 @@ static void run(unsigned seed,int last){
     for(int j=1;j<=totals.starts;j++){
         const Start *g=starts+j;
         const Life *p=life+g->actor;
-        fprintf(startsFile,"%u,100,%d,%d,%d,%d,%d,%d,%d,%d,1,1,%d,%d\n",seed,p->era,g->actor,p->birth,
+        fprintf(startsFile,"%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,1,1,%d,%d\n",seed,survey->rules,p->era,g->actor,p->birth,
             g->tick,g->slot,g->born,g->revision,g->tick,g->release,g->reason);
     }
-    printf("PASS rule 100 seed %u through %d, %d admissions, %d retained starts\n",
-        seed,last,s.serial,totals.retained);
+    printf("PASS rule %u seed %u through %d, %d admissions, %d retained starts\n",
+        survey->rules,seed,s.tick,s.serial,totals.retained);
     fflush(stdout);
+}
+
+static void open_ledger(void){
+    livesFile=table("Lives.csv",
+#ifdef FIELD_GROWTH
+        "rules,origin,parentOrigin,operation,mutationKey,inherited,delta,units,applied,"
+#endif
+        "seed,era,id,birth,entry,death,parent,generation,root,pairs,mature,band,"
+        "bulk,feet,reach,power,originReach,originPower");
+    startsFile=table("Starts.csv","seed,rules,era,id,birth,tick,slot,born,revision,grabTick,pair,tip,release,reason");
+    auditFile=table("Audit.csv",PIN_KEYS ",bodyTicks,firstEmpty,emptyTicks,longestQuietTicks,lines,effective,"
+        "turnTicks,overlapTicks,gifts,firstSite,shared,decisions,placements,held,peakHeld,topCarrier,topHeld,"
+        "singles,zeroMeals,moves,food,singleEnergy,giftEnergy,cost,signalCost,gripCost,loadCost,energy,"
+        "energy10,energy50,energy90,freeHands,attempts,unseen,misses,blockedHands,retained,releases,allGrip,allLoad,movement");
+}
+
+#ifndef FIELD_GROWTH
+static void run(unsigned seed,int last){
+    static Survey historical;
+    initialise(&historical,seed,100);
+    for(int t=1;t<=last;t++){
+        observe(t);
+        if(pin(seed,t,last))audit();
+    }
+    ledger();
 }
 
 int main(int argc,char **argv){
@@ -420,23 +512,18 @@ int main(int argc,char **argv){
     assert(full || (argc==2 && !strcmp(argv[1],"Fixtures")));
     unsigned saved=ll_fp_begin();
     boundaries();
+    open_ledger();
     previewFile=table("Preview.csv","seed,rules,era,id,birth,tick,phase,slot,born,revision,source,reach,d,pressure,"
         "x,y,angle,reedX,reedY,reedAngle,half,handX,handY,radius,clearance,offset,centreOK,winner,pressed");
     edgeFile=table("Boundary.csv","seed,rules,era,id,birth,tick,slot,born,revision,d,handX,handY,"
         "projected2,radius2,centre2,extent2,offset,winner");
-    livesFile=table("Lives.csv","seed,era,id,birth,entry,death,parent,generation,root,pairs,mature,band,"
-        "bulk,feet,reach,power,originReach,originPower");
-    startsFile=table("Starts.csv","seed,rules,era,id,birth,tick,slot,born,revision,grabTick,pair,tip,release,reason");
     samplesFile=table("Poses.csv","seed,rules,era,id,birth,tick,slot,born,revision,grabTick,pair,tip,priorTick,mature,pairs,"
         "reach,power,stage,priorX,priorY,priorAngle,angle,handX,handY,radius,reedX,reedY,reedAngle,half,offset,"
         "clearance,endX,endY,pressure,gripCost,loadCost,parent,swapReach,swapClearance,swapSlot");
-    auditFile=table("Audit.csv",PIN_KEYS ",bodyTicks,firstEmpty,emptyTicks,longestQuietTicks,lines,effective,"
-        "turnTicks,overlapTicks,gifts,firstSite,shared,decisions,placements,held,peakHeld,topCarrier,topHeld,"
-        "singles,zeroMeals,moves,food,singleEnergy,giftEnergy,cost,signalCost,gripCost,loadCost,energy,"
-        "energy10,energy50,energy90,freeHands,attempts,unseen,misses,blockedHands,retained,releases,allGrip,allLoad,movement");
     if(full)for(unsigned seed=71001;seed<=71048;seed++)run(seed,LAST_TICK);
     else for(int f=0;f<3;f++)run(fixture[f][0],fixture[f][1]);
     finish(livesFile);finish(startsFile);finish(samplesFile);finish(auditFile);finish(edgeFile);finish(previewFile);
     ll_fp_end(saved);
     return 0;
 }
+#endif
