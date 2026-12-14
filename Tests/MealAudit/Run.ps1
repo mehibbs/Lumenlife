@@ -61,6 +61,15 @@ static float recorded_gain(Mote *a,float amount,int kind,int partnerId){'
     $recorded=(Get-Content "$root/Notes/Data/11.2/Audit/Stops.csv") -join "`n"
     if($recorded -cne ((Get-Content Stops.csv) -join "`n")){throw 'Dated replay hashes changed'}
     Write-Output 'PASS six growth audit checkpoints and all dated native hashes'
+    & node "$PSScriptRoot/Check.cjs" $run.FullName | Tee-Object -FilePath Check.log
+    if($LASTEXITCODE){throw 'Independent meal reconstruction failed'}
+    foreach($name in 'Contacts','Diet','Totals','Profiles','Digests'){
+        $expected=(Get-Content -LiteralPath "$root/Notes/Data/11.2/Audit/$name.csv") -join "`n"
+        if($expected -cne ((Get-Content -LiteralPath "$name.csv") -join "`n")){
+            throw "Meal audit archive mismatch in $name"
+        }
+    }
+    Write-Output 'PASS recorded observations and all trace digests'
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
