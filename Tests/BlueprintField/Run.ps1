@@ -1,5 +1,5 @@
 # Default to short recording and historical marker fixtures. Replicate is
-# one serial pass of the 48 historical seas on rule 100 only.
+# one serial pass on rule 100. Pilot and Growth use the three study arms.
 [CmdletBinding()]
 param(
     [ValidateSet('Fixtures','Replicate','Check','Pilot','Growth','ReviewGrowth')][string]$Phase='Fixtures',
@@ -9,6 +9,10 @@ param(
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if(!$PSBoundParameters.ContainsKey('Tag')){
+    if($Phase -eq 'Check'){$Tag='Replicate'}
+    if($Phase -eq 'ReviewGrowth'){$Tag='Growth'}
+}
 $output=Join-Path $root "Saved/BlueprintField/$Tag"
 if($Phase -in 'Replicate','Growth' -and (Test-Path -LiteralPath $output)){
     throw 'Supply a fresh -Tag for a complete replication'
@@ -33,6 +37,9 @@ try {
     if($LASTEXITCODE){throw 'Historical margin check failed'}
     $study=$Phase -in 'Pilot','Growth','ReviewGrowth'
     if($Phase -notin 'Check','ReviewGrowth'){
+        if($study -and !(Test-Path -LiteralPath "$CoreRoot/Source/ThirdParty/Lumen/LumeBlueprint.h")){
+            throw 'Supply -CoreRoot with the native growth study source for Pilot and Growth'
+        }
         $revision=Read-FieldRevision
         Write-Output "Native source $revision"
         $pf=[Environment]::GetFolderPath('ProgramFilesX86')
@@ -86,6 +93,13 @@ try {
     if($study){ & node "$PSScriptRoot/Growth.cjs" $Phase }
     else{ & node "$PSScriptRoot/Check.cjs" $Phase }
     if($LASTEXITCODE){throw 'Grip history check failed'}
+    if($Phase -in 'Growth','ReviewGrowth'){
+        & node "$PSScriptRoot/Review.cjs" Generated
+        if($LASTEXITCODE){throw 'Growth archive mismatch'}
+    }elseif($Phase -eq 'Fixtures'){
+        & node "$PSScriptRoot/Review.cjs"
+        if($LASTEXITCODE){throw 'Archived field check failed'}
+    }
     if($Phase -eq 'Pilot'){Set-Content -LiteralPath ./Passed.txt -Value $digest}
 } finally {
     $env:INCLUDE=$oldInc
