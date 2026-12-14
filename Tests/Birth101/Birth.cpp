@@ -15,6 +15,14 @@ namespace
         assert(Row.Id==Actor.id&&Row.Parent==Actor.parent&&Row.Gen==Actor.gen);
         assert(Row.Clan==Actor.clan&&Row.Pairs==Actor.pairs&&Row.Birth==Actor.birthTick);
         assert(!std::memcmp(Row.Gene,Actor.gene,sizeof Row.Gene));
+        assert(Row.bHasBody&&Row.Reach==Actor.reach&&Row.Power==Actor.power);
+    }
+
+    void MatchBirth(const FLifeRow& Row,const LLShoreBirth& Birth)
+    {
+        assert(Birth.version==LL_SHORE_BODY_ABI&&Row.bHasBody&&Row.bHasBias==bool(Birth.hasBias));
+        assert(Row.Reach==Birth.reach&&Row.Power==Birth.power&&Row.Bias==Birth.bias);
+        assert(Row.MutationKey==Birth.mutationKey&&Row.Mutation==Birth.mutation);
     }
 
     void ShortLife(uint32 Rules)
@@ -33,12 +41,17 @@ namespace
         const LLActor& Baby=Picture->actors[5];
         assert(Baby.id==31&&Baby.parent==30&&Baby.birthTick==1);
         assert(Baby.reach!=Baby.originReach||Baby.power!=Baby.originPower);
+        LLShoreBody Observed{};
+        if(Rules==LL_RULE_WORKING_SHORE_V2||Rules==LL_RULE_WORKING_SHORE_V1)
+            assert(ll_shore_body(Data.GetData(),31,&Observed)&&Observed.growth==0);
         birth101_expire(Data.GetData());
         Ledger.Advance(Data.GetData(),*History,159);
         assert(History->tick==160&&Ledger.Complete());
         FLifeRow Row;
         assert(Ledger.ReadOne(31,160,Row)&&Row.Death==2&&Row.Entered==1&&Row.Root==30);
         MatchEntry(Row,Baby);
+        assert(Row.bHasBias==(Rules==LL_RULE_WORKING_SHORE_V2));
+        if(Observed.scope.complete)MatchBirth(Row,Observed.birth);
         assert(Ledger.ReadOne(31,1,Row)&&!Row.Death);
         MatchEntry(Row,Baby);
         assert(!Ledger.ReadOne(31,0,Row)&&!Row.Id&&!Row.bHasBody&&!Row.bHasBias);
@@ -75,7 +88,8 @@ namespace
             assert(Body.Birth==Parent.Birth&&Body.Pairs==Parent.Pairs&&Body.Family==Parent.Clan);
             assert(Child.Era==Parent.Era&&Child.Root==Parent.Root&&Parent.Entered<=Child.Entered);
             assert(!std::memcmp(Body.Traits,Parent.Gene,sizeof Parent.Gene));
-            assert(!Body.bHasShoreGrip&&!Body.Holding);
+            assert(!Body.bHasShoreGrip&&!Body.Holding&&!Body.bHasShoreBody);
+            assert(Body.Reach==Parent.Reach&&Body.Power==Parent.Power&&!Parent.bHasBias);
             Child=Parent;
         }
         assert(Clock.Forebears(0).IsEmpty()&&Clock.Forebears(121).IsEmpty());
@@ -93,7 +107,7 @@ namespace
 int main()
 {
     FCommandLine::Flags="-LumeProof";
-    for(uint32 Rules:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1})ShortLife(Rules);
+    for(uint32 Rules:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1,LL_RULE_WORKING_SHORE_V2})ShortLife(Rules);
     Family();
     std::printf("PASS admission records %zu bytes per life, no portrait cache\n",sizeof(FLifeRow));
 }

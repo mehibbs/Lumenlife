@@ -99,7 +99,11 @@ public:
     void ObserveSiblings(LumeSiblings::FGroup& Group) const;
     bool Mind(int32 Id,LLMind& Out) const{return ll_mind(Source().GetData(),Id,&Out)!=0;}
     bool HasSocialMemory() const{return ll_is_social(Source().GetData())!=0;}
-    bool IsWorkingShore() const{return Frame.Rules==LL_RULE_WORKING_SHORE_V1;}
+    bool IsWorkingShore() const{return Frame.Rules==LL_RULE_WORKING_SHORE_V1||Frame.Rules==LL_RULE_WORKING_SHORE_V2;}
+    // Completed samples of a visible life in this run. The comparison
+    // returns the tick immediately before its most recent load transition.
+    bool ReadBodyAt(int32 Id,int32 Tick,LLShoreBody& Out) const;
+    bool ReadOppositeLoad(int32 Id,int32 Tick,LLShoreBody& Out) const;
     // Caller-owned observation copies. Retain Ledger.RunId() with any results.
     bool CopyShore(TArray<uint8>& Out) const;
     bool CopyShoreAt(int32 Tick,TArray<uint8>& Out) const;

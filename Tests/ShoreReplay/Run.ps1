@@ -30,9 +30,9 @@ try {
         New-Item -ItemType Directory -Force -Path 'include/Bridge/Core' | Out-Null
         Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination 'include/Bridge/LumenCore.c'
         $engine=Get-Content -LiteralPath "$root/Bridge/Core/engine.c" -Raw
-        $binding='activeContext->shore.pair[slot(a)]=1;'
+        $binding='state->pair[i]=1;'
         if([regex]::Matches($engine,[regex]::Escape($binding)).Count -ne 1){throw 'Check the birth binding'}
-        $engine=$engine.Replace($binding,'activeContext->shore.pair[slot(a)]=fixturePair;')
+        $engine=$engine.Replace($binding,'state->pair[i]=fixturePair;')
         Set-Content -LiteralPath 'include/Bridge/Core/engine.c' -Value $engine -Encoding utf8
         $core="$PSScriptRoot/Pair.c"
         $client="$PSScriptRoot/Replay.cpp"
