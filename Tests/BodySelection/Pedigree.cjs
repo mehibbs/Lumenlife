@@ -6,6 +6,46 @@ const minute=960;
 const alive=(r,t)=>r.entry<=t&&(!r.death||r.death>t);
 const band=x=>Number.isInteger(x)&&x>=1&&x<=5;
 
+// Independent unsigned-word arithmetic. Neither a live slot nor an
+// ancestor's current posture enters the native birth draw.
+function mix(x){
+    x=BigInt.asUintN(32,(x^(x>>16n))*0x7feb352dn);
+    x=BigInt.asUintN(32,(x^(x>>15n))*0x846ca68bn);
+    return x^(x>>16n);
+}
+function mutation(r){
+    let word=mix(BigInt(r.seed)^0x8c6739d5n);
+    for(const id of [r.epoch,r.parent,r.id])word=mix(word^BigInt(id));
+    const draw=(2*Number(word>>8n)-16777215)/16777216;
+    return {key:Number(word),change:r.parent?draw/8:draw};
+}
+function reflect(parent,change){
+    const value=Math.fround(parent+change);
+    if(Math.abs(value)<=1)return value;
+    return Math.fround(Math.sign(value)*(2-Math.abs(value)));
+}
+function transmission({lives}){
+    let varying=0,changed=0,reflected=0;
+    for(const r of lives.values()){
+        assert.equal(r.hasBias,+[101,10101,10102].includes(r.rules));
+        if(!r.hasBias||r.rules===10101){
+            assert(!r.bias&&!r.mutationKey&&!r.mutation);
+            continue;
+        }
+        const {key,change}=mutation(r);
+        assert.equal(r.mutationKey,key,'Wrong birth draw');
+        assert.equal(Math.fround(r.mutation),change,'Wrong mutation increment');
+        const inherited=r.parent?Math.fround(lives.get(r.parent).bias):0;
+        assert.equal(Math.fround(r.bias),reflect(inherited,change),'Wrong birth value');
+        if(r.parent){
+            varying++;
+            changed+=Math.fround(r.bias)!==inherited;
+            reflected+=Math.abs(Math.fround(inherited+change))>1;
+        }
+    }
+    return {varying,changed,reflected};
+}
+
 function pedigree(admissions,end){
     assert(Number.isInteger(end)&&end>0&&admissions.length);
     const {seed,rules}=admissions[0],lives=new Map(),founders=new Map();
@@ -104,6 +144,8 @@ function differential({lives,summary}){
         shift:children?weighted/children:null};
 }
 function fixtures(){
+    assert.equal(reflect(.9375,.125),.9375);
+    assert.equal(reflect(-.9375,-.125),-.9375);
     const entry=(id,parent,t,gen,bias,death=0)=>({id,parent,gen,bias,death,seed:71001,rules:101,
         birth:t,entry:t,epoch:1,pairs:3,held:0,band:2,maturityTick:t+400,matureBand:death&&death<=t+400?0:2});
     const a=[entry(1,0,0,1,.5),entry(2,0,0,1,-.5,1500),
@@ -126,4 +168,4 @@ function fixtures(){
     console.log('PASS three generations, early death, terrain mismatch, reseed and false selection under a neutral marker');
 }
 if(require.main===module)fixtures();
-module.exports={pedigree,differential,fixtures};
+module.exports={pedigree,differential,transmission,fixtures};
