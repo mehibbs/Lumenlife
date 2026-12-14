@@ -55,7 +55,8 @@ assert(shade.length===22&&checked===16&&common>0);
 console.log('PASS independent comparison of',shade.length,'shade observations,',checked,'changes and',common,'common timeline rows');
 if(fs.existsSync(path.join(folder,'Placement.csv'))){
     const table=read(folder,'Placement',['motion','side','arm']);
-    assert.deepEqual([...rows('Placement.csv',['motion','side','arm'])],table);
+    const repeated=path.resolve(__dirname,'../../Saved/Service105F/Placement.csv');
+    assert.deepEqual([...rows(repeated,['motion','side','arm'])],table);
     assert.equal(table.length,18);
     for(const group of Map.groupBy(table,r=>[r.motion,r.side].join('/')).values()){
         const [old,off,on]=group;
