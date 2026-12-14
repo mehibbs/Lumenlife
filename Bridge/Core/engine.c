@@ -143,7 +143,16 @@ typedef struct {int enabled; SocialBody bodies[MAX];} SocialState;
 // Working Shore state, separate from the historical hashes. Pair keys
 // belong to living slots. Allocation counters belong to fixed light slots.
 // Require every disabled byte to be zero.
-typedef struct {uint rules; byte pair[MAX]; uint generation[FOOD];} ShoreState;
+typedef struct {
+  uint rules; byte pair[MAX]; uint generation[FOOD];
+  float bias[MAX]; // appended after the complete rule 100 checkpoint prefix
+} ShoreState;
+static int shore_v2(uint rules){
+  return rules==LL_RULE_WORKING_SHORE_V2||rules==LL_RULE_SHORE_FIXED||rules==LL_RULE_SHORE_MARKER;
+}
+static int shore_rule(uint rules){
+  return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules);
+}
 static int shore_disabled(const ShoreState *state){
   static const ShoreState empty={0};
   return !memcmp(state,&empty,sizeof empty);
@@ -205,6 +214,36 @@ static float shoreBlend(void){return 0;}
 static int maturity(Mote *a){return (int)((23+13*a->gene[2])*HZ);}
 static float rBody(Mote *a){return (7.4f+9*a->gene[2])*(.65f+.35f*mn(1,(float)(s.tick-a->birth)/maturity(a)));}
 static int slot(Mote *a){return (int)(a-s.life);}
+#ifdef LL_DESKTOP
+// Key the draw by birth identity, never by compacted slot, current tick,
+// rule or state of the learner. Marker and functional copies use the
+// same draw on matched paths. This stream cannot consume a world draw.
+static uint shore_birth_key(const LLContext *ctx,const Mote *a){
+  uint key=hash(ctx->seed^0x8c6739d5u);
+  key=hash(key^(uint)ctx->state.epoch);
+  return hash(hash(key^(uint)a->parent)^(uint)a->id);
+}
+static float shore_mutation(uint key,int parent){
+  // Symmetric 24-bit founder distribution. A child can change by at most
+  // one eighth of a unit, reflected at the bounds to avoid a pile-up.
+  float draw=((int)(key>>8)*2-16777215)*(1.f/16777216.f);
+  return parent?.125f*draw:draw;
+}
+static void shore_birth(Mote *a,Mote *parent){
+  ShoreState *state=&activeContext->shore;
+  int i=slot(a);
+  state->pair[i]=1;state->bias[i]=0;
+  if(!shore_v2(state->rules)||state->rules==LL_RULE_SHORE_FIXED)return;
+  float inherited=parent?state->bias[slot(parent)]:0;
+  float value=inherited+shore_mutation(shore_birth_key(activeContext,a),a->parent);
+  state->bias[i]=value>1?2-value:value< -1?-2-value:value;
+}
+static void shore_remove(int i,int last){
+  ShoreState *state=&activeContext->shore;
+  state->pair[i]=state->pair[last];state->pair[last]=0;
+  state->bias[i]=state->bias[last];state->bias[last]=0;
+}
+#endif
 #ifdef LL_LAB
 #include "../../Tests/Lab.h"
 #endif
@@ -317,7 +356,7 @@ static void spawn(Mote *a,Mote *p,int clan){
   if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
 #ifdef LL_DESKTOP
   tide_birth(a,p);
-  if(activeContext->shore.rules)activeContext->shore.pair[slot(a)]=1;
+  if(activeContext->shore.rules)shore_birth(a,p);
   if(activeContext->social.enabled)social_birth(a,p);
 #endif
   signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
@@ -618,10 +657,7 @@ static void step(void){
 #ifdef LL_DESKTOP
       tide_death(a);
       tide_remove(i,s.n-1);
-      if(activeContext->shore.rules){
-        byte *pair=activeContext->shore.pair;
-        pair[i]=pair[s.n-1];pair[s.n-1]=0;
-      }
+      if(activeContext->shore.rules)shore_remove(i,s.n-1);
       if(activeContext->social.enabled)social_remove(i,s.n-1);
       if(!wild_sea())
 #endif

@@ -9,7 +9,10 @@ extern "C" {
 // Rules are fixed at creation. An ABI revision never selects a new ecology.
 enum {
     LL_RULE_UNKNOWN=0, LL_RULE_REFERENCE=1, LL_RULE_SHORE=2,
-    LL_RULE_WILD=3, LL_RULE_SOCIAL=4, LL_RULE_WORKING_SHORE_V1=100
+    LL_RULE_WILD=3, LL_RULE_SOCIAL=4, LL_RULE_WORKING_SHORE_V1=100,
+    LL_RULE_WORKING_SHORE_V2=101,
+    // Native research controls only. Neither is a player-facing rule.
+    LL_RULE_SHORE_FIXED=10101, LL_RULE_SHORE_MARKER=10102
 };
 enum { LL_SHORE_ABI=100001, LL_SHORE_HZ=16, LL_SHORE_OUTCOME_TICKS=96 };
 
@@ -47,6 +50,43 @@ typedef struct {
     LLShoreReed reed;
     float handX,handY,loadedX,loadedY,grabOffset,slipX,slipY;
 } LLShoreGrip;
+
+enum { LL_SHORE_BODY_ABI=101001, LL_SHORE_PAIRS=4 };
+// Immutable traits. Version zero means missing. Earlier rules have real
+// reach and power but no bias. Positive bias favours the front, range [-1,1].
+// The key identifies the independent birth draw. Mutation is the signed
+// increment before reflection at the bounds, or the initial founder draw.
+typedef struct {
+    unsigned int version;
+    float reach,power,bias;
+    int hasBias;
+    unsigned int mutationKey;
+    float mutation;
+} LLShoreBirth;
+
+enum { LL_SHORE_NO_CONTACT=0, LL_SHORE_FOOT=1, LL_SHORE_PADDLE=2, LL_SHORE_GRASP=3 };
+typedef struct {
+    float capacity,span,power; // pair share, span in world units, grip strength
+    float targetX,targetY,pickupRadius;
+    // Native XY. Side zero is left (-sin heading, cos heading).
+    float x[2],y[2];
+    float support[2],stroke[2]; // shares of whole-body capacity
+    int contact[2];
+} LLShorePair;
+typedef struct {
+    LLShoreScope scope;
+    LLShoreBirth birth;
+    LLShoreGrip grip;
+    float radius,x,y,angle,growth; // growth from newborn 0 to adult 1
+    // Only read the following mechanics and pair endpoints when poseValid.
+    // Pair index = one-based key - 1. Tilt is in radians, positive nose up.
+    int poseValid,supportCount;
+    float appliedBias,support,slip,tilt,load,propulsion;
+    LLShorePair pair[LL_SHORE_PAIRS];
+} LLShoreBody;
+// Read a living Working Shore actor without advancing either clock.
+// Scope version is LL_SHORE_BODY_ABI. Failure clears the output.
+int ll_shore_body(void *ctx,int id,LLShoreBody *out);
 
 enum {
     LL_SHORE_UNKNOWN=0, LL_SHORE_HELD=1, LL_SHORE_RELEASE_GRIP=2,
