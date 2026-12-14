@@ -38,3 +38,9 @@ This check uses separate weights from practice. Three unrelated founders serve a
 `Transfer.csv` tests both pupils alone on mirrored inward starts immediately, after distraction and rotated after distraction. Compare kept imitation with omitted writes and donor actions. For the final pupil, `viaOmit` and `viaDonor` replace only what the middle pupil displayed, recomputing its action on the observed decision with the upstream lesson changed. Blocking copying must leave the pupil byte-identical when that action changes.
 
 These checks exercise physical opportunities, controls and observation. Repeated starts of one controller are related. A constructed sequence cannot establish how often teaching occurs in a wild sea.
+
+## Retained comparisons
+
+See [the results and reproduction commands](../../Notes/Practice.md). In the [compact tables](../../Notes/Data/10.2/Practice), `Training` pairs the two exposure histories and `Pairs` puts the four test histories on one row per founder, side and condition. `reverse=0` follows inward practice and `reverse=1` follows the subsequent outward practice. `delay` and `rotated` both follow distraction. The starting `gap` is the light's distance from the swimmer's centre minus its 18-unit feeding radius. An edge swim has no light.
+
+For each arm, `Held` and `Meal` give the first loaded tick and the paid meal tick. `Moves` counts displacements of this start's light. `Effort` is grip and carrying cost over all 96 ticks. `Net` is final energy minus 60. In `Summary`, `pushed` counts starts with at least one displacement. `practicedOnly` and `armOnly` count matched starts with a meal on just one side of the comparison. `practicedMinusArm` gives the mean paired net energy difference.
