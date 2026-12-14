@@ -13,7 +13,7 @@ bool MemberValid(const FMember& M,int Through)
 {
     return M.Id>0&&M.Birth>=-24*LL_SHORE_HZ&&M.Birth<=Through&&
         (!M.Death||(M.Death>std::max(0,M.Birth)&&M.Death<=Through))&&
-        M.Key[0]>0&&M.Key[0]<=M.Id&&M.Key[1]>=0&&M.Key[1]<=M.Id&&M.Key[0]!=M.Key[1]&&
+        M.Key[0]>0&&M.Key[0]<=M.Id&&(!M.Key[1]||(M.Key[1]>M.Key[0]&&M.Key[1]<=M.Id))&&
         M.Spread>=-4&&M.Spread<=4&&(M.Key[1]||!M.Spread);
 }
 
@@ -23,7 +23,7 @@ bool BirthValid(const FBirth& B)
     const auto& C=B.Child;
     if(!Recorded(B.Sea)||!MemberValid(P,B.Through)||!MemberValid(C,B.Through)||
        P.Id>=C.Id||C.Birth<=std::max(P.Birth,0)||(P.Death&&P.Death<=C.Birth))return false;
-    if(B.Edit==EEdit::Split)return !P.Key[1]&&C.Key[0]==P.Key[0]&&C.Key[1]==C.Id;
+    if(B.Edit==EEdit::Split)return !P.Key[1]&&C.Key[0]==P.Key[0]&&C.Key[1]==C.Id&&std::abs(C.Spread)<=1;
     if(B.Edit==EEdit::Loss)return P.Key[1]&&!C.Key[1]&&(C.Key[0]==P.Key[0]||C.Key[0]==P.Key[1]);
     if(P.Key[0]!=C.Key[0]||P.Key[1]!=C.Key[1]||std::abs(P.Spread-C.Spread)>1)return false;
     switch(B.Edit){
@@ -62,7 +62,7 @@ bool TurnValid(const FTurn& T)
        (T.Stop==EStop::Complete&&T.Steps!=TurnTicks)||T.Spread< -4||T.Spread>4||
        !(T.Radius>0&&T.Radius<=16.4f&&T.Width>0&&T.Width<=10))return false;
     if(!T.Constructed||T.Actor.Id){
-        if(!Recorded(T.Sea)||T.Tick<1||!T.Actor.KnownAt(T.Tick)||T.Piece<1||T.Piece>192||
+        if(!Recorded(T.Sea)||T.Tick<1||T.Actor.Birth< -24*LL_SHORE_HZ||!T.Actor.KnownAt(T.Tick)||T.Piece<1||T.Piece>192||
            T.Born<0||T.Born>T.Tick||T.Revision<0)return false;
     }else if(T.Tick||T.Piece||T.Born||T.Revision||T.Sea.Rules)return false;
     const auto& Start=T.Frame[0][0];
@@ -88,6 +88,11 @@ bool TurnValid(const FTurn& T)
                 // Frame zero may precede the grab. Never switch primary or
                 // join a second pickup to a previous hold after release.
                 if(P.Primary&&(I>1||Prior.Primary)&&P.Primary!=Prior.Primary)return false;
+                // The recording follows one attempt. Only the body on the
+                // original path can continue after the release reading.
+                if(!T.Constructed&&I>1&&!Prior.Primary&&
+                   (!P.A.Same(Prior.A)||!P.B.Same(Prior.B)||P.Cost!=Prior.Cost||
+                    P.Distance!=Prior.Distance||P.Error!=Prior.Error))return false;
             }
         }
     }

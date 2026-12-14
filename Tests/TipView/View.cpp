@@ -31,7 +31,8 @@ FClip Fixture()
         for(int Arm=0;Arm<T.Arms();++Arm){
             auto& Posed=T.Frame[Arm][I];
             const float X=800.f+.75f*I;
-            const float Shaft=814.f+(.625f-.125f*Arm)*I;
+            const int Charged=Arm==3?std::min(10,I):I;
+            const float Shaft=814.f+(.625f-.125f*Arm)*Charged;
             Posed.Centre={X,450};
             Posed.Shoulder={X+5,450};
             Posed.Tip[0]={X+14,Arm==1?450.f:455.f};
@@ -42,7 +43,7 @@ FClip Fixture()
             Posed.Second=Arm==0&&I>0&&I<10;
             Posed.Anchor[0]={Shaft,Posed.Tip[0].Y};
             Posed.Anchor[1]={Shaft,445};
-            Posed.Cost=I*(4-Arm)*.0001;
+            Posed.Cost=Charged*(4-Arm)*.0001;
             Posed.Error=.055*Arm;
         }
     }
@@ -79,6 +80,8 @@ void Validate(const FClip& C)
     Bad([](FClip& D){D.Births[0].Parent.Death=D.Births[0].Child.Birth;});
     Bad([](FClip& D){D.Births[0].Through=849;});
     Bad([](FClip& D){D.Births[0].Child.Key[1]=34;});
+    Bad([](FClip& D){D.Births[0].Child.Spread=2;});
+    Bad([](FClip& D){D.Births[2].Parent.Key[0]=36;});
     Bad([](FClip& D){D.Births[1].Child.Key[1]=10;});
     Bad([](FClip& D){D.Births[1].Child.Spread=-2;});
     Bad([](FClip& D){D.Births[2].Child.Death=4097;});
@@ -106,6 +109,8 @@ void Validate(const FClip& C)
     D.Turns[0].Actor={51,1860,1860};
     D.Turns[0].Tick=3896;D.Turns[0].Piece=71;D.Turns[0].Born=3852;
     assert(D.Valid()&&D.Births[2].Lost()==35);
+    D.Turns[0].Frame[3][16].Cost+=.1;assert(!D.Valid());
+    D.Turns[0].Frame[3][16].Cost=D.Turns[0].Frame[3][15].Cost;assert(D.Valid());
     D.Turns[0].Born=3897;assert(!D.Valid());
     std::printf("PASS %d corrupted clips rejected, dated and constructed sources, either survivor\n",Checks);
 }
@@ -222,9 +227,9 @@ void Layout(const FClip& C,int Width,int Height,float Scale)
     if(Capture)Canvas.Save(L"FixtureLoss.png");
     Click(EKey::Left);assert(P.Index()==1);
     Click(EKey::C);assert(Canvas.Has("Constructed")&&Canvas.Has("Muted")&&!Canvas.Has("passed"));
-    Click(EKey::Right);assert(Canvas.Has("Both bear")&&!Canvas.Has("Released"));
+    Click(EKey::Right);assert(Canvas.Has("Two contacts")&&!Canvas.Has("Released"));
     Click(EKey::Two);assert(P.Arm()==EArm::Single);
-    Click(EKey::Three);assert(P.Arm()==EArm::Muted&&!Canvas.Has("Both bear"));
+    Click(EKey::Three);assert(P.Arm()==EArm::Muted&&!Canvas.Has("Two contacts"));
     Click(EKey::Four);Click(EKey::Left);assert(!P.Step());
     Click(EKey::Space);
     for(int I=1;I<=TurnTicks;++I){
@@ -270,7 +275,7 @@ void Limits(const FClip& C)
         assert(P.Index()==I&&Canvas.Has("Family record only")&&!Canvas.Has("Died"));
         if(I<8)assert(!Canvas.Has("spacing changes")&&!Canvas.Has("lost."));
         if(I==0)assert(Canvas.Has("12465")&&Canvas.Has("Tip 79 was copied as tip 154"));
-        if(I==8)assert(Canvas.Has("21506")&&Canvas.Has("-1/8")&&!Canvas.Has("22497"));
+        if(I==8)assert(Canvas.Has("21506")&&Canvas.Has("-1/8")&&Canvas.Has("Tip 154 moved up")&&!Canvas.Has("22497"));
         if(I==9)assert(Canvas.Has("22497")&&Canvas.Has("Tip 79 was lost")&&!Canvas.Has("26121"));
         if(I<9)Canvas.Click(P,EKey::Right);
     }
@@ -302,6 +307,16 @@ void Limits(const FClip& C)
     for(int I=0;I<3;++I)Canvas.Click(Refused,EKey::Tab);
     assert(Canvas.Has("Loss refused")&&Canvas.Has("one tip"));
 
+    // A rejected third tip and an independent spacing change at the
+    // same birth. One edit must not hide the other in the caption.
+    FClip Rejected;
+    Rejected.Verified=true;Rejected.BirthCount=1;
+    Rejected.Births[0]={Gaps.Births[0].Sea,14862,Gaps.Births[0].Child,
+        {194,14862,0,{79,154},-1},EEdit::RefusedSplit};
+    FPanel Combined;
+    Combined.TextScale=2;assert(Combined.Open(Rejected));
+    Canvas.Render(Combined);assert(Canvas.Has("Split refused")&&Canvas.Has("spacing still changed"));
+
     FClip Miss=C;
     Miss.BirthCount=0;Miss.TurnCount=1;
     auto& T=Miss.Turns[0];
@@ -314,6 +329,7 @@ void Limits(const FClip& C)
         // A missed diagonal shaft at constant distance. No second object.
         Pose.A={837,432};Pose.B={873,468};
         Pose.Primary=0;Pose.Second=false;
+        if(I)Pose.Cost=T.Frame[Arm][1].Cost;
     }
     FPanel Missed;
     Missed.TextScale=2;assert(Missed.Open(Miss));
@@ -330,6 +346,16 @@ void Limits(const FClip& C)
     assert(Threshold.Open(D));Threshold.Handle(EKey::C);
     for(int I=0;I<TurnTicks;++I)Threshold.Handle(EKey::Right);
     assert(!Threshold.Passed(EArm::Split)); // use the measurement before display rounding
+    Canvas.Render(Threshold);assert(Canvas.Has("<1.00000"));
+    auto& One=D.Turns[0];
+    for(int I=2;I<=TurnTicks;++I){
+        One.Frame[0][I].Primary=0;
+        One.Frame[0][I].Second=false;
+    }
+    FPanel Brief;
+    Brief.TextScale=2;assert(Brief.Open(D));Brief.Handle(EKey::C);
+    for(int I=0;I<TurnTicks;++I)Brief.Handle(EKey::Right);
+    Canvas.Render(Brief);assert(Canvas.Has("only one tick"));
     std::printf("PASS %d extra software frames across history, missing events, refusals and miss, minimum fit %.2f%%\n",
         Canvas.Frames,100.*Canvas.MinFit);
     assert(Canvas.MinFit>.97f);
@@ -357,9 +383,11 @@ void Recording()
             if(I)P.Handle(EKey::Right);
             for(int Arm=0;Arm<4;Arm++){
                 P.Handle(EKey(int(EKey::One)+Arm));Canvas.Render(P);
-                assert(Canvas.Has("Both bear")==(!Arm&&I&&(!Test||I<=12)));
+                assert(Canvas.Has("Two contacts")==(!Arm&&I&&(!Test||I<=12)));
                 assert(Canvas.Has("Released at step 13")==bool(Test&&I>=13));
-                assert(Canvas.Has("No extra success")==bool(!Test&&I==16));
+                assert(Canvas.Has("stop at release")==bool(Test&&I>=13));
+                assert(Canvas.Has("all met the goal")==bool(!Test&&I==16));
+                assert(Canvas.Has("only 12 ticks")==bool(Test&&I==16));
                 assert(Canvas.Has("No benefit")==bool(Test&&I==16));
                 assert(P.Step()==I&&P.Arm()==EArm(Arm));
                 if(!Arm&&I==1&&!Test)Canvas.Save(L"Grip46.png");

@@ -116,8 +116,11 @@ if(A->Tips){
             Child.Spread?TEXT("Each gets half the area."):TEXT("Both still touch at one site."));
         else if(Birth->Lost())Change=FString::Printf(TEXT("Tip %d was lost. Tip %d now has the whole contact area."),Birth->Lost(),Child.Key[0]);
         else if(Birth->Edit==FTipEdit::Spread)Change=FString::Printf(
-            TEXT("Half-spread changed from %+d/8 to %+d/8 of a body radius."),Source.Spread,Child.Spread);
-        else if(Birth->Edit==FTipEdit::RefusedSplit)Change=TEXT("Split refused. This hand already has two tips.");
+            TEXT("Tip %d moved up and tip %d moved down by 1/8 of a body radius."),
+            Child.Key[Child.Spread<Source.Spread?1:0],Child.Key[Child.Spread<Source.Spread?0:1]);
+        else if(Birth->Edit==FTipEdit::RefusedSplit)Change=Child.Spread==Source.Spread?
+            TEXT("Split refused. This hand already has two tips."):
+            TEXT("Split refused at two tips. The spacing still changed.");
         else if(Birth->Edit==FTipEdit::RefusedLoss)Change=TEXT("Loss refused. This hand needs at least one tip.");
         else Change=Child.Key[1]?FString(TEXT("Both tips kept their spacing and their shares of the area.")):
             FString::Printf(TEXT("Tip %d kept the whole contact area."),Child.Key[0]);
