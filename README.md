@@ -8,7 +8,7 @@ You’re the observer. Pick a swimmer, slow time and watch it make a decision. W
 
 [How it works](#inside-a-lume) · [Research](#research) · [Highlights](#highlights) · [Play on Windows](#watch-a-world) · [Build from source](#build-and-run) · [Releases](#release-history)
 
-**Start with a single reed.** In a wild sea, open **Home → V**. Step forward with **→**, then press **B** to see where the reed started. Tavi sweeps a food light into reach and eats it one tick later. [What happens without the last push?](#within-reach) Back in your own sea, try **F7 → J** for [a longer journey](#cities-of-the-tide).
+**Would a longer hand have caught the reed?** Open **Home → U**, press **A**, then step back once with **←**. Fenn missed by 0.00261 units. Try **C** to give Fenn just one trait from Kit, the parent. [See what that changed](#the-living-blueprint) or [follow Tavi's reed to a meal](#within-reach).
 
 ![A translucent, six-legged Lume steps onto the wet shore as lightning strikes beyond the bay.](Notes/Images/Lumenlife-8-Rain.png)
 
@@ -168,9 +168,9 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 10.6 · Cities of the Tide** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 11.0 · The Living Blueprint** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
-The [10.7 performance review](Notes/Review107.md) keeps the 10.6 game and saves. All four modes reopened two-hour worlds and continued from the same histories. The Body study can be slower when it sustains a larger population.
+Ordinary wild is the default. The guided recordings run on separate copies. Older saves open in the game version that made them.
 
 1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
 2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
@@ -179,6 +179,14 @@ The [10.7 performance review](Notes/Review107.md) keeps the 10.6 game and saves.
 ![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
 *Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### The Living Blueprint
+
+Fenn is nine ticks past maturity when the hand closes around reed 55. On the previous tick it closed on empty water. In **Home → U**, use **A** for the adult grip and **←** for that earlier attempt. Press **C** to try Kit’s reach. On the same turn, with the same reed, the copy reaches it. Press **→** to see Fenn catch it unaided a sixteenth of a second later.
+
+**J** takes you to Fenn’s first juvenile grip. **B** shows Kit and Uma at the same date. **M** models all three at the same stage of growth. In a Working Shore sea, try **F5 → B → U** with a family of your own. [How the recording was checked](Notes/BlueprintField.md)
+
+From the recorded family, press **I** for a separate experiment with inherited growth. Yael inherited a longer, narrower hand from Bria and passed the same growth instruction to Silva. Press **1** for the reed Yael caught and **2** for the one Silva missed. Removing the change on copies reversed both outcomes. This tests two grips. It leaves open whether the change helped the family survive.
 
 ### Cities of the Tide
 
@@ -268,7 +276,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds106`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds110`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -329,7 +337,7 @@ Run `./Scripts/Wild.ps1 -Count 64` for the wild survey or `./Scripts/Study.ps1` 
 
 ### Play in Unreal Engine
 
-The 10.6 Windows build used Unreal Engine 5.8.4, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
+The Windows build uses Unreal Engine 5.8, MSVC 14.44 and Windows SDK 10.0.26100. Use a short checkout path. The compile step builds the native library automatically.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
@@ -361,7 +369,7 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 ## Release history
 
 <details>
-<summary>From the first WebAssembly sea to The Long Shore</summary>
+<summary>From the first WebAssembly sea to The Living Blueprint</summary>
 
 ![Lightning over the coast as a Lume walks ashore in The First Shore, version 4.1.](Notes/Images/Lumenlife-4.1-First-Storm.png)
 
@@ -399,5 +407,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v10.5` | [What Survives](Notes/Guide.md#what-survives) | Trace a release at death, a later rejoin and an empty shelter. |
 | `v10.6` | [Cities of the Tide](Notes/Guide.md#journeys) | Follow a traveller between two locations and see who came back. |
 | `v10.7` | [The Long Shore](Notes/Review107.md) | Compare four modes, revisit the recorded shore and check a two-hour save. The Windows build stays at 10.6. |
+| `v11.0` | [The Living Blueprint](Notes/Guide.md#the-living-blueprint) | Watch three generations grip reeds, try a parent's reach and follow an inherited change through a gain and a loss. |
 
 </details>

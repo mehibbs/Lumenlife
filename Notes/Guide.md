@@ -1,6 +1,21 @@
-# Lumenlife 10.6 · Cities of the Tide
+# Lumenlife 11.0 · The Living Blueprint
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## The Living Blueprint
+
+Open **Home → U** to meet Fenn in a Working Shore recording. At tick 5,302 reed 68 is close enough, but Fenn's hand is open. Step once with **→** to see the grip. **R** jumps to the release. **V** switches between close and overhead views.
+
+Press **A** for the first adult grip, then **←** to see the miss at 5,504. The swimmer moves after trying to grip the reed. The diagram on the copy measures the earlier instant when the hand closed. A positive gap means the shaft was outside the pickup radius.
+
+* **C** gives Fenn Kit's reach for that one comparison. The gap goes from +0.00261 to −0.16628. Press **→** to see Fenn catch reed 55 without any help one tick later.
+* **G** tries a longer, narrower tip on the same pose. This is a modelled change. Fenn's world has no gene for it. Neither copy predicts the next meal.
+* **J** returns to the juvenile grip. Press **B**, then **M**, to compare Fenn, Kit and Uma at Fenn's stage of growth. The ages and pickup dates still belong to the recording. Select a relative with **1**, **2** or **3**. **Tab** returns to the original family.
+* From the recording's Bodies page, **I** opens a different history with inherited growth. Press **1** and **2** to see the same instruction help a parent and cost its child a grip. Both comparisons keep the reed and the movement command fixed. **Esc** closes this study.
+
+In your own **Working Shore** sea, choose a life with **F5**, open **B** for Bodies and press **U**. The search stops at the selected date. An earlier grip may lie outside the five-minute rewind window. A dash means no matching record in the available interval. **Esc** returns to the sheet.
+
+[How the comparisons work](BlueprintField.md) · [Geometry and effort checks](../Tests/Growth/README.md)
 
 ## Journeys
 
@@ -358,12 +373,13 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.6 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 11.0 save on pause |
+| Home → U | Compare three generations on Working Shore |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds106`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.5 keeps its saves in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds110`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 
