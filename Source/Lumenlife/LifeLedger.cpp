@@ -41,6 +41,15 @@ void FLifeLedger::Advance(void* World,LLHistory& History,int32 Ticks)
     else ll_history_step(World,&History,Ticks);
 }
 
+bool FLifeLedger::ReadOne(int32 Id,int32 Tick,FLifeRow& Out) const
+{
+    Out={};
+    if(!bComplete||Id<1||Id>Rows.Num()||Rows[Id-1].Entered>Tick)return false;
+    Out=Rows[Id-1];
+    if(Out.Death>Tick)Out.Death=0;
+    return true;
+}
+
 void FLifeLedger::ReadAt(int32 Tick,TArray<FLifeRow>& Out) const
 {
     // Rows are append-only in admission order. A rewind changes the visible

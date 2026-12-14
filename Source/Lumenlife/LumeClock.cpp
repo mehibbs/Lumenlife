@@ -119,7 +119,6 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
     Fresh.SetNumUninitialized(ll_size());
     if(!ll_init_rules(Fresh.GetData(),Seed,Rules)||ll_rules(Fresh.GetData())!=Rules)return false;
     Review.Reset();Bookmarks.Reset();
-    Portraits.Reset();ArchivedThrough=0;
     Active=MoveTemp(Fresh);
     LookAhead.SetNumUninitialized(ll_size());
     Now=MakeUnique<LLPicture>(); Next=MakeUnique<LLPicture>();
@@ -193,33 +192,32 @@ bool FLumeClock::Encounters(const LLSocialView& View,LLFaceHistory& Out) const
     }
     return false;
 }
-void FLumeClock::ArchiveFounders()
-{
-    // A newborn must live at least 23 seconds before reproducing. Sample
-    // immutable traits at every ten-second checkpoint, even on a long seek.
-    if(LiveNotes->serial<=ArchivedThrough)return;
-    ll_view(Active.GetData(),Next.Get());LastTick=INDEX_NONE;
-    for(int32 I=0;I<Next->count;I++){
-        const LLActor& A=Next->actors[I];
-        if(A.id>ArchivedThrough)Inheritance(Portraits.FindOrAdd(A.id),A);
-    }
-    for(int32 Id=FMath::Max(1,ArchivedThrough-8191);Id<=LiveNotes->serial-8192;Id++)Portraits.Remove(Id);
-    ArchivedThrough=LiveNotes->serial;
-}
 TArray<FLumeBody> FLumeClock::Forebears(int32 Id) const
 {
+    // Keep one admission record per life. Project only the five requested
+    // ancestors, with no borrowed load, grip, position or later death.
     TArray<FLumeBody> Result;
-    const FLumeBody* Child=Frame.Get(Id);
-    for(int32 J=0;Child&&Child->Parent&&J<5;J++){
-        Child=Portraits.Find(Child->Parent);
-        if(!Child||Child->Birth>Frame.Tick)break;
-        Result.Add(*Child);
+    const FLumeBody* Subject=Frame.Get(Id);
+    FLifeRow Child;
+    if(!Subject||!Ledger.ReadOne(Id,Frame.Tick,Child)||Child.Death||Child.Era!=Frame.Epoch||
+       Child.Birth!=Subject->Birth||Child.Parent!=Subject->Parent)return Result;
+    while(Child.Parent&&Result.Num()<5){
+        FLifeRow Parent;
+        if(!Ledger.ReadOne(Child.Parent,Child.Entered,Parent)||Parent.Death||
+           Parent.Era!=Child.Era||Parent.Gen+1!=Child.Gen)break;
+        FLumeBody& Body=Result.AddDefaulted_GetRef();
+        Body.Id=Parent.Id;Body.Parent=Parent.Parent;Body.Generation=Parent.Gen;Body.Family=Parent.Clan;
+        Body.Pairs=Parent.Pairs;Body.Birth=Parent.Birth;Body.Colour=Lineage(Parent.Clan,Parent.Hue);
+        FMemory::Memcpy(Body.Traits,Parent.Gene,sizeof Parent.Gene);
+        Body.Fang=Parent.Wild[0];Body.Plate=Parent.Wild[1];Body.Veil=Parent.Wild[2];
+        Body.Burst=Parent.Wild[3];Body.Rot=Parent.Wild[4];
+        if(Parent.bHasBody){Body.Reach=Parent.Reach;Body.Power=Parent.Power;}
+        Child=Parent;
     }
     return Result;
 }
 void FLumeClock::Store()
 {
-    ArchiveFounders();
     if(Rewind.Num()==32)
     {
         FStamp Reuse=MoveTemp(Rewind[0]);
