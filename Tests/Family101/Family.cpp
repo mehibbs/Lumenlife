@@ -142,6 +142,16 @@ static void Penn()
     assert(R.Members[1].Id==R.Members[0].Parent&&R.Members[2].Id==R.Members[1].Parent);
     assert(R.Stage(0,false)==R.Stage(1,true)&&R.Stage(1,false)>R.Stage(1,true));
     assert(R.Radius(0,false)==R.Radius(0,true)&&R.Radius(1,false)>R.Radius(1,true));
+    float Size[2]{},BirthRadius[2]{};
+    int Dashes[2]{};
+    for(int Mode=0;Mode<2;Mode++)LumeBodies::DrawGrowth(R,1,Mode!=0,[&](LumeBodies::EStroke Ink,const auto& Points){
+        for(const auto& P:Points)assert(P.X>=0&&P.Y>=0&&P.X<=152&&P.Y<=160);
+        if(Ink==LumeBodies::EStroke::Display)Size[Mode]=Points[0].X-76;
+        if(Ink==LumeBodies::EStroke::Birth)BirthRadius[Mode]=Points[0].X-76;
+        if(Ink==LumeBodies::EStroke::Actual)Dashes[Mode]++;
+    });
+    assert(Size[0]>Size[1]&&BirthRadius[0]==BirthRadius[1]&&!Dashes[0]&&Dashes[1]==16);
+    assert(std::abs(Size[0]/Size[1]-R.Radius(1,false)/R.Radius(1,true))<1.e-5f);
     assert(Clock.Cursor()==9600.75&&Clock.Frame.Focus==119&&Clock.Ledger.RunId()==Run);
     assert(Clock.StateHash()==3312381551u&&Clock.TideHash()==3506400662u);
     std::printf("PASS Penn #119, parent #%d radius %.4f actual / %.4f matched, grandparent #%d, cursor 9600.75\n",

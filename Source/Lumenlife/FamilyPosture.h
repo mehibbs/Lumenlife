@@ -92,8 +92,39 @@ struct FRecord : FLine
 
 // Paint geometry is built once per selected tick. Dots, chevrons and a
 // diamond distinguish contacts without relying on their colours.
-enum class EStroke { Radius, Heading, Foot, Paddle, Grip, Tilt };
+enum class EStroke { Radius, Heading, Foot, Paddle, Grip, Tilt, Birth, Display, Actual };
 struct FPoint {float X,Y;};
+inline std::array<FPoint,33> Ring(FPoint P,float Radius)
+{
+    std::array<FPoint,33> Points;
+    for(int I=0;I<=32;I++){
+        const float A=I*.19634954f;
+        Points[I]={P.X+Radius*std::cos(A),P.Y+Radius*std::sin(A)};
+    }
+    return Points;
+}
+
+// One scale for all three lives and both display modes. Even in a legacy
+// sea we can compare model radii without fabricating a historical pose.
+template<class Stroke>
+void DrawGrowth(const FLine& Line,int Index,bool Matched,Stroke Paint)
+{
+    if(Index<0||Index>=Line.Count)return;
+    float Largest=0;
+    for(int I=0;I<Line.Count;I++)Largest=std::max(Largest,Line.Members[I].Radius(1));
+    const float Scale=63/Largest;
+    const FPoint Centre{76,80};
+    const float Shown=Line.Radius(Index,Matched)*Scale;
+    const float Actual=Line.Radius(Index,false)*Scale;
+    Paint(EStroke::Birth,Ring(Centre,Line.Members[Index].Radius(0)*Scale));
+    Paint(EStroke::Display,Ring(Centre,Shown));
+    Paint(EStroke::Heading,std::array<FPoint,2>{{Centre,{Centre.X+Shown,Centre.Y}}});
+    if(Matched&&std::abs(Actual-Shown)>.5f){
+        const auto Rim=Ring(Centre,Actual);
+        for(int I=0;I<32;I+=2)Paint(EStroke::Actual,std::array<FPoint,2>{{Rim[I],Rim[I+1]}});
+    }
+}
+
 template<class Stroke>
 void Draw(const FPosture& Pose,float Extent,Stroke Line)
 {
@@ -101,15 +132,7 @@ void Draw(const FPosture& Pose,float Extent,Stroke Line)
     const float Scale=65.f/Extent;
     const float R=Scale*Pose.Radius;
     const FPoint Centre{90,80};
-    const auto Ring=[&](FPoint P,float Radius,EStroke Ink){
-        std::array<FPoint,33> Points;
-        for(int I=0;I<=32;I++){
-            const float A=I*.19634954f;
-            Points[I]={P.X+Radius*std::cos(A),P.Y+Radius*std::sin(A)};
-        }
-        Line(Ink,Points);
-    };
-    Ring(Centre,R,EStroke::Radius);
+    Line(EStroke::Radius,Ring(Centre,R));
     Line(EStroke::Heading,std::array<FPoint,3>{{{90+.6f*R,80-.2f*R},{90+R,80},{90+.6f*R,80+.2f*R}}});
     for(const auto& M:Pose.Marks){
         const float X=Centre.X+M.Forward*Scale,Y=Centre.Y-M.Side*Scale;
@@ -119,7 +142,7 @@ void Draw(const FPosture& Pose,float Extent,Stroke Line)
             const float T=Pose.Radius/Length;
             Line(Ink,std::array<FPoint,2>{{{90+(X-90)*T,80+(Y-80)*T},{X,Y}}});
         }
-        if(M.Use==EUse::Foot)Ring({X,Y},3.f,Ink);
+        if(M.Use==EUse::Foot)Line(Ink,Ring({X,Y},3.f));
         else if(M.Use==EUse::Paddle)Line(Ink,std::array<FPoint,3>{{{X-4,Y-4},{X+2,Y},{X-4,Y+4}}});
         else Line(Ink,std::array<FPoint,5>{{{X-6,Y},{X,Y-6},{X+6,Y},{X,Y+6},{X-6,Y}}});
     }
@@ -128,6 +151,6 @@ void Draw(const FPosture& Pose,float Extent,Stroke Line)
     const float DX=37*std::cos(Pose.Tilt),DY=37*std::sin(Pose.Tilt);
     Line(EStroke::Radius,std::array<FPoint,2>{{{187,80},{277,80}}});
     Line(EStroke::Tilt,std::array<FPoint,2>{{{232-DX,80+DY},{232+DX,80-DY}}});
-    Ring({232+DX,80-DY},3,EStroke::Tilt);
+    Line(EStroke::Tilt,Ring({232+DX,80-DY},3));
 }
 }
