@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Containers/ChunkedArray.h"
+#include "LumeBlueprint.h"
 #include "LumeLives.h"
 
 // Entered is the first tick in the sea. Founders can have an earlier Birth.
@@ -18,6 +19,19 @@ struct FLifeRow
 class FLifeLedger
 {
     TChunkedArray<FLifeRow,1024*sizeof(FLifeRow)> Rows;
+    // Allocated only for the player growth rule. Identity and admission
+    // dates already live in Rows. Applied always equals Units in this rule.
+    struct FInstruction
+    {
+        int32 Origin,ParentOrigin;
+        uint32 Key;
+        signed char Inherited,Delta,Units;
+        uint8 Operation;
+    };
+    static_assert(sizeof(FInstruction)==16);
+    using FInstructions=TChunkedArray<FInstruction,1024*sizeof(FInstruction)>;
+    TUniquePtr<FInstructions> Instructions;
+    uint32 InstructionSeed=0;
     LLLifeWatch Watch{};
     FGuid Run;
     bool bComplete=false;
@@ -29,6 +43,8 @@ public:
     // Dense ID order. Out[Id-1] contains only facts visible at Tick.
     void ReadAt(int32 Tick,TArray<FLifeRow>& Out) const;
     bool ReadOne(int32 Id,int32 Tick,FLifeRow& Out) const;
+    // Immutable admission value, still available after death and slot reuse.
+    bool ReadInstruction(int32 Id,int32 Tick,LLBlueprintBirth& Out) const;
     bool Complete() const{return bComplete;}
     FGuid RunId() const{return Run;}
     int32 Num() const{return Rows.Num();}

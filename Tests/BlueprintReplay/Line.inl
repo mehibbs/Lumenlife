@@ -149,7 +149,7 @@ void Run()
     Player.Frame.Focus=Player.Frame.Bodies[0].Id;
     const FSnapshot Original(Player);
     const auto Saves=Player.Library();
-    for(uint32 Rule:{LL_RULE_BLUEPRINT,LL_RULE_BLUEPRINT_FIXED,LL_RULE_BLUEPRINT_MARKER}){
+    for(uint32 Rule:{LL_RULE_BLUEPRINT_FIXED,LL_RULE_BLUEPRINT_MARKER}){
         assert(!Player.ResetRules(71038,Rule)&&!Study.ResetStudy(71038,Rule));
     }
     FLineReplay Line,Other;

@@ -20,6 +20,12 @@ struct FDistrictSession
     static const TArray<uint8>& Active(const FLumeClock& C){return C.Active;}
     static const LLHistory& LiveRecord(const FLumeClock& C){return *C.LiveNotes;}
     static void InterruptFixture(FLumeClock& C){assert(ll_nudge(C.Active.GetData(),1,326,514));}
+    static void Project(FLumeClock& Camera,const LumeBlueprint::FRecord& R,int Tick,const FLumeClock& Player)
+    {
+        assert(Camera.bStudy&&R.CopyAt(Tick,Camera.Active,&Player));
+        Camera.At=Tick;Camera.LastTick=INDEX_NONE;
+        Camera.Render();
+    }
     static size_t Stamps(const FLumeClock& C)
     {
         size_t Bytes=0;
@@ -160,6 +166,12 @@ void RoundTrip(uint32 Rule,int Tick,const FCheckpoint* Expected=nullptr)
         Original.Check(C);
     }
     const FManual First(C);
+    LLBlueprintBirth Missing{};
+    Missing.id=1;
+    uint32 Disabled=1;
+    assert(!C.IsBlueprint()&&C.BlueprintHash(Disabled)&&!Disabled);
+    assert(!C.Ledger.ReadInstruction(1,Tick,Missing)&&!Missing.id&&!Missing.version);
+    assert(First.Json.find("blueprintHash")==FString::npos);
     const auto Rng=review_rng(Original.Data.GetData());
     const auto History=review_hash(&C.Record(),sizeof(LLHistory));
     const auto Json=review_hash(*First.Json,First.Json.Len());
@@ -167,6 +179,10 @@ void RoundTrip(uint32 Rule,int Tick,const FCheckpoint* Expected=nullptr)
     assert(Ring==size_t(std::min(32,Tick/160+1))*(ll_size()+sizeof(LLHistory)));
     LLShoreHashes H{};
     assert(C.ShoreHashes(H));
+    assert(First.Json.StartsWith("{\"format\":\"lumen-11.0\",\"schema\":110001,"));
+    FString Historical=First.Json;
+    Historical.replace(Historical.find("lumen-11.0"),10,"lumen-10.6");
+    Historical.replace(Historical.find("110001"),6,"106001");
     if(Expected){
         const auto& X=*Expected;
         assert(C.Oldest()==4800&&C.Frame.Epoch==1&&C.Frame.Focus==X.Focus);
@@ -174,12 +190,9 @@ void RoundTrip(uint32 Rule,int Tick,const FCheckpoint* Expected=nullptr)
         assert(C.StateHash()==X.World&&C.TideHash()==X.Tide&&C.SocialHash()==X.Social);
         assert(H.rules==X.Rules&&H.body==X.Body&&H.lights==X.Lights&&History==X.History);
         // Serialized bytes have their own version, independent of the rule.
-        assert(First.Json.StartsWith("{\"format\":\"lumen-11.0\",\"schema\":110001,"));
-        FString Historical=First.Json;
-        Historical.replace(Historical.find("lumen-11.0"),10,"lumen-10.6");
-        Historical.replace(Historical.find("110001"),6,"106001");
         assert(First.Json.Len()==X.SaveBytes&&review_hash(*Historical,Historical.Len())==X.Json);
     }else{
+        assert(review_hash(*Historical,Historical.Len())==(Rule==LL_RULE_REFERENCE?4130978398u:2970717726u));
         assert(C.Export(true).IsEmpty()&&!C.TideHash()&&!C.SocialHash()&&!H.rules&&!H.body&&!H.lights);
         if(Rule==LL_RULE_REFERENCE)assert(C.StateHash()==961703361u&&History==2808782718u&&Rng==579224349u);
         else{
@@ -222,15 +235,15 @@ void StudyBoundary()
     Player.Frame.Focus=Player.Frame.Bodies[0].Id;
     const FManual Save(Player);
     const FSnapshot Original(Player);
-    for(uint32 R:{LL_RULE_SHORE_FIXED,LL_RULE_SHORE_MARKER,LL_RULE_FLOW,LL_RULE_FLOW_CURRENT,
+    for(uint32 R:{LL_RULE_BLUEPRINT_FIXED,LL_RULE_BLUEPRINT_MARKER,LL_RULE_SHORE_FIXED,LL_RULE_SHORE_MARKER,LL_RULE_FLOW,LL_RULE_FLOW_CURRENT,
                   LL_RULE_FLOW_UNTOUCHED,LL_RULE_FOOTING,LL_RULE_FOOTING_FLOW,LL_RULE_RENEWAL}){
         assert(!Player.ResetRules(709,R)&&!Player.ResetStudy(709,R));
         Original.Check(Player);
     }
-    for(uint32 R:{LL_RULE_REFERENCE,LL_RULE_SHORE,LL_RULE_SHORE_FIXED,LL_RULE_SHORE_MARKER,
+    for(uint32 R:{LL_RULE_REFERENCE,LL_RULE_SHORE,LL_RULE_SHORE_FIXED,LL_RULE_SHORE_MARKER,LL_RULE_BLUEPRINT_FIXED,LL_RULE_BLUEPRINT_MARKER,
                   LL_RULE_WORKING_SHORE_V2,LL_RULE_RENEWAL,LL_RULE_UNKNOWN})
         assert(!Study.ResetStudy(709,R));
-    for(uint32 R:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1,LL_RULE_FLOW,LL_RULE_FLOW_CURRENT,
+    for(uint32 R:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1,LL_RULE_BLUEPRINT,LL_RULE_FLOW,LL_RULE_FLOW_CURRENT,
                   LL_RULE_FLOW_UNTOUCHED,LL_RULE_FOOTING,LL_RULE_FOOTING_FLOW}){
         assert(Study.ResetStudy(709,R)&&!Study.Ledger.Complete()&&!Study.CanResume()&&Study.Library().IsEmpty());
         assert(!Reader.Begin(Study,1)&&!Reader.Ready());
@@ -608,6 +621,7 @@ void DeathAndBirth()
 }
 
 #include "Line.inl"
+#include "Forms.inl"
 
 int main(int argc,char** argv)
 {
@@ -630,4 +644,5 @@ int main(int argc,char** argv)
         DeathAndBirth();
     }
     if(Phase=="All"||Phase=="Line")CheckLine::Run();
+    if(Phase=="All"||Phase=="Forms")CheckForms::Run();
 }

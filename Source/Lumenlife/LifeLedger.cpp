@@ -1,9 +1,22 @@
 #include "LifeLedger.h"
 #include <cmath>
 
+namespace
+{
+// Valid only during the synchronous notification. A move or restore of the
+// player clock must never leave a native context pointer in the ledger.
+struct FLifeCapture
+{
+    FLifeLedger& Ledger;
+    const void* World;
+};
+}
+
 int FLifeLedger::Record(void* User,int Tick,int Id,const LLEntry* Entry)
 {
-    auto& Lives=static_cast<FLifeLedger*>(User)->Rows;
+    auto& Capture=*static_cast<FLifeCapture*>(User);
+    auto& Ledger=Capture.Ledger;
+    auto& Lives=Ledger.Rows;
     if(Id<=0)return 0;
     if(!Entry){
         if(Id>Lives.Num())return 0;
@@ -34,6 +47,26 @@ int FLifeLedger::Record(void* User,int Tick,int Id,const LLEntry* Entry)
             Row.MutationKey=Body.mutationKey;Row.Mutation=Body.mutation;
         }
     }
+    if(Ledger.Instructions){
+        auto& InstructionsAtBirth=*Ledger.Instructions;
+        LLBlueprintBirth B{};
+        if(InstructionsAtBirth.Num()!=Lives.Num()||!ll_blueprint_birth(Capture.World,Id,&B)||
+           B.version!=LL_BLUEPRINT_ABI||B.rules!=LL_RULE_BLUEPRINT||B.id!=Id||B.birth!=Row.Birth||
+           B.epoch!=Row.Era||B.parent!=Row.Parent||B.applied!=B.units||
+           B.units< -LL_BLUEPRINT_LIMIT||B.units>LL_BLUEPRINT_LIMIT||B.delta< -1||B.delta>1)return 0;
+        if(Id==1)Ledger.InstructionSeed=B.seed;
+        if(B.seed!=Ledger.InstructionSeed)return 0;
+        if(Row.Parent){
+            const auto& Parent=InstructionsAtBirth[Row.Parent-1];
+            if(B.parentOrigin!=Parent.Origin||B.inherited!=Parent.Units||
+               B.origin!=(B.delta?Id:Parent.Origin)||
+               B.operation!=(B.delta?LL_BLUEPRINT_CHANGE:LL_BLUEPRINT_COPY))return 0;
+        }else if(B.operation!=LL_BLUEPRINT_FOUNDER||B.origin!=Id||B.parentOrigin||
+                 B.mutationKey||B.inherited||B.delta||B.units)return 0;
+        InstructionsAtBirth.AddElement(FInstruction{B.origin,B.parentOrigin,B.mutationKey,
+            static_cast<signed char>(B.inherited),static_cast<signed char>(B.delta),
+            static_cast<signed char>(B.units),uint8(B.operation)});
+    }
     Lives.AddElement(Row);
     return 1;
 }
@@ -41,13 +74,18 @@ int FLifeLedger::Record(void* User,int Tick,int Id,const LLEntry* Entry)
 void FLifeLedger::Begin(void* World,LLHistory& History)
 {
     Rows.Empty();
+    Instructions.Reset();
+    if(ll_rules(World)==LL_RULE_BLUEPRINT)Instructions=MakeUnique<FInstructions>();
+    InstructionSeed=0;
     Run=FGuid::NewGuid();
-    bComplete=ll_lives_init(World,&History,&Watch,&Record,this)!=0;
+    FLifeCapture Capture{*this,World};
+    bComplete=ll_lives_init(World,&History,&Watch,&Record,&Capture)!=0;
 }
 
 void FLifeLedger::Advance(void* World,LLHistory& History,int32 Ticks)
 {
-    if(bComplete)bComplete=ll_lives_step(World,&History,Ticks,&Watch,&Record,this)!=0;
+    FLifeCapture Capture{*this,World};
+    if(bComplete)bComplete=ll_lives_step(World,&History,Ticks,&Watch,&Record,&Capture)!=0;
     else ll_history_step(World,&History,Ticks);
 }
 
@@ -57,6 +95,17 @@ bool FLifeLedger::ReadOne(int32 Id,int32 Tick,FLifeRow& Out) const
     if(!bComplete||Id<1||Id>Rows.Num()||Rows[Id-1].Entered>Tick)return false;
     Out=Rows[Id-1];
     if(Out.Death>Tick)Out.Death=0;
+    return true;
+}
+
+bool FLifeLedger::ReadInstruction(int32 Id,int32 Tick,LLBlueprintBirth& Out) const
+{
+    Out={};
+    FLifeRow Life;
+    if(!Instructions||Instructions->Num()!=Rows.Num()||!ReadOne(Id,Tick,Life))return false;
+    const auto& I=(*Instructions)[Id-1];
+    Out={LL_BLUEPRINT_ABI,LL_RULE_BLUEPRINT,InstructionSeed,Life.Era,Life.Id,Life.Birth,Life.Parent,
+         I.Origin,I.ParentOrigin,I.Operation,I.Key,I.Inherited,I.Delta,I.Units,I.Units};
     return true;
 }
 

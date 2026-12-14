@@ -119,6 +119,10 @@ struct FRecord::FState
             auto& Life=Line.Members[Count].Life;
             if((bRecording&&Id!=Life.Id)||!Ledger.ReadOne(Id,Line.Tick,Life))return false;
             if(Count&&Life.Era!=Line.Members[0].Life.Era)return false;
+            if(Line.Rules==LL_RULE_BLUEPRINT){
+                auto& Instruction=Line.Members[Count].Instruction;
+                if(!Ledger.ReadInstruction(Id,Line.Tick,Instruction)||Instruction.seed!=Line.Seed)return false;
+            }
             Id=Life.Parent;
             ++Count;
         }
@@ -173,6 +177,11 @@ struct FRecord::FState
                 LLShoreBody Body{};
                 if(!Ledger.ReadOne(P.owner,Scanned,Life)||Life.Death||!Life.bHasBody||
                    (Life.Parent&&Life.Entered==Scanned)||!ll_shore_body(Data,P.owner,&Body))return false;
+                if(Line.Rules==LL_RULE_BLUEPRINT){
+                    LLBlueprintBirth Observed{};
+                    if(!ll_blueprint_birth(Data,P.owner,&Observed)||
+                       FMemory::Memcmp(&Observed,&Member.Instruction,sizeof Observed))return false;
+                }
                 const auto& S=Body.scope;
                 const auto& G=Body.grip;
                 if(S.version!=LL_SHORE_BODY_ABI||S.complete!=1||S.rules!=Line.Rules||S.seed!=Line.Seed||
@@ -281,7 +290,7 @@ bool FRecord::Begin(const FLumeClock& Clock,int32 Id)
     Line.Run=Clock.Ledger.RunId();Line.Seed=Clock.Frame.Seed;Line.Rules=Clock.Frame.Rules;
     S->Cursor=Clock.Cursor();S->Present=Clock.Present();S->Scanned=Line.Tick=Clock.Frame.Tick;
     if(!S->Family(Clock.Ledger,Id,Clock.Record().serial))return false;
-    if(Line.Rules==LL_RULE_WORKING_SHORE_V1||Line.Rules==LL_RULE_WORKING_SHORE_V2){
+    if(Clock.IsWorkingShore()||Clock.IsBlueprint()){
         S->First=Clock.Oldest();
         int32 Start=Line.Tick;
         bool Any=false;

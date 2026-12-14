@@ -1,6 +1,6 @@
 # Build the actual game clock and its file adapter in a fresh, empty directory.
 [CmdletBinding()]
-param([ValidateSet('All','Saves','Family','Line')][string]$Phase='All')
+param([ValidateSet('All','Saves','Family','Line','Forms')][string]$Phase='All')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $pf=[Environment]::GetFolderPath('ProgramFilesX86')
