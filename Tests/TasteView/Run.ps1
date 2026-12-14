@@ -1,16 +1,20 @@
 [CmdletBinding()]
-param([string]$NativeDirectory,[string]$ReferenceHabitat)
+param([string]$DependencyRoot,[string]$ReferenceHabitat)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $source="$root/Source/Lumenlife"
-$native="$root/Source/ThirdParty/Lumen"
-if($NativeDirectory){$native=(Resolve-Path -LiteralPath $NativeDirectory).Path}
+$dependencies=if($DependencyRoot){(Resolve-Path -LiteralPath $DependencyRoot).Path}else{$root}
+$native="$dependencies/Source/ThirdParty/Lumen"
+$view="$dependencies/Source/Lumenlife"
 $contract=@()
-if(Test-Path -LiteralPath "$native/LumeTaste.h"){$contract+='/DTASTE_NATIVE'}
-elseif($NativeDirectory){throw 'Missing LumeTaste.h'}
+$hasNative=Test-Path -LiteralPath "$native/LumeTaste.h"
+$live=$hasNative -and (Test-Path -LiteralPath "$view/GrowthRules.h") -and
+    (Select-String -LiteralPath "$view/LumeFrame.h" -Pattern 'ParentDietUnits' -Quiet)
+if($hasNative){$contract+='/DTASTE_NATIVE'}
 else{Write-Output 'Using rule and profile fixture constants until the native contract is present'}
-if(Select-String -LiteralPath "$source/LumeFrame.h" -Pattern 'ParentDietUnits' -Quiet){$contract+='/DTASTE_FRAME'}
-else{Write-Output 'Using local frame fixtures until the new snapshot fields are present'}
+if($live){$contract+='/DTASTE_FRAME'}
+elseif($DependencyRoot){throw 'Dependency root needs the Taste core, frame and growth rules'}
+else{Write-Output 'Fixture checks only. Supply -DependencyRoot to run the live meal, snapshot and hand checks.'}
 
 function Get-FoodPass([string]$Path){
     $text=Get-Content -Raw -LiteralPath $Path
@@ -18,6 +22,12 @@ function Get-FoodPass([string]$Path){
     $stop=$text.IndexOf('    const int32 FoodVertices=', [StringComparison]::Ordinal)
     if($start -lt 0 -or $stop -le $start){throw 'Review the food geometry boundaries'}
     $text.Substring($start,$stop-$start)+"    return M.P.Num();`n}"
+}
+function Get-RendererPart([string]$Text,[string]$Start,[string]$Stop){
+    $first=$Text.IndexOf($Start,[StringComparison]::Ordinal)
+    $last=$Text.IndexOf($Stop,[StringComparison]::Ordinal)
+    if($first -lt 0 -or $last -le $first){throw "Review the renderer fixture at $Start"}
+    $Text.Substring($first,$last-$first)
 }
 $out=New-Item -ItemType Directory -Path "$root/Saved/TasteView/$([guid]::NewGuid().ToString('N'))"
 Write-Output "Taste view scratch $($out.FullName)"
@@ -43,9 +53,36 @@ try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     New-Item -ItemType File -Path CoreMinimal.h | Out-Null
-    foreach($test in 'Geometry','Detail'){
-        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX @contract `
-            /I. "/I$source" "/I$native" "/I$root/Source/ThirdParty/Lumen" "/Fe$test.exe" "$PSScriptRoot/$test.cpp" Gdiplus.lib
+    $cc="$vc/bin/Hostx64/x64/cl.exe"
+    $flags='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8'
+    $tests='Geometry','Detail'
+    $objects=@()
+    if($live){
+        $clock=Get-Content -Raw -LiteralPath "$view/LumeClock.cpp"
+        Get-RendererPart $clock '    void ProjectTaste(' '    bool BodySample(' |
+            Set-Content -LiteralPath ProjectTaste.inl -Encoding utf8
+        # Reuse the growth suite's projection and contact assertions. The
+        # constructor and legs come from the current production renderer.
+        $shoal=Get-Content -Raw -LiteralPath "$source/LumeShoal.cpp"
+        $growth=Get-Content -Raw -LiteralPath "$root/Tests/GrowthView/View.cpp"
+        @(
+            Get-RendererPart $shoal '    float Ease(' '    // A stream of grids'
+            Get-RendererPart $shoal '    enum class EBeat' '        void Pearl('
+            Get-RendererPart $shoal '        FVector Foot(' '        void Fin('
+            '        void Face(float) const {} void Fin(int,float) const {} void Pelagic(float) const {}'
+            '        void Organs(float) const {} void Feelers(float) const {} void Pearl(FVector,float,FLinearColor) const {}'
+            Get-RendererPart $shoal '        template<class FDraw>' '        void Anatomy()'
+            '    };'
+            Get-RendererPart $growth 'using World=' 'static void Malformed('
+        ) | Set-Content -LiteralPath Arm.inl -Encoding utf8
+        & $cc @flags /TC /std:c11 /c /FoNative.obj "$dependencies/Bridge/LumenCore.c"
+        if($LASTEXITCODE){throw 'Taste native compilation failed'}
+        $objects+='Native.obj'
+        $tests+='Hands'
+    }
+    foreach($test in $tests){
+        & $cc @flags /std:c++17 /EHsc /W4 /WX @contract /I. "/I$view" "/I$source" "/I$native" `
+            "/Fe$test.exe" "$PSScriptRoot/$test.cpp" @objects Gdiplus.lib
         if($LASTEXITCODE){throw "Taste $test compilation failed"}
         & "./$test.exe"
         if($LASTEXITCODE){throw "Taste $test checks failed"}

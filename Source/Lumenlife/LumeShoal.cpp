@@ -378,7 +378,7 @@ namespace LumeAnatomy
             float Sn,Cs; FMath::SinCos(&Sn,&Cs,B.Angle);
             Forward=FVector(Cs,Sn,0); Side=FVector(-Sn,Cs,0);
             const auto* Piece=B.Holding>0&&Frame.Fronds.IsValidIndex(B.Holding-1)?&Frame.Fronds[B.Holding-1]:nullptr;
-            if (Frame.Rules==LL_RULE_BLUEPRINT)
+            if (LumeHasGrowth(Frame.Rules))
             {
                 GrowthHand=LumeReach::GrowthHandFor(B,Piece,Frame);
                 HandPair=GrowthHand.Valid?1:0;

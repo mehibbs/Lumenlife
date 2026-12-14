@@ -4,6 +4,9 @@
 #include "LumeNames.h"
 #include "BlueprintView.h"
 #include "../BlueprintView/Canvas.h"
+#ifdef TASTE_FRAME
+#include "Live.h"
+#endif
 
 namespace
 {
@@ -88,6 +91,32 @@ void Detail(int Width,int Height,float Scale)
     assert(Canvas.MinFit>.97f);
     std::printf("PASS selected diet %dx%d at %.0f%%, minimum fit %.1f%%\n",Width,Height,100.*Scale,100.*Canvas.MinFit);
 }
+
+#ifdef TASTE_FRAME
+void Live()
+{
+    std::vector<uint8> World(ll_size());
+    assert(ll_init_rules(World.data(),71038,LL_RULE_TASTE));
+    ll_step(World.data(),1001);
+    auto Before=ReadFrame(World);
+    LLTasteTick Step{};
+    assert(ll_taste_step(World.data(),&Step,nullptr)&&Step.scope.complete&&Step.meals>0);
+    const auto& Credit=Step.meal[0];
+    assert(Credit.id==32&&Credit.food.profile==LL_TASTE_GRAIN&&Credit.absorbed>Credit.ordinary);
+    auto Now=ReadFrame(World);
+    const auto* B=Now.Get(32);
+    const auto* Old=Before.Get(32);
+    assert(Old&&B&&B->DietUnits==-1&&B->ParentDietUnits==0&&B->Grains==Old->Grains+1);
+    assert(B->GrainEnergy==Old->GrainEnergy+Credit.absorbed&&B->FleckEnergy==Old->FleckEnergy);
+    FDetailCanvas Canvas(1280,720);
+    Canvas.Render(B,Now,2);
+    assert(Canvas.Has("Bram #32")&&Canvas.Has("Tick 1002")&&Canvas.Has("10.045"));
+    Canvas.Save(L"Live32.png");
+    Canvas.Render(Old,Before,2);
+    assert(Canvas.Has("Tick 1001")&&!Canvas.Has("10.045")&&Canvas.MinFit>.97f);
+    std::printf("PASS Bram #32 tick 1002 grain credit %.7f, earlier frame masks later intake\n",Credit.absorbed);
+}
+#endif
 }
 
 int main()
@@ -99,5 +128,8 @@ int main()
         Detail(1280,720,Scale);
         Detail(1920,1080,Scale);
     }
+#ifdef TASTE_FRAME
+    Live();
+#endif
     Gdiplus::GdiplusShutdown(Token);
 }
