@@ -97,16 +97,19 @@ static int mat_body(Mote *a,ShoreLoadBody *out){
 }
 // Use the same fourteen-unit baseline as locomotion. Both signed grades
 // rise uphill, along the heading and along its positive perpendicular.
-static int mat_balance(Mote *a,const ShoreLoadBody *body,ShoreLoadPose *out){
+static int mat_balance_at(Mote *a,const ShoreLoadBody *body,float dry,ShoreLoadPose *out){
     int key=a->holding?activeContext->shore.pair[slot(a)]:0;
     const LLFrond *reed=a->holding?s.materials.pieces+a->holding-1:NULL;
-    float dry=dryArea(a),rise=0,cross=0;
+    float rise=0,cross=0;
     if(dry>0){
         float dx=7*body->fx,dy=7*body->fy;
         rise=(elevation(a->x+dx,a->y+dy)-elevation(a->x-dx,a->y-dy))/14;
         cross=(elevation(a->x-dy,a->y+dx)-elevation(a->x+dy,a->y-dx))/14;
     }
     return shore_load_pose(body,key,reed,dry,rise,cross,out);
+}
+static int mat_balance(Mote *a,const ShoreLoadBody *body,ShoreLoadPose *out){
+    return mat_balance_at(a,body,dryArea(a),out);
 }
 // All pairs compete at their actual hand targets. A reed centre can lie
 // up to a half length beyond the visible or reachable part of the shaft.
@@ -336,6 +339,10 @@ static float materials_cost(Mote *a,float cost){
             if(saving>.00001f)mat_credit(a,best,saving);
         }
     }
+#ifdef LL_DESKTOP
+    // Actual shade discount, independent of attribution to a past mover.
+    if(footingRecord)footingRecord->actor[slot(a)].shade=cost-cost*(1-high);
+#endif
     return cost*(1-high)+effort;
 }
 static void mat_unlink(int a,int b){
