@@ -141,10 +141,10 @@ template<class T> bool LexTryParseString(T& Out,const char* Text){
     return Result.ec==std::errc{}&&Result.ptr==End;
 }
 struct FGuid{
-    uint32 Value=0;
+    uint32 A=0,B=0,C=0,D=0;
     static FGuid NewGuid(){static uint32 Serial=0;return {++Serial};}
-    FString ToString() const{return FString::Printf("%08X",Value);}
-    bool operator==(FGuid Other) const{return Value==Other.Value;}
+    FString ToString() const{return FString::Printf("%08X",A);}
+    bool operator==(FGuid Other) const{return A==Other.A&&B==Other.B&&C==Other.C&&D==Other.D;}
     bool operator!=(FGuid Other) const{return !(*this==Other);}
 };
 namespace FCommandLine{

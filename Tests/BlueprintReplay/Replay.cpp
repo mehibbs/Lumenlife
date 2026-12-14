@@ -120,7 +120,8 @@ struct FManual
     }
 };
 
-// Notes/Data/10.7/Review/Long.csv, first round at ten minutes.
+// Notes/Data/10.7/Review/Long.csv, first round at ten minutes. Only the
+// format string and schema change in the new encoding of the same save.
 struct FCheckpoint
 {
     uint32 Rule;
@@ -172,8 +173,11 @@ void RoundTrip(uint32 Rule,int Tick,const FCheckpoint* Expected=nullptr)
         assert(C.StateHash()==X.World&&C.TideHash()==X.Tide&&C.SocialHash()==X.Social);
         assert(H.rules==X.Rules&&H.body==X.Body&&H.lights==X.Lights&&History==X.History);
         // Serialized bytes have their own version, independent of the rule.
-        if(First.Json.find("\"schema\":106001,")!=FString::npos)
-            assert(Json==X.Json&&First.Json.Len()==X.SaveBytes);
+        assert(First.Json.StartsWith("{\"format\":\"lumen-11.0\",\"schema\":110001,"));
+        FString Historical=First.Json;
+        Historical.replace(Historical.find("lumen-11.0"),10,"lumen-10.6");
+        Historical.replace(Historical.find("110001"),6,"106001");
+        assert(First.Json.Len()==X.SaveBytes&&review_hash(*Historical,Historical.Len())==X.Json);
     }else{
         assert(C.Export(true).IsEmpty()&&!C.TideHash()&&!C.SocialHash()&&!H.rules&&!H.body&&!H.lights);
         if(Rule==LL_RULE_REFERENCE)assert(C.StateHash()==961703361u&&History==2808782718u&&Rng==579224349u);
@@ -283,9 +287,8 @@ void Damage()
         Alter(Text);
     }
     FString Wrong=Save.Json;
-    const bool Old=Wrong.find("\"schema\":106001,")!=FString::npos;
-    Wrong.replace(Wrong.find(Old?"106001":"110001"),6,Old?"110001":"106001");
-    Wrong.replace(Wrong.find(Old?"lumen-10.6":"lumen-11.0"),10,Old?"lumen-11.0":"lumen-10.6");
+    Wrong.replace(Wrong.find("110001"),6,"106001");
+    Wrong.replace(Wrong.find("lumen-11.0"),10,"lumen-10.6");
     Alter(Wrong);
     FString Pins=Save.Json;
     Pins.insert(Pins.find("\"pins\":\"")+8,"161.1,");

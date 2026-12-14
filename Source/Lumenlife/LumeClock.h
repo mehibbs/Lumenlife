@@ -124,6 +124,7 @@ class FLumeClock
     friend struct FCrossingSession;
     friend struct FRenewalSession;
     friend struct FDistrictSession;
+    friend struct FBlueprintSession;
     struct FStamp
     {
         int32 Tick=0;
