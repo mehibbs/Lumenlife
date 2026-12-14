@@ -132,6 +132,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
     AddTickPrerequisiteActor(Controller);
     bAudioProof=FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof"));
     bWatch=FParse::Param(FCommandLine::Get(),TEXT("LumeWatch"));
+    bWatchViewProof = FParse::Param(FCommandLine::Get(), TEXT("LumeProof"))
+        && FParse::Param(FCommandLine::Get(), TEXT("LumeWatchView"));
     bDawnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeDawnProof"));
     bLearnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeLearnProof"));
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
@@ -186,7 +188,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     uint32 Seed=FGuid::NewGuid().A;
     const bool ExplicitSeed=FParse::Value(FCommandLine::Get(),TEXT("LumeSeed="),Seed);
     const bool OpenMix=!bBench&&!bProof&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeMix"));
-    if(!ExplicitSeed&&(bDawnProof||WildTour))Seed=709u;
+    if(!ExplicitSeed&&(bDawnProof||WildTour||bWatchViewProof))Seed=709u;
     bExplorerProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeExplorer"));
     bOpenFamily=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
     const bool Social=FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
@@ -223,6 +225,8 @@ void ALumeStage::Enter(ALandfallController* Controller)
         Shot=0;
     }else if(bGallery){
         BeginWild(709u,false);
+        // The authored Bell photograph contains one 16 ms orbit step.
+        bAutoCamera = true;
         bHiddenUI=true;
     }else if(bWildProof){
         BeginWild(ExplicitSeed?Seed:709u,false);
@@ -253,7 +257,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
         if(FParse::Param(FCommandLine::Get(),TEXT("LumeQuarter")))Rate=.25;
     }else if((bFirstQA&&!WildTour)||FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"))){
         BeginTide();
-    }else if(bDawnProof||WildTour||(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing")))){
+    }else if(bDawnProof||bWatchViewProof||WildTour||(!bProof&&!bBench&&!bWalkthrough&&!FParse::Param(FCommandLine::Get(),TEXT("LumeCrossing")))){
         // The mixer opens in live water. A normal launch, including an
         // explicit wild seed, descends into that very same simulation.
         if(OpenMix||bAudioProof||FParse::Param(FCommandLine::Get(),TEXT("LumeSkipIntro")))BeginWild(Seed,Social&&!bAudioProof,Working);
@@ -293,6 +297,10 @@ FString ALumeStage::RateText() const
 }
 void ALumeStage::Choose(int32 Id)
 {
+    // Explicit navigation (family, carrier, named shots). Callers may set
+    // shot parameters after choosing. Consume the choice once at presentation.
+    bFrameChoice = true;
+    bOrbiting = false;
     bCoastCamera=false;
     bOpeningControls=false;
     DiscoveryLeft=0.f;ExitWindow=0.f;
@@ -322,6 +330,8 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
         return;
     }
     Simulation.Seek(AtTick);Simulation.Render();
+    bReturnFromCrossing = false;
+    PlayerView = {};
     WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
     Landing=Simulation.Frame.FirstLanding;Hero=Simulation.Frame.Pioneer;
     FlashTime=0;Rate=1;bFreeze=false;bAutoCamera=false;bHelp=false;bPanel=false;
@@ -337,6 +347,7 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
     Choose(Pick?Pick->Id:0);
     if(!Pick)OrbitPoint=FVector(9000.,5850.,0.);
     Shot=1;Hints=10.;
+    bFrameChoice = false;
 }
 bool ALumeStage::VisitYael()
 {
@@ -375,6 +386,7 @@ bool ALumeStage::VisitCarrier(bool MiddlePair)
 void ALumeStage::Replay(bool bFromViewer)
 {
     if(!Landing||Landing-96<Simulation.Oldest()){Note(TEXT("Crossing unavailable   /   O  Watch Opal Deep"));return;}
+    bReturnFromCrossing = bFromViewer;
     if(bFromViewer&&!Simulation.InPast()&&Film<0.)LiveFocus=Simulation.Frame.Focus;
     if(!bFromViewer)LiveFocus=0;
     if(Prelude->IsPlaying()){Prelude->FadeOut(.8f,0.f);bClosingMusic=true;}
@@ -394,7 +406,17 @@ void ALumeStage::LeaveFilm(bool bFinish)
     const bool Natural=Film>=Landfall::Duration;
     Film=-1.;WarmFrames=0;PrimeLeft=0;
     Shot=0;Yaw=23.;Pitch=17.;Zoom=11.5;Hints=9.;
-    bCoastCamera=bFinish&&!LiveFocus;
+    bCoastCamera = false;
+    bFrameChoice = false;
+    if (bReturnFromCrossing && PlayerView.State().HasLens)
+    {
+        Shot = int32(PlayerView.State().View.Shot);
+        const int32 Selected = PlayerView.State().Selected.Id;
+        Simulation.Frame.Focus = Simulation.Frame.Get(Selected) ? Selected : 0;
+    }
+    else
+        BeginWatch();
+    bReturnFromCrossing = false;
     StoryTick=Simulation.Frame.Tick;
     if(bFinish&&Simulation.Record().marks[LL_LANDFALL].tick&&!LiveFocus){
         const FString Place=LumeBook::Reach(Simulation.Record(),Simulation.Frame.Seed);
@@ -418,15 +440,13 @@ void ALumeStage::Advance(float DeltaSeconds)
             }
             return;
         }
-        if(AgeFilm+DeltaSeconds>=24.)EndWeave();
+        if(AgeFilm+DeltaSeconds>=24.)FinishWeave();
         else SampleWeave(AgeFilm+DeltaSeconds);
         return;
     }
     const bool WasReplaying=Simulation.InPast();
     const bool HadSite=Simulation.Site.Tick>0;
     const int32 Prior=Simulation.Frame.Focus;
-    const LLPerson* Watched=Simulation.Person(Prior);
-    const int32 Parent=Watched?Watched->parent:0, Root=Watched?Watched->root:0;
     if(Genesis>=0.){
         if(OceanWarm>0){--OceanWarm;return;}
         const double Next=Genesis+DeltaSeconds;
@@ -457,61 +477,64 @@ void ALumeStage::Advance(float DeltaSeconds)
         Simulation.Seek(Simulation.Cursor()+DeltaSeconds*Rate*16.);
     }
     Simulation.Render();
-    if(!HadSite&&Simulation.Site.Tick>0&&Film<0.&&!bBench){
-        StartWeave(false);return;
+    if (Film >= 0.)
+        return;
+
+    // Register the real landmarks without starting a film or seeking the clock.
+    if (!HadSite && Simulation.Site.Tick > 0)
+        Note(TEXT("The first shared shelter is ready to replay with U"));
+    if (!Landing && Simulation.Frame.FirstLanding)
+    {
+        Landing = Simulation.Frame.FirstLanding;
+        Hero = Simulation.Frame.Pioneer;
+        Note(TEXT("First landing recorded. Replay with R or visit the shore with Y."));
     }
-    if(WasReplaying&&!Simulation.InPast()&&Film<0.){
-        if(LiveFocus&&Simulation.Frame.Get(LiveFocus))Choose(LiveFocus);
-        LiveFocus=0;
+    if (WasReplaying && !Simulation.InPast())
+    {
+        if (LiveFocus && LiveFocus != Simulation.Frame.Focus)
+            InspectLife(LiveFocus);
+        LiveFocus = 0;
     }
-    if(!Landing&&Simulation.Frame.FirstLanding){
-        Landing=Simulation.Frame.FirstLanding;Hero=Simulation.Frame.Pioneer;
-        Replay();
-    }
-    if(Film<0&&!Simulation.Frame.Get(Simulation.Frame.Focus)&&Simulation.Frame.Bodies.Num()>0){
-        int Bond=0;
-        const int32 NewId=ll_successor(&Simulation.Record(),Prior,Parent,Root,&Bond);
-        const FString Previous=LumeName(Prior,Simulation.Frame.Seed);
-        const FString Who=LumeName(NewId,Simulation.Frame.Seed);
-        const int32 View=Shot;
-        const bool Auto=bAutoCamera,Intro=bOpeningControls,Coast=bCoastCamera;
-        Choose(NewId);Shot=View;bAutoCamera=Auto;bOpeningControls=Intro;bCoastCamera=Coast;
-        FString Detail;
-        switch(Bond){
-          case LL_BOND_CHILD:Detail=TEXT("Following ")+Who+TEXT(", the youngest surviving child.");break;
-          case LL_BOND_PARENT:Detail=TEXT("Returning to ")+Who+TEXT(", the surviving parent.");break;
-          case LL_BOND_PUPIL:Detail=Who+TEXT(" once learned from ")+Previous+TEXT(". Follow that connection.");break;
-          case LL_BOND_KIN:Detail=Who+TEXT(" belongs to the same founding family.");break;
-          default:Detail=TEXT("Following ")+Who+TEXT(" from a different family.");break;
-        }
-        if(Bond==LL_BOND_CHILD){
-            if(const FLumeBody* Child=Simulation.Frame.Get(NewId)){
-                if(Simulation.Frame.Tick-Child->Birth<=20)Detail=Who+TEXT(" was born moments before. Following the newborn.");
-            }
-        }
-        if(!Simulation.InPast()&&Root>0&&Prior>0){
-            ShowDiscovery(Previous+TEXT(" has died"),Detail);
-            if(Shot==2||bPanel||bJournal){Note(Previous+TEXT(" has died.  ")+Detail);FlashTime=5.;}
-        }else Note(TEXT("Now following  ")+Subject());
+    auto& Frame = Simulation.Frame;
+    if (Frame.Focus && !Frame.Get(Frame.Focus))
+    {
+        // Retain the last safe lens, even through an empty era. No successor
+        // owns the lens or inspection just because the old selection died.
+        if (!Simulation.InPast() && Prior == Frame.Focus)
+            Note(LumeName(Prior, Frame.Seed) + TEXT(" has died. Select another Lume or stay here."));
+        Frame.Focus = 0;
+        bPanel = false;
+        bOrbiting = false;
+        bFrameChoice = false;
+        PlayerView.Track({});
     }
 }
 
 void ALumeStage::SeekForViewer(double Target,bool Live)
 {
-    const int32 Old=Simulation.Frame.Focus;
-    const LLPerson* Person=Simulation.Person(Old);
-    const int32 Parent=Person?Person->parent:0,Root=Person?Person->root:0;
-    if(!Simulation.InPast())LiveFocus=Old;
-    Simulation.Seek(FMath::Min(Target,double(Simulation.Present())));
-    Simulation.Render();bCut=true;DiscoveryLeft=0.f;FlashTime=0.;Idle=0.f;
+    const int32 Old = Simulation.Frame.Focus;
+    const LLPerson* Person = Simulation.Person(Old);
+    const int32 Parent = Person ? Person->parent : 0;
+    if (!Simulation.InPast())
+        LiveFocus = Old;
+    Simulation.Seek(FMath::Min(Target, double(Simulation.Present())));
+    Simulation.Render();
+    bCut = true;
+    DiscoveryLeft = 0.f;
+    FlashTime = 0.;
+    Idle = 0.f;
     ClearContacts(Simulation.Frame.Tick);
-    if(Shot==3&&!Simulation.Record().marks[LL_LANDFALL].tick)Shot=0;
-    int32 Wanted=Simulation.InPast()?Old:LiveFocus;
-    if(!Simulation.Frame.Get(Wanted)){
-        Wanted=Simulation.Frame.Get(Parent)?Parent:ll_successor(&Simulation.Record(),Old,Parent,Root,nullptr);
-    }
-    if(Wanted!=Simulation.Frame.Focus&&Simulation.Frame.Get(Wanted))Choose(Wanted);
-    if(!Simulation.InPast())LiveFocus=0;
+    if (Shot == int32(LumeWatch::EShot::Shore) && !Simulation.Record().marks[LL_LANDFALL].tick)
+        WatchPreset(false);
+    // A deliberate rewind before a child's birth can inspect the parent.
+    // It must never start following the parent or an unrelated replacement.
+    int32 Wanted = Simulation.InPast() ? Old : LiveFocus;
+    if (!Simulation.Frame.Get(Wanted))
+        Wanted = Simulation.InPast() && Simulation.Frame.Get(Parent) ? Parent : 0;
+    if (Wanted != Old)
+        InspectLife(Wanted);
+    if (!Simulation.InPast())
+        LiveFocus = 0;
     StoryTick=Simulation.Frame.Tick;
     if(Live){bFreeze=false;Sound();}
 }
@@ -623,12 +646,13 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(WildInput(Button))return;
     if(Key(EKeys::Escape)){
         if(bHelp)bHelp=false;
-        else if(AgeFilm>=0.)EndWeave();
+        else if(AgeFilm>=0.)FinishWeave();
         else if(Genesis>=0.)EndTide(true);
         else if(Film>=0.)LeaveFilm(true);
         else if(bHiddenUI)bHiddenUI=false;
         else if(bPanel||bJournal||bWorks){bWorks=bPanel=bJournal=bFamily=false;}
-        else if(Shot==3){Shot=0;bCut=true;}
+        else if(WatchMode()!=LumeWatch::EMode::FreeRoam || bOrbiting)WatchAction(EKeys::Escape);
+        else if(Shot==3)WatchPreset(false);
         else OpenSettings();
         return;
     }
@@ -644,14 +668,14 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::SpaceBar)){bFreeze=!bFreeze;Sound();}
     if(bHelp)return;
     if(AgeFilm>=0.){
-        if(Key(EKeys::Enter)||Key(EKeys::End))EndWeave();
+        if(Key(EKeys::Enter)||Key(EKeys::End))FinishWeave();
         return;
     }
     if(Key(EKeys::Enter)&&Genesis>=0.){EndTide(true);return;}
     if(Key(EKeys::T)){BeginTide();return;}
     if(Genesis>=0.&&!Key(EKeys::L)&&!Key(EKeys::O)&&!Key(EKeys::N)&&!Key(EKeys::K))return;
     if(Key(EKeys::R)){Replay(true);return;}
-    if(Key(EKeys::End)&&Film>=0.&&LiveFocus){
+    if(Key(EKeys::End)&&Film>=0.&&bReturnFromCrossing){
         LeaveFilm(false);SeekForViewer(Simulation.Present(),true);return;
     }
     if(Key(EKeys::Enter)&&Film>=0.){LeaveFilm(true);return;}
@@ -690,10 +714,22 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::X)){FollowCarrier();return;}
     if(Key(EKeys::B)){bWorks=!bWorks;bPanel=bJournal=bFamily=false;bHiddenUI=false;}
     if(Key(EKeys::I)||Key(EKeys::F)||Key(EKeys::G))bWorks=false;
-    if(Key(EKeys::I)){bPanel=!bPanel;bJournal=bFamily=false;bHiddenUI=false;}
+    if (Key(EKeys::I))
+    {
+        bPanel = !bPanel && Simulation.Frame.Get(Simulation.Frame.Focus);
+        bJournal = false;
+        bFamily = false;
+        bHiddenUI = false;
+        if (!Simulation.Frame.Focus)
+            Note(TEXT("Select a Lume with a click or Tab"));
+    }
     if(Key(EKeys::G)){bJournal=!bJournal;bFamily=false;bPanel=false;bHiddenUI=false;}
     if(Key(EKeys::F)){bJournal=true;bFamily=!bFamily;bPanel=false;bHiddenUI=false;}
-    if(Key(EKeys::Y)){VisitReach();return;}
+    if (Key(EKeys::Y))
+    {
+        WatchPreset(true);
+        return;
+    }
     if(bJournal&&!bFamily){
         for(int32 J=0;J<LL_PAGES;J++)if(Key(LumeBook::Key(J))){OpenMemory(J);return;}
     }
@@ -710,16 +746,22 @@ void ALumeStage::Inputs(float DeltaSeconds)
             Note(TEXT("Following  ")+Subject());
         }else Note(TEXT("No parent or offspring alive in this view"));
     }
-    if(Key(EKeys::C)){bCoastCamera=false;bOpeningControls=false;bAutoCamera=!bAutoCamera;Shot=0;}
-    if(Key(EKeys::V)){bCoastCamera=false;bOpeningControls=false;Shot=Shot==3?0:(Shot+1)%3;bAutoCamera=false;bCut=true;}
-    if(Key(EKeys::Left)||Key(EKeys::Right)||Key(EKeys::End)){
+    for (const FKey& Action : {EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::C})
+    {
+        if (Key(Action))
+            WatchAction(Action);
+    }
+    if (Key(EKeys::V))
+        WatchPreset(false);
+    const bool Shift = !Button.IsValid() && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
+    if((!Shift && (Key(EKeys::Left)||Key(EKeys::Right)))||Key(EKeys::End)){
         const double Seek=Key(EKeys::End)?double(Simulation.Present()):Simulation.Cursor()+(Key(EKeys::Left)?-160.:160.);
         SeekForViewer(Seek,Key(EKeys::End));
     }
     const FLumeFrame& F=Simulation.Frame;
     if(Key(EKeys::Tab)&&F.Bodies.Num()>0){
         const int32 Index=F.Bodies.IndexOfByPredicate([&](const FLumeBody& B){return B.Id==F.Focus;});
-        Choose(F.Bodies[(Index+1)%F.Bodies.Num()].Id);Shot=0;
+        InspectLife(F.Bodies[(Index+1)%F.Bodies.Num()].Id);
     }
     if(Key(EKeys::LeftMouseButton)){
         float X=0.f,Y=0.f;
@@ -733,29 +775,61 @@ void ALumeStage::Inputs(float DeltaSeconds)
                     if(Dist<FMath::Max(18.,FVector2D::Distance(Screen,Edge)*1.45)&&Dist<Nearest){Nearest=Dist;Id=Body.Id;}
                 }
             }
-            if(Id){Choose(Id);Shot=0;bPanel=true;bWorks=bJournal=bFamily=false;bHiddenUI=false;}
+            if (Id)
+            {
+                InspectLife(Id);
+                bPanel = !bHiddenUI;
+                bWorks = false;
+                bJournal = false;
+                bFamily = false;
+            }
         }
     }
-    const auto Axis=[PC](FKey Positive,FKey Negative){return int32(PC->IsInputKeyDown(Positive))-int32(PC->IsInputKeyDown(Negative));};
-    float DX=0.f,DY=0.f;
-    if(PC->IsInputKeyDown(EKeys::RightMouseButton))PC->GetInputMouseDelta(DX,DY);
-    const double Spin=Axis(EKeys::E,EKeys::Q)*70.*DeltaSeconds+DX*.27;
-    const double Tilt=Axis(EKeys::Up,EKeys::Down)*42.*DeltaSeconds-DY*.21;
-    const int32 Wheel=int32(Key(EKeys::MouseScrollDown))-int32(Key(EKeys::MouseScrollUp));
-    const double Scale=Axis(EKeys::Hyphen,EKeys::Equals)*1.4*DeltaSeconds+Wheel*.17;
-    if(Spin||Tilt||Scale){
-        Idle=0.f;
-        bCoastCamera=false;bOpeningControls=false;bAutoCamera=false;
-        if(Shot>=2){Pitch=65.;Zoom=36.;}
-        if(Shot==1){Pitch=10.;Zoom=19.;}
-        Shot=0;Yaw+=Spin;Pitch=FMath::Clamp(Pitch+Tilt,3.,83.);
-        Zoom=FMath::Clamp(Zoom*FMath::Exp(Scale),3.45,100.);
+    if (Button.IsValid())
+        return;
+    const auto Axis = [PC](FKey Positive, FKey Negative)
+    {
+        return int32(PC->IsInputKeyDown(Positive)) - int32(PC->IsInputKeyDown(Negative));
+    };
+    LumeWatch::FControls Controls;
+    Controls.Turn = Axis(EKeys::E, EKeys::Q);
+    if (Shift)
+    {
+        Controls.Forward = Axis(EKeys::Up, EKeys::Down);
+        Controls.Right = Axis(EKeys::Right, EKeys::Left);
     }
+    else
+        Controls.Raise = Axis(EKeys::Up, EKeys::Down);
+    Controls.ZoomOut = Axis(EKeys::Hyphen, EKeys::Equals);
+    Controls.Wheel = int32(Key(EKeys::MouseScrollDown)) - int32(Key(EKeys::MouseScrollUp));
+    Controls.Pan = PC->IsInputKeyDown(EKeys::MiddleMouseButton);
+    if (Controls.Pan || PC->IsInputKeyDown(EKeys::RightMouseButton))
+    {
+        float DX = 0.f;
+        float DY = 0.f;
+        PC->GetInputMouseDelta(DX, DY);
+        Controls.DragX = DX;
+        Controls.DragY = DY;
+        int32 Width = 0;
+        int32 Height = 0;
+        PC->GetViewportSize(Width, Height);
+        Controls.ViewportWidth = Width;
+    }
+    MoveWatch(Controls, DeltaSeconds);
 }
 void ALumeStage::Camera(float DeltaSeconds)
 {
     using namespace Landfall;
     FLumeFrame& F=Simulation.Frame;
+    const double Ocean = 1. - Ease(F.Time, 160., 179.);
+    // Recordings, the authored gallery and the benchmark orbit each supply
+    // their own shot. Pausing or opening an ordinary panel borrows no camera.
+    const bool Playback = Wild.Playback || (Simulation.Review && Simulation.Review->Showing >= 0);
+    if (Genesis < 0. && Film < 0. && AgeFilm < 0. && !Playback && !bGallery && !bAutoCamera)
+    {
+        PlayerCamera(DeltaSeconds, Ocean);
+        return;
+    }
     const FLumeBody* A=F.Get(F.Focus);
     const double R=A?A->Radius:170.;
     const double Ground=A?A->Ground:0.;
@@ -808,38 +882,13 @@ void ALumeStage::Camera(float DeltaSeconds)
         Aim=FVector(9000.,5850.,0.);
     }
     else if(bAutoCamera&&!bFreeze){Yaw+=DeltaSeconds*8.;Heading=Yaw;}
-    if(bOpeningControls && Genesis<0. && Film<0. && !Shot && !bAutoCamera && A){
-        // Reveal the immediate neighbourhood, then settle into a long,
-        // gentle orbit. Any manual camera gesture releases this camera.
-        const double T=F.Time;
-        const double Widen=Ease(T,17.325,23.)-Ease(T,25.,35.);
-        const double Lift=Ease(T,52.,68.)-Ease(T,73.,94.);
-        const double Survey=Ease(T,104.,121.)-Ease(T,128.,149.);
-        const double SurfaceTurn=Ease(T,153.,188.);
-        Zoom=24.+11.*Widen-10.5*Ease(T,25.,35.)+15.*Lift+18.*Survey-3.*Ease(T,133.,146.)+5.*SurfaceTurn;
-        Yaw=18.-35.*Ease(T,17.325,71.)+40.*Ease(T,75.,125.)-16.*Ease(T,130.,155.)+19.*SurfaceTurn;
-        Pitch=68.+6.*Widen-19.*Ease(T,24.,43.)+15.*Lift+9.*Survey-27.*SurfaceTurn;
-        Distance=Zoom*R;Heading=Yaw;Altitude=Pitch;
-    }
-    if(bCoastCamera&&Film<0.&&Genesis<0.&&Shot==0&&!bAutoCamera&&A){
-        // Alternate portraits and neighbourhoods without arbitrary cuts.
-        // The angle uses world time, so pausing even at high speed is stable.
-        const double Since=FMath::Max(0.,double(F.Time)-double(Landing)/16.);
-        const double Phase=Since*.047;
-        const double Vista=FMath::Square(.5-.5*FMath::Cos(Phase));
-        Yaw=23.+42.*FMath::Sin(Phase*.63);
-        Pitch=17.+27.*Vista;Zoom=11.5+10.*Vista-1.8*FMath::Sin(Phase*1.44);
-        Distance=Zoom*R;Heading=Yaw;Altitude=Pitch;
-    }
-    // At the first birth keep the two real bodies in frame. Roll gently
-    // back towards the parent as the camera begins its wider survey.
-    if(!F.bWild&&(bOpeningControls||Genesis>=0.) && A && F.Time>15.20f && F.Time<23.f){
+    // Keep both bodies in the last shot of the classic descent.
+    if(!F.bWild&&Genesis>=0. && A && F.Time>15.20f && F.Time<23.f){
         if(const FLumeBody* Kin=Relative(); Kin && Kin->Parent==A->Id){
             const double Blend=Ease(F.Time,15.25,15.74)*(1.-Ease(F.Time,18.72,23.));
             Aim+=(Kin->Position-A->Position)*(.46*Blend);
         }
     }
-    const double Ocean=1.-Ease(F.Time,160.,179.);
     // Stay with a pair during an exchange. The strongest envelope wins,
     // so coincident beats never add their zooms or reverse the camera.
     // A manual orbit, zoom or tilt releases the automatic lens.
@@ -896,35 +945,65 @@ void ALumeStage::Camera(float DeltaSeconds)
         Aim+=CameraDrift.GetClampedToMaxSize(Limit);
     }
     if(Wild.Playback)WildCamera(Aim,Distance,Heading,Altitude,Fov,Shift);
-    PreviousAim=Aim;
-    const FVector Forward=FRotator(0.,Heading,0.).Vector();
-    const double Horizontal=Distance*FMath::Cos(FMath::DegreesToRadians(Altitude));
-    FVector Eye=Aim-Forward*Horizontal;
-    Eye.Z+=Distance*FMath::Sin(FMath::DegreesToRadians(Altitude));
-    // Keep the line of sight above the intervening ground, including when
-    // the player orbits a steep ridge. No height correction affects a Lume.
-    for(int32 K=2;K<=36;K++){
-        const double U=K/36.;
-        const FVector P=FMath::Lerp(Aim,Eye,U);
-        const double Height=F.Surface(P.X,P.Y)+FMath::Min(45.,.115*R+U*19.);
-        if(P.Z<Height)Eye.Z+=(Height-P.Z)/U;
+    PlaceCamera({{Aim.X, Aim.Y, Aim.Z}, Distance, Heading, Altitude, Fov, Shift, R,
+        LumeWatch::EShot(Shot)}, Ocean, PairBlend, false);
+    FinishCamera();
+}
+
+void ALumeStage::PlaceCamera(const LumeWatch::FView& View, double Ocean, double PairBlend, bool Player)
+{
+    const FVector Aim(View.Aim.X, View.Aim.Y, View.Aim.Z);
+    const double Distance = View.Distance;
+    const double R = View.Radius;
+    const auto& F = Simulation.Frame;
+    const FVector Forward = FRotator(0., View.Heading, 0.).Vector();
+    const double Angle = FMath::DegreesToRadians(View.Altitude);
+    FVector Eye = Aim - Forward * (Distance * FMath::Cos(Angle));
+    Eye.Z += Distance * FMath::Sin(Angle);
+    // Keep the line of sight above the intervening ground. Account for the
+    // correction in the next manual gesture without changing the subject.
+    for (int32 K = 2; K <= 36; ++K)
+    {
+        const double U = K / 36.;
+        const FVector P = FMath::Lerp(Aim, Eye, U);
+        const double Height = F.Surface(P.X, P.Y) + FMath::Min(45., .115 * R + U * 19.);
+        if (P.Z < Height)
+            Eye.Z += (Height - P.Z) / U;
     }
-    FRotator Direction=(Aim-Eye).Rotation();Direction.Pitch+=Shift;
-    Lens->SetWorldLocationAndRotation(Eye,Direction);
-    Lens->SetFieldOfView(float(Fov));
-    auto& Post=Lens->PostProcessSettings;
-    Post.AutoExposureBias=float(-.72+.61*(1.f-F.Daylight)*(1.-Ocean));
-    // Keep all three contact planes sharp for the frond sequence. A
-    // changing aperture during this push crosses an expensive screen-space
-    // blur threshold. Accelerated play also benefits from deeper focus.
-    const bool Portrait=AgeFilm<0.&&QualityTier==0&&Distance<13.*R&&!Simulation.Review&&
-        !Wild.Playback&&Shot==0;
-    Post.DepthOfFieldFocalDistance=Portrait?float(FVector::Distance(Aim,Eye)):0.f;
-    const double Aperture=FMath::Clamp(Distance/R*.245,1.5,6.);
-    Post.DepthOfFieldFstop=float(FMath::Lerp(Aperture,8.,PairBlend));
-    UpdateOpeningView(float(Fov));
-    if(bCut&&Observer->PlayerCameraManager)Observer->PlayerCameraManager->SetGameCameraCutThisFrame();
-    bCut=false;
+    FRotator Direction = (Aim - Eye).Rotation();
+    const double Altitude = -Direction.Pitch;
+    Direction.Pitch += View.Shift;
+    if (Eye.ContainsNaN() || Direction.ContainsNaN())
+    {
+        if (Player)
+            PlayerView.Release();
+        return;
+    }
+    PreviousAim = Aim;
+    Lens->SetWorldLocationAndRotation(Eye, Direction);
+    Lens->SetFieldOfView(float(View.Fov));
+    auto& Post = Lens->PostProcessSettings;
+    Post.AutoExposureBias = float(-.72 + .61 * (1. - F.Daylight) * (1. - Ocean));
+    const double Range = FVector::Distance(Aim, Eye);
+    const bool Portrait = AgeFilm < 0. && QualityTier == 0 && Distance < 13. * R && !Simulation.Review
+        && !Wild.Playback && View.Shot == LumeWatch::EShot::Close;
+    Post.DepthOfFieldFocalDistance = Portrait ? float(Range) : 0.f;
+    const double Aperture = FMath::Clamp(Distance / R * .245, 1.5, 6.);
+    Post.DepthOfFieldFstop = float(FMath::Lerp(Aperture, 8., PairBlend));
+    if (Player)
+    {
+        OrbitPoint = Aim;
+        PlayerView.Placed({Lens->GetComponentTransform(), Lens->FieldOfView,
+            Post.DepthOfFieldFocalDistance, Post.DepthOfFieldFstop, Post.AutoExposureBias}, Range, Altitude);
+    }
+}
+
+void ALumeStage::FinishCamera()
+{
+    UpdateOpeningView(Lens->FieldOfView);
+    if (bCut && Observer->PlayerCameraManager)
+        Observer->PlayerCameraManager->SetGameCameraCutThisFrame();
+    bCut = false;
 }
 void ALumeStage::ApplyQuality()
 {
@@ -961,6 +1040,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     }
     const bool MenuFrame=Exploring();
     const bool OpeningFrame=Genesis>=0.;
+    const bool BorrowedView = Wild.Open || Simulation.Review || AgeFilm >= 0. || Film >= 0.;
     if(MenuFrame)UpdateExplorer();
     if(bOpenFamily){bOpenFamily=false;OpenExplorer(Simulation.Frame.Focus,false);}
     if(bOpenMemory){bOpenMemory=false;Act(EKeys::F10);}
@@ -969,8 +1049,11 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    if (bOrbiting && (Reading || Learning() || Mapping() || SettingsMenu || Studying() || Exploring()
+        || Wild.Open || Simulation.Review || bLibrary || bMixOpen || bHelp || AgeFilm >= 0. || Film >= 0.))
+        bOrbiting = false;
     const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
-        !Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
+        !BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
         Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
     SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
@@ -998,7 +1081,8 @@ void ALumeStage::Tick(float DeltaSeconds)
         ApplyQuality();
         return;
     }
-    const bool QuietReturn=MenuFrame||bRefreshSea;
+    const bool ReturnedView = BorrowedView && !Wild.Open && !Simulation.Review && AgeFilm < 0. && Film < 0.;
+    const bool QuietReturn = MenuFrame || bRefreshSea || ReturnedView;
     bRefreshSea=false;
     Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
@@ -1108,6 +1192,11 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if (bWatchViewProof)
+    {
+        WatchViewTest();
+        return;
+    }
     if(bDisplayProof){DisplayTest();return;}
     if(bPlaceProof){PlaceTest();return;}
     if(bLearnProof){LearnTest();return;}
@@ -1205,6 +1294,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
             Film=-1.;bPanel=false;bCut=true;Shot=0;Zoom=11.5;Pitch=17.;Yaw=23.;
             Simulation.Seek(Landing+(Capture==8?6.:31.)*16.);
             Simulation.Render();Simulation.Frame.Focus=Hero;
+            BeginWatch();
         }
         if(Draws>=30&&!FScreenshotRequest::IsScreenshotRequested()){
             const FLumeBody* Animal=Simulation.Frame.Get(Hero);
@@ -1258,6 +1348,8 @@ void ALumeStage::TestFrame(float DeltaSeconds)
             }
             Shot=Capture==6?1:2;
         }
+        if (Capture >= 5)
+            BeginWatch();
     }
     if(Draws>=(Capture==0?90:30)&&!FScreenshotRequest::IsScreenshotRequested()){
         int32 W=0,H=0;Observer->GetViewportSize(W,H);

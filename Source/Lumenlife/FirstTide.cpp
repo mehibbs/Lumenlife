@@ -123,9 +123,10 @@ void ALumeStage::EndTide(bool bSkip)
         if(Prelude->IsPlaying())Prelude->FadeOut(.35f,0.f);
         Sequence.Reset(F.Seed);
         ClearContacts(F.Tick);
-        bAutoCamera=true;
     }
-    Idle=0.f;bOpeningControls=!F.bWild;DisplayGain=bSkip?1.f:0.f;
+    BeginWatch(true);
+    Idle = 0.f;
+    DisplayGain = bSkip ? 1.f : 0.f;
     UE_LOG(LogTemp,Display,TEXT("LUMEN_TIDE_HANDOFF tick=%d focus=%d state=%u"),Simulation.Frame.Tick,Simulation.Frame.Focus,Simulation.StateHash());
 }
 
@@ -177,7 +178,7 @@ void ALumeStage::ObserveOcean(float Dt)
         ShowDiscovery(TEXT("Learning by watching"),FString::Printf(TEXT("Young Lumes have copied a neighbour %d times so far."),Sample.lessons));
     }else if(!(SeenEvents&8)&&World.Time>88.f){
         SeenEvents|=8;
-        ShowDiscovery(TEXT("The whole shoal"),TEXT("Press V for a wider view. Click any Lume to follow it."));
+        ShowDiscovery(TEXT("The whole shoal"),TEXT("Press V for a wider view. Select a Lume, then choose Follow."));
     }else if(!(SeenEvents&16)&&World.Time>128.f){
         SeenEvents|=16;
         ShowDiscovery(TEXT("Changing shape"),TEXT("Watch the fins. Each Lume matures at its own pace."));
