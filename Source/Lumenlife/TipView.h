@@ -8,7 +8,7 @@ using LumeReach::FPoint;
 using LumeReach::FSea;
 using LumeReach::FLife;
 
-constexpr int MaxBirths=8,MaxTurns=4,TurnTicks=16;
+constexpr int MaxBirths=12,MaxTurns=4,TurnTicks=16;
 enum class EKey { None, Left, Right, Space, B, C, Tab, One, Two, Three, Four, Escape, End };
 enum class EArm { Split, Single, Muted, Half };
 enum class EEdit { Copy, Split, Loss, Spread, RefusedSplit, RefusedLoss };
@@ -91,6 +91,7 @@ public:
     bool Returning() const {return Leaving;}
     bool Running() const {return Playing;}
     bool Trials() const {return Comparing;}
+    int NextEdit() const; // another edited child in this cut, or -1
     bool Interrupted() const {return Clip.Interrupted;}
     float Scale() const {return std::isfinite(TextScale)?std::clamp(TextScale,1.f,2.f):1.f;}
     int Index() const {return Comparing?TurnIndex:BirthIndex;}

@@ -147,6 +147,53 @@ void Navigate(FClip C)
     P.Handle(EKey::End);assert(P.Returning()&&!P.Active()&&!P.Enabled(EKey::Escape)&&!P.Turn());
     std::puts("PASS births, 16 steps, threshold, release, equal, interrupted, dead, replay and cancellation");
 }
+
+// The length of a ten-birth recording. Dates and keys are test inputs.
+FClip Chain()
+{
+    FClip C;
+    C.Verified=true;
+    FMember Parent{100,10,0,{23},0};
+    for(int I=0;I<10;++I){
+        auto Child=Parent;
+        Child.Id+=10;Child.Birth+=800;
+        EEdit Edit=EEdit::Copy;
+        if(I==0){Child.Key[1]=Child.Id;Edit=EEdit::Split;}
+        if(I==8){Child.Spread=-1;Edit=EEdit::Spread;}
+        if(I==9){Child.Spread=Child.Key[1]=0;Edit=EEdit::Loss;}
+        C.Births[C.BirthCount++]={{{1,2,3,4},71013,LL_RULE_BLUEPRINT,2},Child.Birth,Parent,Child,Edit};
+        Parent=Child;
+    }
+    return C;
+}
+
+void Follow()
+{
+    FClip C=Chain();
+    FPanel P;
+    assert(P.Open(C)&&P.NextEdit()==8&&!P.Enabled(EKey::C));
+    P.Handle(EKey::Tab);assert(P.Index()==8&&P.Birth()->Child.Spread==-1);
+    P.Handle(EKey::Tab);assert(P.Index()==9&&P.Birth()->Lost()==110);
+    P.Handle(EKey::Tab);assert(P.Index()==0);
+    for(int I=0;I<10;++I){
+        assert(P.Index()==I&&P.Birth()->Through==P.Birth()->Child.Birth);
+        P.Handle(EKey::Right);
+    }
+    for(int I=9;I>=0;--I){assert(P.Index()==I);P.Handle(EKey::Left);}
+    C.Births[3].Edit=EEdit::RefusedSplit;
+    FPanel Refused;
+    assert(Refused.Open(C)&&Refused.NextEdit()==3);
+    Refused.Handle(EKey::Tab);assert(Refused.Index()==3&&Refused.NextEdit()==8);
+    C.BirthCount=3;
+    FPanel Only;
+    assert(Only.Open(C)&&Only.NextEdit()==-1);
+    Only.Handle(EKey::Tab);assert(Only.Index()==1&&Only.NextEdit()==0);
+    C.Births[0]=C.Births[1];C.Births[1]=C.Births[2];C.BirthCount=2;
+    FPanel Copies;
+    assert(Copies.Open(C)&&Copies.NextEdit()==-1);
+    Copies.Handle(EKey::Tab);assert(Copies.Index()==1&&Copies.NextEdit()==-1);
+    std::puts("PASS ten dated edges forward and back, edit jumps, rejection and next-record fallback");
+}
 }
 
 int main()
@@ -154,5 +201,6 @@ int main()
     const auto C=Fixture();
     Validate(C);
     Navigate(C);
+    Follow();
     std::printf("PASS panel %zu bytes\n",sizeof(LumeTips::FPanel));
 }
