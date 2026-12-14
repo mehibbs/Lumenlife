@@ -4,6 +4,7 @@
 // Two distinguishable compositions share an appearance. The last source
 // produces the balanced profile, also available from the first source.
 enum { FLECK=37, GRAIN=811, BLEND=2909, WEST=17, EAST=439, THIRD=49157 };
+typedef struct { LLFoodBook book; LLFoodCue cue; LLFoodMeal meal; } FoodArchive;
 static const LLFoodCatalogue single={
     LL_FOOD_VERSION,0,1,1,
     {{BLEND,500,2}},
