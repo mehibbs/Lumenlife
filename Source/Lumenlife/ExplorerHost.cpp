@@ -23,9 +23,7 @@ namespace
     void Detach(UGameViewportClient* Viewport,FLifeSession& Session)
     {
         if(Session.Window&&Viewport)Viewport->RemoveViewportWidgetContent(Session.Window.ToSharedRef());
-        Session.Model->SearchBox.Reset();
-        Session.Model->PreferredFocus.Reset();
-        Session.Model->HandleKey=nullptr;
+        Session.Model->ClearBindings();
         Session.Window.Reset();
     }
 
@@ -122,6 +120,7 @@ void ALumeStage::UpdateExplorer()
     auto& M=*S.Model;
     auto* Viewport=GetWorld()->GetGameViewport();
     if(!Viewport||TrackedRun!=Simulation.Ledger.RunId()){CloseExplorer();return;}
+    TOptional<FLifePosition> ReturnTo;
     switch(Action){
     case ELifeAction::Blueprint:{
         if(S.bHelp||!S.Window||!M.bShowGrips||!M.State.bBodies||M.State.Tick>M.Entry||
@@ -137,7 +136,11 @@ void ALumeStage::UpdateExplorer()
     case ELifeAction::Back:
         if(S.bHelp)S.bHelp=false;
         else if(M.Social){M.Social.Reset();M.Faces.Reset();}
-        else if(M.Stack.Num())M.State=M.Stack.Pop(EAllowShrinking::No);
+        else if(M.Stack.Num()){
+            FLifeVisit Visit=M.Stack.Pop(EAllowShrinking::No);
+            M.State=MoveTemp(Visit.Page);
+            ReturnTo=Visit.Position;
+        }
         else {CloseExplorer();return;}
         break;
     case ELifeAction::Social:{
@@ -217,9 +220,14 @@ void ALumeStage::UpdateExplorer()
     }
     default:break;
     }
-    Detach(Viewport,S);
     Project(S,Simulation);
-    M.bReduced=bReducedMotion;M.Zoom=ExplorerZoom;
+    M.bReduced=bReducedMotion;
+    M.Zoom=ExplorerZoom;
+    if(S.Window){
+        UpdateLifeWindow(S.Window.ToSharedRef(),S.bHelp,ExplorerZoom,Action==ELifeAction::Redraw,
+            ReturnTo.IsSet()?&ReturnTo.GetValue():nullptr);
+        return;
+    }
     S.Window=MakeLifeWindow(S.Model,S.bHelp,ExplorerZoom);
     Viewport->AddViewportWidgetContent(S.Window.ToSharedRef(),100);
     const TSharedPtr<SWidget> Focus=M.PreferredFocus.IsValid()?M.PreferredFocus.Pin():S.Window;
