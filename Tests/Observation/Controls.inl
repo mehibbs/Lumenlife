@@ -2,7 +2,7 @@
 // transform types, and check the same hit rectangles at each reading size.
 using FTransform = std::array<double,7>;
 class SWidget {};
-enum class EKeys { AnyKey, J, W, K, Q, Left, Right, P, SpaceBar, R, PageUp, PageDown, T, I, F10,
+enum class EKeys { AnyKey, J, W, K, Z, Q, Left, Right, P, SpaceBar, R, PageUp, PageDown, T, I, F10,
     B, G, F12, Five, Six, Y, F5, A, V, U, M, F, F7, Escape, End, BackSpace, F8 };
 using FKey = EKeys;
 template<class T> TSharedPtr<T> MakeShared() { return std::make_shared<T>(); }
@@ -81,6 +81,17 @@ static void CheckCards(const FLumeClock& Clock,const FJustNow& Clip,const LumeOb
     for (auto Mode : {EPanel::Card,EPanel::Evidence,EPanel::Tools,EPanel::Source,EPanel::Replay,EPanel::Timeline,EPanel::Kept})
     {
         Session.Route.Page.Panel = Mode;
+        const auto Items = Session.Actions(Clock,Clip);
+        const auto Has = [&](FKey Key)
+        {
+            for (const auto& Item : Items)
+                if (Item.Key == Key) return true;
+            return false;
+        };
+        assert(Has(EKeys::K) == (Mode != EPanel::Kept));
+        assert(Has(EKeys::Z) == (Mode == EPanel::Card || Mode == EPanel::Evidence
+            || Mode == EPanel::Replay || Mode == EPanel::Timeline));
+        assert(Has(EKeys::P) == (Mode == EPanel::Card));
         for (float Size : {1.f,1.5f,2.f})
         {
             const FCardCanvas Canvas{&Session,&Recent,Size};

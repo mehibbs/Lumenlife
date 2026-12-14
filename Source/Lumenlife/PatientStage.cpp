@@ -13,6 +13,7 @@ bool ALumeStage::CanDirect() const
     return !bReducedMotion && !bAutoCamera && !bOrbiting && !bFrameChoice && !bGallery &&
         !bLibrary && !Wild.Open && !Wild.Playback && !Simulation.Review && !Simulation.InPast() &&
         !bPanel && !bJournal && !bWorks && !bHelp && !bMixOpen && !FastTravel.Active() &&
+        !GuideOpen() && !bPhoto && !bExplorerClip &&
         !Investigation && !JustNow && !FrondPicker && !Revisit && !SettingsMenu && !Mapping() && !Learning() &&
         !Exploring() && !Meals && !Tips && !Blueprint && !District && !Renewal && !Passage &&
         !Flow && !Reach && Genesis < 0. && Film < 0. && AgeFilm < 0. && !PrimeLeft &&
@@ -67,6 +68,34 @@ void ALumeStage::ToggleDirector()
     Note(TEXT("Cinematic    /    Move or Esc to stop    /    Comma to return to your view"));
 }
 
+bool ALumeStage::InterruptDirector(FKey Button)
+{
+    if (!Patient) return false;
+    const auto Pressed = [&](FKey Key)
+    {
+        return Button.IsValid() ? Button == Key : Observer->WasInputKeyJustPressed(Key);
+    };
+    // Escape stops in place. Only the explicit Comma action can restore
+    // the saved composition. Other inputs continue to their normal handler.
+    if (Pressed(EKeys::Escape))
+    {
+        StopDirector();
+        return true;
+    }
+    if (Pressed(EKeys::Comma)) return false;
+    const bool GuideKey = Pressed(EKeys::Zero);
+    if (Button.IsValid() || GuideKey || Pressed(EKeys::AnyKey) || Pressed(EKeys::LeftMouseButton) ||
+        Pressed(EKeys::F8) || Pressed(EKeys::Eight) || Pressed(EKeys::C))
+    {
+        const bool Place = GuideKey && Patient->Before.Mode == LumeWatch::EMode::StayHere;
+        StopDirector();
+        // Preserve a deliberately watched place as the shelf subject,
+        // even when an animal or material was selected underneath it.
+        if (Place) PlayerView.StayHere();
+    }
+    return false;
+}
+
 void ALumeStage::StopDirector(bool ReturnView)
 {
     if (!Patient) return;
@@ -114,6 +143,15 @@ void ALumeStage::UpdateDirector(double Seconds)
     {
         const auto Reason = Patient->Director.State();
         StopDirector();
+        // Retain the last resolved transform. Never turn a missing subject
+        // into a new orbit or a pending chase of its old position.
+        if (Reason == EPatientState::Lost || Reason == EPatientState::OutOfView)
+        {
+            PlayerView.Release();
+            bFrameChoice = false;
+            bOrbiting = false;
+            bCut = false;
+        }
         if (Reason == EPatientState::OutOfView)
             Note(TEXT("Out of view. Choose another angle or stay here."));
         else if (Reason == EPatientState::Lost)

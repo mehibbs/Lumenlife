@@ -32,6 +32,10 @@ struct FRevisitSession;
 struct FRevisitMark;
 struct FPatientSession;
 struct FLumeFastForwardProof;
+struct FGuideHost;
+struct FGuideProof;
+class UTexture2D;
+namespace LumeGuide { struct FSubject; }
 class UAudioComponent;
 class USoundWave;
 struct FLumeAudioProof;
@@ -98,6 +102,13 @@ public:
     FLumeFastClock FastClock;
     FLumeFastForwardSession FastTravel;
     bool CanFastTravel() const;
+    TSharedPtr<FGuideHost> Guide;
+    bool GuideOpen() const;
+    bool CanOpenGuide() const;
+    void OpenGuide();
+    void OpenGuideFor(const LumeGuide::FSubject& Subject);
+    void GuidePresented(int32 Width, int32 Height);
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> GuidePhoto;
     FWildlife Wild;
     bool WildInput(FKey Button);
     void StartClip(int32 Index);
@@ -267,6 +278,28 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    TSharedPtr<FGuideProof> GuideProof;
+    void BeginGuideProof(uint32 Seed);
+    void GuideTest();
+    void EnsureGuide();
+    void GuideInput(FKey Button);
+    void GuideAction(FKey Key);
+    void UpdateGuide();
+    void CloseGuide();
+    void ShowGuidePage();
+    void CheckGuideQuestion();
+    void RevisitGuide(bool Enter);
+    void FindGuideSave();
+    void LoadGuideSave();
+    bool BindGuideSave(const FString& File);
+    void RestoreGuideSave(const FSeaSave& Item);
+    void BeginGuideCapture();
+    void ReceiveGuideCapture(int32 Width, int32 Height, const TArray<FColor>& Colors);
+    void CancelGuideCapture();
+    void StartGuideEdit();
+    void EndGuideEdit();
+    UFUNCTION()
+    void EndGuide(AActor* Actor, EEndPlayReason::Type Reason);
     FTransform PriorStudyLens;
     float PriorStudyFov=0,PriorStudyAperture=0,PriorStudyBias=0,PriorStudyGain=1;
     bool bPriorStudyPause=false;
@@ -359,6 +392,7 @@ private:
     TSharedPtr<FPatientSession> Patient;
     bool bDirectorProof = false;
     void ToggleDirector();
+    bool InterruptDirector(FKey Button);
     void StopDirector(bool ReturnView = false);
     void UpdateDirector(double Seconds);
     void DirectorTest();

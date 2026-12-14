@@ -160,6 +160,14 @@ void ALumeStage::ObservationInput(FKey Button)
         }
     }
     if (!Action.IsValid()) return;
+    if (Action == EKeys::K)
+    {
+        if (CanOpenGuide())
+            OpenGuide();
+        else
+            Session.Notice = TEXT("The field guide is unavailable in this view.");
+        return;
+    }
     Session.Notice.Reset();
     Hits.Reset();
     JustNow->HoldFrame = true;
@@ -203,7 +211,7 @@ void ALumeStage::ObservationInput(FKey Button)
     }
     else if (Action == EKeys::W) Route.Push(EPanel::Evidence,Simulation,Clip);
     else if (Action == EKeys::Y) Route.Push(EPanel::Source,Simulation,Clip);
-    else if (Action == EKeys::K)
+    else if (Action == EKeys::Z)
     {
         Clip.Playing = false;
         Session.Notice = Session.Book->Keep(Fact,Clip.Position,JustNow->View)

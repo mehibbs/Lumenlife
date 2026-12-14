@@ -93,6 +93,11 @@ TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClo
 {
     TArray<FAction> Items;
     const auto Add = [&](FKey Key,const FString& Label){ Items.Add(FAction{Key,Label}); };
+    const auto Keep = [&]()
+    {
+        Add(EKeys::K,TEXT("Keep in field guide   K"));
+        Add(EKeys::Z,TEXT("Keep for this session   Z"));
+    };
     const auto& Page = Route.Page;
     const auto& Record = Route.Record;
     const auto& Piece = Record.Placement;
@@ -102,7 +107,7 @@ TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClo
     {
         if (Earlier) Add(EKeys::J,TEXT("Just now"));
         Add(EKeys::W,TEXT("What happened?"));
-        Add(EKeys::K,TEXT("Keep for this session"));
+        Keep();
         Add(EKeys::Q,TEXT("What’s here?"));
         if (Clock.Frame.Bodies.Num() > 1)
         {
@@ -119,7 +124,7 @@ TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClo
         Add(EKeys::R,TEXT("Again"));
         if (Clip.Marker.Kind) Add(EKeys::J,TEXT("Marked event"));
         Add(EKeys::W,TEXT("What happened?"));
-        Add(EKeys::K,TEXT("Keep for this session"));
+        Keep();
     }
     else if (Page.Panel == EPanel::Timeline)
     {
@@ -129,7 +134,7 @@ TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClo
         Add(EKeys::PageDown,TEXT("10 seconds later"));
         Add(EKeys::W,TEXT("What happened?"));
         Add(EKeys::Q,TEXT("What’s here?"));
-        Add(EKeys::K,TEXT("Keep for this session"));
+        Keep();
     }
     else if (Page.Panel == EPanel::Kept)
     {
@@ -147,6 +152,7 @@ TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClo
         if (!Clock.InPast() && (LiveLife || Record.Subject.Piece))
             Add(EKeys::Five,Record.Subject.Piece ? TEXT("Follow frond") : TEXT("Follow now"));
         Add(EKeys::Six,TEXT("Stay here"));
+        Add(EKeys::K,TEXT("Keep this place   K"));
     }
     else if (Page.Panel == EPanel::Evidence)
     {
@@ -165,7 +171,7 @@ TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClo
         if (Clock.Frame.bWild) Add(EKeys::F7,Piece.Visit ? TEXT("See visit in Places") : TEXT("Places"));
         if (Earlier) Add(EKeys::PageUp,TEXT("Earlier"));
         if (Earlier) Add(EKeys::J,TEXT("Just now"));
-        Add(EKeys::K,TEXT("Keep for this session"));
+        Keep();
         Add(EKeys::T,TEXT("More tools"));
     }
     if (Page.Panel == EPanel::Source)
@@ -174,6 +180,7 @@ TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClo
             : Piece.Visitor ? Piece.Visit : Piece.Placed;
         if (Tick && Tick >= Route.Oldest && Tick < Record.Tick) Add(EKeys::J,TEXT("See that tick"));
         if (Piece.Placed >= Route.Oldest && Piece.Maker && Piece.Placed != Tick) Add(EKeys::M,TEXT("See placement"));
+        Add(EKeys::K,TEXT("Keep in field guide   K"));
     }
     if (!Route.History.empty()) Add(EKeys::Escape,TEXT("Back"));
     if (Clip.FromPast || Page.Panel == EPanel::Timeline) Add(EKeys::End,TEXT("Go live"));

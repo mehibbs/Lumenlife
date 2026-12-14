@@ -37,6 +37,12 @@ try {
     }
     Get-Content -LiteralPath "$source/PatientStage.cpp" | Where-Object {$_ -notmatch '^#include '} |
         Set-Content -LiteralPath PatientStage.inl -Encoding utf8
+    # Keep the actual order of director interruption, modal checks and key 0.
+    $stage=Get-Content -Raw -LiteralPath "$source/Landfall.cpp"
+    $start=$stage.IndexOf('    if (Directing() && InterruptDirector(Button))',[StringComparison]::Ordinal)
+    $stop=$stage.IndexOf('    if (JustNow)',[Math]::Max(0,$start),[StringComparison]::Ordinal)
+    if($start -lt 0 -or $stop -le $start){throw 'Review director input boundaries'}
+    $stage.Substring($start,$stop-$start) | Set-Content -LiteralPath BeforeGuide.inl -Encoding utf8
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /I. "/I$root/Tests/ShoreReplay" "/I$root/Source/ThirdParty/Lumen" "/I$source" `
         /FeStage.exe "$PSScriptRoot/Stage.cpp" PatientCamera.obj Core.obj Crypt32.lib
     if($LASTEXITCODE){throw 'Director stage compilation failed'}

@@ -147,52 +147,93 @@ void ALumeStage::DirectorTest()
         break;
     case 14:
         Act(EKeys::SpaceBar);
+        if (Directing()) return Fail(TEXT("play did not interrupt the director"));
         Advance(.0625f);
         Act(EKeys::SpaceBar);
         break;
     case 15:
-        if (!Directing() || !Matches(Directed) || !RibVisible() || SelectedFrond()->Owner ||
+        if (Directing() || !Matches(Directed) || !RibVisible() || SelectedFrond()->Owner ||
             Frame.Tick != 12585 || Frame.Get(Finn) || !bFreeze)
             return Fail(TEXT("release changed the held composition"));
         Photo(TEXT("Joined.png"));
         break;
     case 16:
-        if (!Click(EKeys::Comma)) return Fail(TEXT("live return control"));
+        Caller = PlayerView.Capture();
+        if (!Click(EKeys::Comma)) return Fail(TEXT("explicit restart on joined frond"));
         break;
     case 17:
+        if (!Directing() || !RibVisible()) return Fail(TEXT("joined frond after restart"));
+        Act(EKeys::Comma);
+        break;
+    case 18:
         if (!Matches(Caller) || Simulation.Cursor() != 12585. || Directing())
             return Fail(TEXT("return rewound live time or lost the lens"));
         Act(EKeys::Comma);
         break;
-    case 18:
+    case 19:
         if (!Directing()) return Fail(TEXT("watch joined frond"));
         Directed = PlayerView.Capture();
         KeyEvent(EKeys::MiddleMouseButton, IE_Pressed, 1.f);
         KeyEvent(EKeys::MouseX, IE_Axis, 32.f);
         break;
-    case 19:
+    case 20:
         Inputs(.125f);
         KeyEvent(EKeys::MiddleMouseButton, IE_Released, 0.f);
         break;
-    case 20:
+    case 21:
         if (Directing() || Matches(Directed) || WatchMode() != EMode::FreeRoam)
             return Fail(TEXT("middle drag takeover"));
         Caller = PlayerView.Capture();
         Photo(TEXT("Manual.png"));
         break;
-    case 21:
+    case 22:
         if (Directing() || !Matches(Caller) || !Click(EKeys::Comma))
             return Fail(TEXT("delayed movement after manual takeover"));
         break;
-    case 22:
+    case 23:
         Caller = PlayerView.Capture();
         if (!Directing() || !Click(EKeys::Enter) || !Investigation || !JustNow || Directing())
             return Fail(TEXT("Look closer did not take over"));
         break;
-    case 23:
+    case 24:
         Act(EKeys::Escape);
         if (Investigation || JustNow || Directing())
             return Fail(TEXT("observation return resumed direction"));
+        break;
+    case 25:
+        if (!Matches(Caller) || Directing()) return Fail(TEXT("observation moved the held view"));
+        Act(EKeys::Comma);
+        break;
+    case 26:
+        if (!Directing()) return Fail(TEXT("watch before Guide"));
+        Caller = PlayerView.Capture();
+        Act(EKeys::Zero);
+        if (Directing() || !GuideOpen()) return Fail(TEXT("Guide did not take over"));
+        break;
+    case 27:
+        Act(EKeys::Escape);
+        if (GuideOpen() || Directing()) return Fail(TEXT("Guide dismissal resumed direction"));
+        break;
+    case 28:
+        if (Directing() || !Matches(Caller)) return Fail(TEXT("Guide moved the held view"));
+        Act(EKeys::Comma);
+        break;
+    case 29:
+        Caller = PlayerView.Capture();
+        Act(EKeys::F8);
+        if (Directing() || !bPhoto || !FScreenshotRequest::IsScreenshotRequested())
+            return Fail(TEXT("photo did not take over"));
+        break;
+    case 30:
+        if (Directing() || !Matches(Caller)) return Fail(TEXT("photo drift"));
+        Act(EKeys::Comma);
+        break;
+    case 31:
+        Caller = PlayerView.Capture();
+        Act(EKeys::C);
+        if (Directing() || !Orbiting()) return Fail(TEXT("manual orbit did not take over"));
+        Act(EKeys::C);
+        if (Orbiting() || Directing()) return Fail(TEXT("leaving orbit resumed direction"));
         break;
     default:
     {
