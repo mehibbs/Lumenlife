@@ -151,6 +151,7 @@ if(A->Passage){
     }
     // Mark soles at the pre-move sample, never at a predicted next foot.
     // One wear label per verified piece irrespective of how many feet use it.
+    // In the gap view label the stationary pieces even after footing ends.
     int32 Used[2]={};
     const float TagHeight=1.53f*Small,TagWidth=std::min(Width*.24f,Small*10.3f);
     for(const auto& Piece:Sample.Pieces)if(Piece.Verified){
@@ -164,6 +165,12 @@ if(A->Passage){
             Stroke(Here-X-Y,Here+X-Y,Sole,2);Stroke(Here-X+Y,Here+X+Y,Sole,2);
             Stroke(Here-X-Y,Here-X+Y,Sole,2);Stroke(Here+X-Y,Here+X+Y,Sole,2);
             if(!Found){Found=true;Anchor=Here;}
+        }
+        if(!Found&&View.Overhead()&&(Sample.HasGap||Sample.Disconnected)){
+            const auto Range=[&](LumeCrossing::FPoint P){
+                return std::hypot(P.X-Clip.Centre.X,P.Y-Clip.Centre.Y);
+            };
+            Found=Project(Range(Piece.A)>Range(Piece.B)?Piece.A:Piece.B,Anchor);
         }
         if(!Found)continue;
         int32 Side=Anchor.X>=Width*.5f?1:0;

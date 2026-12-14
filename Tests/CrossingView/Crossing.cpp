@@ -118,6 +118,7 @@ static void Lens()
     P.Input(EKey::Space);P.Advance(1);P.Input(EKey::Space);
     auto F=Sample(P);
     F.Free.Position={174,128,9};F.Free.Trail[0].Position={40,191,3};
+    F.Actual.Trail[0].Position={100,10,3}; // lower edge of an overhead route
     assert(P.Present(F));
     for(const double Aspect:{16./9.,3440./1440.})for(float Scale:{1.f,2.f}){
         P.TextScale=Scale;
@@ -142,6 +143,11 @@ static void Lens()
             if(P.Overhead()){
                 InFrame(F.Free.Position,F.Free.Radius);
                 InFrame(F.Free.Trail[0].Position,0);
+                const auto Low=F.Actual.Trail[0].Position;
+                const double Forward=X*(Low.X-S.X)+Y*(Low.Y-S.Y);
+                const double Depth=S.Distance+Forward*V-(Low.Z-S.Z)*U;
+                const double Descent=-(Forward*U+(Low.Z-S.Z)*V)*Aspect/(Depth*std::tan(S.Fov*.5));
+                assert(Descent<(Scale==2?.23:.58));
                 for(const auto& Piece:F.Pieces)if(Piece.Verified){InFrame(Piece.A,0);InFrame(Piece.B,0);}
             }
             P.Input(EKey::V);
@@ -192,6 +198,10 @@ static void Canvas()
             assert(P.Present(Comparison));Screen.Paint(P);
             assert(Screen.Says(L"Returned to the same bank")&&Screen.Says(L"Disconnected")&&Screen.Says(L"Gap 2.25"));
             assert(Screen.Says(L"Relief 0.0%")&&!Screen.Says(L"Footing"));
+            for(auto& Contact:Comparison.Contacts)Contact={};
+            assert(P.Present(Comparison));Screen.Paint(P);
+            assert(Screen.Says(L"25.0% worn")&&Screen.Says(L"No verified foot contact"));
+            assert(!P.Frame().Touches(7)&&!Screen.Says(L"Crossed"));
             P.Input(EKey::C);P.Input(EKey::V);assert(P.Present(Original));
         }
     }
