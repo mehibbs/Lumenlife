@@ -55,8 +55,8 @@ void FGuideFilmProof::Step(ALumeStage& Stage, UCameraComponent& Camera, const FS
                            TFunctionRef<void()> AdvanceOneSecond)
 {
     using namespace LumeGuide;
-    if (!Stage.Guide)
-        return Fail(TEXT("missing film host"));
+    if (!Stage.Guide || Stage.Directing())
+        return Fail(TEXT("missing film host or live director running"));
     auto& Host = *Stage.Guide;
     auto& Shelf = Host.Shelf;
     auto& Clock = Stage.Simulation;
@@ -198,6 +198,21 @@ void FGuideFilmProof::Step(ALumeStage& Stage, UCameraComponent& Camera, const FS
     case EStep::Last:
         if (!Press(TEXT("Next")) || Player->Index() != 2 || Player->Frame().Bgra.empty())
             return Fail(TEXT("final photograph"));
+        break;
+    case EStep::PagePlay:
+        if (!Press(TEXT("Play my page")) || !Player->InPage() || !Player->Playing() ||
+            Player->PlaybackCount() != 3 || Player->Index() != 0 || Player->Frame().Bgra.empty())
+            return Fail(TEXT("chronological page playback"));
+        break;
+    case EStep::PageStop:
+        if (!Press(TEXT("Stop")) || Player->Playing() || !Press(TEXT("Next")) ||
+            Player->Index() != 1 || !Player->Frame().Bgra.empty() || !Player->Frame().Caption.empty())
+            return Fail(TEXT("page stop and dated middle record"));
+        break;
+    case EStep::PageBack:
+        if (!Press(TEXT("Back to edit")) || Player->InPage() || Player->Playing() ||
+            Player->Index() != 2 || Player->Frame().Bgra.empty() || Outputs())
+            return Fail(TEXT("restore edit without starting playback"));
         break;
     case EStep::Read:
         if (!Press(TEXT("Read as text")))

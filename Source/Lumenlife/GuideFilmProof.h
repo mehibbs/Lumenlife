@@ -20,7 +20,7 @@ private:
     {
         First, Leave, Advance, Open, Page, Add, Capture, Delivered, Tools, Launch,
         Title, TypeTitle, Next, Caption, TypeCaption, Save, Preview, Gap, Last,
-        Read, Back, Review, Cancel, ReviewAgain, Confirm, Written, Close, Return, Exit
+        PagePlay, PageStop, PageBack, Read, Back, Review, Cancel, ReviewAgain, Confirm, Written, Close, Return, Exit
     };
 
     EStep At = EStep::First;

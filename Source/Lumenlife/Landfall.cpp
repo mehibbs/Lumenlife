@@ -142,6 +142,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bFrondProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeFrondProof"));
     bObservationProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeObservationProof"));
     bRevisitProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeRevisitProof"));
+    bDirectorProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeDirectorProof"));
     bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
     bReedProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeReachProof"));
     bFlowProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFlowProof"));
@@ -218,7 +219,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
         Shot = 0;
         bFreeze = true;
     }
-    else if (bRevisitProof)
+    else if (bRevisitProof || bDirectorProof)
     {
         Visit(71003, 12584, false, true);
         Shot = 0;
@@ -374,6 +375,7 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
     Simulation.Seek(AtTick);Simulation.Render();
     MarkedPlace.Reset();
     Revisit.Reset();
+    Patient.Reset();
     bReturnFromCrossing = false;
     PlayerView = {};
     WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
@@ -558,6 +560,7 @@ void ALumeStage::Advance(float DeltaSeconds)
 
 void ALumeStage::SeekForViewer(double Target,bool Live)
 {
+    StopDirector();
     const int32 Old = Simulation.Frame.Focus;
     const LLPerson* Person = Simulation.Person(Old);
     const int32 Parent = Person ? Person->parent : 0;
@@ -599,6 +602,7 @@ void ALumeStage::Act(FKey Button)
 }
 void ALumeStage::Photograph()
 {
+    StopDirector();
     if (FScreenshotRequest::IsScreenshotRequested())
         return;
     const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Gallery/Photos")));
@@ -625,9 +629,19 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(!Button.IsValid()&&PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)){
         float X,Y;
         if(PC->GetMousePosition(X,Y))Button=PickAction(X,Y);
-        if(Button==EKeys::AnyKey)return;
     }
-    auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    // Resolve the actual HUD target before deciding whether it is the
+    // return button. Give every other action its original input.
+    if (Directing() && InterruptDirector(Button)) return;
+    if (Button == EKeys::AnyKey) return;
+    const auto Key = [this, PC, Button](FKey Code)
+    {
+        const bool Pressed = Button.IsValid() ? Button == Code : PC->WasInputKeyJustPressed(Code);
+        // Individual keyboard queries also work on devices which do not
+        // signal AnyKey. Never swallow the action that took control.
+        if (Pressed && Directing() && Code != EKeys::Comma) StopDirector();
+        return Pressed;
+    };
     const bool Fullscreen = !Button.IsValid() && Key(EKeys::Enter)
         && (PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt));
     if (GuideOpen())
@@ -694,6 +708,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if (Key(EKeys::Eight) && !Key(EKeys::Enter) && CanFastTravel())
     {
+        StopDirector();
         OpenFastTravel();
         return;
     }
@@ -815,6 +830,12 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::K)){Visit(101,8480,false);return;}
     if(Key(EKeys::N)){BeginWild(FGuid::NewGuid().A);return;}
     if(Film>=0.)return;
+    if (Key(EKeys::Comma))
+    {
+        ToggleDirector();
+        // A held movement key or drag in this same frame still wins.
+        if (Button.IsValid()) return;
+    }
     if (Key(EKeys::Period))
     {
         OpenRevisit();
@@ -832,6 +853,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if (Key(EKeys::Enter) && !Fullscreen)
     {
+        StopDirector();
         OpenObservation();
         return;
     }
@@ -943,6 +965,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         Controls.ViewportWidth = Width;
     }
     MoveWatch(Controls, DeltaSeconds);
+    if (PlayerView.NeedsPlacement()) StopDirector();
 }
 void ALumeStage::Camera(float DeltaSeconds)
 {
@@ -957,6 +980,7 @@ void ALumeStage::Camera(float DeltaSeconds)
         if (FrondSelected() && WatchMode() == LumeWatch::EMode::Follow && DeltaSeconds > 0.f
             && !bFrameChoice && !bLibrary && !Wild.Open && !Simulation.Review)
             UpdateFrond();
+        if (Directing()) UpdateDirector(DeltaSeconds);
         PlayerCamera(DeltaSeconds, Ocean);
         return;
     }
@@ -1193,6 +1217,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         UpdateGuide();
     const bool GuideFrame = WasGuide || GuideOpen();
     const bool TravelFrame = WasTravelling || FastTravel.Active();
+    if (Directing() && (GuideFrame || TravelFrame || !CanDirect())) StopDirector();
     if (TravelFrame)
     {
         UpdateFastTravel();
@@ -1382,6 +1407,11 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if (bObservationProof)
     {
         ObservationTest();
+        return;
+    }
+    if (bDirectorProof)
+    {
+        DirectorTest();
         return;
     }
     if (bRevisitProof)

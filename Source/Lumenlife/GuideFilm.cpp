@@ -92,10 +92,38 @@ EResult FFilm::CheckSource() const
 void FFilm::ResetPreview()
 {
     Stop();
+    PageOrder.clear();
     Current = {};
     Position = -1;
     Elapsed = 0;
     CancelReview();
+}
+
+EResult FFilm::PlayPage()
+{
+    if (!Book || Source.Entries.empty() || InPage() || !Summary.empty())
+        return EResult::Invalid;
+    EditPosition = std::max(Position, 0);
+    ResetPreview();
+    // Read only the scoped projection captured by Open. Show revalidates
+    // that projection before each card, including after a long pause.
+    for (const auto& Entry : Source.Entries)
+    {
+        const int Seconds = Entry.Subject.Kind == ESubject::Place ? 12 : 7;
+        PageOrder.push_back({Entry.Id, Seconds, {}});
+    }
+    std::sort(PageOrder.begin(), PageOrder.end(), [this](const auto& A, const auto& B)
+    {
+        return Earlier(*Source.Find(A.Entry), *Source.Find(B.Entry));
+    });
+    return Play();
+}
+
+EResult FFilm::BackToEdit()
+{
+    if (!InPage()) return EResult::Invalid;
+    PageOrder.clear();
+    return Show(EditPosition);
 }
 
 void FFilm::Suggest(const FLife* Life)

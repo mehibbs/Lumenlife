@@ -11,7 +11,7 @@
 void FGuideHost::StartFilm(ALumeStage& Stage, ALandfallController& Controller)
 {
     auto* Viewport = Stage.GetWorld()->GetGameViewport();
-    if (!Viewport || !Active || Editor || Capture.Pending() || Run != Stage.Simulation.Ledger.RunId())
+    if (!Viewport || !Active || Stage.Directing() || Editor || Capture.Pending() || Run != Stage.Simulation.Ledger.RunId())
         return;
     const auto Model = MakeShared<LumeGuide::FFilm>();
     const FString Saved = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir());

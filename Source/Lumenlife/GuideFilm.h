@@ -61,6 +61,13 @@ public:
     EResult Advance(double DeltaSeconds);
     void Stop() { Running = false; }
 
+    // The retrospective uses all visible entries. Shots(), save and export
+    // keep using the player's edit, including its durations and captions.
+    bool InPage() const { return !PageOrder.empty(); }
+    int PlaybackCount() const { return int(Program().size()); }
+    EResult PlayPage();
+    EResult BackToEdit();
+
     // Optional projector gate. Requires a completed sample at every
     // native tick between the two kept frames, including both endpoints.
     bool VerifiedInterval(FId First, FId Last, const std::vector<FView>& Samples) const;
@@ -82,6 +89,8 @@ private:
     FPage Source;
     FPath Root;
     std::vector<FFilmShot> Cut;
+    std::vector<FFilmShot> PageOrder;
+    int EditPosition = 0;
     FId Front{};
     std::string Heading;
     int Position = -1;
@@ -94,12 +103,13 @@ private:
     int Written = 0;
 
     const FView* Scope() const { return Library ? nullptr : &Here; }
+    const std::vector<FFilmShot>& Program() const { return InPage() ? PageOrder : Cut; }
     EResult CheckSource() const;
     void ResetPreview();
     void Suggest(const FLife* Life);
     FFilmShot* FindShot(FId Entry);
     void Sort();
-    EResult ReadFrame(int Index, FFilmFrame& Out) const;
+    EResult ReadFrame(int Index, FFilmFrame& Out, bool FromPage = false) const;
     FPath EditFile() const;
 };
 }

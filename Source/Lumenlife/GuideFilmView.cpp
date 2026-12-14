@@ -69,15 +69,16 @@ std::string Describe(const FEntry& Entry)
 }
 }
 
-EResult FFilm::ReadFrame(int Index, FFilmFrame& Out) const
+EResult FFilm::ReadFrame(int Index, FFilmFrame& Out, bool FromPage) const
 {
     Out = {};
-    if (Index < 0 || Index >= int(Cut.size()))
+    const auto& Sequence = FromPage ? PageOrder : Cut;
+    if (Index < 0 || Index >= int(Sequence.size()))
         return EResult::Invalid;
     const auto Check = CheckSource();
     if (Check != EResult::Ok)
         return Check;
-    const auto& Shot = Cut[Index];
+    const auto& Shot = Sequence[Index];
     const auto& Entry = *Source.Find(Shot.Entry);
     const auto& World = Source.World;
     Out.Source = World.Origin == EOrigin::Example ? "Recorded example" : "Personal sea";
@@ -94,7 +95,7 @@ EResult FFilm::ReadFrame(int Index, FFilmFrame& Out) const
     Out.Date = "Tick " + to_string(Entry.Tick);
     if (Index > 0)
     {
-        const int Jump = Entry.Tick - Source.Find(Cut[Index - 1].Entry)->Tick;
+        const int Jump = Entry.Tick - Source.Find(Sequence[Index - 1].Entry)->Tick;
         if (Jump > 1)
             Out.Date += " · Gap of " + to_string(Jump - 1) + " intervening ticks";
         else if (!Jump)
@@ -103,8 +104,8 @@ EResult FFilm::ReadFrame(int Index, FFilmFrame& Out) const
     if (Entry.HasGap())
         Out.Date += " · Checked at ticks " + to_string(Entry.CheckedAfter) + " and "
             + to_string(Entry.Tick) + " only";
-    if (Index + 1 == int(Cut.size()))
-        Out.Date += " · Last record in this film";
+    if (Index + 1 == int(Sequence.size()))
+        Out.Date += FromPage ? " · Last record on this page" : " · Last record in this film";
     Out.Subject = Describe(Entry);
     Out.Caption = Shot.Caption;
     const auto& Picture = Entry.Picture;
@@ -137,7 +138,7 @@ EResult FFilm::Show(int Index)
     Stop();
     Position = -1;
     Elapsed = 0;
-    const auto Result = ReadFrame(Index, Current);
+    const auto Result = ReadFrame(Index, Current, InPage());
     if (Result != EResult::Ok)
     {
         ResetPreview();
@@ -166,9 +167,9 @@ EResult FFilm::Advance(double DeltaSeconds)
     if (!Running)
         return EResult::Ok;
     Elapsed += DeltaSeconds;
-    if (Elapsed < Cut[Position].Seconds)
+    if (Elapsed < Program()[Position].Seconds)
         return EResult::Ok;
-    if (Position + 1 == int(Cut.size()))
+    if (Position + 1 == PlaybackCount())
     {
         Stop();
         return EResult::Ok;

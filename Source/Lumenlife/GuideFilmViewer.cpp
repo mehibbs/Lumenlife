@@ -98,7 +98,9 @@ public:
     {
         if (Event.GetKey() != EKeys::Escape)
             return SCompoundWidget::OnPreviewKeyDown(Geometry, Event);
-        if (Editing || Busy || !Film->Reviewed().empty())
+        if (Film->InPage())
+            Display(Film->BackToEdit());
+        else if (Editing || Busy || !Film->Reviewed().empty())
             Cancel();
         else
             Leave();
@@ -214,7 +216,7 @@ private:
         const bool Refocus = HasFocusedDescendants();
         auto Column = SNew(SVerticalBox);
         const auto& Card = Film->Frame();
-        Column->AddSlot().AutoHeight()[Line(Words(Film->Title()), 23)];
+        Column->AddSlot().AutoHeight()[Line(Film->InPage() ? FString(TEXT("My page")) : Words(Film->Title()), 23)];
         Column->AddSlot().AutoHeight()[Line(Words(Card.Source), 14, SeaGlass)];
         Picture(Card, *Column);
         Column->AddSlot().AutoHeight()[Line(Words(Card.Date), 17, SeaGlass)];
@@ -229,7 +231,9 @@ private:
         Menu->AddSlot().Padding(0, 0, 0, 12)[Button(TEXT("Return to page"), [this]() { Leave(); })];
         Menu->AddSlot()[SAssignNew(Message, STextBlock).Font(Font(15)).AutoWrapText(true)
             .ColorAndOpacity(Sand).Text(FText::FromString(Result == EResult::Ok ? Notice : FilmError(Result)))];
-        if (!Film->Reviewed().empty())
+        if (Film->InPage())
+            PageMenu(*Menu);
+        else if (!Film->Reviewed().empty())
             ReviewMenu(*Menu);
         else if (Film->Index() >= 0)
             EditMenu(*Menu);
@@ -279,6 +283,31 @@ private:
         FSlateApplication::Get().SetKeyboardFocus(Editing, EFocusCause::Navigation);
     }
 
+    void PlaybackButtons(SWrapBox& Bar)
+    {
+        const int At = Film->Index();
+        const int Count = Film->PlaybackCount();
+        const bool Playing = Film->Playing();
+        Bar.AddSlot()[Button(TEXT("Previous"), [this, At]() { Display(Film->Show(At - 1)); }, At > 0)];
+        Bar.AddSlot()[Button(TEXT("Next"), [this, At]() { Display(Film->Show(At + 1)); }, At + 1 < Count)];
+        Bar.AddSlot()[Button(Playing ? TEXT("Stop") : TEXT("Play from here"), [this, At, Playing]()
+        {
+            Display(Playing ? Film->Show(At) : Film->Play(At));
+        })];
+        Bar.AddSlot()[Button(TEXT("Restart"), [this]() { Display(Film->Play()); })];
+    }
+
+    void PageMenu(SScrollBox& Menu)
+    {
+        Menu.AddSlot().Padding(0, 8)[Line(FString::Printf(TEXT("Moment %d of %d"),
+            Film->Index() + 1, Film->PlaybackCount()), 19, SeaGlass)];
+        Menu.AddSlot().Padding(0, 8)[Line(TEXT("Kept moments in date order. Each photo or dated record holds until the next one."))];
+        auto Bar = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(6, 6));
+        Menu.AddSlot()[Bar];
+        PlaybackButtons(*Bar);
+        Menu.AddSlot().Padding(0, 12)[Button(TEXT("Back to edit"), [this]() { Display(Film->BackToEdit()); })];
+    }
+
     void EditMenu(SScrollBox& Menu)
     {
         const int At = Film->Index();
@@ -292,15 +321,10 @@ private:
             At + 1, Count, Seconds, Film->Cover() == Id ? TEXT("  ·  Cover") : TEXT("")), 19, SeaGlass)];
         auto Bar = SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(6, 6));
         Menu.AddSlot()[Bar];
-        Bar->AddSlot()[Button(TEXT("Previous"), [this, At]() { Display(Film->Show(At - 1)); }, At > 0)];
-        Bar->AddSlot()[Button(TEXT("Next"), [this, At]() { Display(Film->Show(At + 1)); }, At + 1 < Count)];
-        Bar->AddSlot()[Button(Playing ? TEXT("Stop") : TEXT("Play from here"), [this, At, Playing]()
-        {
-            Display(Playing ? Film->Show(At) : Film->Play(At));
-        })];
-        Bar->AddSlot()[Button(TEXT("Restart"), [this]() { Display(Film->Play()); })];
+        PlaybackButtons(*Bar);
         if (Playing)
             return;
+        Bar->AddSlot()[Button(TEXT("Play my page"), [this]() { Display(Film->PlayPage()); })];
         Bar->AddSlot()[Button(TEXT("Title"), [this]() { EditText(true); })];
         Bar->AddSlot()[Button(TEXT("Caption"), [this]() { EditText(false); })];
         Bar->AddSlot()[Button(TEXT("Shorter"), [this, Id, Seconds]() { Changed(Film->Hold(Id, Seconds - 1), Id); }, Seconds > 1)];

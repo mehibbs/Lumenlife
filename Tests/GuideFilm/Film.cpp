@@ -112,6 +112,39 @@ void Example()
     std::puts("PASS example, dated beat with later photo, single hold, scaled export, seed opt-in, blocked output");
 }
 
+void WholePage()
+{
+    FLumeClock Clock;
+    FGuide Book(Saved, true, Schema);
+    assert(Book.Prepare() == Ok && Clock.Reset(709, true));
+    Book.Begin(Clock);
+    FId Page{}, Last{};
+    constexpr int Count = FFilm::MaxShots + 1;
+    for (int Index = 0; Index < Count; ++Index)
+    {
+        const auto Here = Sample(Clock, Book, 277 + Index);
+        assert(Book.Keep(Clock, Here, {ESubject::Place, 0, 700, 400}, {}, Page, Last) == Ok);
+    }
+    assert(Book.Move(Page, nullptr, Last, 0) == Ok);
+    FFilm Film;
+    assert(Film.Open(Book, Page, nullptr, Saved, true) == Ok);
+    assert(Film.Entries().front().Id == Last && Film.Shots().size() == 5);
+    assert(Film.Show(3) == Ok && Film.PlayPage() == Ok && Film.PlaybackCount() == Count);
+    for (int Index = 0; Index < Count; ++Index)
+    {
+        assert(Film.Playing() && Film.Index() == Index);
+        assert(Film.Frame().Date.find("Tick " + std::to_string(277 + Index)) == 0);
+        assert(Film.Frame().Bgra.empty() && Film.Frame().Status.find("Record only") == 0);
+        assert(Film.Advance(11.) == Ok && Film.Index() == Index);
+        assert(Film.Advance(1.) == Ok);
+    }
+    assert(!Film.Playing() && Film.Frame().Date.find("Last record on this page") != std::string::npos);
+    assert(Film.BackToEdit() == Ok && Film.Index() == 3 && !Film.InPage() && Film.Shots().size() == 5);
+    assert(Film.PlayPage() == Ok && Book.Detach(Page, nullptr, Last) == Ok);
+    assert(Film.Advance(12.) == EResult::Stale && !Film.Playing() && !Film.InPage());
+    std::puts("PASS every kept record beyond the film limit, date order, place holds, edit return and stale page stop");
+}
+
 void Story()
 {
     FLumeClock Clock;
@@ -177,6 +210,8 @@ void Story()
     assert(Film.Frame().Bgra.empty() && Film.Shots().empty());
     assert(Film.Open(Book, Page, &Early, Saved, true) == Ok);
     assert(Film.Shots().size() == 1 && Film.Load() == EResult::Missing);
+    assert(Film.PlayPage() == Ok && Film.PlaybackCount() == 1);
+    assert(Film.Advance(99) == Ok && !Film.Playing() && Film.BackToEdit() == Ok);
     assert(Film.Save() == EResult::Stale);
     assert(Film.Open(Book, Page, &Late, Saved, true) == Ok && Film.Load() == Ok);
     assert(Film.Cover() == Visitor && Film.Shots().front().Seconds == 3);
@@ -191,6 +226,15 @@ void Story()
     assert(Film.Play(1) == Ok);
     Film.Stop();
     assert(Film.Advance(90) == Ok && Film.Index() == 1);
+    assert(Film.PlayPage() == Ok && Film.PlaybackCount() == 4 && Film.Shots().size() == 3);
+    assert(Film.Index() == 0 && Film.Frame().Caption.empty() && Film.Frame().Bgra.front() == 13);
+    assert(Film.Advance(90.) == Ok && Film.Index() == 1 && Film.Frame().Bgra.empty());
+    Film.Stop();
+    assert(Film.Advance(60.) == Ok && Film.Index() == 1);
+    assert(Film.Show(2) == Ok && Film.Frame().Date.find("Gap of 1308") != std::string::npos);
+    assert(Film.Show(3) == Ok && Film.Frame().Date.find("Same tick") != std::string::npos);
+    assert(Film.BackToEdit() == Ok && !Film.Playing() && !Film.InPage() && Film.Index() == 1);
+    assert(Film.Cover() == Visitor && Film.Shots().front().Seconds == 3);
     std::puts("PASS 71003 frond #118, real clock samples, placement, checkpoints, chronological edit and playback");
 
     FPath File;
@@ -260,4 +304,5 @@ int main()
     FCommandLine::Flags = "-LumeProof";
     Story();
     Example();
+    WholePage();
 }

@@ -108,7 +108,7 @@ bool ALumeStage::GuideOpen() const
 
 bool ALumeStage::CanOpenGuide() const
 {
-    return (!bProof || GuideProof.IsValid() || bObservationProof) && !bAudioProof && !bBench && !bWalkthrough && !bGallery
+    return (!bProof || GuideProof.IsValid() || bObservationProof || bDirectorProof) && !bAudioProof && !bBench && !bWalkthrough && !bGallery
         && !GuideOpen() && !FastTravel.Active() && !FrondPicker && !Revisit && (!Investigation || JustNow)
         && !ReplaceAction.IsValid() && !bRefreshSea
         && !PrimeLeft && Genesis < 0. && Film < 0. && AgeFilm < 0. && !bHelp && !bMixOpen
@@ -154,6 +154,7 @@ void ALumeStage::OpenGuideFor(const LumeGuide::FSubject& Subject)
 {
     if (!CanOpenGuide())
         return;
+    StopDirector();
     EnsureGuide();
     auto& Host = *Guide;
     Host.Active = true;
