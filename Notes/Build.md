@@ -1,5 +1,17 @@
 # Build, test and capture Lumenlife 12.8
 
+## A Habit of Its Own? verification
+
+Run `./Tests/HabitView/Run.ps1 -Phase View` to check the 28 cards and menu bindings. Use `./Tests/HabitView/Proof.ps1 -Editor -Tag TurnsA -Width 1280 -Height 720 -Large` with the compiled game. For Shipping replace `-Editor` with `-Windows <archive-folder>` and use a fresh tag. Check the exit to Worlds and the independent Field Guide route.
+
+To reproduce the recording, run `./Tests/HabitView/Run.ps1 -Phase Capture` once and pass its directory name to `./Tests/HabitView/Run.ps1 -Phase Review -Tape <name>`. Review uses the stored decisions. It checks the hashes and reconstructs the embedded recording on copies. Retain the four local binary files with their hash table for repeats.
+
+### What the comparison covers
+
+The four historical Wild seeds 71001–71004 matched the eight reference checkpoints at ticks 1920 and 9600. Across 157,330 decisions in 420 lives, 1,741 approaches met the window. Of those lives, 108 qualified for the comparison. Selection used the first eligible life in each sea by ID, requiring four earlier and two later chances spanning both sides. The first sea supplies the displayed recording. The other three supply context.
+
+After 16 decisions without the signal, Nico turned towards it on 16 of 32 test starts both before and after the earlier observations. Birth weights and an omitted signal also preserved the two later turn directions in the recorded scenes. These historical examples cannot establish an acquired response, a survival benefit or a population effect. The recording and tests leave live learning unchanged.
+
 ## The Patient Camera verification
 
 Run `./Tests/PatientCamera/Run.ps1`, `./Tests/WatchView/Run.ps1`, `./Tests/FrondFollow/Run.ps1` and the guide film tests. For the live route run `./Scripts/VerifyObservation.ps1 -Editor -Route Director -Tag CameraA`. Replace `-Editor` with `-Windows <archive-folder>` for Shipping. Review the animal, grip, join and manual takeover frames. Check that seed 71003 reaches tick 12585 with the same world and tide as the Frond route. Repeat the offline film check for the separate page retrospective.

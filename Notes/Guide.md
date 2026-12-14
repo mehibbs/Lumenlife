@@ -1,5 +1,13 @@
 # Lumenlife 12.8 · A Habit of Its Own?
 
+## A Habit of Its Own?
+
+Open **Worlds** with **Home** and choose **A Habit of Its Own?** with **A**. This recording follows Nico #8 in Wild sea 71001. Move between seven chances with the arrow keys. Compare the turn away from light #82 at tick 1222 with the turn towards it at 1870.
+
+Choose **Weights** to compare steering with Nico’s inherited weights. **Light** removes or mirrors the signal on a copy. **Delay** tests whether the response lasts. Press **Esc** to return to Worlds. These controls leave your sea alone.
+
+Nico turned away five times and then towards the light twice. Both later turns kept their direction with birth weights and when the light signal was removed. The change is visible. Whether Nico acquired a habit remains open.
+
 ## The Patient Camera
 
 Select a Lume or frond in a live sea, or choose **Stay here** at a favourite spot. Choose **Watch for me** or press **Comma**. The camera waits with that subject through uneventful stretches. If it loses sight of a Lume, it can hold on the water. The clock stays at your chosen speed.

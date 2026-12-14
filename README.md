@@ -445,5 +445,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v12.5` | [My Field Guide](Notes/Guide.md#my-field-guide) | Open the Field Guide with 0 to keep a dated observation, question or photograph. |
 | `v12.6` | [A Life in Moments](Notes/Guide.md#a-life-in-moments) | Turn a page into a silent sequence of photographs and dated cards, then export a local picture story. |
 | `v12.7` | [The Patient Camera](Notes/Guide.md#the-patient-camera) | Let the camera watch one subject, take over by moving, or play back a page you kept. |
+| `v12.8` | [A Habit of Its Own?](Notes/Guide.md#a-habit-of-its-own) | Compare seven recorded turns with controlled copies and see why the learning question remains open. |
 
 </details>
