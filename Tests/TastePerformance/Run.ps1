@@ -19,6 +19,7 @@ function Get-TasteSeal {
     foreach($file in 'Bench.c','Matched.inc','Check.cjs','Run.ps1','Build.ps1',
         '../BlueprintPerformance/Adapter.c','../BlueprintPerformance/Build.ps1',
         '../Performance100/NativeApi.h','../Performance100/FramesSession.ps1',
+        '../MealCore/Expected.csv',
         '../../Notes/Data/11.2/Performance/Native/Protocol.md',
         '../../Notes/Data/11.0/Performance/Native/Windows.csv',
         '../../Notes/Data/11.0/Performance/Native/Endpoints.csv',
@@ -114,6 +115,8 @@ if($Phase -eq 'Prepare'){
     if($LASTEXITCODE){throw 'Untimed window comparison failed'}
     & $bench fixture > "$folder/SmokeMatched.csv"
     if($LASTEXITCODE){throw 'Untimed matched comparison failed'}
+    & $bench observer > "$folder/SmokeObserver.csv"
+    if($LASTEXITCODE){throw 'Untimed observer comparison failed'}
     Invoke-TasteCheck Smoke
     Confirm-TasteSeal
     Write-Output "Prepared $folder without timing"

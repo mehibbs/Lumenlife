@@ -15,7 +15,7 @@ const digest = file => crypto.createHash('sha256').update(text(file)).digest('he
 const times = 'rawUs,historyUs,copyUs,replay159Us,p50Us,p95Us,p99Us,maxUs';
 const state = 'tick,rng,world,tide,memory,rules,body,lights,blueprint,history';
 const counts = 'min,max,bodies,holds,decisions,nonzero';
-const extra = 'diet,buds,growthEdits,dietEdits,contacts,grants,pushes,changed,mealTicks,changedTicks';
+const extra = 'diet,buds,growthEdits,dietEdits,contacts,grants,pushes,changed,mealTicks,changedTicks,gain,loss,capped,masked';
 const checkpoints = 'opening,stamp,replay,final';
 const windowsHeader = 'seed,round,cell,order,arm,version,rule,count,batches,historyFirst,' +
     'worldBytes,contextBytes,historyBytes,stampBytes,ringBytes,' +
@@ -152,10 +152,11 @@ function windows(rows, smoke) {
                 assert(row.nonzero <= row.bodies && row.diet <= row.bodies);
                 assert(row.dietEdits <= row.buds && row.growthEdits <= row.buds);
                 assert(row.grants <= row.contacts && row.changed <= row.contacts);
+                assert(row.capped <= row.contacts && row.gain + row.loss + row.masked === row.changed);
                 assert(row.changedTicks <= row.mealTicks && row.changedTicks <= row.changed);
                 assert(row.mealTicks <= row.contacts && row.mealTicks <= row.count);
                 if (rule < 110) equal(row, { nonzero: 0, growthEdits: 0 });
-                if (rule !== 112) equal(row, { diet: 0, dietEdits: 0, changed: 0, changedTicks: 0 });
+                if (rule !== 112) equal(row, { diet: 0, dietEdits: 0, changed: 0, changedTicks: 0, capped: 0 });
                 for (const key of times.split(',')) assert(smoke ? row[key] === 0 : row[key] > 0, key);
                 assert(row.p50Us <= row.p95Us && row.p95Us <= row.p99Us && row.p99Us <= row.maxUs);
                 if (!byRule.has(rule)) byRule.set(rule, row);
@@ -298,10 +299,33 @@ function testJobs() {
     console.log('PASS retained contaminated attempt and rejection of seven incomplete or invalid job records');
 }
 
+function observer() {
+    const rows = read('SmokeObserver', 'seed,tick,hash,tide,rng,liveBlueprint,taste,decisions,changes,eaten,grants,pushes,changed,gain,loss,capped,masked');
+    const study = text(path.join(__dirname, '../MealCore/Expected.csv')).trimEnd().split('\n');
+    const keys = study.shift().split(',');
+    const active = study.map(line => {
+        const cells = line.split(',');
+        return Object.fromEntries(keys.map((key, i) => [key, Number(cells[i])]));
+    }).filter(r => r.seed === 71038 && r.arm === 2);
+    assert.equal(rows.length, 2);
+    assert.equal(active.length, 2);
+    for (const [i, row] of rows.entries()) {
+        const r = active[i];
+        equal(row, r, 'seed,tick,hash,tide,rng,decisions,changes,eaten,pushes,gain,loss,capped');
+        // The research arm kept the 110 rule field. The new 112 metadata
+        // hashes are checked separately from the shared physical values.
+        equal(row, { tick: i ? 9600 : 1920, grants: r.eaten - r.zero, changed: r.gain + r.loss + row.masked,
+            masked: i ? 16 : 0,
+            liveBlueprint: i ? 4275344971 : 621309045, taste: i ? 3810055272 : 3530591251 });
+    }
+    console.log('PASS 71038 independently recorded physical endpoints, taste and growth hashes, 796 meals, 330 pushes');
+}
+
 if (folder === '--self-test') {
     selfTest();
     testJobs();
 } else if (phase === 'Smoke') {
+    observer();
     const w = read('SmokeWindows', windowsHeader);
     const m = read('SmokeMatched', matchHeader);
     const checkWindows = () => windows(w, true);

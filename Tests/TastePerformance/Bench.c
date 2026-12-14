@@ -127,6 +127,7 @@ static int observe(LLContext *ctx,int rule){
 typedef struct {
     int min,max,bodies,holds,decisions,nonzero,diet,buds,growthEdits,dietEdits;
     int contacts,grants,pushes,changed,mealTicks,changedTicks;
+    int gains,losses,capped,masked;
 } Counts;
 typedef struct {
     Snapshot from,to;
@@ -163,6 +164,19 @@ static void tally(Counts *c,LLContext *ctx,int rule){
     c->pushes+=shoreBill.effects;
     c->changed+=changed;
     c->changedTicks+=changed>0;
+    // Match at the same pre-meal energy. A different offer can produce
+    // identical credit, including a nonzero grant to a nearly full eater.
+    if(rule==LL_RULE_TASTE)for(int i=0;i<tasteBill.meals;i++){
+        const LLTasteMeal *meal=tasteBill.meal+i;
+        float room=mx(0.f,122.f-meal->before);
+        float ordinary=mn(room,meal->ordinary);
+        assert(meal->absorbed==mn(room,meal->offered));
+        c->gains+=meal->absorbed>ordinary;
+        c->losses+=meal->absorbed<ordinary;
+        c->capped+=meal->absorbed<meal->offered;
+        c->masked+=meal->offered!=meal->ordinary&&meal->absorbed==ordinary;
+    }
+    assert(c->changed==c->gains+c->losses+c->masked);
 }
 
 static void prepare(unsigned seed,int first,int count){
@@ -221,6 +235,7 @@ static void emit_checks(const Window *w){
     printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,",
         c->min,c->max,c->bodies,c->holds,c->decisions,c->nonzero,c->diet,c->buds,c->growthEdits,c->dietEdits,
         c->contacts,c->grants,c->pushes,c->changed,c->mealTicks,c->changedTicks);
+    printf("%d,%d,%d,%d,",c->gains,c->losses,c->capped,c->masked);
     printf("%u,%u,%u,%u,%d,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n",
         w->opening,w->stamp,w->replayed,w->final,work.log.tick,ctx->state.rng,ll_hash(ctx),ll_tide_hash(ctx),
         ll_social_hash(ctx),hashes.rules,hashes.body,hashes.lights,blueprint,checksum(&work.log,sizeof work.log),
@@ -285,7 +300,8 @@ static void run_window(int cell,int arm,int round,int order,int count,int batche
 static void run_windows(int smoke){
     puts("seed,round,cell,order,arm,version,rule,count,batches,historyFirst,worldBytes,contextBytes,historyBytes,stampBytes,ringBytes,"
          "rawUs,historyUs,copyUs,replay159Us,p50Us,p95Us,p99Us,maxUs,min,max,bodies,holds,decisions,nonzero,"
-         "diet,buds,growthEdits,dietEdits,contacts,grants,pushes,changed,mealTicks,changedTicks,opening,stamp,replay,final,"
+         "diet,buds,growthEdits,dietEdits,contacts,grants,pushes,changed,mealTicks,changedTicks,gain,loss,capped,masked,"
+         "opening,stamp,replay,final,"
          "tick,rng,world,tide,memory,rules,body,lights,blueprint,history,taste,frame");
     for(int scene=0;scene<2;scene++){
         int count=smoke?256:TICKS;
@@ -298,10 +314,37 @@ static void run_windows(int smoke){
     }
 }
 
+// One historical control reaches the working shore. The short paired
+// windows end before there can be a reed sweep. Check the observer's
+// counters against independent meal records outside the benchmark.
+static void check_observer(void){
+    Counts totals={0};
+    const NativeApi *api=candidate112();
+    assert(ll_init_rules(&work.ctx,71038,LL_RULE_TASTE));
+    api->start(&copy.ctx,&copy.log,71038,LL_RULE_TASTE);
+    puts("seed,tick,hash,tide,rng,liveBlueprint,taste,decisions,changes,eaten,grants,pushes,changed,gain,loss,capped,masked");
+    for(int tick=1;tick<=START_TICK;tick++){
+        tally(&totals,&work.ctx,LL_RULE_TASTE);
+        if(tick!=1920&&tick!=START_TICK)continue;
+        api->history(&copy.ctx,&copy.log,tick-copy.log.tick);
+        assert(copy.log.tick==tick&&!memcmp(&work.ctx,&copy.ctx,sizeof work.ctx));
+        unsigned blueprint,taste;
+        assert(ll_valid(&work.ctx)&&ll_blueprint_hash(&work.ctx,&blueprint)&&ll_taste_hash(&work.ctx,&taste));
+        printf("71038,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",tick,ll_hash(&work.ctx),
+            ll_tide_hash(&work.ctx),work.ctx.state.rng,blueprint,taste,totals.decisions,totals.dietEdits,
+            totals.contacts,totals.grants,totals.pushes,totals.changed,totals.gains,totals.losses,totals.capped,totals.masked);
+    }
+}
+
 #include "Matched.inc"
 
 int main(int argc,char **argv){
     if(argc!=2)return 2;
+    if(!strcmp(argv[1],"observer")){
+        check_observer();
+        assert(!timing&&!frequency);
+        return ferror(stdout)!=0;
+    }
     int smoke=!strcmp(argv[1],"smoke")||!strcmp(argv[1],"fixture");
     if(!smoke){
         if(strcmp(argv[1],"windows")&&strcmp(argv[1],"matched"))return 2;
