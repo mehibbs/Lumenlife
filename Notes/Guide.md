@@ -1,6 +1,22 @@
-# Lumenlife 10.2 · A Second Try
+# Lumenlife 10.3 · Where Food Gathers
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## Where food gathers
+
+Open **Home → G · Drift study**. The camera stays by the bank. In the first scene, follow light #59 in Sea 71003. A Lume last released reed #136 at tick 27,738. At tick 28,112 the light meets the wet reed. It will keep pressing against the reed for six seconds.
+
+The **circle and solid line** follow the light in the sea on screen. The **diamond and dashed line** show its path in the other copy. The white arrow shows the direction of the current. The cross marks wet contact. Where two wet reeds are close, the opening measures the clear space between their immersed edges in the horizontal plane, allowing for wetness and wear.
+
+- **Space** plays or pauses. **1** slows playback to a quarter speed. **2** restores normal speed. Step one tick at a time with **←** and **→**.
+- **V** looks down on the site or returns to the bank. **C** switches copies at the same tick. The matched copy omits just this reed’s obstruction of this one light. Both worlds keep running their own feeding and movement rules.
+- **Tab** moves to the next site. **Esc** or **End** returns to your own sea at the original time. The study never saves either copy.
+
+The first two paths finish 9.20 units apart. Nobody eats the light on either path. In Sea 71004 a visitor eats two ticks earlier with the reed present. In Sea 71001 the difference is one tick. Both visitors get the same energy in their respective copies. The fourth scene returns to Sea 709, where the reed alters the light’s path without producing a meal in the window.
+
+In the fifth scene, switch to the overhead view. At tick 17,968 the light passes between reeds #98 and #42. The wet opening is 23.80 units wide, but the light clears one edge by only 0.39 units. In the last scene, follow light #80 in Sea 71024. The visitor downstream gets a meal only in the matched copy. Removing the first contact alone would have left the light uneaten on both paths.
+
+The current belongs to these experimental recordings. An ordinary wild sea, Second Nature, Working Shore and the Body study retain their existing food rules.
 
 ## A second try
 
@@ -295,12 +311,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.2 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.3 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds102`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.1 keeps its saves in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds103`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.2 keeps its saves in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

@@ -135,6 +135,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
     bReedProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeReachProof"));
+    bFlowProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFlowProof"));
     bDisplayProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDisplayProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
@@ -182,7 +183,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bReedProof){
+    if(bReedProof||bFlowProof){
         BeginWild(709u);bFreeze=true;
     }else if(bPlaceProof){
         Visit(71028,9720,false,true,true);Shot=0;Rate=10.;
@@ -509,6 +510,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Flow){FlowInput(Button);return;}
     if(Reach){ReedInput(Button);return;}
     if(SettingsMenu){SettingsInput(Button);return;}
     if(Mapping()){PlaceInput(Button);return;}
@@ -528,6 +530,9 @@ void ALumeStage::Inputs(float DeltaSeconds)
         return;
     }
     if(Simulation.Review){LessonInput(Button);return;}
+    if(bLibrary&&!Wild.Open&&!ReplaceAction.IsValid()&&Key(EKeys::G)){
+        OpenFlow();return;
+    }
     if(!Wild.Open&&Key(EKeys::V)&&!ReplaceAction.IsValid()&&
        (bLibrary||(bWorks&&Simulation.IsWorkingShore()&&!bHiddenUI&&!bHelp&&Genesis<0.&&Film<0.&&AgeFilm<0.))){
         OpenReed(bLibrary);
@@ -894,8 +899,8 @@ void ALumeStage::Tick(float DeltaSeconds)
     float SeaStep=0.f;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    const bool ReedFrame=Reach.IsValid();
-    const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ReedFrame;
+    const bool ShoreFrame=Reach.IsValid()||Flow.IsValid();
+    const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame;
     if(SettingsMenu)UpdateSettings();
     if(!Reading){
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
@@ -911,11 +916,12 @@ void ALumeStage::Tick(float DeltaSeconds)
     }
     else if(!PrimeLeft)TestFrame(Dt);
     const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
-        !Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Reach&&!MenuFrame&&!Exploring()&&
+        !Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Reach&&!Flow&&!MenuFrame&&!Exploring()&&
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
         Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
     SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
-    if(ReedFrame||Reach){
+    if(ShoreFrame||Reach||Flow){
+        if(Flow)UpdateFlow(Dt);
         if(Reach)UpdateReed(Dt);
         UpdateSeaSound(Dt);
         return;
@@ -1047,6 +1053,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if(bLearnProof){LearnTest();return;}
     if(bDawnProof){DawnTest();return;}
     if(bReedProof){ReedTest();return;}
+    if(bFlowProof){FlowTest();return;}
     if(bSocialProof){SocialTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}

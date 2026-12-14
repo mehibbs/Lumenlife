@@ -188,7 +188,7 @@ if(A->Flow){
         const FLinearColor Ink=IsCopy?Gold:Mint;
         FString Value=TEXT("No verified observation at this tick.");
         switch(Path.State){
-        case FFlowState::Moving:Value=TEXT("Light present");break;
+        case FFlowState::Moving:Value=Path.Interrupted?TEXT("Light present    ·    Effect uncertain"):TEXT("Light present");break;
         case FFlowState::Eaten:
             Value=FString::Printf(TEXT("%s%s ate it at tick %d    ·    %.2f energy absorbed"),
                 Path.Guest?TEXT("Guest "):TEXT(""),*Name(Path.Eater),Path.EndTick,Path.Absorbed);break;

@@ -14,6 +14,7 @@
 #include "PlaceView.h"
 #include "SettingsMenu.h"
 #include "WithinReachPanel.h"
+#include "FlowPanel.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -179,6 +180,7 @@ void ALandfallHUD::DrawHUD()
     };
 #include "SoundPanel.inl"
 #include "LessonSheet.inl"
+#include "FlowPanel.inl"
 #include "WithinReachPanel.inl"
 #include "SeaLibrary.inl"
 #include "Wildlife.inl"

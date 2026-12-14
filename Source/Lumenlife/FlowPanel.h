@@ -53,7 +53,7 @@ struct FPath
     FPoint Position;
     int EndTick=0,Eater=0;
     float Absorbed=0;
-    bool Guest=false;
+    bool Guest=false,Interrupted=false;
     FPoint Trail[12]{}; // consecutive verified samples, oldest first through Tick-1
     int TrailCount=0;
     bool PresentAt(int Tick) const
@@ -115,6 +115,7 @@ class FPanel
             if(!Source.Position.Valid())return {};
             FPath P;
             P.Light=Source.Light;P.State=Source.State;P.Position=Source.Position;
+            P.Interrupted=Source.Interrupted;
             if(P.State==EState::Uneaten)P.EndTick=Source.EndTick;
             if(Source.TrailCount<0||Source.TrailCount>12||Source.TrailCount>Tick()-Clip.First)return P;
             for(int I=0;I<Source.TrailCount;I++){
@@ -127,10 +128,11 @@ class FPanel
         if(Source.EndTick<Clip.First||Source.EndTick>Tick())return {};
         FPath P;
         P.Light=Source.Light;P.State=Source.State;P.EndTick=Source.EndTick;
+        P.Interrupted=Source.Interrupted;
         if(P.State==EState::Eaten){
             if(Source.Eater<=0||!std::isfinite(Source.Absorbed)||Source.Absorbed<0)return {};
             P.Eater=Source.Eater;P.Absorbed=Source.Absorbed;
-            P.Guest=Source.Guest&&HasMover()&&Clip.Released<=P.EndTick&&P.Eater!=Clip.Mover;
+            P.Guest=!P.Interrupted&&Source.Guest&&HasMover()&&Clip.Released<=P.EndTick&&P.Eater!=Clip.Mover;
         }else if(P.State!=EState::Interrupted&&P.State!=EState::Expired&&P.State!=EState::Uneaten)return {};
         return P;
     }

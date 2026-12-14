@@ -31,6 +31,8 @@ class UMaterialInstanceDynamic;
 struct FLifeSession;
 struct FReedSession;
 namespace LumeReach { struct FPanel; }
+struct FShoreStudySession;
+namespace LumeFlow { class FPanel; }
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
 
@@ -87,6 +89,14 @@ public:
     void CloseReed();
     bool bReedProof=false;
     void ReedTest();
+    TSharedPtr<LumeFlow::FPanel> Flow;
+    TSharedPtr<FShoreStudySession> ShoreStudy;
+    bool bFlowProof=false;
+    void OpenFlow(int32 Example=0);
+    void FlowInput(FKey Button);
+    void UpdateFlow(float Dt);
+    void CloseFlow();
+    void FlowTest();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;

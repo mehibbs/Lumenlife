@@ -1,4 +1,7 @@
-Lumenlife 10.2   /   A Second Try
+Lumenlife 10.3   /   Where Food Gathers
+
+Use Home and G to follow a drifting light. C switches between two copies
+at the same tick. Tab visits the next site. Esc returns to your own sea.
 
 Choose Home, then V. Press Tab three times, waiting for each recording.
 Use Page Down to compare three opportunities for one Lume in Sea 709.
@@ -57,5 +60,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds102. Open older worlds in the
+This version keeps its own saves in Worlds103. Open older worlds in the
 version that saved them.

@@ -65,6 +65,12 @@ jobs:
           ./Tests/AttemptEvidence/Run.ps1 -Phase Anchors -Verify
           ./Tests/AttemptEvidence/Run.ps1 -Phase Swap
           node Tests/Practice/Check.cjs
+          ./Tests/Screens/Run.ps1
+          ./Tests/FlowCore/Run.ps1
+          ./Tests/FlowEvidence/Run.ps1
+          ./Tests/ShoreReplay/Run.ps1 -Flow
+          ./Tests/FlowView/Run.ps1
+          ./Tests/DriftStudy/Run.ps1
           ./Tests/WorkingShore/Run.ps1 -Phase Check
           node Tests/ReedOutcomes/Check.cjs
           node Tests/Performance100/NativeCheck.cjs --archive
