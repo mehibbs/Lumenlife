@@ -90,3 +90,30 @@ No 16-tick capability claim follows from a one-tick check.
   change in assumptions and keep pilot outcomes exploratory. Do not extend
   a run in search of a positive result. This cannot measure selection,
   ecology with a split enabled, lasting improvement or a new function.
+
+## Candidate contract before comparison
+
+After the two-sea standalone check, add the following checks on the
+reviewed helpers (`b9cd3f7` and `7df94ee`). Their header-only code
+supplies the **reported** values. Recompute the expected values from raw
+inputs independently. The first native check used no candidate helper.
+
+* Apply [TIP/1](../TipLine/Protocol.md) ordinal 0 modulo 64 for topology,
+  bit 6 for loss, and ordinal 1 modulo 16 for spread. Verify both the
+  mutable and unchanged-duplication arms. Read the whole lineage through
+  the cursor and on either side of each admission and exclusive death.
+  As an additional, previously identified panel fixture check Sea 71013
+  through 28,800 for the era 2 chain 146, 154, 171, 180, 186, 203, 224,
+  252, 282, 292, 308. Keep this separate from the two short pilots.
+* At every free attempt check the actual single, four spread comparisons
+  and the mutable projection on its observed pre-grip inputs. With each
+  winning anchor check the second point at pickup and the response of
+  all four modes to the same pose. This is a hypothetical immediate pull.
+  Also verify actual single and coincident pulls on the observed haul
+  pose. Equal force applies the exact resultant at the primary, muted
+  keeps its own share and full assigns all stiffness to it. Supplying an
+  absent second contact must never add force. Include signed zero on the
+  axial anchor. Reject a difference in stored native float bits.
+* Stop at 25 minutes for the single serial historical survey. Limit the
+  reader to 4,095 admissions per sea. Count every previously seen sea
+  only once. Keep the pilot, fixture and full outputs separate.

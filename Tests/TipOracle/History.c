@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <math.h>
 #include <string.h>
+#include "tip_line.h"
 #pragma warning(push)
 #pragma warning(disable:4244)
 #include "Observed.h"
@@ -54,6 +55,7 @@ static uint32_t mix32(uint32_t x){
     x=(x^(x>>15))*0x846ca68bu;
     return x^(x>>16);
 }
+#include "Family.h"
 static void admissions(void){
     while(tally.serial<s.serial){
         int id=++tally.serial;
@@ -82,6 +84,7 @@ static void admissions(void){
               gene.units==n&&gene.applied==n&&gene.origin==origin&&gene.parentOrigin==p->origin&&
               gene.operation==(!gene.parent?1:delta?3:2));
         *child=(Life){s.epoch,s.tick,gene.birth,gene.parent,origin,n};
+        for(int j=0;j<2;j++)arms[j].expected[id]=project_bud(id,j);
         tally.nonzero+=n!=0;tally.mutated+=delta!=0;
     }
 }
@@ -105,6 +108,7 @@ static void finish_population(void){
     population=s.n;
     for(int j=0;j<s.n;j++)serials[j]=s.life[j].id;
     CHECK(tally.serial==s.serial&&tally.deaths==s.deaths&&s.serial==s.deaths+s.n);
+    reconcile_arms();
 }
 
 static void compare_pickup(Comparison *c,const Nearby *list,const Pads *single,int any,
@@ -234,6 +238,7 @@ static void verify_tick(void){
 }
 
 static void checkpoint(void){
+    check_arms();
     LLShoreHashes h;
     unsigned int blueprint;
     CHECK(ll_shore_hashes(&world,&h)&&ll_blueprint_hash(&world,&blueprint)&&ll_valid(&world));
@@ -257,6 +262,7 @@ static void replay(unsigned seed,int horizon){
     tally=(Counts){0};population=0;
     memset(lives,0,sizeof lives);
     CHECK(ll_init_rules(&world,seed,110)&&ll_rules(&world)==110);
+    open_arms();
     finish_population();
     for(int t=1;t<=horizon;t++){
         // A second read on disposable copies of the two known encounters.
@@ -274,18 +280,25 @@ static void replay(unsigned seed,int horizon){
         }
         if(t==1920||t==9600||t==11520||t==28800)checkpoint();
     }
+    write_family();
 }
 
-int main(void){
+int main(int argc,char **argv){
+    int pilot=argc==2&&!strcmp(argv[1],"Pilot");
+    CHECK(pilot||argc==1);
     audit=fopen("Audit.csv","wb");
     spreadTable=fopen("Spread.csv","wb");
-    CHECK(audit&&spreadTable);
+    family=fopen("Family.csv","wb");
+    CHECK(audit&&spreadTable&&family);
+    fputs("seed,era,id,parent,birth,entry,death,root,units,key0,from0,key1,from1,proposal,accepted,"
+          "lost,inherited,step,spread,duplicate,links,silent,topologyKey,spreadKey\n",family);
     fputs("seed,rules,tick,hash,tideHash,socialHash,ruleHash,bodyHash,lightHash,blueprintHash,rng,"
           "epoch,population,births,deaths,serial,nonzero,mutated,reflected,freeHands,attempts,grips,"
           "retained,held,releases,anySingle,allNine,allGrip,allLoad\n",audit);
     fputs("seed,tick,spread,attempts,hits,dual,gains,losses,switches,only,uniqueShaft\n",spreadTable);
     replay(71001,9600);
     replay(71038,9600);
-    CHECK(!fclose(audit)&&!fclose(spreadTable));
+    if(pilot)replay(71013,28800);
+    CHECK(!fclose(audit)&&!fclose(spreadTable)&&!fclose(family));
     return 0;
 }

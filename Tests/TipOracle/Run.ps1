@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag='Fixtures')
+param(
+    [ValidateSet('Fixtures','Pilot')][string]$Phase='Fixtures',
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag=$Phase
+)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $out=Join-Path $root "Saved/TipOracle/$Tag"
@@ -48,9 +51,10 @@ static float materials_drag(Mote *a){
     if($LASTEXITCODE){throw 'Native reader build failed'}
     $hash=(Get-FileHash -LiteralPath ./History.exe -Algorithm SHA256).Hash
     Write-Output "History SHA-256 $hash"
-    & ./History.exe
+    if($Phase -eq 'Pilot'){& ./History.exe Pilot}
+    else{& ./History.exe}
     if($LASTEXITCODE){throw 'Native comparison failed'}
-    & node "$PSScriptRoot/Check.cjs"
+    & node "$PSScriptRoot/Check.cjs" $Phase
     if($LASTEXITCODE){throw 'Historical check failed'}
 } finally {
     $env:INCLUDE=$oldInc
