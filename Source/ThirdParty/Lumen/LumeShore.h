@@ -44,7 +44,9 @@ typedef struct { int slot,born; unsigned int generation; } LLShoreLight;
 
 // Actor serials survive compaction. Pair keys run from 1 (front) to pairs.
 // The sensor and grip motor share boundPair. Only a held reed has an active
-// pair and loaded point. Coordinates are native simulation XY, angles radians.
+// pair and loaded point. An unbound v2 hand has zero key and target. A
+// release clears it after the haul has recorded its incoming pair.
+// Coordinates are native simulation XY, angles radians.
 typedef struct {
     int id,birth,pairs,boundPair,activePair;
     LLShoreReed reed;
@@ -71,7 +73,7 @@ typedef struct {
     // Native XY. Side zero is left (-sin heading, cos heading).
     float x[2],y[2];
     float support[2],stroke[2]; // shares of whole-body capacity
-    int contact[2];
+    int contact[2]; // dominant share (foot on a tie), or actual grasp
 } LLShorePair;
 typedef struct {
     LLShoreScope scope;
@@ -80,11 +82,12 @@ typedef struct {
     float radius,x,y,angle,growth; // growth from newborn 0 to adult 1
     // Only read the following mechanics and pair endpoints when poseValid.
     // Pair index = one-based key - 1. Tilt is in radians, positive nose up.
-    int poseValid,supportCount;
+    int poseValid,supportCount; // number of pairs with positive support
     float appliedBias,support,slip,tilt,load,propulsion;
     LLShorePair pair[LL_SHORE_PAIRS];
 } LLShoreBody;
-// Read a living Working Shore actor without advancing either clock.
+// Read a living Working Shore actor without advancing either clock. Load
+// and propulsion describe the completed pose, after motion and haul.
 // Scope version is LL_SHORE_BODY_ABI. Failure clears the output.
 int ll_shore_body(void *ctx,int id,LLShoreBody *out);
 

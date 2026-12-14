@@ -54,7 +54,8 @@ static void begin(Run *run,uint rules){
 }
 static void same_physics(const LLContext *a,const LLContext *b){
     assert(a->state.rng==b->state.rng&&!memcmp(a,b,offsetof(LLContext,shore)));
-    assert(!memcmp(a->shore.pair,b->shore.pair,sizeof a->shore.pair));
+    if(a->shore.rules!=LL_RULE_WORKING_SHORE_V1&&b->shore.rules!=LL_RULE_WORKING_SHORE_V1)
+        assert(!memcmp(a->shore.pair,b->shore.pair,sizeof a->shore.pair));
     assert(!memcmp(a->shore.generation,b->shore.generation,sizeof a->shore.generation));
 }
 static void advance_both(int ticks){
@@ -144,20 +145,35 @@ static void controls(void){
         *bias=0;
         assert(ll_valid(all[i]));
     }
-    // Compare the first actual material hauls. The fixed and marker arms
-    // must agree regardless of the values carried in the neutral marker.
-    for(int i=0;i<4;i++)ll_step(all[i],4100-1);
-    same_physics(&fixed,&marker.sea);
-    same_physics(&prior,&variable.sea);
-    same_physics(&prior,&fixed);
-    assert(prior.state.materials.grips>0);
+    // Before any material arrives, even the functional arm moves exactly
+    // as v1. Afterwards the fixed and neutral marker remain identical.
+    for(int i=0;i<4;i++){
+        ll_step(all[i],3889-1);
+        assert(!all[i]->state.materials.count);
+        same_physics(&prior,all[i]);
+    }
     replay=variable.sea;
+    for(int t=3890;t<=4100;t++){
+        for(int i=0;i<4;i++){
+            assert(ll_shore_step(all[i],&observed)&&observed.scope.complete);
+            assert(observed.scope.rules==rules[i]&&observed.scope.tick==t);
+        }
+        assert(fixed.state.rng==marker.sea.state.rng);
+    }
+    ll_step(&replay,4100-3889);
+    assert(!memcmp(&replay,&variable.sea,sizeof replay));
+    same_physics(&fixed,&marker.sea);
+    assert(fixed.state.materials.grips&&variable.sea.state.materials.grips);
+    uint functional=ll_hash(&variable.sea);
+    assert(functional!=ll_hash(&fixed));
+    for(int i=0;i<4;i++)assert(ll_valid(all[i]));
     LLContext *active=activeContext;
     for(int i=0;i<4;i++){
         LLShoreBody view;
         assert(ll_shore_body(all[i],all[i]->state.life[0].id,&view));
-        assert(view.birth.hasBias==(i!=0)&&!view.poseValid);
+        assert(view.birth.hasBias==(i!=0)&&view.poseValid==(i!=0));
         assert(view.birth.bias==all[i]->shore.bias[0]);
+        assert(view.appliedBias==(i==3?view.birth.bias:0));
         if(i<2)assert(!view.birth.mutationKey&&!view.birth.mutation);
         assert(activeContext==active);
     }
@@ -173,11 +189,127 @@ static void controls(void){
     assert(shore_disabled(&variable.sea.shore));
     LLShoreBody unavailable;
     assert(!ll_shore_body(&variable.sea,1,&unavailable)&&!unavailable.scope.version);
-    puts("PASS v1, fixed, marker and v2 inert physics, independent hashes, invalid slots and read isolation");
+    printf("PASS v1 prefix and free motion, marker=fixed %u, functional %u, independent hashes and read isolation\n",
+           ll_hash(&fixed),functional);
+}
+static void close_value(float a,float b){assert(fabsf(a-b)<.00001f);}
+
+// One adult and two coincident shafts at the rear pair. Reverse grid order
+// tests the stable piece tie. All decisions here are fixed fixture inputs.
+static void load_case(void){
+    LLContext *ctx=&variable.sea;
+    assert(ll_init_rules(ctx,709,LL_RULE_WORKING_SHORE_V2));
+    s.tick=5000;s.firstLand=3600;s.n=1;s.deaths=29;
+    memset(topo,200,sizeof topo);
+    memset(&ctx->shore.bias,0,sizeof ctx->shore.bias);
+    ctx->shore.bias[0]=-.5f;
+    for(int i=0;i<FOOD;i++)s.lights[i].type=0;
+    Mote *a=s.life;
+    a->birth=0;a->ageLimit=10000;a->think=s.tick+6;
+    a->gene[0]=a->gene[2]=a->gene[5]=.5f;
+    a->x=480;a->y=360;a->angle=0;a->vx=a->vy=0;
+    a->walking=1;a->stance=1;a->energy=64;a->reach=a->power=.5f;
+    a->motor[1]=.6f;a->grip=.15f;
+    const int id=a->id;
+    LLShoreBody freeBody,held,after;
+    assert(ll_shore_body(ctx,id,&freeBody)&&freeBody.poseValid&&freeBody.grip.pairs==3);
+    assert(!freeBody.grip.boundPair&&freeBody.supportCount==3&&freeBody.propulsion==1);
+    assert(freeBody.pair[2].capacity>freeBody.pair[0].capacity);
+    s.materials.count=2;s.materials.controls=MAT_NO_COVER;
+    LLFrond *p=s.materials.pieces;
+    p->x=freeBody.pair[2].targetX;p->y=freeBody.pair[2].targetY+5;
+    p->born=s.tick;p->angle=.5f*PI;p->half=20;p->width=8;p->wet=.7f;
+    p[1]=p[0];
+    materials_begin();
+    float input[8];
+    materials_sense(a,input);
+    assert(ctx->shore.pair[0]==3&&input[6]>.99f&&!input[5]);
+    assert(materials_drag(a)==1&&!a->holding); // strict grip threshold
+    a->grip=.7f;
+    float speed=materials_drag(a);
+    assert(a->holding==1&&p->owner==id&&!p[1].owner&&ctx->shore.pair[0]==3);
+    assert(ll_shore_body(ctx,id,&held)&&held.grip.activePair==3&&held.supportCount==2);
+    assert(held.load>0&&held.propulsion==speed&&speed>0&&speed<1);
+    close_value(held.grip.grabOffset,-5);
+    close_value(held.grip.handX,held.pair[2].targetX);
+    close_value(held.grip.loadedY,held.grip.handY);
+    float total=0;
+    for(int j=0;j<3;j++)for(int k=0;k<2;k++){
+        const LLShorePair *pair=held.pair+j;
+        if(j==2){
+            assert(!pair->support[k]&&!pair->stroke[k]&&pair->contact[k]==LL_SHORE_GRASP);
+            assert(pair->x[k]==held.grip.loadedX&&pair->y[k]==held.grip.loadedY);
+        }else{
+            assert(pair->contact[k]==LL_SHORE_FOOT&&!pair->stroke[k]);
+            assert(k?pair->y[k]<a->y:pair->y[k]>a->y);
+            close_value(pair->support[k],.5f*pair->capacity);
+        }
+        total+=pair->support[k];
+    }
+    close_value(total,held.support);
+    close_value(total+held.pair[2].capacity,1);
+    // Independent drag and energy accounting. No second material multiplier
+    // and no new debit for tilt, slip or reduced free capacity.
+    ShoreLoadBody model;
+    ShoreLoadPose pose;
+    assert(mat_body(a,&model)&&shore_load_pose(&model,3,p,1,0,0,&pose));
+    assert(speed==pose.propulsion);
+    // Seven world units either side of this grid point sample the known
+    // linear grades. Check both sign conventions against the model directly.
+    int cell=48+36*GW;
+    topo[cell-1]=210;topo[cell+1]=190;
+    topo[cell-GW]=194;topo[cell+GW]=206;
+    assert(mat_balance(a,&model,&pose));
+    ShoreLoadPose slope;
+    assert(shore_load_pose(&model,3,p,1,-1,.6f,&slope));
+    close_value(pose.centerForward,slope.centerForward);
+    close_value(pose.centerSide,slope.centerSide);
+    close_value(pose.propulsion,slope.propulsion);
+    memset(topo,200,sizeof topo);
+    close_value(materials_cost(a,0),.011f*sq(a->grip)/HZ+.028f/(HZ*(.66f+.58f*a->power)));
+    assert(ll_valid(ctx));
+    replay=*ctx;
+    prior=*ctx;
+    prior.state.life[0].holding=0;prior.state.materials.pieces[0].owner=0;
+    prior.state.materials.controls|=MAT_NO_GRIP;
+    ll_step(&prior,1);
+    assert(ll_shore_step(ctx,&observed)&&observed.scope.complete);
+    assert(observed.hauls==1&&observed.haul[0].pair==3&&observed.haul[0].release==LL_SHORE_HELD);
+    close_value(a->vx,prior.state.life[0].vx*speed);
+    ll_step(&replay,1);
+    assert(!memcmp(ctx,&replay,sizeof replay)&&ll_valid(ctx));
+    // Force an intervening closer target at the front. Current grip wins.
+    p[1].x=a->x+held.pair[0].targetX-held.x;p[1].y=a->y;
+    materials_sense(a,input);
+    assert(input[5]&&ctx->shore.pair[0]==3);
+    a->grip=-1;
+    replay=*ctx;
+    assert(ll_shore_step(ctx,&observed)&&observed.scope.complete);
+    assert(observed.hauls==1&&observed.haul[0].pair==3&&observed.haul[0].release==LL_SHORE_RELEASE_GRIP);
+    assert(!observed.effects&&ll_shore_body(ctx,id,&after)&&!after.grip.activePair&&!after.grip.boundPair);
+    assert(after.supportCount==3&&after.propulsion==1&&!after.load&&!p->owner);
+    assert(!memcmp(&held.birth,&after.birth,sizeof held.birth));
+    ll_step(&replay,1);
+    assert(!memcmp(ctx,&replay,sizeof replay)&&ll_valid(ctx));
+    memset(topo,coast(),sizeof topo);
+    assert(ll_shore_body(ctx,id,&after)&&after.propulsion==1);
+    close_value(after.support,.5f);
+    for(int j=0;j<3;j++)for(int k=0;k<2;k++){
+        close_value(after.pair[j].support[k],.25f*after.pair[j].capacity);
+        close_value(after.pair[j].stroke[k],.25f*after.pair[j].capacity);
+    }
+    memset(topo,0,sizeof topo);
+    assert(ll_shore_body(ctx,id,&after)&&!after.supportCount&&!after.support&&after.propulsion==1);
+    for(int j=0;j<3;j++)for(int k=0;k<2;k++){
+        assert(after.pair[j].contact[k]==LL_SHORE_PADDLE);
+        close_value(after.pair[j].stroke[k],.5f*after.pair[j].capacity);
+    }
+    printf("PASS rear pair 3, speed %.7g, support %.7g, single debit, locked grip, exact release and free paddles\n",speed,total);
 }
 int main(void){
     controls();
     lineage();
+    load_case();
     printf("Context %u (+%u), 32 stamps +%u, LLEntry %zu (+%zu), caller body %zu bytes\n",
            ll_size(),ll_size()-V1_BYTES,32*(ll_size()-V1_BYTES),sizeof(LLEntry),
            sizeof(LLEntry)-V1_ENTRY,sizeof(LLShoreBody));
