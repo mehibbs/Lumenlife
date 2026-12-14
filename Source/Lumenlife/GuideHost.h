@@ -5,6 +5,10 @@
 #include "GuideShelfActions.h"
 
 class UCameraComponent;
+class ALandfallController;
+class ALumeStage;
+class UAudioComponent;
+namespace LumeGuide { class FFilm; }
 class SMultiLineEditableTextBox;
 class SWidget;
 
@@ -35,6 +39,11 @@ struct FGuideHost
     TSharedPtr<SMultiLineEditableTextBox> TextBox;
     bool Submit = false;
     bool Discard = false;
+    bool ProofProfile = false;
+    TSharedPtr<LumeGuide::FFilm> Playback;
+    TArray<TWeakObjectPtr<UAudioComponent>> HeldVoices;
+    void StartFilm(ALumeStage& Stage, ALandfallController& Controller);
+    void EndFilm();
 
     static LumeGuide::FLens ReadLens(const UCameraComponent& Camera, const LumeWatch::FView& Orbit, float Gain);
     bool Check(LumeGuide::EResult Result);

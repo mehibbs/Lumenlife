@@ -81,6 +81,7 @@ inline TArray<FChoice> Choices(const FShelf& Shelf, bool CanLoad, bool HasPhoto)
         Add(EKeys::Down, TEXT("Down"), TEXT("Later"), (Live || Shelf.All) && Shelf.Index + 1 < Shelf.Entries());
         Add(EKeys::X, TEXT("X"), TEXT("Detach"), Entry && (Live || Shelf.All));
         Add(EKeys::Delete, TEXT("Del"), TEXT("Delete page"), Shelf.All);
+        Add(EKeys::I, TEXT("I"), TEXT("Make a film"), Entry != nullptr);
         break;
     case EPane::Load:
         Add(EKeys::Enter, TEXT("Enter"), TEXT("Open save"));

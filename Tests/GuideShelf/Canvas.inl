@@ -65,6 +65,8 @@ struct FGuideCanvas : BlueprintCanvas::FCanvas
 #undef UTF8_TO_TCHAR
 #undef FLinearColor
         assert(Shields == 1);
+        if (Tools)
+            assert(Actions.Num() == 12 && Actions.back().Key == EKeys::Escape);
         for (const auto& Choice : Actions)
         {
             const auto Count = std::count_if(Controls.begin(), Controls.end(), [&](const auto& Item)

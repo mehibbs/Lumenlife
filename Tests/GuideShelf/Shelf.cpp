@@ -5,11 +5,12 @@
 #include "SiteMemory.cpp"
 #include "GuideCapture.h"
 #include "GuideObservation.h"
+#include "GuideFilm.h"
 
 enum class EKeys
 {
     Invalid, AnyKey, Zero, One, Two, Three, Four, Up, Down, Right, Left, Enter, Escape, Delete, F8,
-    A, B, C, D, F, K, L, M, N, O, P, Q, R, S, T, V, W, X
+    A, B, C, D, F, I, K, L, M, N, O, P, Q, R, S, T, V, W, X
 };
 struct FKey
 {
