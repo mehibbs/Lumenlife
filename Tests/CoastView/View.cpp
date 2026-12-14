@@ -178,12 +178,14 @@ static void Contact()
 }
 
 #include "Light.inl"
+#include "Tide.inl"
 #include "Grace.inl"
 
 int main()
 {
     std::setvbuf(stdout,nullptr,_IONBF,0);
     Contact();
+    Ebb();
     const auto Route=Grace();
     Terrain(Route,false);
     Terrain(Route,true);

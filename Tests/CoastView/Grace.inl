@@ -17,7 +17,10 @@ static FLumeFrame Grace()
         {22198,1685277817u,66173584u,1540.97864,410.517883,3},
         {22270,1306306965u,3726853840u,1519.90198,375.748718,3}
     };
-    auto Sea=World(71014,LL_RULE_WILD,Stops[0].Tick);
+    auto Sea=World(71014,LL_RULE_WILD,4412);
+    const auto High=Read(Sea);
+    assert(High.Level==136&&High.Epoch==1);
+    assert(ll_hash(Sea.data())==3092567147u&&ll_tide_hash(Sea.data())==3075095918u);
     FLumeFrame Frame;
     for(const auto& Stop:Stops)
     {
@@ -33,6 +36,10 @@ static FLumeFrame Grace()
         assert(((XY-FVector(14637.804,3537.06787,0)).Size()<=960)==(Stop.Site==3));
         assert(((XY-FVector(15918.3997,5321.97144,0)).Size()<=960)==(Stop.Site==4));
     }
+    assert(High.Height==Frame.Height);
+#ifndef REFERENCE
+    Inlet(High,Frame);
+#endif
     return Frame;
 }
 
@@ -70,7 +77,8 @@ static void RegisterLips(const FLumeFrame& Frame,const FPatch& Ridges)
         const FVector Offset=Up*((136.f-Frame.Level)*8.7f);
         const FVector P=Ridges.P[Index]+Offset;
         assert(!BedVisible(Frame,FLens(Target,5900,10,0),P));
-        for(const auto& Lens:{FLens(Target,6900,85,0),FLens(Target,5900,20,0)})
+        for(const auto& Lens:{FLens(Target,6900,85,0),FLens(Target,5900,20,0),
+                              FLens(Target,7600,85,140),FLens(Target,5900,20,140)})
         {
             assert(BedVisible(Frame,Lens,P));
             const auto Pixel=Lens.Pixel(P);
@@ -81,6 +89,10 @@ static void RegisterLips(const FLumeFrame& Frame,const FPatch& Ridges)
         }
         std::printf("lip %.2f %.2f %.2f cm drift <0.001 px, visible at 85/20 deg, blocked at 10\n",P.X,P.Y,P.Z);
     }
+    const FVector Pool(16400,4200,0);
+    assert(Frame.Bed(Pool.X,Pool.Y)<0);
+    assert(!BedVisible(Frame,FLens(Target,5900,20,0),Pool));
+    assert(BedVisible(Frame,FLens(Target,5900,20,140),Pool));
     // A level bed has no projecting lip, even with the same seed and date.
     std::fill(Reload.Height.begin(),Reload.Height.end(),uint8(147));
     Stone.Reset();
