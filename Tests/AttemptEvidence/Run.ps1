@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([ValidateSet('Fixtures','Pilot','Report')][string]$Phase='Fixtures')
+param([ValidateSet('Fixtures','Pilot','Report','Anchors')][string]$Phase='Fixtures')
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $dir=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore102F").FullName
@@ -19,6 +19,13 @@ try {
         if(!$sdk){throw 'Install Windows SDK'}
         $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
         $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
+        if($Phase -eq 'Anchors'){
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoAnchors.obj /FeAnchors.exe "$PSScriptRoot/Anchors.c"
+            if($LASTEXITCODE){throw 'Anchor compilation failed'}
+            & ./Anchors.exe
+            if($LASTEXITCODE){throw 'Anchor verification failed'}
+            return
+        }
         & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoObserve.obj /FeObserve.exe "$PSScriptRoot/Observe.c"
         if($LASTEXITCODE){throw 'Attempt reader compilation failed'}
         & ./Observe.exe $Phase
