@@ -24,7 +24,7 @@ std::string GuideName(int Serial, unsigned Seed)
 }
 
 FGuideHost::FGuideHost(bool Proof)
-    : Book(*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), Proof, GuideSchema)
+    : Book(*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), Proof, GuideSchema), ProofProfile(Proof)
 {
 }
 
@@ -108,7 +108,8 @@ bool ALumeStage::GuideOpen() const
 
 bool ALumeStage::CanOpenGuide() const
 {
-    return (!bProof || GuideProof.IsValid() || bObservationProof) && !bAudioProof && !bBench && !bWalkthrough && !bGallery
+    return (!bProof || GuideProof.IsValid() || bObservationProof || bDirectorProof || bHabitProof)
+        && !Habit && !bAudioProof && !bBench && !bWalkthrough && !bGallery
         && !GuideOpen() && !FastTravel.Active() && !FrondPicker && !Revisit && (!Investigation || JustNow)
         && !ReplaceAction.IsValid() && !bRefreshSea
         && !PrimeLeft && Genesis < 0. && Film < 0. && AgeFilm < 0. && !bHelp && !bMixOpen
@@ -154,6 +155,7 @@ void ALumeStage::OpenGuideFor(const LumeGuide::FSubject& Subject)
 {
     if (!CanOpenGuide())
         return;
+    StopDirector();
     EnsureGuide();
     auto& Host = *Guide;
     Host.Active = true;
@@ -431,6 +433,12 @@ void ALumeStage::GuideAction(FKey Key)
         }
         else
             Shelf.Pane = EPane::Detail;
+        return;
+    }
+    if (Shelf.Pane == EPane::Tools && Key == EKeys::I)
+    {
+        if (Entry && Observer && !Host.Editor && !Host.Capture.Pending())
+            Host.StartFilm(*this, *Observer);
         return;
     }
     if ((Shelf.Pane == EPane::List && Key == EKeys::N) || (Shelf.Pane == EPane::Detail && Key == EKeys::K))

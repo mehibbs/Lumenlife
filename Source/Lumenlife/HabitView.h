@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "LumeNames.h"
+#include <cmath>
 
 namespace LumeHabit
 {
@@ -101,9 +102,9 @@ public:
         Card.Moment = FString::Printf(TEXT("Approach %d of %d   /   Tick %d   /   Decision %d"),
             Selected + 1, Count, Turn.Tick, Turn.Decision);
         Card.Light = FString::Printf(TEXT("Light #%d   /   %.1f° to the %s at %.1f%% of sight range"),
-            Turn.LightSlot, FMath::Abs(Turn.Bearing), Side(Turn.Bearing), 100.f * Turn.Distance / Turn.Vision);
+            Turn.LightSlot, std::abs(Turn.Bearing), Side(Turn.Bearing), 100.f * Turn.Distance / Turn.Vision);
         Card.Action = Turn.Score() == 0 ? FString(TEXT("No turn")) :
-            FString::Printf(TEXT("Turned %.3f° %s, %s the light"), FMath::Abs(Turn.HeadingChange) * Degrees,
+            FString::Printf(TEXT("Turned %.3f° %s, %s the light"), std::abs(Turn.HeadingChange) * Degrees,
                 Side(Turn.Command), Turn.Score() > 0 ? TEXT("towards") : TEXT("away from"));
         switch (Showing)
         {
@@ -149,7 +150,7 @@ private:
     static FString Steering(float Value)
     {
         if (Value == 0.f) return TEXT("none");
-        return FString::Printf(TEXT("%.4f %s"), FMath::Abs(Value), Side(Value));
+        return FString::Printf(TEXT("%.4f %s"), std::abs(Value), Side(Value));
     }
 
     int Selected = 0;

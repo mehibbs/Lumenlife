@@ -1,5 +1,6 @@
 #include "Landfall.h"
 #include "HabitControls.h"
+#include "GuideHost.h"
 #include "Camera/CameraComponent.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
@@ -127,7 +128,12 @@ void ALumeStage::HabitTest()
         Act(EKeys::Eight);
         Act(EKeys::Zero);
         Act(EKeys::Period);
-        if (!Habit || GuideOpen() || Revisit || FastTravel.Active() || ReplaceAction.IsValid())
+        Act(EKeys::Comma);
+        Act(EKeys::Nine);
+        Act(EKeys::Enter);
+        if (!Habit || Habit->Page() != EPage::Delay || Habit->Index() != 6 ||
+            CanOpenGuide() || GuideOpen() || Directing() || FrondPicker || JustNow || Investigation ||
+            Revisit || FastTravel.Active() || ReplaceAction.IsValid())
             return Fail(TEXT("input leaked"));
         ShotOf(TEXT("Delay.png"));
         break;
@@ -138,6 +144,17 @@ void ALumeStage::HabitTest()
         ShotOf(TEXT("Return.png"));
         break;
     case 8:
+        if (!Click(EKeys::Zero) || !GuideOpen() || Habit)
+            return Fail(TEXT("Guide unavailable after returning to Worlds"));
+        break;
+    case 9:
+        if (!Click(EKeys::A) || Habit || !GuideOpen() || !Guide->Shelf.All)
+            return Fail(TEXT("Guide lost its All pages shortcut"));
+        Act(EKeys::Escape);
+        if (GuideOpen() || !bLibrary || !Unchanged())
+            return Fail(TEXT("Guide return"));
+        break;
+    case 10:
         Act(EKeys::A);
         if (!Habit || Habit->Index() || Habit->Page() != EPage::Recording) return Fail(TEXT("keyboard reopen"));
         Act(EKeys::Left);

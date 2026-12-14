@@ -9,6 +9,17 @@ struct FTestHost
     FId Preferred{};
     int Focus = 7;
     bool Editor = false;
+    int Films = 0;
+    FFilm Player;
+    template<class Stage, class Controller>
+    void StartFilm(Stage&, Controller&)
+    {
+        assert(Player.Open(Book, Shelf.Page.Id, Shelf.Scope(), FS::absolute("Film"), true) == Ok);
+        assert(Player.Show(0) == Ok);
+        ++Films;
+        Editor = true;
+        Shelf.Pane = EPane::Detail;
+    }
     bool CanLoad = true;
     struct FStatus
     {
@@ -44,7 +55,7 @@ struct ALumeStage
     void* GuidePhoto = nullptr;
     TArray<FKey> Hits;
     TArray<FSeaSave> Seas;
-    int LastKeep = -1, SeaIndex = 0, Pictures = 0, Gallery = 0;
+    int LastKeep = -1, SeaIndex = 0, Pictures = 0, Gallery = 0, Matches = 0;
     bool bLibrary = false, Closed = false;
     void CancelGuideCapture() { Guide->Capture = {}; }
     void Photograph() { ++Gallery; }
@@ -52,7 +63,7 @@ struct ALumeStage
     void CloseGuide() { Closed = true; }
     void ShowGuidePage() {}
     void RevisitGuide(bool) {}
-    void FindGuideSave() {}
+    void FindGuideSave() { ++Matches; }
     void LoadGuideSave() {}
     bool BindGuideSave(const FString&) { return false; }
     void BeginGuideCapture() { ++Pictures; }
@@ -102,7 +113,33 @@ void CheckDispatch(const FPath& Saved)
     Stage.Press(EKeys::Q);
     assert(Shelf.Query.Questions && Shelf.Size() == 1);
     Stage.GuideInput(EKeys::One);
+    const FId Kept = Shelf.Entry()->Id;
+    Stage.Press(EKeys::I);
+    assert(!Host.Editor && !Host.Films);
     Stage.Press(EKeys::M);
+    Stage.Press(EKeys::L);
+    assert(Stage.Matches == 1);
+    Host.Capture.Ticket.Request[0] = 1;
+    Stage.GuideInput(EKeys::I);
+    assert(!Host.Editor && !Host.Films);
+    Stage.Press(EKeys::Escape);
+    Stage.GuideInput(EKeys::I);
+    assert(Host.Editor && Host.Films == 1);
+    Stage.Press(EKeys::F8);
+    Stage.Press(EKeys::Escape);
+    Stage.Press(EKeys::I);
+    Stage.Press(EKeys::L);
+    Stage.Press(EKeys::K);
+    assert(Stage.Matches == 1 && Shelf.Entries() == 1);
+    assert(Host.Films == 1 && Host.Editor && !Stage.Closed && Stage.Gallery == 1);
+    assert(Shelf.Pane == EPane::Detail && Shelf.Entry()->Id == Kept);
+    Host.Editor = false;
+    Stage.Press(EKeys::M);
+    Stage.Press(EKeys::I);
+    assert(Host.Editor && Host.Films == 2 && Shelf.Entry()->Id == Kept);
+    Host.Editor = false;
+    Stage.Press(EKeys::M);
+    std::puts("PASS Tools I via key and pointer, capture and editor exclusion, same selected entry");
     Stage.Press(EKeys::F);
     assert(Shelf.Page.Text.Starred);
     Stage.Press(EKeys::Delete);
@@ -127,6 +164,10 @@ void CheckDispatch(const FPath& Saved)
     Shelf.Draft = "Does anyone still come here?";
     assert(Shelf.Apply(Book) == Ok && !Shelf.Entry());
     Host.Editor = false;
+    Stage.Press(EKeys::M);
+    Stage.Press(EKeys::I);
+    assert(!Host.Editor && Host.Films == 2 && Shelf.Pane == EPane::Tools);
+    Stage.Press(EKeys::Escape);
     Shelf.Life = 7;
     Shelf.Subject = Shelf.NextSubject();
     assert(Shelf.Subject.Kind == ESubject::Place);
@@ -142,6 +183,26 @@ void CheckDispatch(const FPath& Saved)
     Stage.Press(EKeys::C);
     assert(Shelf.Entries() == 2 && Shelf.Entry()->HasGap() && Shelf.Entry()->CheckedAfter == 277);
     assert(Shelf.Entry()->Subject.Place == Shelf.Page.Entries.front().Subject.Place);
+    const auto Watch = Shelf.Watched;
+    const auto Answer = Shelf.Entry()->Id;
+    Stage.Press(EKeys::I);
+    assert(!Host.Editor && Shelf.Pane == EPane::Checks);
+    Stage.Press(EKeys::Escape);
+    Stage.Press(EKeys::M);
+    Host.CanLoad = false;
+    Stage.Press(EKeys::L);
+    assert(Stage.Matches == 1);
+    Stage.Press(EKeys::I);
+    assert(Host.Editor && Host.Player.Shots().size() == 2 && Host.Player.Review() == Ok);
+    const auto Text = Host.Player.Transcript();
+    assert(Text.find("Checked at ticks 277 and 300 only") != std::string::npos);
+    assert(Text.find("Does anyone") == std::string::npos);
+    Stage.Press(EKeys::C);
+    Stage.Press(EKeys::W);
+    Host.Player.Close();
+    Host.Editor = false;
+    assert(Shelf.Watched == Watch && Shelf.Entry()->Id == Answer && Shelf.Entries() == 2);
+    Stage.Press(EKeys::Q);
     Stage.Press(EKeys::W);
     assert(Shelf.Watched == FId{});
     std::puts("PASS question-first page, explicit watch, same-date guard, check gap and stop");

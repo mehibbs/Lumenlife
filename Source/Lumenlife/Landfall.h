@@ -30,6 +30,7 @@ struct FFrondReturn;
 struct FRevisitSite;
 struct FRevisitSession;
 struct FRevisitMark;
+struct FPatientSession;
 struct FLumeFastForwardProof;
 struct FGuideHost;
 struct FGuideProof;
@@ -232,6 +233,8 @@ public:
     TSharedPtr<struct FObservationBook> SessionNotes;
     TSharedPtr<FRevisitSession> Revisit;
     bool CanRevisit() const;
+    bool Directing() const { return Patient.IsValid(); }
+    bool CanDirect() const;
     bool ReadMarkedPlace(FRevisitMark& Out) const;
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
     bool Orbiting() const { return bOrbiting; }
@@ -390,6 +393,13 @@ private:
     void CloseRevisit(bool Stay);
     bool bRevisitProof = false;
     void RevisitTest();
+    TSharedPtr<FPatientSession> Patient;
+    bool bDirectorProof = false;
+    void ToggleDirector();
+    bool InterruptDirector(FKey Button);
+    void StopDirector(bool ReturnView = false);
+    void UpdateDirector(double Seconds);
+    void DirectorTest();
     LumeWatch::TCamera<FTransform>::FSnapshot TravelView;
     TWeakObjectPtr<UGameViewportClient> TravelViewport;
     FDelegateHandle TravelActivation;

@@ -402,7 +402,7 @@ void ALandfallHUD::DrawHUD()
             const bool Following = Mode == LumeWatch::EMode::Follow;
             const bool Staying = Mode == LumeWatch::EMode::StayHere;
             const bool Still = Mode == LumeWatch::EMode::Still;
-            const TCHAR* Status = A->Orbiting() ? TEXT("Orbiting") : Following ? TEXT("Following")
+            const TCHAR* Status = A->Directing() ? TEXT("Cinematic") : A->Orbiting() ? TEXT("Orbiting") : Following ? TEXT("Following")
                 : Staying ? TEXT("Staying here") : Still ? TEXT("Still camera") : TEXT("Free roam");
             Bar(Mid, CameraY, 570);
             if (A->CanRevisit())
@@ -419,15 +419,27 @@ void ALandfallHUD::DrawHUD()
                 Label(Status, Mid + 12 * K, CameraY + K, 17, Mint);
                 Label(TEXT("Middle drag to pan"), Mid + 12 * K, CameraY + 20 * K, 14, Gray);
             }
+            // Keep the other targets fixed when Still disables direction.
+            const bool OfferDirector = A->Directing() || (A->CanDirect() && (Hero || Frond || Staying));
             if (Hero || Frond)
                 RailButton(Following ? TEXT("5   Release") : Frond ? TEXT("5   Follow frond") : TEXT("5   Follow"),
-                    Mid + 150 * K, CameraY, 120, EKeys::Five, Following);
+                    Mid + 150 * K, CameraY, 98, EKeys::Five, Following);
             else if (!F.Bodies.IsEmpty())
-                RailButton(TEXT("Tab   Select"), Mid + 150 * K, CameraY, 120, EKeys::Tab);
+                RailButton(TEXT("Tab   Select"), Mid + 150 * K, CameraY, 98, EKeys::Tab);
             RailButton(Staying ? TEXT("6   Release") : TEXT("6   Stay here"),
-                Mid + 270 * K, CameraY, 144, EKeys::Six, Staying);
+                Mid + 248 * K, CameraY, 92, EKeys::Six, Staying);
             RailButton(Still ? TEXT("7   Release") : TEXT("7   Still camera"),
-                Mid + 414 * K, CameraY, 156, EKeys::Seven, Still);
+                Mid + 340 * K, CameraY, 102, EKeys::Seven, Still);
+            if (OfferDirector)
+            {
+                const float WatchX = Mid + 442 * K;
+                const bool Hot = Target(WatchX, CameraY, 128, 38, EKeys::Comma);
+                if (Hot || A->Directing()) Box(WatchX, CameraY, 128, 38, Petrol);
+                Fit(A->Directing() ? TEXT("Back to view") : TEXT("Watch for me"),
+                    WatchX + 6 * K, CameraY + 9 * K, 17, 91, Mint);
+                Box(WatchX + 101 * K, CameraY + 7 * K, 22, 24, Alpha(Gray,.22f));
+                Label(TEXT(","), WatchX + 112 * K, CameraY, 23, White, .5f);
+            }
             if (Past)
                 Button(TEXT("End   Live"), Mid + 575 * K, CameraY, 104, EKeys::End, true);
             else if (A->CanFastTravel())
@@ -785,7 +797,7 @@ void ALandfallHUD::DrawHUD()
                 Sim.HasSocialMemory()?TEXT("Inspect, social memory, journal, family or hide"):TEXT("Inspect, journal, family history or hide the display")},
             {TEXT("Z   /   B   /   X"),TEXT("Review a lesson, open field notes or follow a carrier")},
             {TEXT("Right drag   /   Q E   /   ↑ ↓"),TEXT("Turn the camera or raise and lower the view")},
-            {TEXT("Wheel   /   +  -"),TEXT("Zoom in or out")},
+            {TEXT("Wheel   /   +  -   /   Comma"),TEXT("Zoom, or toggle Watch for me and return to your view")},
             {F.bWild ? TEXT("V   /   C   /   Y   /   F7") : TEXT("V   /   C   /   Y"),
                 F.bWild ? TEXT("Cycle views, orbit, visit the first shore or open Places") :
                     TEXT("Cycle views, orbit or revisit the first shore")},
