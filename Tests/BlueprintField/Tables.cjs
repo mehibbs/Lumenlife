@@ -16,8 +16,9 @@ const reference = {
     '10.1/Divergence': '66cd28a9a2fb56d625c9a585872e63359cf7f477919a96fac207b91d83ecc3e8'
 };
 
-// Only unquoted numeric records, except the three named margin columns.
-function read(file, digest) {
+// Raw field files require numbers. Permit missing values only on the
+// explicitly nullable columns of a derived table.
+function read(file, digest, nullable=[]) {
     const input = fs.readFileSync(file,'utf8').replaceAll('\r\n','\n');
     if (digest) assert.equal(crypto.createHash('sha256').update(input).digest('hex'),digest,file);
     const [heading,...rows] = input.trimEnd().split('\n');
@@ -30,7 +31,11 @@ function read(file, digest) {
         const entry = {};
         keys.forEach((key,j)=>{
             const value = cells[j];
-            if (['metric','test','status'].includes(key)) entry[key] = value;
+            if (value==='' && nullable.includes(key)) entry[key] = null;
+            else if (['metric','test','status','type'].includes(key)) {
+                assert(/^[\w.]+$/.test(value),file);
+                entry[key] = value;
+            }
             else {
                 assert(/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/.test(value) && Number.isFinite(+value),
                     [file,i+2,key,value].join(' '));
@@ -40,8 +45,8 @@ function read(file, digest) {
         return entry;
     });
 }
-function archive(version,name) {
-    return read(path.join(root,version,'Field',name+'.csv'),reference[version+'/'+name]);
+function archive(version,name,nullable=[]) {
+    return read(path.join(root,version,'Field',name+'.csv'),reference[version+'/'+name],nullable);
 }
 function write(name,rows) {
     const keys = Object.keys(rows[0]);

@@ -229,7 +229,10 @@ function report(raw,rows,movement) {
             selection.push({first,n,tick,missing,shift:missing?null:round(mean(deltas)),
                 bottom:missing?null:round(lo),top:missing?null:round(hi)});
             for (const rule of arms) {
-                const batch=ids.map(seed=>({...data(seed,rule,tick),...inherits(seed,rule,tick),...mouth(seed,rule,tick)}));
+                // Both positions being within mouth range and grips at
+                // both ages are distinct counts in the two source tables.
+                const batch=ids.map(seed=>({...data(seed,rule,tick),...inherits(seed,rule,tick),
+                    mouthGain:mouth(seed,rule,tick).gain,mouthLoss:mouth(seed,rule,tick).loss}));
                 const count=k=>batch.reduce((s,r)=>s+r[k],0);
                 const present=k=>batch.filter(r=>r[k]>0).length;
                 const avg=f=>round(mean(batch.map(f)));
@@ -244,7 +247,7 @@ function report(raw,rows,movement) {
                     bothDirections:batch.filter(r=>r.gained && r.lost).length,
                     gainPct:pct('gained','expressedAttempts'),lossPct:pct('lost','expressedAttempts'),
                     bothAges:count('both'),triples:count('triples'),tripleSeas:present('triples'),
-                    moves:count('moves'),mouthGains:count('gain'),mouthLosses:count('loss'),
+                    moves:count('moves'),mouthGains:count('mouthGain'),mouthLosses:count('mouthLoss'),
                     meanCost:avg(r=>r.cost),meanGrip:avg(r=>r.allGrip),meanLoad:avg(r=>r.allLoad),
                     meanFood:avg(r=>r.food),meanShade:avg(r=>r.shared),meanGifts:avg(r=>r.gifts),
                     meanLiveEnergy:avg(r=>r.energy),meanQuietTicks:avg(r=>r.longestQuietTicks),
