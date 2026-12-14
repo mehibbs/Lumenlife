@@ -95,7 +95,8 @@ static inline int ll_food_open(LLFoodBook *out,uint32_t seed,uint32_t rules,cons
         LLFoodSource *dest=t->source+j;
         memset(dest,0,sizeof *dest);
         dest->id=supply->id;dest->count=supply->count;
-        low+=(dest->low=supply->low);high+=(dest->high=supply->high);
+        dest->low=supply->low;dest->high=supply->high;
+        low+=dest->low;high+=dest->high;
         unsigned total=0;
         for(unsigned k=0;k<dest->count;k++){
             LLFoodChoice c=supply->choice[k];
@@ -134,13 +135,19 @@ static inline unsigned ll_food_region(const LLFoodBook *book,uint32_t born,float
     return ((key&2)!=0)!=reverse?LL_FOOD_ONE-high:high;
 }
 
+// Same conservative generation bound as Working Shore, including initial
+// paused nudges. Reject invalid coordinates before quantising the map.
+static inline int ll_food_placement(uint32_t era,uint32_t slot,uint32_t born,uint32_t generation,float x,float y){
+    return slot&&slot<=LL_FOOD_SLOTS&&born<=2000000000u&&era&&era<=born+1&&
+           generation&&generation<=4u+2u*born&&x>=0&&x<=1800&&y>=0&&y<=1170;
+}
+
 // Only after successful placement of a type 1 light, with its new native
 // generation. No rule, profile ID, appearance or actor enters this stream.
 static inline int ll_food_assign(const LLFoodBook *book,uint32_t era,uint32_t slot,uint32_t born,
                                  uint32_t generation,float x,float y,LLFoodItem *out){
     if(!book||!out||book->world.version!=LL_FOOD_VERSION||book->table.version!=LL_FOOD_VERSION||
-       book->table.sources>LL_FOOD_CAP||!slot||slot>LL_FOOD_SLOTS||born>2000000000u||
-       !era||era>born+1||!generation||generation>4u+2u*born||!(x>=0&&x<=1800&&y>=0&&y<=1170))return 0;
+       book->table.sources>LL_FOOD_CAP||!ll_food_placement(era,slot,born,generation,x,y))return 0;
     uint32_t key=ll_food_mix(book->world.seed^LL_FOOD_VERSION^0x464f4f44u);
     key=ll_food_mix(ll_food_mix(key^era)^slot);
     key=ll_food_mix(ll_food_mix(key^born)^generation);
@@ -169,7 +176,8 @@ static inline int ll_food_assign(const LLFoodBook *book,uint32_t era,uint32_t sl
 // archived slot at that tick. No draw on movement, sensing or consumption.
 static inline const LLFoodProfile *ll_food_resolve(const LLFoodBook *book,const LLFoodItem *item,
                                                    uint32_t slot,uint32_t born,uint32_t generation,LLFoodTag tag){
-    if(!book||!item||!tag.era||!generation||!slot||slot>LL_FOOD_SLOTS||
+    if(!book||!item||book->world.version!=LL_FOOD_VERSION||
+       !ll_food_placement(tag.era,slot,born,generation,item->originX,item->originY)||
        memcmp(&item->world,&book->world,sizeof item->world)||memcmp(&item->tag,&tag,sizeof tag)||
        item->slot!=slot||item->born!=born||item->generation!=generation||
        book->table.sources>LL_FOOD_CAP)return NULL;

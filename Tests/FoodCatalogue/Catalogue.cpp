@@ -51,7 +51,7 @@ static void invalid(){
     t=three;t.source[0].choice[1].weight=0;t.source[0].choice[0].weight=1000;reject(t);
     t=three;t.source[2].low=0;t.source[0].low+=125;reject(t);
     t=three;t.reverseAt=UINT32_MAX;reject(t);
-    assert(!ll_food_open(&world,71001,0,&t)&&!memcmp(&before,&world,sizeof world));
+    assert(!ll_food_open(&world,71001,0,&three)&&!memcmp(&before,&world,sizeof world));
 
     LLFoodItem original=place(world,1,0,15,63),p=original;
     assert(!ll_food_assign(&world,1,0,0,1,114,200,&p));
@@ -68,6 +68,12 @@ static void invalid(){
     assert(!ll_food_resolve(&world,&p,2,0,1,p.tag));
     auto tag=p.tag;tag.era++;
     assert(!ll_food_resolve(&world,&p,1,0,1,tag));
+    auto damaged=p;damaged.originX=NAN;
+    assert(!lookup(world,damaged));
+    damaged=p;damaged.generation=UINT32_MAX;
+    assert(!lookup(world,damaged));
+    damaged=p;damaged.tag.era=2;
+    assert(!lookup(world,damaged));
     p.tag.source=static_cast<uint16_t>(p.tag.source==WEST?EAST:WEST);
     assert(!lookup(world,p));
     assert(!lookup(open_table(mixed,71002),original));
@@ -77,6 +83,26 @@ static void invalid(){
     assert(!ll_food_account(&e,10,10,12.1f,10,13,9));
     assert(!ll_food_account(&e,10,10,12.1f,10,NAN,0));
     puts("PASS invalid catalogues, weights, stale keys and failed placements preserve valid state");
+}
+
+// Independent multiply-high draw vectors at the low end of the 71001 map.
+// For slot 3 the source fractions are .9188, .2761, .01995 and .5676
+// when changing just the era, generation or tick from the first case.
+static void draw_vectors(){
+    const auto book=open_table(three);
+    assert(ll_food_region(&book,50,0,0)==0);
+    auto check=[&](unsigned era,unsigned slot,unsigned tick,unsigned generation,unsigned source,unsigned profile){
+        LLFoodItem item{};
+        assert(ll_food_assign(&book,era,slot,tick,generation,0,0,&item));
+        assert(item.tag.source==source&&item.tag.profile==profile);
+    };
+    check(1,3,50,1,THIRD,BLEND);
+    check(2,3,50,1,WEST,FLECK);
+    check(1,3,50,2,WEST,FLECK);
+    check(1,3,51,1,WEST,FLECK);
+    check(1,1,50,1,EAST,GRAIN);
+    check(1,25,50,1,WEST,BLEND); // source .6236, profile .8691
+    assert(place(open_table(three,71002),3,50,0,0).tag.source==EAST);
 }
 
 static void extension(){
@@ -161,10 +187,66 @@ static void maps(){
     puts("PASS seeded uniform and 75/25 patches, arrival-only reversal, independent art and composition swaps");
 }
 
+// A local, fixed-size C to C++ fixture, never a save importer. Verify this
+// specific encounter against its known catalogue and the allocation key.
+static bool read_receipt(const FoodArchive &r,size_t bytes,LLFoodBook &destination){
+    if(bytes!=sizeof r)return false;
+    LLFoodBook candidate{};
+    const auto expected=open_table(three);
+    if(!ll_food_open(&candidate,r.book.world.seed,r.book.world.rules,&r.book.table)||
+       memcmp(&candidate,&r.book,sizeof candidate)||memcmp(&candidate,&expected,sizeof candidate))return false;
+    const auto &cue=r.cue;
+    const auto &m=r.meal;
+    const auto &p=m.item;
+    const auto &e=m.energy;
+    if(!m.contact.run||!m.contact.actor||m.contact.tick!=0||m.contact.era!=1||
+       memcmp(&m.contact.world,&candidate.world,sizeof candidate.world)||
+       memcmp(&cue.decision,&m.contact,sizeof m.contact)||memcmp(&cue.nearest,&p,sizeof p)||
+       cue.state!=LL_FOOD_MASKED||!(cue.attenuation>0&&cue.attenuation<=1)||cue.signal!=0||
+       p.tag.era!=1||p.born!=0||p.generation!=1||p.tag.source!=THIRD||
+       p.originX!=m.x||p.originY!=m.y)return false;
+    auto profile=lookup(candidate,p);
+    if(!profile||profile->partA!=500)return false;
+    LLFoodItem check{};
+    if(!ll_food_assign(&candidate,1,p.slot,0,1,p.originX,p.originY,&check)||memcmp(&check,&p,sizeof p))return false;
+    LLFoodEnergy measured{};
+    if(!ll_food_account(&measured,10,10,10*1.21f,e.ordinary,e.ordinary,e.ordinary)||
+       memcmp(&measured,&e,sizeof e)||m.before!=50||m.after!=m.before+e.absorbed||
+       !(std::abs(m.habitatDebit-.12f)<.000001f))return false;
+    destination=candidate;
+    return true;
+}
+
+static void recording(){
+    FoodArchive r{};
+    FILE *file=nullptr;
+    assert(!fopen_s(&file,"Receipt.bin","rb"));
+    assert(fread(&r,sizeof r,1,file)==1&&fgetc(file)==EOF&&!ferror(file)&&!fclose(file));
+    auto current=open_table(mixed);
+    const auto before=current;
+    assert(!lookup(current,r.meal.item)&&!read_receipt(r,sizeof r-1,current));
+    auto reject=[&](const FoodArchive &bad){
+        assert(!read_receipt(bad,sizeof bad,current)&&!memcmp(&current,&before,sizeof before));
+    };
+    auto bad=r;bad.book.table.version++;reject(bad);
+    bad=r;bad.book.table.profile[2].partA++;reject(bad);
+    bad=r;bad.meal.item.tag.era++;reject(bad);
+    bad=r;bad.meal.item.generation++;reject(bad);
+    bad=r;bad.cue.decision.run++;reject(bad);
+    bad=r;bad.cue.nearest.tag.profile=FLECK;reject(bad);
+    bad=r;bad.meal.energy.absorbed=0;reject(bad);
+    assert(read_receipt(r,sizeof r,current));
+    assert(lookup(current,r.meal.item)->id==BLEND);
+    printf("PASS %zu-byte C receipt in C++, source %u, profile %u, slot %u, gain %.6f\n",
+        sizeof r,r.meal.item.tag.source,r.meal.item.tag.profile,r.meal.item.slot,r.meal.energy.absorbed);
+}
+
 int main(){
     invalid();
+    draw_vectors();
     extension();
     maps();
+    recording();
     printf("Bytes per light %zu, 320 tags %zu, canonical book %zu, item %zu, cue %zu, meal %zu\n",
         sizeof(LLFoodTag),LL_FOOD_SLOTS*sizeof(LLFoodTag),sizeof(LLFoodBook),
         sizeof(LLFoodItem),sizeof(LLFoodCue),sizeof(LLFoodMeal));

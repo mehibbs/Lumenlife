@@ -24,7 +24,37 @@ try {
     $flags='/nologo','/O2','/fp:strict','/MD','/utf-8'
     & $compiler @flags /TC /std:c11 /LD /FeReference.dll "$PSScriptRoot/Reference.c"
     if($LASTEXITCODE){throw 'Reference compilation failed'}
-    & $compiler @flags /TC /std:c11 "/I$root/Bridge" /FeControls.exe "$PSScriptRoot/Controls.c" /link Reference.lib
+
+    # Observe the original allocation, cue and credit sites even for items
+    # that disappear within one tick. Stop if a native site changes.
+    New-Item -ItemType Directory -Path Core | Out-Null
+    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
+    function Add-FoodObservers($File,$Sites){
+        $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/$File"
+        foreach($site in $Sites.Keys){
+            if([regex]::Matches($code,[regex]::Escape($site)).Count -ne 1){throw "Check $File observer at $site"}
+            $code=$code.Replace($site,$Sites[$site])
+        }
+        Set-Content -Encoding utf8 -NoNewline -LiteralPath "Core/$File" -Value $code
+    }
+    Add-FoodObservers 'engine.c' ([ordered]@{
+        '#include "traces.h"'=('#include "traces.h"'+[char]10+'#include "Capture.h"')
+        'int i=pick(FOOD);'='if(audit.run)audit.attempts[type]++;int i=pick(FOOD);'
+        'if(activeContext->shore.rules)activeContext->shore.generation[i]++;'='if(activeContext->shore.rules)activeContext->shore.generation[i]++;watch_added(i);'
+        'tide_birth(a,p);'='tide_birth(a,p);watch_birth(a,p);'
+        'tide_remove(i,s.n-1);'='tide_remove(i,s.n-1);watch_remove(i,s.n-1);'
+        'habitat_used(p->x,p->y,1);'='watch_before(a);habitat_used(p->x,p->y,1);'
+        'float value=gain(a,nutrition,1,0);'='float value=gain(a,nutrition,1,0);watch_paid(a,i,nutrition,value);'
+        'p->type=0;record(PAIR'='watch_end(i,EATEN);p->type=0;record(PAIR'
+        'if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;'='if(s.tick-p->birth>HZ*(p->type==2?112:86)){watch_end(i,EXPIRED);p->type=0;}'
+    })
+    Add-FoodObservers 'influence.h' @{
+        '<sq(ZONE_RADIUS))p->type=0;'='<sq(ZONE_RADIUS)){watch_end(i,BLIGHTED);p->type=0;}'
+    }
+    Add-FoodObservers 'brain.h' @{
+        'if(remains)receptor(f+2,'='watch_cue(a,idx[0],remains!=NULL,f[2]);if(remains)receptor(f+2,'
+    }
+    & $compiler @flags /TC /std:c11 /I. "/I$PSScriptRoot" "/I$root/Bridge" "/I$root/Bridge/Core" /FeControls.exe "$PSScriptRoot/Controls.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Food controls compilation failed'}
     & ./Controls.exe
     if($LASTEXITCODE){throw 'Food controls failed'}
