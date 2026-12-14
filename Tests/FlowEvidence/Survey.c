@@ -102,7 +102,7 @@ static void report_stock(unsigned rule){
 int main(int argc,char **argv){
     assert(argc==3);
     unsigned seed=(unsigned)strtoul(argv[1],NULL,10),rule=(unsigned)strtoul(argv[2],NULL,10);
-    assert(seed==709||(seed>=71001&&seed<=71004));
+    assert(seed==709||(seed>=71001&&seed<=71048));
     assert(rule==LL_RULE_WORKING_SHORE_V1||flow_rule(rule));
     SetPriorityClass(GetCurrentProcess(),BELOW_NORMAL_PRIORITY_CLASS);
     hits=table(seed,rule,"Hits","seed,rules,epoch,tick,light,birth,generation,piece,born,revision,grab,kind,contenders,limit,"
