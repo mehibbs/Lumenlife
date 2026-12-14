@@ -1,6 +1,7 @@
 // A fixed display clock for unattended observation. This exercises the same
 // Advance, camera, story and live HUD code as play. No time jumps to landmarks.
 #include "Landfall.h"
+#include "Camera/CameraComponent.h"
 #include "JournalWords.h"
 #include "HAL/FileManager.h"
 #include "Misc/Paths.h"
@@ -118,7 +119,16 @@ void ALumeStage::WatchTest()
     const int32 Tick=Simulation.Frame.Tick;
     if(Before!=Simulation.Frame.Focus)
         UE_LOG(LogTemp,Display,TEXT("LUMEN_FOCUS tick=%d %d -> %d"),Tick,Before,Simulation.Frame.Focus);
-    if(Genesis>=0.||Film>=0.||AgeFilm>=0.)return;
+    if (Genesis >= 0.)
+        return;
+    Check(Film < 0. && AgeFilm < 0. && WatchMode() == LumeWatch::EMode::FreeRoam,
+        TEXT("automatic film or tracking during free roam"));
+    if (PlayerView.State().HasLens)
+    {
+        static const auto Opening = PlayerView.Capture();
+        Check(Lens->GetComponentTransform().Equals(Opening.Lens.World, 1.e-6)
+            && Lens->FieldOfView == Opening.Lens.Fov, TEXT("idle camera moved during crossing, loss or first site"));
+    }
     static constexpr int32 At[]={300,477,729,1260,1877,2400,3197,3340,3560,4340,4922,5890,6210,6280,7060,7490,8750,10100,11120,11400};
     if(Capture<UE_ARRAY_COUNT(At)&&Tick>=At[Capture]){
         const FString Label=FString::Printf(TEXT("%02d-at-%05d"),Capture,Tick);
@@ -126,6 +136,12 @@ void ALumeStage::WatchTest()
     }
     if(Tick>=11520){
         Check(Simulation.StateHash()==1634034152u && Simulation.Record().bestScore==90 && Simulation.Record().peakPopulation==39,TEXT("twelve minutes"));
+        // The former site film selected its guest. Choose the same known
+        // survivor explicitly for the remaining history checks.
+        for (int32 I = 0; I < Simulation.Frame.Bodies.Num() && Simulation.Frame.Focus != 73; ++I)
+            Act(EKeys::Tab);
+        Check(Simulation.Frame.Focus == 73 && WatchMode() == LumeWatch::EMode::FreeRoam,
+            TEXT("inspect the site guest without following"));
         Capture=100;NextCapture=0;Idle=0;
     }
 }

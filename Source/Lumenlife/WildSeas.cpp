@@ -6,13 +6,15 @@ void ALumeStage::BeginWild(uint32 Seed,bool Social,uint32 WorkingRules)
 {
     Visit(Seed,0,false,true,Social,WorkingRules);
     bHiddenUI=false;Shot=0;Yaw=29.;Pitch=63.;Zoom=9.;Rate=1.;
-    bAutoCamera=true;
+    BeginWatch();
     Welcome=5.6f;
     Sound();
 }
 
 void ALumeStage::Restored()
 {
+    // A successful load has already replaced the live ledger and focus.
+    bReturnFromCrossing = false;
     if(Film>=0)LeaveFilm(false);
     Genesis=-1.;OceanWarm=0;DiscoveryLeft=0;Prelude->Stop();SeenEvents=127;
     Weave->Stop();AgeFilm=-1.;Welcome=0;AutoElapsed=0;
@@ -23,7 +25,10 @@ void ALumeStage::Restored()
     Landing=Saved.FirstLanding;Hero=Saved.Pioneer;LiveFocus=0;Idle=0.f;StoryTick=Saved.Tick;StoryDelay=0.f;
     WorldLabel=Saved.Seed==306?TEXT("Opal Deep"):Saved.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Saved.Seed);
     Shot=0;bAutoCamera=false;bLibrary=bHelp=bWorks=bJournal=bPanel=bFamily=bHiddenUI=false;bFreeze=true;Rate=1;
-    Choose(Saved.Focus);Sound();
+    Choose(Saved.Focus);
+    bFrameChoice = false;
+    BeginWatch();
+    Sound();
     Note(TEXT("World restored    /    Space to continue"));
 }
 

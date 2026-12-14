@@ -12,6 +12,7 @@
 #include "InputCoreTypes.h"
 #include "Wildlife.h"
 #include "LumeScore.h"
+#include "WatchControls.h"
 #include "Landfall.generated.h"
 
 // Built from the same rectangles that actually drew this viewport.
@@ -201,6 +202,8 @@ public:
     int32 LiveFocus=0;
     bool bWatch=false;
     void WatchTest();
+    LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
+    bool Orbiting() const { return bOrbiting; }
     void LessonTest();
     void LessonInput(FKey Button);
     bool bLessonQA=false;
@@ -308,6 +311,23 @@ private:
     FVector OrbitPoint=FVector::ZeroVector;
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
+    LumeWatch::TCamera<FTransform> PlayerView;
+    LumeWatch::FView CloseView;
+    bool bFrameChoice=false;
+    bool bOrbiting=false;
+    bool bReturnFromCrossing=false;
+    bool bWatchViewProof=false;
+    void WatchViewTest();
+    LumeWatch::FSubject WatchSubject(int32 Id) const;
+    void BeginWatch(bool Opening = false);
+    void InspectLife(int32 Id);
+    void WatchAction(FKey Key);
+    void WatchPreset(bool Shore);
+    void MoveWatch(const LumeWatch::FControls& Controls, double Seconds);
+    void PlayerCamera(float DeltaSeconds, double Ocean);
+    void PlaceCamera(const LumeWatch::FView& View, double Ocean, double PairBlend, bool Player);
+    void FinishCamera();
+    void FinishWeave();
     void Note(const FString& Value);
     uint32 LaunchShore(bool WildStart,bool Social) const;
     bool VisitCarrier(bool MiddlePair);

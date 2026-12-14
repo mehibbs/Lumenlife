@@ -1,4 +1,4 @@
-#include "WatchView.h"
+#include "WatchControls.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -142,6 +142,48 @@ void EmptySea()
     std::puts("PASS empty sea, both boundaries, ground height, camera-relative pan and orbit limits");
 }
 
+void Controls()
+{
+    FView Close = Launched().State().View;
+    Close.Heading = 0.;
+    FControls Keys;
+    Keys.Forward = 1.;
+    Keys.Right = 1.;
+    Keys.Turn = -1.;
+    Keys.Raise = 1.;
+    Keys.ZoomOut = 1.;
+    const auto Keyboard = Keys.Motion(Close, .25);
+    Check(std::abs(std::hypot(Keyboard.PanX, Keyboard.PanY) - 240.) < 1.e-9,
+        "keyboard diagonal changed speed");
+    Check(Keyboard.Spin == -17.5 && Keyboard.Tilt == 10.5 && Keyboard.Scale == .35, "wall-time axes");
+
+    FControls Mouse;
+    Mouse.DragX = 120.;
+    Mouse.DragY = -50.;
+    Mouse.Wheel = -1.;
+    Mouse.ViewportWidth = 1200.;
+    const auto Rotate = Mouse.Motion(Close, 0.);
+    Check(Rotate.PanX == 0. && Rotate.PanY == 0. && Rotate.Spin == 120. * .27
+        && Rotate.Tilt == 10.5 && Rotate.Scale == -.17, "right drag and wheel");
+    Mouse.Pan = true;
+    Close.Fov = 90.;
+    const auto Drag = Mouse.Motion(Close, .25);
+    Check(std::abs(Drag.PanX - 100.) < 1.e-9 && std::abs(Drag.PanY + 240.) < 1.e-9
+        && Drag.Spin == 0. && Drag.Tilt == 0., "middle drag sign or distance");
+    Mouse.ViewportWidth *= 2.;
+    const auto Wide = Mouse.Motion(Close, 0.);
+    Check(Wide.PanX == Drag.PanX * .5 && Wide.PanY == Drag.PanY * .5, "viewport scaling");
+    const auto Early = Horizon(Close, 1.);
+    Check(Early.Altitude == 53. && Early.Shift == 0. && std::abs(Early.Distance - 4560.) < 1.e-9,
+        "early horizon");
+    Check(Same(Horizon(Close, 0.), {Close.Aim, 2000., 0., 10., 77., 5., 100., EShot::Horizon}),
+        "coastal horizon");
+    const FPoint Landing{7200., 6400., 50.};
+    Check(Same(Shore(Landing, 100.), {Landing, 4850., 16., 49., 66., 3., 100., EShot::Shore}),
+        "first shore");
+    std::puts("PASS keyboard and pointer deltas, viewport scaling, horizon and shore presets");
+}
+
 void TakeOver(const FView& Preset, EMode Mode, const FMotion& Input)
 {
     FCamera Camera = Launched();
@@ -255,6 +297,7 @@ int main()
 {
     HandoffAndInspection();
     EmptySea();
+    Controls();
     Interruptions();
     LossAndReturn();
 }
