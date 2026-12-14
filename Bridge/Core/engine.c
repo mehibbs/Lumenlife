@@ -6,6 +6,7 @@ typedef unsigned char byte;
 #include <stddef.h>
 #include <math.h>
 #include <string.h>
+#include "food_yield.h"
 typedef size_t usize;
 #define __builtin_fabsf fabsf
 #define __builtin_sqrtf sqrtf
@@ -139,7 +140,24 @@ typedef struct {
   float brain[MOT][LL_SOCIAL_INPUTS],base[MOT][LL_SOCIAL_INPUTS],elig[MOT][LL_SOCIAL_INPUTS];
   float value[LL_SOCIAL_INPUTS],trace[LL_SOCIAL_INPUTS];
 } SocialBody;
-typedef struct {int enabled; SocialBody bodies[MAX];} SocialState;
+// Rule 112 and social memory are mutually exclusive. Keep the discriminator
+// outside the union and preserve the complete pre-112 checkpoint layout.
+typedef struct {
+  uint version;
+  LLFoodBook book;
+  LLFoodTag tags[FOOD];
+  LLTasteActor actors[MAX];
+} TasteState;
+typedef struct {
+  int enabled;
+  union {
+    SocialBody bodies[MAX];
+    TasteState taste;
+  };
+} SocialState;
+_Static_assert(sizeof(TasteState)<=sizeof(SocialBody)*MAX,"Taste storage budget");
+_Static_assert(offsetof(SocialState,bodies)==sizeof(int) &&
+               sizeof(SocialState)==sizeof(int)+sizeof(SocialBody)*MAX,"Social layout");
 // Working Shore state, separate from the historical hashes. Pair keys
 // belong to living slots. Allocation counters belong to fixed light slots.
 // Require every disabled byte to be zero.
@@ -158,7 +176,8 @@ static int flow_rule(uint rules){
          rules==LL_RULE_FOOTING_FLOW;
 }
 static int blueprint_rule(uint rules){
-  return rules==LL_RULE_BLUEPRINT||rules==LL_RULE_BLUEPRINT_FIXED||rules==LL_RULE_BLUEPRINT_MARKER;
+  return rules==LL_RULE_BLUEPRINT||rules==LL_RULE_BLUEPRINT_FIXED||
+         rules==LL_RULE_BLUEPRINT_MARKER||rules==LL_RULE_TASTE;
 }
 static int shore_rule(uint rules){
   return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules)||flow_rule(rules)||
@@ -284,7 +303,8 @@ static BlueprintGene blueprint_gene(const LLContext *ctx,const Mote *a,int origi
       (signed char)inherited,(signed char)delta,(signed char)next,0};
 }
 static int blueprint_applied(const LLContext *ctx,int i){
-  return ctx->shore.rules==LL_RULE_BLUEPRINT?ctx->blueprint.gene[i].units:0;
+  return ctx->shore.rules==LL_RULE_BLUEPRINT||ctx->shore.rules==LL_RULE_TASTE?
+         ctx->blueprint.gene[i].units:0;
 }
 static int blueprint_valid(const LLContext *ctx){
   static const BlueprintState empty={0};
@@ -362,6 +382,7 @@ static void senseGrid(void){
 #include "night.h"
 #ifdef LL_DESKTOP
 #include "wild.h"
+#include "taste.h"
 #endif
 #include "signals.h"
 #include "traces.h"
@@ -379,6 +400,7 @@ static void spawnLight(int type,float x,float y){
     s.lights[i]=(Light){x,y,type,s.tick};
 #ifdef LL_DESKTOP
     if(activeContext->shore.rules)activeContext->shore.generation[i]++;
+    if(activeContext->shore.rules==LL_RULE_TASTE)taste_arrive(i);
 #endif
     return;
   }
@@ -457,6 +479,7 @@ static void spawn(Mote *a,Mote *p,int clan){
 #ifdef LL_DESKTOP
   tide_birth(a,p);
   if(activeContext->shore.rules)shore_birth(a,p);
+  if(activeContext->shore.rules==LL_RULE_TASTE)taste_birth(a,p);
   if(activeContext->social.enabled)social_birth(a,p);
 #endif
   signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
@@ -762,10 +785,13 @@ static void contact(Mote *a){
         if(lab.switching)nutrition=13;
 #endif
 #ifdef LL_DESKTOP
+        float tasteGross=nutrition;
         nutrition=tide_nutrition(a,p,nutrition);
+        if(activeContext->shore.rules==LL_RULE_TASTE)nutrition=taste_offer(a,i,tasteGross,nutrition);
 #endif
         float value=gain(a,nutrition,1,0);a->meals++;p->type=0;
 #ifdef LL_DESKTOP
+        if(activeContext->shore.rules==LL_RULE_TASTE)taste_paid(a,i,value);
         tide_beat(LL_FEED,a,0,p->x,p->y,value);
         if(shoreRecord)shoreRecord->meal[shoreRecord->meals++]=(LLShoreMeal){
             {i+1,p->birth,activeContext->shore.generation[i]},a->id,p->x,p->y,value};
@@ -789,6 +815,9 @@ static void contact(Mote *a){
         a->boost=near->boost=1;a->joins++;near->joins++;s.joins++;
         relate(a,near,.43f);relate(near,a,.43f);
         p->type=0;record(PAIR,a,near,13);
+#ifdef LL_DESKTOP
+        if(activeContext->shore.rules==LL_RULE_TASTE)taste_clear(i);
+#endif
       }
     }
 #ifdef LL_DESKTOP
@@ -814,6 +843,9 @@ static void step(void){
   if(!(s.tick%HZ))for(int i=0;i<FOOD;i++){
     Light *p=&s.lights[i];
     if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;
+#ifdef LL_DESKTOP
+    if(activeContext->shore.rules==LL_RULE_TASTE&&!p->type)taste_clear(i);
+#endif
   }
   if(!(s.tick%HZ)){
     habitat_step();night_grow();
@@ -857,6 +889,7 @@ static void step(void){
       tide_death(a);
       tide_remove(i,s.n-1);
       if(activeContext->shore.rules)shore_remove(i,s.n-1);
+      if(activeContext->shore.rules==LL_RULE_TASTE)taste_remove(i,s.n-1);
       if(activeContext->social.enabled)social_remove(i,s.n-1);
       if(!wild_sea())
 #endif
@@ -926,7 +959,8 @@ API(valid) int valid(void){
   for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
 #ifdef LL_DESKTOP
-  if(!tide_valid()||!social_valid()||!blueprint_valid(activeContext)||!shore_valid())return 0;
+  if(!tide_valid()||!blueprint_valid(activeContext)||!taste_valid(activeContext,1)||
+     !social_valid()||!shore_valid())return 0;
 #endif
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];
