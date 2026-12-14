@@ -1,5 +1,6 @@
 #pragma once
 #include "FamilyBodies.h"
+#include "WithinReachGrip.h"
 #include <vector>
 
 namespace LumeBodies
@@ -17,7 +18,7 @@ struct FMark
 struct FPosture
 {
     int Tick=0,Pair=0,Piece=0,Supports=0;
-    float Radius=0,Tilt=0,Load=0,Slip=0,Propulsion=0;
+    float Radius=0,Tilt=0,Load=0,Slip=0,Propulsion=0,Support=0,Stroke=0,Applied=0;
     std::vector<FMark> Marks;
     bool Valid() const {return Radius>0;}
 
@@ -34,6 +35,59 @@ struct FRecord : FLine
 {
     FPosture Current,Earlier;
     float Extent() const {return std::max(Current.Extent(),Earlier.Extent());}
+
+    template<class Source>
+    void ReadPosture(const Source& Clock)
+    {
+        Current={};Earlier={};
+        if(!Count||Members[0].Death||!LumeReach::HasLoadModel(Rules)||Tick<Clock.Oldest())return;
+        LLShoreBody Body{};
+        const int Id=Members[0].Id;
+        if(!Clock.ReadBodyAt(Id,Tick,Body)||!ObserveBody(Body,false))return;
+        if(Clock.ReadOppositeLoad(Id,Tick,Body)&&Body.scope.tick>=Clock.Oldest())ObserveBody(Body,true);
+    }
+
+    bool ObserveBody(const LLShoreBody& Body,bool Previous)
+    {
+        Earlier={};
+        if(!Previous)Current={};
+        const auto& M=Members[0];
+        const int At=Body.scope.tick;
+        const auto& G=Body.grip;
+        if(!Count||M.Death||At<M.Entered||At>Tick||
+           !LumeReach::SameBody(Body,Seed,Rules,Era,At,M.Id,M.Birth,M.Pairs)||
+           (Previous?(!Current.Valid()||At>=Tick||bool(Current.Pair)==bool(G.activePair)):At!=Tick))return false;
+        if(Body.birth.version!=LL_SHORE_BODY_ABI||
+           (M.HasBody&&(Body.birth.reach!=M.Reach||Body.birth.power!=M.Power))||
+           (M.HasBias&&(!Body.birth.hasBias||Body.birth.bias!=M.Bias))||
+           !(Body.radius>0&&std::isfinite(Body.radius)&&Body.propulsion>=0&&Body.propulsion<=1&&
+             Body.slip>=0&&Body.slip<=1&&Body.load>=0&&std::isfinite(Body.load)&&
+             Body.support>=0&&std::isfinite(Body.support)&&std::isfinite(Body.tilt)&&
+             Body.appliedBias>=-1&&Body.appliedBias<=1))return false;
+        FPosture P;
+        P.Radius=Body.radius;P.Tick=At;P.Pair=G.activePair;P.Piece=G.reed.slot;
+        P.Load=Body.load;P.Tilt=Body.tilt;P.Slip=Body.slip;P.Propulsion=Body.propulsion;
+        P.Support=Body.support;P.Applied=Body.appliedBias;
+        const float C=std::cos(Body.angle),S=std::sin(Body.angle);
+        P.Marks.reserve(2*G.pairs);
+        for(int I=0;I<G.pairs;I++){
+            bool Planted=false;
+            for(int Side=0;Side<2;Side++){
+                const auto Point=LumeReach::ContactFor(Body,I,Side);
+                if(Point.Kind==LL_SHORE_NO_CONTACT)return false;
+                Planted|=Point.Support>0;
+                P.Stroke+=Point.Stroke;
+                const auto Use=Point.Kind==LL_SHORE_GRASP?EUse::Grip:Point.Kind==LL_SHORE_FOOT?EUse::Foot:EUse::Paddle;
+                const float X=Point.X-Body.x,Y=Point.Y-Body.y;
+                if(!std::isfinite(X)||!std::isfinite(Y)||!std::isfinite(C)||!std::isfinite(S))return false;
+                P.Marks.push_back({I+1,Use,X*C+Y*S,Y*C-X*S});
+            }
+            if(Planted)++P.Supports;
+        }
+        if(P.Supports!=Body.supportCount)return false;
+        (Previous?Earlier:Current)=std::move(P);
+        return true;
+    }
 };
 
 // Paint geometry is built once per selected tick. Dots, chevrons and a

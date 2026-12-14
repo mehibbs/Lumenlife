@@ -139,8 +139,10 @@ class SBodySheet final : public SCompoundWidget
         Info->AddSlot().AutoHeight()[Text(Heading,16,Pose.Pair?Gold:Mint,true)];
         Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Tick %d"),Pose.Tick),13,Muted)];
         if(Pose.Pair)Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Grip pair %d    ·    Load %.2f"),Pose.Pair,Pose.Load),14,White)];
-        Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Supports %d    ·    Tilt %+.1f°"),Pose.Supports,Pose.Tilt*57.2957795),14,White)];
-        Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Propulsion %.2f    ·    Slip %.2f"),Pose.Propulsion,Pose.Slip),14,White)];
+        Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Supporting pairs %d    ·    Tilt %+.1f°"),Pose.Supports,Pose.Tilt*57.2957795),13,White)];
+        Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Support %.2f    ·    Stroke %.2f"),Pose.Support,Pose.Stroke),13,White)];
+        Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Propulsion %.2f    ·    Slip %.2f"),Pose.Propulsion,Pose.Slip),13,White)];
+        Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Applied bias %+.3f"),Pose.Applied),13,Muted)];
         return Box(SNew(SHorizontalBox)
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SPosture,Pose,Model->Bodies->Extent())]
             +SHorizontalBox::Slot().VAlign(VAlign_Center).Padding(6,0)[Info],Panel,FMargin(6,3));
@@ -157,7 +159,7 @@ class SBodySheet final : public SCompoundWidget
             return List;
         }
         List->AddSlot().AutoHeight()[PoseCard(R.Current)];
-        List->AddSlot().AutoHeight().Padding(0,6)[Note(TEXT("From above, facing right. Circles mark feet, chevrons mark paddles and diamonds mark the grip. The side view shows tilt."))];
+        List->AddSlot().AutoHeight().Padding(0,6)[Note(TEXT("Facing right. Circles mark feet, chevrons mark paddles and diamonds mark the grip. In shallow water the stronger role sets the symbol. Both shares count."))];
         if(R.Earlier.Valid()){
             List->AddSlot().AutoHeight().Padding(0,6)[Text(TEXT("Earlier in the same life"),16,White,true)];
             List->AddSlot().AutoHeight()[PoseCard(R.Earlier)];

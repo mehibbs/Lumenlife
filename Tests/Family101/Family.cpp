@@ -1,4 +1,9 @@
-#include "../../Source/Lumenlife/FamilyPosture.h"
+#include "../ShoreReplay/Standalone.h"
+#include "../../Source/Lumenlife/LumeClock.cpp"
+#include "../../Source/Lumenlife/LifeLedger.cpp"
+#include "../../Source/Lumenlife/LessonMemory.cpp"
+#include "../../Source/Lumenlife/SiteMemory.cpp"
+#include "../../Source/Lumenlife/FamilyBodyReader.h"
 #include "LumeLives.h"
 #include "LumeShore.h"
 #include <cassert>
@@ -80,6 +85,9 @@ static int Record(void* Data,int Tick,int Id,const LLEntry* Entry)
     assert(Id==int(Rows.size())+1);
     FRow R{Id,Entry->parent,Entry->gen,Entry->epoch,Entry->birth,Tick,0,Entry->pairs};
     R.Gene[2]=Entry->gene[2];
+    assert(Entry->shore.version==LL_SHORE_BODY_ABI);
+    R.Reach=Entry->shore.reach;R.Power=Entry->shore.power;R.bHasBody=true;
+    R.Bias=Entry->shore.bias;R.bHasBias=Entry->shore.hasBias!=0;
     Rows.push_back(R);
     return 1;
 }
@@ -103,6 +111,7 @@ static void Native()
         auto& A=P->actors[I];
         assert(Line.Build(Rows.data(),int(Rows.size()),A.id,P->tick,P->seed,LL_RULE_WILD));
         assert(!Line.MissingParent&&Line.Radius(0,false)==A.radius);
+        assert(Line.Members[0].HasBody&&!Line.Members[0].HasBias);
         Young+=Line.Stage(0,false)<1;Three+=Line.Count==3;
         assert(Line.Observe(*P,LL_RULE_WILD));
         assert(Line.Response.HasDecision()==(A.handDecisions>0));
@@ -115,7 +124,99 @@ static void Native()
         P->count,Young,Three,sizeof(Line));
 }
 
+static void Penn()
+{
+    FLumeClock Clock;
+    assert(Clock.Reset(709,true));
+    Clock.Seek(9600.75);Clock.Render();
+    const auto Run=Clock.Ledger.RunId();
+    Clock.Frame.Focus=119;
+    TArray<FLifeRow> Rows;
+    Clock.Ledger.ReadAt(9600,Rows);
+    LumeBodies::FRecord R;
+    assert(!LumeBodies::ReadFamily(Clock,Rows,119,9601,R));
+    assert(LumeBodies::ReadFamily(Clock,Rows,119,9600,R));
+    assert(R.Count==3&&R.Members[0].Id==119&&!R.MissingParent&&R.Response.Observed);
+    assert(!R.Current.Valid()&&!R.Earlier.Valid());
+    for(const auto& M:R.Members)assert(M.HasBody&&!M.HasBias);
+    assert(R.Members[1].Id==R.Members[0].Parent&&R.Members[2].Id==R.Members[1].Parent);
+    assert(R.Stage(0,false)==R.Stage(1,true)&&R.Stage(1,false)>R.Stage(1,true));
+    assert(R.Radius(0,false)==R.Radius(0,true)&&R.Radius(1,false)>R.Radius(1,true));
+    assert(Clock.Cursor()==9600.75&&Clock.Frame.Focus==119&&Clock.Ledger.RunId()==Run);
+    assert(Clock.StateHash()==3312381551u&&Clock.TideHash()==3506400662u);
+    std::printf("PASS Penn #119, parent #%d radius %.4f actual / %.4f matched, grandparent #%d, cursor 9600.75\n",
+        R.Members[1].Id,R.Radius(1,false),R.Radius(1,true),R.Members[2].Id);
+    const int Birth=R.Members[0].Birth;
+    assert(!LumeBodies::ReadFamily(Clock,Rows,119,Birth-1,R)&&!R.Count&&!R.Response.Observed);
+    assert(LumeBodies::ReadFamily(Clock,Rows,119,Birth,R)&&R.Members[0].AgeTicks==0&&!R.Response.Observed);
+    assert(LumeBodies::ReadFamily(Clock,Rows,62,8734,R)&&!R.Members[0].Death);
+    assert(LumeBodies::ReadFamily(Clock,Rows,62,8735,R)&&R.Members[0].Death==8735);
+    assert(Clock.Cursor()==9600.75&&Clock.Frame.Focus==119&&Clock.Ledger.RunId()==Run);
+}
+
+static void Poses()
+{
+    FRow Row{1,0,1,1,-4,0,0,2,{0,0,.5f},.6f,.4f,.25f,true,true};
+    LumeBodies::FRecord R;
+    assert(R.Build(&Row,1,1,25,709,LL_RULE_WORKING_SHORE_V2));
+    struct FSource
+    {
+        LLShoreBody Now{},Previous{};
+        int Oldest() const {return 8;}
+        bool ReadBodyAt(int Id,int Tick,LLShoreBody& Out) const {Out=Now;return Id==1&&Tick==25;}
+        bool ReadOppositeLoad(int Id,int Tick,LLShoreBody& Out) const {Out=Previous;return Id==1&&Tick==25;}
+    } Clock;
+    auto& Free=Clock.Previous;
+    Free.scope={LL_SHORE_BODY_ABI,LL_RULE_WORKING_SHORE_V2,709,1,24,1};
+    Free.birth={LL_SHORE_BODY_ABI,.6f,.4f,.25f,1,7,.1f};
+    Free.grip.id=1;Free.grip.birth=-4;Free.grip.pairs=2;
+    Free.radius=8;Free.poseValid=1;Free.propulsion=1;Free.supportCount=2;
+    Free.support=.6f;Free.appliedBias=.25f;
+    for(auto& Pair:Free.pair)for(int Side=0;Side<2;Side++){
+        Pair.contact[Side]=LL_SHORE_FOOT;
+        Pair.y[Side]=Side?-8.f:8.f;
+        Pair.support[Side]=.15f;Pair.stroke[Side]=.1f;
+    }
+    auto& Held=Clock.Now;
+    Held=Free;Held.scope.tick=25;Held.grip.activePair=Held.grip.boundPair=2;Held.grip.reed={27,4};
+    Held.supportCount=1;Held.support=.3f;Held.load=.7f;Held.tilt=.2f;Held.slip=.1f;Held.propulsion=.43f;
+    Held.pair[1]={};
+    Held.pair[1].contact[0]=Held.pair[1].contact[1]=LL_SHORE_GRASP;
+    R.ReadPosture(Clock);
+    assert(R.Current.Valid()&&R.Current.Pair==2&&R.Current.Supports==1&&R.Current.Stroke==.2f);
+    assert(R.Earlier.Valid()&&!R.Earlier.Pair&&R.Earlier.Stroke==.4f);
+    assert(R.Current.Marks[0].Side==-8&&R.Current.Marks[1].Side==8);
+    FLumeBody Actor;
+    Actor.Id=1;Actor.Birth=-4;Actor.Pairs=2;
+    Actor.bHasShoreBody=true;Actor.ShoreBody=Free;
+    FLumeFrame Frame;
+    Frame.Rules=Free.scope.rules;Frame.Epoch=1;Frame.Seed=709;Frame.Tick=24;Frame.Time=1.5f;
+    FLumeFrond Reed;
+    Reed.Id=27;Reed.Born=4;Reed.Owner=1;
+    const auto Hand=[&](){return LumeReach::HandFor(Actor,Actor.Holding?&Reed:nullptr,Frame);};
+    const auto Pose=[&](){return LumeReach::PoseFor(Actor,Frame,Hand());};
+    assert(Pose()&&!Hand().Loaded&&!Hand().Pair&&!Actor.bHasShoreGrip);
+    Actor.ShoreBody=Held;Actor.ShoreGrip=Held.grip;Actor.Holding=27;Actor.bHasShoreGrip=true;
+    assert(!Pose()); // stale tick
+    Frame.Tick=25;Frame.Time=25.f/16;
+    assert(Pose()&&Hand().Pair==2&&Hand().Loaded&&Hand().UseSample);
+    Frame.Time+=.5f/16;assert(!Hand().UseSample&&Pose());
+    ++Reed.Born;assert(!Hand().Loaded&&!Pose());--Reed.Born;
+    Reed.Owner=0;assert(!Hand().Loaded&&!Pose());Reed.Owner=1;
+    Actor.ShoreGrip.activePair=0;assert(!Hand().Loaded&&!Pose());
+    Actor.ShoreGrip=Held.grip;Frame.Rules=LL_RULE_WORKING_SHORE_V1;
+    assert(Hand().Pair==2&&Hand().Loaded&&!Pose());
+    Free.scope.tick=26;R.ReadPosture(Clock);assert(!R.Earlier.Valid());
+    Free.scope.tick=7;R.ReadPosture(Clock);assert(!R.Earlier.Valid());
+    Free.scope.tick=24;Free.scope.epoch=2;R.ReadPosture(Clock);assert(!R.Earlier.Valid());
+    Held.supportCount=2;R.ReadPosture(Clock);assert(!R.Current.Valid());
+    Held.supportCount=1;Held.pair[1].support[0]=.1f;R.ReadPosture(Clock);assert(!R.Current.Valid());
+    Held.pair[1].support[0]=0;Held.grip.activePair=0;R.ReadPosture(Clock);assert(!R.Current.Valid());
+    Held.grip.activePair=2;Held.scope.complete=0;R.ReadPosture(Clock);assert(!R.Current.Valid());
+    std::puts("PASS free unbound hand, held second pair, mixed shoreline, pair counts and excluded transitions");
+}
+
 int main()
 {
-    Synthetic();Diagram();Native();
+    Synthetic();Diagram();Native();Penn();Poses();
 }

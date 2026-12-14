@@ -1,5 +1,6 @@
 #pragma once
 #include "LumenCore.h"
+#include "LumeShore.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,13 +15,21 @@ struct FMember
     int Id=0,Parent=0,Gen=0,Birth=0,Entered=0,Death=0,Pairs=0;
     int AgeTicks=0;
     float Size=0,Reach=0,Power=0,Bias=0;
-    bool HasBody=false,HasBias=false;
+    bool HasBody=false,HasBias=false,Reference=false;
 
     // Same maturity boundary and radius as the native shore body. A matched
     // radius is a model value, never a claim that this life reached that age.
     int Maturity() const {return int((23+13*Size)*16);}
-    float Stage() const {return std::min(1.f,float(AgeTicks)/Maturity());}
-    float Radius(float Growth) const {return (7.4f+9*Size)*(.65f+.35f*Growth);}
+    float Stage() const
+    {
+        if(Reference)return std::min(1.f,(AgeTicks/16.f)/(23+13*Size));
+        return std::min(1.f,float(AgeTicks)/Maturity());
+    }
+    float Radius(float Growth) const
+    {
+        const float Adult=Reference?11.25f+13.5f*Size:7.4f+9*Size;
+        return Adult*(.65f+.35f*Growth);
+    }
 };
 
 struct FResponse
@@ -61,6 +70,7 @@ struct FLine
             }
             auto& M=Members[Count++];
             M.Id=Id;M.Parent=R.Parent;M.Gen=R.Gen;M.Birth=R.Birth;M.Entered=R.Entered;
+            M.Reference=Rule==LL_RULE_REFERENCE;
             M.Death=Death;M.Pairs=R.Pairs;M.Size=R.Gene[2];
             M.AgeTicks=(Death?Death-1:Tick)-M.Birth;
             M.HasBody=R.bHasBody&&R.Reach>=0&&R.Reach<=1&&R.Power>=0&&R.Power<=1;
