@@ -2,9 +2,9 @@
 #include "LumeNames.h"
 #include "Components/AudioComponent.h"
 
-void ALumeStage::BeginWild(uint32 Seed,bool Social,bool Working)
+void ALumeStage::BeginWild(uint32 Seed,bool Social,uint32 WorkingRules)
 {
-    Visit(Seed,0,false,true,Social,Working);
+    Visit(Seed,0,false,true,Social,WorkingRules);
     bHiddenUI=false;Shot=0;Yaw=29.;Pitch=63.;Zoom=9.;Rate=1.;
     bAutoCamera=true;
     Welcome=5.6f;
@@ -100,8 +100,10 @@ bool ALumeStage::LibraryInput(FKey Button)
         bLibrary=false;bFreeze=false;
         if(Next==EKeys::T)BeginTide();
         else if(Next==EKeys::D){Visit(306,8941,false);StartWeave(false);}
-        else if(Next==EKeys::R)BeginWild(Simulation.Frame.Seed,Simulation.HasSocialMemory(),Simulation.IsWorkingShore());
-        else BeginWild(FGuid::NewGuid().A,Next==EKeys::B,Next==EKeys::W);
+        else if(Next==EKeys::R&&!Simulation.Frame.bWild)Visit(Simulation.Frame.Seed,0,false);
+        else if(Next==EKeys::R)BeginWild(Simulation.Frame.Seed,Simulation.HasSocialMemory(),
+            Simulation.IsWorkingShore()?Simulation.Frame.Rules:0u);
+        else BeginWild(FGuid::NewGuid().A,Next==EKeys::B,Next==EKeys::W?uint32(LL_RULE_WORKING_SHORE_V1):0u);
     }
     return true;
 }
