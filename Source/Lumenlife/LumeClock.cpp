@@ -17,8 +17,8 @@ namespace
     {
         for(const TCHAR* Param:{TEXT("LumeProof"),TEXT("LumeAudioProof"),TEXT("LumeDawnProof"),TEXT("LumeLearnProof"),
             TEXT("LumeWatch"),TEXT("LumeCapture"),TEXT("LumeBench"),TEXT("LumeTour")})
-            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds100"));
-        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds100"));
+            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds101"));
+        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds101"));
     }
     struct FSaveFormat
     {
@@ -29,11 +29,11 @@ namespace
         bool Shore() const{return Rules!=LL_RULE_REFERENCE;}
     };
     constexpr FSaveFormat SaveFormats[]={
-        {LL_RULE_REFERENCE,       TEXT("Lumenlife-100R-"),    nullptr,                        false,false},
-        {LL_RULE_SHORE,           TEXT("Lumenlife-100S-"),    nullptr,                        false,false},
-        {LL_RULE_WILD,            TEXT("Lumenlife-100V-"),    TEXT("Lumenlife-100H-"),        true,false},
-        {LL_RULE_SOCIAL,          TEXT("Lumenlife-100W-"),    TEXT("Lumenlife-100A-"),        true,true},
-        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-100Reach-"),TEXT("Lumenlife-100ReachAuto-"),true,false}
+        {LL_RULE_REFERENCE,       TEXT("Lumenlife-101R-"),    nullptr,                        false,false},
+        {LL_RULE_SHORE,           TEXT("Lumenlife-101S-"),    nullptr,                        false,false},
+        {LL_RULE_WILD,            TEXT("Lumenlife-101V-"),    TEXT("Lumenlife-101H-"),        true,false},
+        {LL_RULE_SOCIAL,          TEXT("Lumenlife-101W-"),    TEXT("Lumenlife-101A-"),        true,true},
+        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-101Reach-"),TEXT("Lumenlife-101ReachAuto-"),true,false}
     };
     const FSaveFormat* SaveFormat(uint32 Rules)
     {
@@ -74,7 +74,7 @@ namespace
     FString SaveHeader(const FSaveFormat& Format,uint32 Seed,int32 Tick,int32 Focus)
     {
         const FString Name=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
-        return FString::Printf(TEXT("{\"format\":\"lumen-10.0\",\"schema\":100001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
+        return FString::Printf(TEXT("{\"format\":\"lumen-10.1\",\"schema\":101001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
             Format.Rules,int32(Format.Shore()),int32(Format.Wild),Format.Social?TEXT("second-nature-9"):TEXT("civilisation-5"),
             Seed,*Name,Tick,Focus);
     }
@@ -119,7 +119,6 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
     Fresh.SetNumUninitialized(ll_size());
     if(!ll_init_rules(Fresh.GetData(),Seed,Rules)||ll_rules(Fresh.GetData())!=Rules)return false;
     Review.Reset();Bookmarks.Reset();
-    Portraits.Reset();ArchivedThrough=0;
     Active=MoveTemp(Fresh);
     LookAhead.SetNumUninitialized(ll_size());
     Now=MakeUnique<LLPicture>(); Next=MakeUnique<LLPicture>();
@@ -193,33 +192,32 @@ bool FLumeClock::Encounters(const LLSocialView& View,LLFaceHistory& Out) const
     }
     return false;
 }
-void FLumeClock::ArchiveFounders()
-{
-    // A newborn must live at least 23 seconds before reproducing. Sample
-    // immutable traits at every ten-second checkpoint, even on a long seek.
-    if(LiveNotes->serial<=ArchivedThrough)return;
-    ll_view(Active.GetData(),Next.Get());LastTick=INDEX_NONE;
-    for(int32 I=0;I<Next->count;I++){
-        const LLActor& A=Next->actors[I];
-        if(A.id>ArchivedThrough)Inheritance(Portraits.FindOrAdd(A.id),A);
-    }
-    for(int32 Id=FMath::Max(1,ArchivedThrough-8191);Id<=LiveNotes->serial-8192;Id++)Portraits.Remove(Id);
-    ArchivedThrough=LiveNotes->serial;
-}
 TArray<FLumeBody> FLumeClock::Forebears(int32 Id) const
 {
+    // Keep one admission record per life. Project only the five requested
+    // ancestors, with no borrowed load, grip, position or later death.
     TArray<FLumeBody> Result;
-    const FLumeBody* Child=Frame.Get(Id);
-    for(int32 J=0;Child&&Child->Parent&&J<5;J++){
-        Child=Portraits.Find(Child->Parent);
-        if(!Child||Child->Birth>Frame.Tick)break;
-        Result.Add(*Child);
+    const FLumeBody* Subject=Frame.Get(Id);
+    FLifeRow Child;
+    if(!Subject||!Ledger.ReadOne(Id,Frame.Tick,Child)||Child.Death||Child.Era!=Frame.Epoch||
+       Child.Birth!=Subject->Birth||Child.Parent!=Subject->Parent)return Result;
+    while(Child.Parent&&Result.Num()<5){
+        FLifeRow Parent;
+        if(!Ledger.ReadOne(Child.Parent,Child.Entered,Parent)||Parent.Death||
+           Parent.Era!=Child.Era||Parent.Gen+1!=Child.Gen)break;
+        FLumeBody& Body=Result.AddDefaulted_GetRef();
+        Body.Id=Parent.Id;Body.Parent=Parent.Parent;Body.Generation=Parent.Gen;Body.Family=Parent.Clan;
+        Body.Pairs=Parent.Pairs;Body.Birth=Parent.Birth;Body.Colour=Lineage(Parent.Clan,Parent.Hue);
+        FMemory::Memcpy(Body.Traits,Parent.Gene,sizeof Parent.Gene);
+        Body.Fang=Parent.Wild[0];Body.Plate=Parent.Wild[1];Body.Veil=Parent.Wild[2];
+        Body.Burst=Parent.Wild[3];Body.Rot=Parent.Wild[4];
+        if(Parent.bHasBody){Body.Reach=Parent.Reach;Body.Power=Parent.Power;}
+        Child=Parent;
     }
     return Result;
 }
 void FLumeClock::Store()
 {
-    ArchiveFounders();
     if(Rewind.Num()==32)
     {
         FStamp Reuse=MoveTemp(Rewind[0]);
@@ -424,7 +422,7 @@ FString FLumeClock::Export(bool Auto) const
     Files.MakeDirectory(*Dir,true);
     const FString Nonce=FGuid::NewGuid().ToString().Left(8);
     const FString Leaf=CanResume()?SaveLeaf(Auto?Format->Automatic:Format->Manual,Frame.Seed,Frame.Tick,Focus,Nonce,Json):
-        FString::Printf(TEXT("Lumenlife-100Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
+        FString::Printf(TEXT("Lumenlife-101Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
     const FString File=FPaths::Combine(Dir,Leaf);
     // Only a complete write can become the latest save.
     const FString Temp=File+TEXT(".part");
@@ -443,7 +441,7 @@ TArray<FSeaSave> FLumeClock::Library() const
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
-    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-100*.lumen")),true,false);
+    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-101*.lumen")),true,false);
     TArray<FSeaSave> Result;
     for(const FString& Item:Leaves)
     {

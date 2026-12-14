@@ -69,10 +69,6 @@ class FLumeClock
     int32 LastTick=INDEX_NONE;
     bool bLastPreview=false;
     void Store();
-    // Indexed by unique id, immune to live slot compaction on death.
-    TMap<int32,FLumeBody> Portraits;
-    int32 ArchivedThrough=0;
-    void ArchiveFounders();
     FString SnapshotJson(int32 Focus) const;
     const TArray<uint8>& Source() const {return bPreview?Preview:Active;}
     bool bPreview=false;
