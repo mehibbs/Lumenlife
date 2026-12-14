@@ -111,15 +111,15 @@ void ALumeStage::WatchPreset(bool VisitShore)
         CloseView = Current;
     if (VisitShore && Current.Shot != EShot::Shore)
     {
-        const auto& Mark = Simulation.Record().marks[LL_LANDFALL];
-        if (!Mark.tick)
+        const auto& LandingMark = Simulation.Record().marks[LL_LANDFALL];
+        if (!LandingMark.tick)
         {
             Note(TEXT("The shore is still unnamed"));
             return;
         }
         VisitReach();
-        const double X = Mark.x * 10.;
-        const double Y = Mark.y * 10.;
+        const double X = LandingMark.x * 10.;
+        const double Y = LandingMark.y * 10.;
         PlayerView.Frame(Shore({X, Y, Simulation.Frame.Surface(X, Y)}, Current.Radius));
     }
     else if (Current.Shot == EShot::Close)
