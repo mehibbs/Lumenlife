@@ -1,6 +1,7 @@
 #include "../../Source/Lumenlife/RenewalPanel.h"
 #include <cassert>
 #include <cstdio>
+#include "Canvas.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -122,9 +123,156 @@ static void Evidence()
     std::puts("PASS scoped frames, prior life, release on death, missing credit, corrupt endpoints and unproven rejoin");
 }
 
+static void Survey()
+{
+    namespace Keys=ShoreCanvas::EKeys;
+    FPanel P;
+    RenewalCheck::FSurface Screen;
+    Screen.Paint(P);
+    assert(Screen.Hits.size()==1&&Screen.Offers(Keys::Escape)&&Screen.Says(L"Checking"));
+    P.CanSwitch=true;
+    assert(P.Open(Example())&&P.Present(Sample(P)));
+    for(const auto Size:{std::pair{1280,720},std::pair{1920,1080},std::pair{3440,1440}}){
+        Screen.W=float(Size.first);Screen.H=float(Size.second);
+        for(float Scale:{1.f,1.5f,2.f}){
+            P.TextScale=Scale;P.Reduced=false;
+            Screen.Paint(P);
+            assert(Screen.Hits.size()==8&&Screen.Offers(Keys::V)&&Screen.Offers(Keys::Tab));
+            assert(Screen.Offers(Keys::PageUp)&&Screen.Offers(Keys::PageDown));
+            assert(Screen.Says(L"Wild 21")&&Screen.Says(L"released #7 at death")&&Screen.Says(L"#7 joined #8"));
+            assert(Screen.Says(L"Grip signal")&&Screen.Says(L"Energy depleted")&&Screen.Says(L"Age limit"));
+            assert(Screen.Says(L"Legacy withheld")&&Screen.Says(L"Died 100")&&!Screen.Says(L"Guest"));
+            assert(Screen.Says(L"25.0% worn")&&Screen.Says(L"50.0% worn")&&Screen.Strokes.size()==4);
+            assert(Screen.Smallest>=12*Scale*.8f);
+            P.Input(EKey::Left);
+            assert(P.Present(Sample(P)));
+            Screen.Paint(P);
+            assert(Screen.Says(L"Tick 99")&&!Screen.Says(L"100")&&!Screen.Says(L"death")&&!Screen.Says(L"Died"));
+            assert(!Screen.Says(L"joined")&&!Screen.Says(L"Legacy")&&!Screen.Says(L"#8")&&Screen.Strokes.empty());
+            P.Input(EKey::PageDown);Screen.Paint(P);
+            assert(Screen.Says(L"No scene")&&!Screen.Says(L"worn")&&Screen.Strokes.empty());
+            assert(P.Present(Sample(P)));
+            Screen.Paint(P);
+            assert(Screen.Says(L"Guest")&&Screen.Says(L"Incomplete history")&&!Screen.Says(L"empty ticks"));
+            assert(Screen.Says(L"Different founding line from #35")&&Screen.Says(L"0.05678 through tick 307"));
+            assert(!Screen.Says(L"Died")&&Screen.Says(L"Born 193")&&Screen.Says(L"Gen 4"));
+            const auto Full=Screen.Strokes.size();
+            P.Reduced=true;Screen.Paint(P);
+            assert(Screen.Strokes.size()<Full&&Screen.Says(L"0.05678")&&Screen.Smallest>=12*Scale*.8f);
+            P.Input(EKey::PageUp);assert(P.Present(Sample(P)));
+        }
+    }
+    P.Input(EKey::PageDown);P.Input(EKey::PageDown);Screen.Paint(P);
+    assert(!Screen.Offers(Keys::PageDown)&&!Screen.Offers(Keys::SpaceBar)&&Screen.Offers(Keys::PageUp));
+    P.Input(EKey::Escape);Screen.Paint(P);
+    assert(P.Returning()&&Screen.Hits.empty()&&Screen.Captions.empty());
+    std::puts("PASS HUD at 720p, 1080p and ultrawide, 100/150/200%, controls, reduced marks and pre-event silence");
+}
+
+static void GapsAndLinks()
+{
+    FPanel P;
+    RenewalCheck::FSurface Screen;
+    P.TextScale=2;
+    auto C=Example();C.Sea.Rules=4;C.Count=2;
+    auto& Last=C.Events[0];auto& Return=C.Events[1];
+    Last.Kind=EKind::Leave;Last.Actor.Died=0;
+    Return.Kind=EKind::Enter;Return.Actor={41,127,0,3};
+    Return.First=2120;Return.Tick=2123;Return.Last=2126;
+    Return.Interval=EInterval::Empty;Return.Peer=0;Return.Causes=0;
+    assert(P.Open(C));Screen.Paint(P);
+    assert(Screen.Says(L"Second Nature 21"));
+    assert(Screen.Says(L"First inside")&&Screen.Says(L"Within 96 units")&&Screen.Says(L"2067 empty ticks"));
+    assert(!Screen.Says(L"Legacy")&&!Screen.Says(L"restored"));
+    P.Input(EKey::PageUp);Screen.Paint(P);
+    assert(Screen.Says(L"Last inside")&&!Screen.Says(L"2067")&&!Screen.Says(L"#41"));
+    P.Input(EKey::Space);P.Advance(100);
+    assert(P.AtEnd()&&P.Index()==0&&P.Tick()==58);
+    Return.Interval=EInterval::Missing;
+    assert(P.Open(C));Screen.Paint(P);
+    assert(Screen.Says(L"Incomplete history")&&!Screen.Says(L"empty"));
+    C=Example();C.Events[1].Kind=EKind::Rejoin;C.Events[1].Causes=Motor|Strain;
+    C.Events[1].Actor.Died=0;C.Events[1].Reason=EReason::NoLinkedBenefit;
+    C.Events[2].Cumulative=false;C.Events[2].Reason=EReason::NoLoss;
+    C.Events[2].Relation=ERelation::SameLine;
+    assert(P.Open(C)&&P.Present(Sample(P)));Screen.Paint(P);
+    assert(Screen.Says(L"#7 rejoined #8")&&Screen.Says(L"Strain")&&Screen.Says(L"effect on guest shade is unverified"));
+    assert(!Screen.Says(L"restored")&&!Screen.Says(L"death"));
+    P.Input(EKey::PageDown);Screen.Paint(P);
+    assert(Screen.Says(L"0.05678 on tick 307")&&Screen.Says(L"Same founding line as #35")&&!Screen.Says(L"Descendant"));
+    assert(Screen.Says(L"Earlier loss of shade is unverified"));
+    C.Initial=2;C.Events[2].Saving=-1;C.Events[2].Reason=EReason::Missing;
+    assert(P.Open(C));Screen.Paint(P);
+    assert(Screen.Says(L"saving unrecorded")&&!Screen.Says(L"0.00000"));
+    C.Events[2].Saving=0;assert(P.Open(C));Screen.Paint(P);
+    assert(Screen.Says(L"0.00000")&&!Screen.Says(L"saving unrecorded"));
+    C.Events[2].Saving=.000001f;assert(P.Open(C));Screen.Paint(P);
+    assert(Screen.Says(L"<0.00001")&&!Screen.Says(L"0.00000"));
+    std::puts("PASS exclusive 2067-tick vacancy, missing interval, unproven function, lineage and zero versus absent credit");
+}
+
+static void Focus()
+{
+    FPanel P;
+    auto C=Example();
+    C.Events[1].Actor.Died=0;
+    C.Events[1].Causes=Motor;
+    C.Events[1].Kind=EKind::Join;
+    assert(P.Open(C)&&!P.Camera(0).Valid());
+    auto F=Sample(P);
+    F.Position={140,22,21};
+    F.Pieces[0].A={42,102,5};
+    F.Pieces[1].B={177,191,2};
+    assert(P.Present(F));
+    RenewalCheck::FSurface Screen;
+    for(float Width:{1280.f,3440.f})for(float Scale:{1.f,2.f}){
+        Screen.W=Width;Screen.H=Width==1280?720.f:1440.f;
+        P.TextScale=Scale;
+        for(int I=0;I<2;I++){
+            Screen.Paint(P);
+            const auto& S=Screen.Lens;
+            assert(S.Valid()&&S.X==C.Centre.X&&S.Y==C.Centre.Y&&S.Z==C.Centre.Z);
+            assert(S.Heading==C.Heading&&(P.Overhead()?S.Altitude>1.35:S.Altitude<.5));
+            const auto Point=[&](FPoint B){
+                ShoreCanvas::FVector2D At;
+                assert(Screen.ProjectWorldLocationToScreen({B.X*10.,B.Y*10.,B.Z*10.},At));
+                assert(At.X>Screen.W*.14&&At.X<Screen.W*.86);
+                assert(At.Y>Screen.H*.2&&At.Y<Screen.H*(Scale==2?.68:.80));
+                return At;
+            };
+            Point(F.Position);
+            assert(Screen.Strokes.size()==8);
+            for(int J=0;J<2;J++){
+                const auto A=Point(F.Pieces[J].A),B=Point(F.Pieces[J].B);
+                const auto Line=Screen.Strokes[4+J*2];
+                assert(std::hypot(A.X-Line.X,A.Y-Line.Y)<.01||std::hypot(B.X-Line.X,B.Y-Line.Y)<.01);
+            }
+            P.Input(EKey::V);
+        }
+    }
+    F.HasActor=false;F.Position.X=999999;
+    assert(P.Present(F)&&!P.Frame().HasActor&&P.Camera(1.8).Distance<1000);
+    P.Input(EKey::Space);P.Advance(.0625f);
+    assert(P.Running()&&!P.Present(F)&&!P.Running());
+    P.Advance(100);assert(P.Tick()==101&&!P.HasFrame());
+    // Two records at the same tick are independent selections, with no
+    // implied vacant interval and no sharing of their projected markers.
+    C.Events[2]=C.Events[1];C.Events[2].Kind=EKind::Break;C.Events[2].Actor={};
+    C.Events[2].Interval=EInterval::Empty;
+    assert(P.Open(C)&&P.Present(Sample(P)));
+    P.Input(EKey::PageDown);
+    assert(P.Tick()==100&&!P.HasFrame()&&P.Index()==2);
+    Screen.Paint(P);
+    assert(Screen.Says(L"came apart")&&!Screen.Says(L"empty")&&!Screen.Says(L"Shade was lost"));
+    std::puts("PASS fixed pin, projected ends in both lenses, distant actor omitted, interrupted play and same-tick break");
+}
+
 int main()
 {
     ControlsAndCursor();
     Evidence();
+    Survey();
+    GapsAndLinks();
+    Focus();
     std::printf("PASS panel %zu bytes, clip %zu bytes, frame %zu bytes\n",sizeof(FPanel),sizeof(FClip),sizeof(FFrame));
 }
