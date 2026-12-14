@@ -113,7 +113,8 @@ struct FCodec
         {
             auto& Target = Entry.Subject;
             (*this)(Entry.Id, Target.Kind, Target.Key, Target.X, Target.Y, Target.Place,
-                    Entry.Tick, Entry.Frame, Entry.Known, Entry.Saved, Entry.Cursor, Entry.Method, Entry.Checkpoint);
+                    Entry.Tick, Entry.Frame, Entry.Known, Entry.CheckedAfter, Entry.Saved, Entry.Cursor,
+                    Entry.Method, Entry.Checkpoint);
             Lens(Entry.Lens);
             Life(Entry.Actor);
             Life(Entry.Other);
@@ -180,6 +181,7 @@ bool ValidEntry(const FEntry& E)
     const auto& S = E.Subject;
     const auto& Photo = E.Picture;
     if (E.Id == FId{} || !E.Saved || E.Tick < 0 || E.Frame < E.Tick || E.Known < E.Frame
+        || E.CheckedAfter < -1 || E.CheckedAfter >= E.Tick
         || !(E.Cursor >= E.Frame && E.Cursor < double(E.Frame) + 1)
         || E.Checkpoint == FHash{} || !ValidLens(E.Lens)
         || (E.Method != EMethod::Live && E.Method != EMethod::Replay)

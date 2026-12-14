@@ -214,7 +214,21 @@ EResult Commit(const FPath& File, const FBytes& Bytes, bool Replace)
     if (!Directory(File.parent_path()) || Bytes.empty())
         return EResult::Unsaved;
     std::error_code Error;
+    const auto Type = File.extension();
+    if (!Replace && (Type == ".page" || Type == ".link"))
+    {
+        unsigned Count = 0;
+        for (fs::directory_iterator It(File.parent_path(), Error), End; !Error && It != End; It.increment(Error))
+            if (It->path().extension() == Type && ++Count >= MaxRecords)
+                return EResult::Full;
+        if (Error)
+            return EResult::Unsaved;
+    }
     auto Temp = File;
+    // One pending capture or export at a time, even across restarts.
+    // An interrupted large write must not leak a new orphan on each retry.
+    if (Type == ".bmp" || Type == ".html")
+        Temp = File.parent_path() / (Type == ".bmp" ? "Capture" : "Export");
     Temp += ".part";
     // Never open a pre-existing scratch path for writing. A crash can
     // leave one ordinary temporary sibling per slot.
