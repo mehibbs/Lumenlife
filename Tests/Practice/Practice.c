@@ -58,12 +58,15 @@ int main(int argc,char **argv){
     prepare();
     if(argc==2&&!strcmp(argv[1],"teaching")){
         transmission();
+        printf("Separate teaching fixture, %d ticks\n",courseTicks);
         return 0;
     }
-    assert(argc==1);
+    int pilot=argc==2&&!strcmp(argv[1],"pilot");
+    assert(argc==1||pilot);
     for(int r=INWARD;r<=DIRECT;r++)for(int side=-1;side<=1;side+=2)for(int rot=0;rot<2;rot++)
         calibrate((Lane){r,side,rot,0});
     puts("PASS matched hauls, empty hands and observation parity");
-    practice();
+    assert(courseTicks==4608);
+    practice(pilot?4:1);
     return 0;
 }

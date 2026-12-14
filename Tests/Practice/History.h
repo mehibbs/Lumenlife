@@ -1,6 +1,9 @@
 // Each exposure uses the ordinary learner. Replay the prior eligibility
 // and realised TD errors afterwards, never feeding a shuffle into the sea.
-typedef struct { Hand prior[CHOICES]; float error[CHOICES]; } History;
+typedef struct {
+    Hand prior[CHOICES];
+    float error[CHOICES],reward[CHOICES];
+} History;
 typedef struct { Weights practiced,frozen; Hand shuffled; } Training;
 enum { PRACTICED, FROZEN, RESET, SHUFFLED, CONDITIONS };
 static const char *condition[]={"practiced","frozen","reset","shuffled"};
@@ -27,7 +30,7 @@ typedef struct {
     float turn,pace,grip,absorbed,net;
     double shaft,rotation,effort;
 } Attempt;
-static FILE *attempts;
+static FILE *attempts,*feedback;
 static int rows;
 
 // Re-evaluate the effort term alone on scratch state. A released reed was
@@ -69,7 +72,10 @@ static Attempt attempt(int id,const Weights *w,Lane lane,const char *phase,const
         assert(a->palm.decisions==lane.block*CHOICES+k+1);
         if(choice){
             for(int i=28;i<32;i++)assert(!a->input[0][i]);
-            if(history)history->error[k]=a->probs[4];
+            if(history){
+                history->error[k]=a->probs[4];
+                history->reward[k]=a->neural[1];
+            }
         }
         if(t==1){
             result.turn=a->motor[0];result.pace=a->motor[1];result.grip=a->grip;
@@ -109,45 +115,69 @@ static Attempt attempt(int id,const Weights *w,Lane lane,const char *phase,const
     }
     return result;
 }
-static void expose(Training *p,Lane lane){
+// Feeding comes after the decision. At the first subsequent decision,
+// observe the actual reward, prediction error and prior grip trace. A
+// nonzero trace does not say which movement, if any, caused the meal.
+static void feedback_row(int id,Lane lane,const Attempt *a,const History *h){
+    fprintf(feedback,"%d,%d,%d,",id,lane.block,a->meal);
+    int k=(a->meal-1)/6+1;
+    if(!a->meal||k>=CHOICES){
+        fputs("0,,,\n",feedback);
+        return;
+    }
+    double trace=0;
+    for(int i=0;i<PALM_INPUTS;i++)trace+=fabsf(h->prior[k][0][i]);
+    fprintf(feedback,"%d,%.9g,%.9g,%.9g\n",1+6*k,h->reward[k],h->error[k],trace);
+}
+static void expose(int id,Training *p,Lane lane){
     History h;
     const char *phase=lane.route==DISTRACTION?"distract":"practice";
-    attempt(1,&p->practiced,lane,phase,condition[PRACTICED],0,0,&h);
+    Attempt a=attempt(id,&p->practiced,lane,phase,condition[PRACTICED],0,0,&h);
+    if(feedback&&lane.route!=DISTRACTION)feedback_row(id,lane,&a,&h);
     replay_hand(p->practiced.hand,&h,0);
     assert(!memcmp(p->practiced.hand,s.life->palm.policy,sizeof p->practiced.hand));
     replay_hand(p->shuffled,&h,5);
     p->practiced=weights(s.life);
-    attempt(1,&p->frozen,lane,phase,condition[FROZEN],0,1,NULL);
+    attempt(id,&p->frozen,lane,phase,condition[FROZEN],0,1,NULL);
     p->frozen=weights(s.life);
     assert(!memcmp(p->frozen.hand,s.life->palm.origin,sizeof p->frozen.hand));
 }
-static void assay(const Training *p,const char *phase,int rotated){
+static void assay(int id,const Training *p,const char *phase,int rotated){
     Weights arm[CONDITIONS]={p->practiced,p->frozen,p->practiced,p->practiced};
-    memcpy(arm[RESET].hand,founders.state.life->palm.origin,sizeof arm[RESET].hand);
+    memcpy(arm[RESET].hand,founders.state.life[id-1].palm.origin,sizeof arm[RESET].hand);
     memcpy(arm[SHUFFLED].hand,p->shuffled,sizeof p->shuffled);
     assert(memcmp(arm[PRACTICED].hand,arm[RESET].hand,sizeof(Hand)));
     assert(memcmp(arm[PRACTICED].hand,arm[SHUFFLED].hand,sizeof(Hand)));
     for(int r=INWARD;r<=DIRECT;r++)for(int side=-1;side<=1;side+=2){
         Lane lane={r,side,rotated,10+r};
         for(int j=0;j<CONDITIONS;j++)
-            attempt(1,arm+j,lane,phase,condition[j],1,1,NULL);
+            attempt(id,arm+j,lane,phase,condition[j],1,1,NULL);
     }
 }
-static void practice(void){
+static void train_founder(int id){
     Training p;
-    p.practiced=p.frozen=weights(founders.state.life);
+    p.practiced=p.frozen=weights(founders.state.life+id-1);
     memcpy(p.shuffled,p.practiced.hand,sizeof p.shuffled);
-    attempts=fopen("Attempts.csv","w");assert(attempts);
-    fputs("id,phase,arm,route,side,rotated,block,lightDistance,handGap,turn,pace,grip,firstHeld,loadedTicks,reedTravel,reedRadians,firstPush,pushes,mealTick,eater,absorbed,travel,effort,movementCost,signalCost,net,rng,weights,actor\n",attempts);
     int block=0;
     for(int reverse=0;reverse<=1;reverse++){
         for(int i=0;i<4;i++)
-            expose(&p,(Lane){reverse?OUTWARD:INWARD,i%2?1:-1,0,block++});
-        assay(&p,reverse?"reversed":"immediate",0);
-        expose(&p,(Lane){DISTRACTION,1,0,block++});
-        for(int rot=0;rot<=1;rot++)assay(&p,reverse?"reversedDelay":"delay",rot);
+            expose(id,&p,(Lane){reverse?OUTWARD:INWARD,i%2?1:-1,0,block++});
+        assay(id,&p,reverse?"reversed":"immediate",0);
+        expose(id,&p,(Lane){DISTRACTION,1,0,block++});
+        for(int rot=0;rot<=1;rot++)assay(id,&p,reverse?"reversedDelay":"delay",rot);
     }
-    assert(!fclose(attempts)&&block==10&&rows==164);
-    attempts=NULL;
-    printf("PASS %d starts, 20 exposures, 144 frozen tests, matched noise and exact hand replay\n",rows);
+    assert(block==10&&rows==164*id&&courseTicks==4608+15744*id);
+}
+static void practice(int count){
+    attempts=fopen("Attempts.csv","w");assert(attempts);
+    fputs("id,phase,arm,route,side,rotated,block,lightDistance,handGap,turn,pace,grip,firstHeld,loadedTicks,reedTravel,reedRadians,firstPush,pushes,mealTick,eater,absorbed,travel,effort,movementCost,signalCost,net,rng,weights,actor\n",attempts);
+    if(count==4){
+        feedback=fopen("Feedback.csv","w");assert(feedback);
+        fputs("id,block,mealTick,decisionTick,reward,error,gripTraceL1\n",feedback);
+    }
+    for(int id=1;id<=count;id++)train_founder(id);
+    if(feedback)assert(!fclose(feedback));
+    assert(!fclose(attempts));
+    printf("PASS rule 100, %d ticks, %d starts, %d exposures, %d frozen tests, matched noise and exact hand replay\n",
+        courseTicks,rows,20*count,144*count);
 }

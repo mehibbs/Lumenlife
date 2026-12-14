@@ -1,6 +1,9 @@
 # One short native fixture run. Build and proof files stay in this checkout.
-[CmdletBinding()]
-param([switch]$Teaching)
+[CmdletBinding(DefaultParameterSetName='Smoke')]
+param(
+    [Parameter(ParameterSetName='Pilot')][switch]$Pilot,
+    [Parameter(ParameterSetName='Teaching')][switch]$Teaching
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $out = New-Item -ItemType Directory -Force -Path "$root/Saved/Practice102G/$([guid]::NewGuid().ToString('N'))"
@@ -26,6 +29,7 @@ try {
     & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FePractice.exe "$PSScriptRoot/Practice.c"
     if ($LASTEXITCODE) { throw 'Practice compilation failed' }
     $options = @()
+    if ($Pilot) { $options += 'pilot' }
     if ($Teaching) { $options += 'teaching' }
     & ./Practice.exe @options | Tee-Object -FilePath Checks.log
     if ($LASTEXITCODE) { throw 'Practice fixture failed' }

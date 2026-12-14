@@ -1,9 +1,10 @@
 # Reed practice fixtures
 
-Run either check from the repository root with PowerShell 7 and the [native Windows tools](../../Notes/Build.md). Each invocation writes its own directory under `Saved/Practice102G` and prints the path.
+Run one check at a time from the repository root with PowerShell 7 and the [native Windows tools](../../Notes/Build.md). Each invocation writes its own directory under `Saved/Practice102G` and prints the path.
 
 ```powershell
 ./Tests/Practice/Run.ps1
+./Tests/Practice/Run.ps1 -Pilot
 ./Tests/Practice/Run.ps1 -Teaching
 ```
 
@@ -13,7 +14,9 @@ These are constructed cases using the founder networks from seed 306. All start 
 
 First, a fixed straight movement checks what each layout allows. The log lists meal ticks for a loaded reed, the same motion with every displacement undone, and empty hands. Zero means no meal in 96 ticks. A plain run must reproduce the observed context byte for byte. The inward and outward layouts put a light just outside and just inside the straight swimmer's feeding path. The direct layout permits a cheaper meal with empty hands. A freely turning animal can have a different outcome.
 
-`Attempts.csv` records every free start of founder 1. Four alternating mirrored inward exposures precede the first test. Four outward exposures follow the first distraction. At each stage, independent scoring copies try all routes on both sides immediately, then again after six seconds of unrelated swimming. The additional rotated tests turn the frame 90° and change the reed angle from 75° to 80° relative to the approach. Each test disables all weight updates. The same draw block matches exploration across arms and mirrored starts.
+The default smoke checks founder 1. The pilot includes it and repeats the same schedule with founders 2, 3 and 4. It uses rule 100 throughout, with 4,608 calibration ticks and 15,744 ticks per controller, 67,584 total. Teaching is a separate fixture.
+
+`Attempts.csv` records every free start. Four alternating mirrored inward exposures precede the first test. Four outward exposures follow the first distraction. At each stage, independent scoring copies try all routes on both sides immediately, then again after six seconds of unrelated swimming. The additional rotated tests turn the frame 90° and change the reed angle from 75° to 80° relative to the approach. Each test disables all weight updates. The same draw block matches exploration across arms and mirrored starts.
 
 | Arm | History before scoring |
 | --- | --- |
@@ -23,6 +26,10 @@ First, a fixed straight movement checks what each layout allows. The log lists m
 | shuffled | Practiced brain with hand updates replayed on its actual eligibility traces. Rotate the 16 observed prediction errors by five decisions within each completed exposure. Replaying without the shift must reproduce the actual weights exactly. |
 
 Ticks count from one within each start. Zero denotes no observed hold, push or meal. `handGap` measures initial hand-to-shaft distance. `loadedTicks` includes the step on which a load was released. `reedTravel` and `reedRadians` sum absolute motion. A meal counts as paid if `absorbed` is positive. Compare `net` directly across arms. It already includes signal and movement costs, with grip and load effort included in movement. A meal before the first hold is possible. A sequence of pushes cannot establish the effect of a single push.
+
+For the primary comparison take `phase=delay`, `rotated=1`, `route=inward`. Pair on founder and side. Keep all eight starts per arm. Check the same outward starts before and after the switch to `reversedDelay` for a reduction in starts with a displacement. Include direct feeding and net energy on all three routes.
+
+The pilot's `Feedback.csv` joins to practiced training rows on founder and draw block. It records the first decision after a meal, the energy feedback received, the prediction error and the sum of absolute grip eligibility values entering that update. A missing subsequent decision has zero tick and blank measurements. The records never feed into the controller.
 
 ## Teaching
 

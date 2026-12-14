@@ -11,6 +11,7 @@ typedef struct {
 } Weights;
 static LLContext founders,world;
 static LLShoreTick frame;
+static int courseTicks;
 
 static Weights weights(const Mote *a){
     Weights w;
@@ -99,6 +100,8 @@ static void place(int id,const Weights *w,Lane lane){
 }
 static void advance_course(LLContext *ctx,LLShoreTick *out){
     // Withhold replenishment only. lab.switching would also change nutrition.
+    assert(ll_rules(ctx)==100&&ctx->seed==306);
+    courseTicks++;
     ctx->state.rain=0;
     if(!out){ll_step(ctx,1);return;}
     int tick=ctx->state.tick+1,id=ctx->state.life[0].id;
