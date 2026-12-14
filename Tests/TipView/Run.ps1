@@ -1,7 +1,12 @@
 [CmdletBinding()]
-param()
+param([string]$TrialDirectory)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$recording=@()
+if(!$TrialDirectory){$TrialDirectory="$root/Source/Lumenlife"}
+if(Test-Path -LiteralPath (Join-Path $TrialDirectory 'TipTrials.inl')){
+    $recording='/DTIP_VIEW_RECORDING',"/I$((Resolve-Path -LiteralPath $TrialDirectory).Path)"
+}elseif($PSBoundParameters.ContainsKey('TrialDirectory')){throw 'Missing TipTrials.inl'}
 $out=New-Item -ItemType Directory -Force -Path "$root/Saved/TipView"
 $pf=[Environment]::GetFolderPath('ProgramFilesX86')
 $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -19,7 +24,7 @@ try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     New-Item -ItemType File -Force -Path CoreMinimal.h | Out-Null
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX `
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX @recording `
         /I. "/I$root/Source/ThirdParty/Lumen" /FeView.exe "$root/Source/Lumenlife/TipView.cpp" "$PSScriptRoot/View.cpp" Gdiplus.lib
     if($LASTEXITCODE){throw 'Tip view compilation failed'}
     & ./View.exe
