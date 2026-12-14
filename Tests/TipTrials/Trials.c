@@ -211,12 +211,14 @@ int main(int argc,char **argv){
     assert(argc==1||(argc==2&&!strcmp(argv[1],"reserved")));
     int reserved=argc==2;
     open_results(reserved);
+    begin_turns();
     poses=table("Poses.csv","case,seed,rules,era,id,birth,tick,piece,born,revision,gripTick,pair,"
         "sensedThisTick,sensed,picked,frames,links,x,y,angle,radius,stage,reach,power,d,targetX,targetY,"
         "pickupRadius,pressure,shaftX,shaftY,shaftAngle,half,width,gap,offset,grip,carry\n");
     for(int i=0;i<3;i++)observe(i);
     assert(known==2&&enrolled<=20);
     finish(poses);
+    end_turns();
     printf("PASS %d poses, nine growth swaps each, every recorded step byte-identical\n",enrolled);
     physical_cases(reserved);
     finish(results);

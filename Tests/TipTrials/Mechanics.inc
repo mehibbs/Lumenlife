@@ -83,12 +83,19 @@ static void match_parent(const Frame *f,const LLTipStep *step){
     assert(f->paid.grip==step->grip&&f->paid.carry==step->carry);
 }
 
-static Outcome held_motion(const Input *r,const LLFrond *pieces,int n,Form form){
+#include "Clip.inc"
+
+static Outcome held_motion(const Input *r,const LLFrond *pieces,int n,Form form,int show){
     Outcome o={0};
     o.anchor=select_shaft(r,pieces,n,form);
     int target=r->start.shaft.reed.slot;
     const LLFrond *start=pieces+target-1;
     LLFrond p=*start;
+    if(show){
+        LLTipPose pose=develop(r->start.actual.body,form);
+        assert(o.anchor.slot==target);
+        show_frame(&r->start.actual.body,&pose,start,&p,&o,NULL,r->start.actual.body.radius);
+    }
     for(int i=0;i<r->frames;i++){
         const Frame *f=r->path+i;
         float pressure=form.pressure==1?.16f:form.pressure==2?1.f:f->pressure;
@@ -113,7 +120,15 @@ static Outcome held_motion(const Input *r,const LLFrond *pieces,int n,Form form)
         if(!r->side&&parent_form(r,form))match_parent(f,&step);
         accumulate(&o,&step);
         p=step.after;
-        if(step.release!=LL_SHORE_HELD)break;
+        if(show)show_frame(&f->body,&pose,start,&p,&o,&step,r->start.actual.body.radius);
+        if(step.release!=LL_SHORE_HELD){
+            if(show)for(int j=i+1;j<r->frames;j++){
+                const LLBlueprintBody *b=&r->path[j].body;
+                LLTipPose afterRelease=develop(*b,form);
+                show_frame(b,&afterRelease,start,&p,&o,NULL,r->start.actual.body.radius);
+            }
+            break;
+        }
     }
     score_motion(&o,start,&p,r->start.actual.body.radius);
     return o;

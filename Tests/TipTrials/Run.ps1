@@ -1,7 +1,14 @@
 [CmdletBinding()]
-param()
+param([string]$ViewRoot)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if(!$ViewRoot){$ViewRoot=$root}
+$view=Join-Path (Resolve-Path -LiteralPath $ViewRoot).Path 'Source/Lumenlife'
+function Test-TrialFile([string]$File,[string]$Reference){
+    $actual=(Get-Content -Raw -LiteralPath $File).Replace("`r`n","`n")
+    $expected=(Get-Content -Raw -LiteralPath $Reference).Replace("`r`n","`n")
+    if($actual -cne $expected){throw "Contact record changed in $File"}
+}
 $out=Join-Path $root "Saved/TipTrials/$([guid]::NewGuid().ToString('N'))"
 New-Item -ItemType Directory -Path "$out/Core" | Out-Null
 $pf=[Environment]::GetFolderPath('ProgramFilesX86')
@@ -46,9 +53,16 @@ static float materials_drag(Mote *a){
     & ./Trials.exe
     if($LASTEXITCODE){throw 'Contact trial regression'}
     $archive="$root/Notes/Data/11.1/Contact"
-    $actual=(Get-Content -Raw -LiteralPath Poses.csv).Replace("`r`n","`n")
-    $expected=(Get-Content -Raw -LiteralPath "$archive/Poses.csv").Replace("`r`n","`n")
-    if($actual -cne $expected){throw 'Recorded rule 110 poses changed'}
+    Test-TrialFile Poses.csv "$archive/Poses.csv"
+    Test-TrialFile TipTrials.inl "$root/Source/Lumenlife/TipTrials.inl"
+    if((Test-Path -LiteralPath "$view/TipView.h") -or $PSBoundParameters.ContainsKey('ViewRoot')){
+        & $compiler /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX "/I$view" "/I$root/Source/ThirdParty/Lumen" /FeClip.exe "$PSScriptRoot/Clip.cpp" "$view/TipView.cpp"
+        if($LASTEXITCODE){throw 'Turn reader compilation failed'}
+        & ./Clip.exe
+        if($LASTEXITCODE){throw 'Turn reader regression'}
+    }else{
+        Write-Output 'Checked generated frames. Supply -ViewRoot for a separate TipView checkout.'
+    }
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib

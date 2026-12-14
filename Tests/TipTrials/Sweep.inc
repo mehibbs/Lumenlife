@@ -6,7 +6,7 @@ static void open_results(int reserved){
 }
 
 static Outcome run_form(const Input *r,const LLFrond *pieces,int count,int group,Form form){
-    Outcome o=group==FREE?free_motion(r,pieces,count,form):held_motion(r,pieces,count,form);
+    Outcome o=group==FREE?free_motion(r,pieces,count,form):held_motion(r,pieces,count,form,0);
     static const char *groups[]={"held","free","fixed","reserved"};
     static const char *modes[]={"split","equal","half"};
     const char *name=form.tips==1?"single":!form.spread?"coincident":modes[form.mode];
@@ -14,6 +14,23 @@ static Outcome run_form(const Input *r,const LLFrond *pieces,int count,int group
         groups[group],r->number,r->side,name,form.spread,form.units,form.reach,form.pressure,
         o.anchor.slot,o.anchor.key,o.held,o.second,o.release,o.distance,o.error,o.grip,o.carry,o.shares,o.pass);
     return o;
+}
+
+static void export_turn(const Input *r,const LLFrond *pieces,int n,int spread){
+    begin_case(r,spread);
+    static const char *names[]={"Split","Single","Equal force","Half force"};
+    for(int i=0;i<4;i++){
+        Form form={0,0,0,i==1?1:2,i==1?0:spread,i<2?LL_TIP_ACTIVE:i-1};
+        assert(r->start.actual.body.d==0);
+        fprintf(turns,"            { // %s\n",names[i]);
+        Outcome o=held_motion(r,pieces,n,form,1);
+        assert(o.held==(r->number==1?16:12));
+        assert(o.pass==(r->number==1&&i!=3));
+        assert(o.second==(!i?o.held:0));
+        assert(o.release==(r->number==1?LL_SHORE_HELD:LL_SHORE_RELEASE_GRIP));
+        fputs("            },\n",turns);
+    }
+    end_case();
 }
 static void sweep(const Input *r,const LLFrond *pieces,int n,int group){
     int units=(int)(r->start.actual.body.d*32);
@@ -46,6 +63,8 @@ static void sweep(const Input *r,const LLFrond *pieces,int n,int group){
         }
     }
     assert(count==(group==FREE?22:121));
+    if(group==HELD&&(r->number==1||r->number==3))
+        export_turn(r,pieces,n,r->number==1?2:4);
 }
 
 static void physical_cases(int reserved){
