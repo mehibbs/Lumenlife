@@ -22,8 +22,8 @@ namespace
     {
         for(const TCHAR* Param:{TEXT("LumeProof"),TEXT("LumeAudioProof"),TEXT("LumeDawnProof"),TEXT("LumeLearnProof"),
             TEXT("LumeWatch"),TEXT("LumeCapture"),TEXT("LumeBench"),TEXT("LumeTour")})
-            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds103"));
-        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds103"));
+            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds104"));
+        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds104"));
     }
     struct FSaveFormat
     {
@@ -34,12 +34,12 @@ namespace
         bool Shore() const{return Rules!=LL_RULE_REFERENCE;}
     };
     constexpr FSaveFormat SaveFormats[]={
-        {LL_RULE_REFERENCE,       TEXT("Lumenlife-103R-"),    nullptr,                        false,false},
-        {LL_RULE_SHORE,           TEXT("Lumenlife-103S-"),    nullptr,                        false,false},
-        {LL_RULE_WILD,            TEXT("Lumenlife-103V-"),    TEXT("Lumenlife-103H-"),        true,false},
-        {LL_RULE_SOCIAL,          TEXT("Lumenlife-103W-"),    TEXT("Lumenlife-103A-"),        true,true},
-        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-103Reach-"),TEXT("Lumenlife-103ReachAuto-"),true,false},
-        {LL_RULE_WORKING_SHORE_V2,TEXT("Lumenlife-103Weight-"),TEXT("Lumenlife-103WeightAuto-"),true,false}
+        {LL_RULE_REFERENCE,       TEXT("Lumenlife-104R-"),    nullptr,                        false,false},
+        {LL_RULE_SHORE,           TEXT("Lumenlife-104S-"),    nullptr,                        false,false},
+        {LL_RULE_WILD,            TEXT("Lumenlife-104V-"),    TEXT("Lumenlife-104H-"),        true,false},
+        {LL_RULE_SOCIAL,          TEXT("Lumenlife-104W-"),    TEXT("Lumenlife-104A-"),        true,true},
+        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-104Reach-"),TEXT("Lumenlife-104ReachAuto-"),true,false},
+        {LL_RULE_WORKING_SHORE_V2,TEXT("Lumenlife-104Weight-"),TEXT("Lumenlife-104WeightAuto-"),true,false}
     };
     const FSaveFormat* SaveFormat(uint32 Rules)
     {
@@ -80,7 +80,7 @@ namespace
     FString SaveHeader(const FSaveFormat& Format,uint32 Seed,int32 Tick,int32 Focus)
     {
         const FString Name=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
-        return FString::Printf(TEXT("{\"format\":\"lumen-10.3\",\"schema\":103001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
+        return FString::Printf(TEXT("{\"format\":\"lumen-10.4\",\"schema\":104001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
             Format.Rules,int32(Format.Shore()),int32(Format.Wild),Format.Social?TEXT("second-nature-9"):TEXT("civilisation-5"),
             Seed,*Name,Tick,Focus);
     }
@@ -221,7 +221,7 @@ namespace
         // can shorten that step, including a zero-length resolved motion.
         const double Free2=FlowDistance2(P.x0,P.y0,P.freeX,P.freeY);
         const double Actual2=FlowDistance2(P.x0,P.y0,P.x1,P.y1);
-        if(Free2<=0||Free2>FMath::Square(3./LL_SHORE_HZ)||Actual2>Free2)return false;
+        if(Free2<=0||Free2>FMath::Square(3.0/double(LL_SHORE_HZ))||Actual2>Free2)return false;
         if(!P.reed.slot)return P.x1==P.freeX&&P.y1==P.freeY&&!P.reed.born&&!P.revision&&!P.grabTick&&
             !P.kind&&!P.contenders&&!P.limit&&!P.maker&&!P.placed;
         if(S.rules==LL_RULE_FLOW_CURRENT||(S.rules==LL_RULE_FLOW_UNTOUCHED&&P.kind!=LL_FLOW_UNTOUCHED))return false;
@@ -792,7 +792,7 @@ FString FLumeClock::Export(bool Auto) const
     Files.MakeDirectory(*Dir,true);
     const FString Nonce=FGuid::NewGuid().ToString().Left(8);
     const FString Leaf=CanResume()?SaveLeaf(Auto?Format->Automatic:Format->Manual,Frame.Seed,Frame.Tick,Focus,Nonce,Json):
-        FString::Printf(TEXT("Lumenlife-103Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
+        FString::Printf(TEXT("Lumenlife-104Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
     const FString File=FPaths::Combine(Dir,Leaf);
     // Only a complete write can become the latest save.
     const FString Temp=File+TEXT(".part");
@@ -812,7 +812,7 @@ TArray<FSeaSave> FLumeClock::Library() const
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
-    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-103*.lumen")),true,false);
+    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-104*.lumen")),true,false);
     TArray<FSeaSave> Result;
     for(const FString& Item:Leaves)
     {
