@@ -90,7 +90,7 @@ private:
 
 // A selected traveller at a completed tick, including the tick of death.
 // Read one-based foot and held slots only against this same frozen bearing
-// array. bMasked describes the step. Only the caller knows the omitted ID.
+// array. bMasked applies only to this actor, including its tick of death.
 struct FFootingSample
 {
     LLShoreScope Scope{};
@@ -166,8 +166,10 @@ public:
     bool ResetRules(uint32 Seed,uint32 Rules);
     // Disposable projector only. The archive owns the native trajectory.
     bool ResetStudy(uint32 Seed,uint32 Rules);
+    // For ll_footing_masked_step pass its exact omission key. The tick
+    // records whether it took effect but does not store the selected ID.
     static bool ReadFootingSample(const LLFootingTick& Footing,const LLShoreTick& Shore,
-                                  int32 Id,int32 Birth,FFootingSample& Out);
+                                  int32 Id,int32 Birth,FFootingSample& Out,const LLFootingOmit* Omit=nullptr);
     // Key must belong to the caller's contiguous observation of this light.
     // bExpired marks the scheduled boundary. Verify survival through the
     // preceding tick on that copy before attributing a loss to expiry.
