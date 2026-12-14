@@ -18,6 +18,7 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #include "../Source/ThirdParty/Lumen/LumeInquiry.h"
 #include "../Source/ThirdParty/Lumen/LumeSocial.h"
 #include "../Source/ThirdParty/Lumen/LumeShore.h"
+#include "../Source/ThirdParty/Lumen/LumeFlow.h"
 #include "../Source/ThirdParty/Lumen/LumeFaces.h"
 static LL6Trial *watch6;
 // Set only while advancing a private observer copy. No observer pointers
@@ -59,6 +60,7 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
         case LL_RULE_WORKING_SHORE_V2:
         case LL_RULE_SHORE_FIXED:
         case LL_RULE_SHORE_MARKER:
+        case LL_RULE_FLOW_CURRENT:
             ll_begin(ctx,seed,1,rules);activeContext->livingShore=1;break;
         default: return 0;
     }
@@ -98,10 +100,13 @@ int ll_shore_hashes(const void *ctx,LLShoreHashes *out){
     }
     return rules!=LL_RULE_UNKNOWN;
 }
-int ll_shore_step(void *ctx,LLShoreTick *out){
-    if(!out||shoreRecord)return 0;
+static void shore_clear_record(LLShoreTick *out){
     out->scope=(LLShoreScope){0};
     out->mouths=out->meals=out->hauls=out->effects=out->blocked=out->unresolved=out->efforts=0;
+}
+int ll_shore_step(void *ctx,LLShoreTick *out){
+    if(!out||shoreRecord)return 0;
+    shore_clear_record(out);
     uint rules=ll_rules(ctx);
     if(!shore_rule(rules))return 0;
     shoreRecord=out;
@@ -111,6 +116,27 @@ int ll_shore_step(void *ctx,LLShoreTick *out){
     out->scope=(LLShoreScope){LL_SHORE_ABI,rules,activeContext->seed,
         s.epoch,s.tick,out->scope.complete};
     return 1;
+}
+static int flow_begin(void *ctx,LLFlowTick *out,LLShoreTick *shore){
+    if(flowRecord||shoreRecord)return 0;
+    if(shore)shore_clear_record(shore);
+    if(!out)return 0;
+    memset(out,0,offsetof(LLFlowTick,move));
+    return flow_rule(ll_rules(ctx));
+}
+int ll_flow_step(void *ctx,LLFlowTick *out,LLShoreTick *shore){
+    if(!flow_begin(ctx,out,shore))return 0;
+    flowRecord=out;
+    if(shore)ll_shore_step(ctx,shore);
+    else ll_step(ctx,1);
+    flowRecord=NULL;
+    return 1;
+}
+int ll_flow_masked_step(void *copy,const LLFlowOmit *omit,LLFlowTick *out,LLShoreTick *shore){
+    // Current alone has no obstruction to omit.
+    (void)omit;
+    flow_begin(copy,out,shore);
+    return 0;
 }
 // Reach and power are the child's actual, immutable palm traits. The
 // origin fields instead describe the parent and cannot stand in for them.
