@@ -1,6 +1,6 @@
 # Footing through a shallow channel
 
-Run `./Tests/Crossings/Run.ps1` from the repository root with the [Windows native tools](../../Notes/Build.md#build-on-windows). The executable and output stay in `Saved/Shore104I`. These are constructed, fixed-input checks. No game rule calls [the query](../../Bridge/Core/shore_footing.h).
+Run `./Tests/Crossings/Run.ps1` from the repository root with the [Windows native tools](../../Notes/Build.md#build-on-windows). The executables and output stay in `Saved/Shore104I`. The default checks use constructed inputs. [The isolated rules](../../Bridge/Core/footing_step.h) call [the query](../../Bridge/Core/shore_footing.h) after material upkeep and before movement.
 
 ## What counts as passage
 
@@ -41,3 +41,28 @@ The query consumes a frozen snapshot. Its one-based contacts refer only to that 
 Use one zero-initialised `CrossingTrack` per path. Feed `crossing_sample` the preceding completed point and up to 128 consecutive completed points for the same era, serial and birth. The caller keeps the seed, rules and replay identity fixed. Use native XY, radius and heading. Rebuild through the displayed tick on rewind. Missing points or changed identities invalidate the result.
 
 The last firm point before a wet centre is the departure. Firm requires a dry centre and at least 0.74 dry area on the frozen map. Entry requires a wet centre. The first firm point after entry determines the exit. A same-bank exit within the departure diameter is a return. A farther same-bank exit stays distinct. An unfinished clip remains pending. An exit after 96 ticks can describe the clip, but falls outside the 96-sample field comparison when that limit has elapsed. These labels establish geography only. Support, costs and shade require separate movement receipts.
+
+## Verify one archive case
+
+Use a source checkout containing [Traveller.c](Traveller.c), the bank header, [LumenCore.c](../../Bridge/LumenCore.c), the native [footing records](../../Source/ThirdParty/Lumen/LumeFooting.h) and the movement implementation from the same revision. PowerShell 7 builds a single C11 translation unit with MSVC and strict floating point. No editor, game binary or saved world is needed.
+
+Pass the eleven decimal integers of one `FCase` row to `-Case`. In a checkout with the game archive, the following command takes its first case. You can also pass a row directly without the include file.
+
+```powershell
+$row = Get-Content ./Source/Lumenlife/CrossingSites.inl |
+    Where-Object { $_ -match '^\s*\{' } | Select-Object -First 1
+$key = [long[]]([regex]::Matches($row, '-?\d+').Value)
+./Tests/Crossings/Run.ps1 -Case $key
+```
+
+The fields in order are seed, rule, traveller serial, birth tick, first completed tick, comparison event, last completed tick, shaft slot, touching peer slot, world checksum and tide checksum. The archive uses era one. The event is the first contact in the displayed movements. For a clip with no contacts, use the first movement and zero for both slots. The comparison runs from the event through the last tick. It omits only the focal relief and share of use wear, retaining that traveller's contribution to everyone else's pressure.
+
+Both checksums come from the observed path **after the event tick**. `ll_hash` hashes the native `World` bytes and `ll_tide_hash` hashes the separate `Tide` bytes. Neither is a hash of the image, CSV or comparison arm. Rule, era, serial and birth are checked separately. The observed context must agree byte for byte with an uninstrumented copy at the event and at the end. The checks also require identical incoming position, energy, base speed, feet and shared pressure at the event. The ordered contact pair must remain stationary through its completed sample. Discard partial output if verification fails.
+
+The text record reports the event pose, foot positions, load, reed identities, bank positions and both journeys. The CSV has one row per movement per path. Arm zero is observed and arm one omits support. `held` is the incoming grip, `chargedPiece` is the grip at movement cost and `holdingAfter` is the completed grip. Grip and carrying costs are already included in `cost`. `shade` is actual saving, with −1 for unknown. `assist` is the separate incremental placement credit. A receipt requires positive relief and a higher speed target. `users` is the largest simultaneous body count on any shaft under this traveller's feet. The foreground check measures native separation only. It cannot verify a rendered view.
+
+## Find candidate clips
+
+`./Tests/Crossings/Run.ps1 -Find 709` reads rule 104 through tick 28,800 and writes `Find-104-709.csv`. The available seas are 709 and 71001–71004. Use `-Rules 10401` for the separate flow comparison. To inspect one result, pass `-At` five integers from its row in the order `seed,id,birth,pre,event`, using the same rules. This reconstructs both paths and emits the eleven-value key for verification.
+
+The finder keeps complete, constant-waterline windows of 128 movements around a departure, a contact change, a carry or an uncovered gap in shade. A gap needs measured shade on both sides and no saving or speed recovery in between. A missing measurement interrupts the sequence. Windows can overlap, skip deaths and miss short lives. They supply examples only. Use the field protocol for incidence or evidence of benefit to guests.
