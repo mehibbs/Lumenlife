@@ -33,6 +33,16 @@ try {
     if($LASTEXITCODE){throw 'Meal pilot build failed'}
     & ./Pilot.exe
     if($LASTEXITCODE){throw 'Meal pilot failed'}
+    foreach($file in 'Stops.csv','Supply.csv'){
+        $observed=(Get-Content -LiteralPath $file -Raw).Replace([string][char]13,'')
+        $archive=(Get-Content -LiteralPath "$root/Notes/Data/11.2/Meals/$file" -Raw).Replace([string][char]13,'')
+        if($observed -cne $archive){throw "Rule 110 differs from the archived $file"}
+    }
+    Write-Output 'PASS six historical stops and three supply accounts'
+    $pilot=(Get-Content -LiteralPath Pilot.csv -Raw).Replace([string][char]13,'')
+    $expected=(Get-Content -LiteralPath "$PSScriptRoot/Expected.csv" -Raw).Replace([string][char]13,'')
+    if($pilot -cne $expected){throw 'Meal pilot outcome or metadata changed'}
+    Write-Output 'PASS all 18 balanced, marker and functional checkpoints'
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
