@@ -96,6 +96,16 @@ static void contacts(void){
     assert(shore_load_contact(&b,3,&p,1,&best)&&!best.reachable);
     p.y-=.01f;
     assert(shore_load_contact(&b,3,&p,1,&best)&&best.reachable);
+    best=(ShoreLoadContact){0};
+    p.y=b.y+92;
+    assert(!shore_load_contact(&b,3,&p,1,&best)&&!best.piece);
+    // A closer but unreachable shaft cannot hide a reachable one. The
+    // actual pickup limit differs between the two pairs at the same age.
+    b=make_body(2,1,0);
+    p.x=b.pair[1].targetX;p.y=b.y+8;
+    assert(shore_load_contact(&b,2,&p,1,&best)&&!best.reachable);
+    p.x=b.pair[0].targetX;p.y=b.y+9;
+    assert(shore_load_contact(&b,1,&p,2,&best)&&best.reachable&&best.pair==1);
     puts("PASS rear contact, fixed binding, order independence, ownership, strict pickup limit and ties");
 }
 
@@ -121,7 +131,7 @@ static ShoreLoadPose measure(const char *name,const ShoreLoadBody *b,int key,con
     ShoreLoadPose pose;
     assert(shore_load_pose(b,key,reed,dry,rise,crossSlope,&pose));
     assert(isfinite(pose.tilt)&&pose.slip>=0&&pose.slip<1&&pose.propulsion>0&&pose.propulsion<=1);
-    int freePair=key==1?1:0;
+    int freePair=key<=1?1:0; // follow the same rear feet through release
     const ShoreLoadFoot *p=pose.foot+freePair;
     printf("%-12s pairs %d grip %d feet %d tilt % .5f foot%d (% .4f,+/-%.4f) slip %.5f speed %.5f\n",
         name,b->pairs,key,2*pose.supportPairs,pose.tilt,freePair+1,p->forward,p->side,pose.slip,pose.propulsion);
@@ -216,6 +226,8 @@ static void malformed(void){
     puts("PASS rejected missing, invalid and mismatched inputs");
 }
 
+#include "Family.inc"
+
 int main(void){
     ll_init_wild(&sea,709);
     s.tick=50*HZ;
@@ -227,5 +239,10 @@ int main(void){
     allocation_costs();
     malformed();
     assert(initial==s.rng);
+    matched_births();
+    depleted_line();
+    replay_carry();
+    printf("Derived storage per query, body %zu bytes, contact %zu bytes, pose %zu bytes\n",
+           sizeof(ShoreLoadBody),sizeof(ShoreLoadContact),sizeof(ShoreLoadPose));
     return 0;
 }
