@@ -43,8 +43,13 @@ try {
     $stop=$stage.IndexOf('    if (JustNow)',[Math]::Max(0,$start),[StringComparison]::Ordinal)
     if($start -lt 0 -or $stop -le $start){throw 'Review director input boundaries'}
     $stage.Substring($start,$stop-$start) | Set-Content -LiteralPath BeforeGuide.inl -Encoding utf8
+    $hostSource=Get-Content -Raw -LiteralPath "$source/GuideHost.cpp"
+    if($hostSource -notmatch 'constexpr unsigned GuideSchema = (\d+);'){throw 'Review guide schema adapter'}
+    $schema=$Matches[1]
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /I. "/I$root/Tests/ShoreReplay" "/I$root/Source/ThirdParty/Lumen" "/I$source" `
-        /FeStage.exe "$PSScriptRoot/Stage.cpp" PatientCamera.obj Core.obj Crypt32.lib
+        "/DTEST_GUIDE_SCHEMA=$schema" /FeStage.exe "$PSScriptRoot/Stage.cpp" PatientCamera.obj Core.obj Crypt32.lib `
+        "$source/FieldGuide.cpp" "$source/FieldGuideStorage.cpp" "$source/FieldGuideFormat.cpp" "$source/FieldGuideMedia.cpp" `
+        "$source/GuideFilm.cpp" "$source/GuideFilmView.cpp" "$source/GuideFilmStory.cpp"
     if($LASTEXITCODE){throw 'Director stage compilation failed'}
     & ./Stage.exe | Tee-Object -FilePath Results.txt -Append
     if($LASTEXITCODE){throw 'Director stage regression'}

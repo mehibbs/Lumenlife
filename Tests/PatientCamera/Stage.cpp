@@ -3,6 +3,8 @@
 #include "LifeLedger.cpp"
 #include "LessonMemory.cpp"
 #include "SiteMemory.cpp"
+#include "FieldGuideClock.cpp"
+#include "GuideFilm.h"
 #include "PatientCamera.h"
 
 using FTransform = int;
@@ -108,6 +110,40 @@ struct ALumeStage
 };
 
 #include "PatientStage.inl"
+
+// Start inside the shelf after a director view. Only Slate and the physical
+// lens are stand-ins. The two records and playback come from the real book.
+static void CheckStoryReturn(ALumeStage& Stage)
+{
+    constexpr auto Ok = LumeGuide::EResult::Ok;
+    const auto Folder = FS::absolute("DirectorPage");
+    LumeGuide::FGuide Book(Folder, true, TEST_GUIDE_SCHEMA);
+    auto& Clock = Stage.Simulation;
+    const auto Held = Stage.PlayerView.Capture();
+    assert(Book.Prepare() == Ok && Stage.Shelf && Stage.bFreeze && !Stage.Directing());
+    Book.Begin(Clock);
+    const auto Here = Book.View(Clock, Clock.Frame.Tick, Clock.Frame.Tick);
+    LumeGuide::FId Page{}, Entry{};
+    assert(Book.Keep(Clock, Here, {LumeGuide::ESubject::Life, 105}, {}, Page, Entry) == Ok);
+    assert(Book.Keep(Clock, Here, {LumeGuide::ESubject::Piece, 118}, {}, Page, Entry) == Ok);
+    LumeGuide::FFilm Story;
+    assert(Story.Open(Book, Page, &Here, Folder, true) == Ok);
+    assert(Story.Show(1) == Ok && Story.PlayPage() == Ok && Story.PlaybackCount() == 2);
+    Stage.ToggleDirector();
+    assert(!Stage.Directing() && Story.Advance(7.) == Ok && Story.Index() == 1);
+    Story.Stop();
+    assert(Story.Advance(60.) == Ok && !Story.Playing() && Story.Index() == 1);
+    assert(Story.BackToEdit() == Ok && Story.Index() == 1);
+    Story.Close();
+    Stage.UpdateDirector(.25);
+    Stage.Shelf = false;
+    Stage.UpdateDirector(15.);
+    assert(!Stage.bCut && !Stage.Directing() && !Stage.PlayerView.NeedsPlacement());
+    assert(Stage.PlayerView.State().Lens.World == Held.Lens.World && Stage.WatchMode() == Held.Mode);
+    assert(Stage.bFreeze && Stage.Rate == 1. && Clock.Cursor() == 12584. && Clock.Frame.Focus == 0);
+    assert(Clock.StateHash() == 3372576946u && Clock.TideHash() == 3923410349u);
+    std::puts("PASS directed view to Guide to silent page, stop and return without a cut, clock change or automatic restart");
+}
 
 int main()
 {
@@ -219,9 +255,7 @@ int main()
     assert(Stage.Patient && View.State().View.Aim.X == Place.Centre.X && View.State().View.Aim.Y == Place.Centre.Y);
     Stage.Dispatch(EKeys::Zero);
     assert(Stage.Shelf && !Stage.Patient && Stage.WatchMode() == EMode::StayHere);
-    Stage.UpdateDirector(.25);
-    Stage.Shelf = false;
-    Stage.UpdateDirector(15.);
+    CheckStoryReturn(Stage);
     assert(!View.NeedsPlacement() && !Stage.Patient && View.State().Material.Same(Key));
     View.Release();
     const auto Caller = View.Capture();

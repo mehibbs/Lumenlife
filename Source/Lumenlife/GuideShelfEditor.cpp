@@ -156,6 +156,7 @@ void ALumeStage::EndGuideEdit()
     if (auto* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr)
         Viewport->RemoveViewportWidgetContent(Host.Editor.ToSharedRef());
     Host.Editor.Reset();
+    Host.EndFilm();
     Host.TextBox.Reset();
     Host.Submit = false;
     Host.Discard = false;

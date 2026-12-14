@@ -24,7 +24,7 @@ std::string GuideName(int Serial, unsigned Seed)
 }
 
 FGuideHost::FGuideHost(bool Proof)
-    : Book(*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), Proof, GuideSchema)
+    : Book(*FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()), Proof, GuideSchema), ProofProfile(Proof)
 {
 }
 
@@ -432,6 +432,12 @@ void ALumeStage::GuideAction(FKey Key)
         }
         else
             Shelf.Pane = EPane::Detail;
+        return;
+    }
+    if (Shelf.Pane == EPane::Tools && Key == EKeys::I)
+    {
+        if (Entry && Observer && !Host.Editor && !Host.Capture.Pending())
+            Host.StartFilm(*this, *Observer);
         return;
     }
     if ((Shelf.Pane == EPane::List && Key == EKeys::N) || (Shelf.Pane == EPane::Detail && Key == EKeys::K))
