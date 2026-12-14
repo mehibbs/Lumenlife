@@ -23,7 +23,15 @@ TSharedPtr<SWidget> FilmControl(const TSharedRef<SWidget>& Widget, const TCHAR* 
         return Widget;
     if (Label && Widget->GetType() == FName(TEXT("SButton")) && Widget->IsEnabled())
     {
-        const auto Content = StaticCastSharedRef<SButton>(Widget)->GetContent();
+        auto Content = StaticCastSharedRef<SButton>(Widget)->GetContent();
+        // Short labels stay on one line inside a scale box. Activate the button itself.
+        if (Content->GetType() == FName(TEXT("SScaleBox")))
+        {
+            auto* Children = Content->GetChildren();
+            if (!Children || Children->Num() != 1)
+                return nullptr;
+            Content = Children->GetChildAt(0);
+        }
         if (Content->GetType() == FName(TEXT("STextBlock"))
             && StaticCastSharedRef<STextBlock>(Content)->GetText().ToString() == Label)
             return Widget;
