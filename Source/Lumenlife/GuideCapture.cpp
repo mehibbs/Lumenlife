@@ -28,7 +28,7 @@ LumeGuide::FLens FGuideHost::ReadLens(const UCameraComponent& Camera, const Lume
 void ALumeStage::BeginGuideCapture()
 {
     auto& Host = *Guide;
-    auto& Capture = Host.Capture;
+    auto& PhotoRequest = Host.Capture;
     const auto& Shelf = Host.Shelf;
     const auto* Entry = Shelf.Entry();
     const auto* Viewport = GetWorld()->GetGameViewport();
@@ -49,13 +49,13 @@ void ALumeStage::BeginGuideCapture()
         Host.Status = TEXT("Picture too large. Use a viewport up to 3840 × 2160.");
         return;
     }
-    Capture.Lens = FGuideHost::ReadLens(*Lens, PlayerView.State().View, DisplayGain);
-    Capture.Pinned = Host.Book.View(Simulation, Shelf.Here.Tick, Shelf.Here.Tick);
-    if (!Host.Check(Host.Book.Pin(Shelf.Page.Id, Entry->Id, Capture.Pinned, Capture.Lens, Capture.Ticket)))
+    PhotoRequest.Lens = FGuideHost::ReadLens(*Lens, PlayerView.State().View, DisplayGain);
+    PhotoRequest.Pinned = Host.Book.View(Simulation, Shelf.Here.Tick, Shelf.Here.Tick);
+    if (!Host.Check(Host.Book.Pin(Shelf.Page.Id, Entry->Id, PhotoRequest.Pinned, PhotoRequest.Lens, PhotoRequest.Ticket)))
         return;
-    Capture.Width = Size.X;
-    Capture.Height = Size.Y;
-    Capture.Frame = GFrameCounter;
+    PhotoRequest.Width = Size.X;
+    PhotoRequest.Height = Size.Y;
+    PhotoRequest.Frame = GFrameCounter;
     Host.CaptureHandle = Delegate.AddUObject(this, &ALumeStage::ReceiveGuideCapture);
     const auto Name = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("GuideRequests"), FGuid::NewGuid().ToString() + TEXT(".png"));
     FScreenshotRequest::RequestScreenshot(Name, false, false, false, FIntRect(), true);
@@ -66,8 +66,8 @@ void ALumeStage::BeginGuideCapture()
 void ALumeStage::GuidePresented(int32 Width, int32 Height)
 {
     auto& Host = *Guide;
-    auto& Capture = Host.Capture;
-    if (!Capture.Pending() || !bPhoto || FScreenshotRequest::GetFilename() != Host.RequestName)
+    auto& PhotoRequest = Host.Capture;
+    if (!PhotoRequest.Pending() || !bPhoto || FScreenshotRequest::GetFilename() != Host.RequestName)
         return;
     const auto* Camera = Observer->PlayerCameraManager.Get();
     if (!Camera || !Camera->GetCameraLocation().Equals(Lens->GetComponentLocation(), .01)
@@ -75,7 +75,7 @@ void ALumeStage::GuidePresented(int32 Width, int32 Height)
         || !FMath::IsNearlyEqual(Camera->GetFOVAngle(), Lens->FieldOfView, .01f))
         return;
     const int32 Tick = Simulation.Frame.Tick;
-    Capture.Presented = Capture.Matches(Host.Book.View(Simulation, Tick, Tick),
+    PhotoRequest.Presented = PhotoRequest.Matches(Host.Book.View(Simulation, Tick, Tick),
         FGuideHost::ReadLens(*Lens, PlayerView.State().View, DisplayGain), GFrameCounter, Width, Height);
 }
 
@@ -84,19 +84,19 @@ void ALumeStage::ReceiveGuideCapture(int32 Width, int32 Height, const TArray<FCo
     if (!GuideOpen() || !Guide->Capture.Pending())
         return;
     auto& Host = *Guide;
-    const auto Capture = Host.Capture;
+    const auto PhotoRequest = Host.Capture;
     const int32 Tick = Simulation.Frame.Tick;
     const auto Delivered = Host.Book.View(Simulation, Tick, Tick);
     const auto Camera = FGuideHost::ReadLens(*Lens, PlayerView.State().View, DisplayGain);
-    const bool Same = Capture.Presented && bPhoto && FScreenshotRequest::GetFilename() == Host.RequestName
-        && Capture.Matches(Delivered, Camera, GFrameCounter, Width, Height);
+    const bool Same = PhotoRequest.Presented && bPhoto && FScreenshotRequest::GetFilename() == Host.RequestName
+        && PhotoRequest.Matches(Delivered, Camera, GFrameCounter, Width, Height);
     Host.RequestName.Reset(); // The viewport now owns the request's final reset.
-    const auto Result = Same ? Host.Book.Finish(Capture.Ticket, Delivered, Camera, Width, Height,
+    const auto Result = Same ? Host.Book.Finish(PhotoRequest.Ticket, Delivered, Camera, Width, Height,
         Colors.GetData(), size_t(Colors.Num()) * sizeof(FColor)) : LumeGuide::EResult::Stale;
     CancelGuideCapture();
     if (!Same)
         Host.Status = TEXT("Frame changed. No picture attached. Try Add photo again.");
-    else if (Host.Check(Result) && Host.OpenPage(Capture.Ticket.Page, Capture.Ticket.Entry))
+    else if (Host.Check(Result) && Host.OpenPage(PhotoRequest.Ticket.Page, PhotoRequest.Ticket.Entry))
     {
         Host.Status = TEXT("Picture kept with this observation.");
         ShowGuidePage();
