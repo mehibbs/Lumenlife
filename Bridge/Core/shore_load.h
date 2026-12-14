@@ -101,7 +101,6 @@ static int shore_load_pose(const ShoreLoadBody *body,int heldPair,const LLFrond 
     if(!body||body->pairs<2||body->pairs>SHORE_BODY_PAIRS||heldPair<0||heldPair>body->pairs||
        !!heldPair!=!!reed||!(dry>=0&&dry<=1&&isfinite(rise)&&isfinite(crossSlope)))return 0;
     float mass=0,along=0,across=0;
-    out->leverage=1;
     if(reed){
         if(reed->owner!=body->id||!(reed->half>=14&&reed->half<=27&&reed->width>=6&&reed->width<=10&&
            fabsf(reed->grabOffset)<=reed->half&&reed->angle>=-PI&&reed->angle<=PI&&
@@ -116,9 +115,9 @@ static int shore_load_pose(const ShoreLoadBody *body,int heldPair,const LLFrond 
         float u=cs(reed->angle),v=sn(reed->angle),offset=reed->grabOffset/body->radius;
         float armX=along+offset*(u*body->fx+v*body->fy)-hand->hipForward;
         float armY=across+offset*(v*body->fx-u*body->fy);
-        out->leverage+=.25f*dry*root(sq(armX)+sq(armY));
+        out->leverage=1+.25f*dry*root(sq(armX)+sq(armY));
         out->load=(reed->half*reed->width/170.f+.74f*mat_degree(reed))/hand->strength;
-    }
+    }else out->leverage=1;
 
     // The remaining pair stations bound a conservative support strip.
     // Finite sole length lets a single pair support a balanced load.
