@@ -33,6 +33,47 @@ function Build-ReviewC([string]$Name,[string]$Include,[string]$Source,[string[]]
     & $cc @cflags "/I$Include" "/Fo$Name.obj" "/Fe$Name" $Source @Options
     if($LASTEXITCODE){throw "Cannot compile $Name"}
 }
+function Get-ReviewFragment([string]$File,[string]$Pattern){
+    $source=Get-Content -Raw -LiteralPath "r106/Source/Lumenlife/$File"
+    $blocks=[regex]::Matches($source,"(?ms)$Pattern")
+    if($blocks.Count -ne 1){throw "Cannot isolate the $File model"}
+    return $blocks[0].Value
+}
+function New-ClockReader {
+    foreach($name in 'CoreMinimal','Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager'){
+        New-Item -ItemType File -Force -Path "include/$name.h" | Out-Null
+    }
+    Get-ReviewFragment Places.cpp '^TSharedPtr<FPlaceView> FLumeClock::ReadPlaces\(\) const.*?^\}' |
+        Set-Content include/ReadPlaces.inl
+    Get-ReviewFragment LifeExplorer.h '^struct FLifeFilter.*?^struct FLifePage.*?^\};' |
+        Set-Content include/FamilyModel.inl
+    Get-ReviewFragment LifeExplorer.cpp '^int32 FLifeExplorer::Percent\(.*?^\}' |
+        Set-Content include/Query.inl
+    Get-ReviewFragment LifeQuery.cpp '^namespace\r?\n\{.*\z' | Add-Content include/Query.inl
+    Get-ReviewFragment ExplorerTiming.inl '^    static constexpr int32 Count=150000.*?;' |
+        Set-Content include/Synthetic.inl
+    Get-ReviewFragment ExplorerTiming.inl '^    FExplorerSample\(\).*?^    \}' |
+        Add-Content include/Synthetic.inl
+    Copy-Item r106/Tests/ShoreReplay/Standalone.h include/Standalone.h
+    $adapter=(Resolve-Path include/Standalone.h).Path
+    Edit-Once $adapter 'struct FMath{' "constexpr int32 MAX_int32=INT_MAX; struct FMath{ static float RoundHalfToEven(float V){return std::nearbyint(V);}"
+    Edit-Once $adapter 'void AddDefaulted(){' 'void Init(T V,int N){this->assign(N,V);} void Swap(int A,int B){std::swap((*this)[A],(*this)[B]);} void AddDefaulted(){'
+    Edit-Once $adapter 'enum class ESearchCase {CaseSensitive};' 'enum class ESearchCase {CaseSensitive,IgnoreCase};'
+    Edit-Once $adapter 'using std::string::string;' 'using std::string::string;
+    FString TrimStartAndEnd() const{assert(empty());return {};}
+    int Compare(const FString&)const{assert(false);return 0;}
+    bool Contains(const FString&,ESearchCase)const{assert(false);return false;}'
+    & $cc @cflags /Ir106 /c /FoClockCore.obj "$PSScriptRoot/Core.c"
+    if($LASTEXITCODE){throw 'Clock core build failed'}
+    & $cc /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX /Iinclude /Ir106/Source/ThirdParty/Lumen /Ir106/Source/Lumenlife /FoClock.obj /FeClock107.exe "$PSScriptRoot/Clock.cpp" ClockCore.obj Crypt32.lib Psapi.lib Legacy97.lib Prior105.lib
+    if($LASTEXITCODE){throw 'Clock reader build failed'}
+    $test=New-Item -ItemType Directory -Path ('Smoke-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    Push-Location -LiteralPath $test.FullName
+    try {
+        & ../Clock107.exe check
+        if($LASTEXITCODE){throw 'Clock smoke failed'}
+    } finally {Pop-Location}
+}
 function New-ReviewTools([string]$Bin){
     $pf=[Environment]::GetFolderPath('ProgramFilesX86')
     $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -78,6 +119,7 @@ function New-ReviewTools([string]$Bin){
         if($LASTEXITCODE){throw 'Untimed geometry failed'}
         & ./Poses107.exe ready load
         if($LASTEXITCODE){throw 'Rule 101 unavailable'}
+        New-ClockReader
         [ordered]@{revisions=$revisions;msvc=$version;sdk=$sdk} | ConvertTo-Json | Set-Content -LiteralPath Build.json
     } finally {
         $env:INCLUDE=$oldInc
