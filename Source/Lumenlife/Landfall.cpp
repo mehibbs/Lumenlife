@@ -137,6 +137,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bReedProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeReachProof"));
     bFlowProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFlowProof"));
     bCrossingProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFootingProof"));
+    bRenewalProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeRenewalProof"));
     bDisplayProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDisplayProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
@@ -184,7 +185,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bReedProof||bFlowProof||bCrossingProof){
+    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof){
         BeginWild(709u);bFreeze=true;
     }else if(bPlaceProof){
         Visit(71028,9720,false,true,true);Shot=0;Rate=10.;
@@ -511,6 +512,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Renewal){RenewalInput(Button);return;}
     if(Passage){CrossingInput(Button);return;}
     if(Flow){FlowInput(Button);return;}
     if(Reach){ReedInput(Button);return;}
@@ -904,7 +906,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     float SeaStep=0.f;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    const bool ShoreFrame=Reach.IsValid()||Flow.IsValid()||Passage.IsValid();
+    const bool ShoreFrame=Reach.IsValid()||Flow.IsValid()||Passage.IsValid()||Renewal.IsValid();
     const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame;
     if(SettingsMenu)UpdateSettings();
     if(!Reading){
@@ -925,7 +927,8 @@ void ALumeStage::Tick(float DeltaSeconds)
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
         Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
     SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
-    if(ShoreFrame||Reach||Flow||Passage){
+    if(ShoreFrame||Reach||Flow||Passage||Renewal){
+        if(Renewal)UpdateRenewal(Dt);
         if(Passage)UpdateCrossing(Dt);
         if(Flow)UpdateFlow(Dt);
         if(Reach)UpdateReed(Dt);
@@ -1061,6 +1064,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if(bReedProof){ReedTest();return;}
     if(bFlowProof){FlowTest();return;}
     if(bCrossingProof){CrossingTest();return;}
+    if(bRenewalProof){RenewalTest();return;}
     if(bSocialProof){SocialTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}

@@ -35,6 +35,8 @@ struct FShoreStudySession;
 namespace LumeFlow { class FPanel; struct FShot; }
 namespace LumeCrossing { class FPanel; }
 struct FCrossingSession;
+namespace LumeRenewal { class FPanel; }
+struct FRenewalSession;
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
 
@@ -107,6 +109,14 @@ public:
     void UpdateCrossing(float Dt);
     void CloseCrossing();
     void CrossingTest();
+    TSharedPtr<LumeRenewal::FPanel> Renewal;
+    TSharedPtr<FRenewalSession> RenewalStudy;
+    bool bRenewalProof=false;
+    void OpenRenewal(int32 Example=0);
+    void RenewalInput(FKey Button);
+    void UpdateRenewal(float Dt);
+    void CloseRenewal();
+    void RenewalTest();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;

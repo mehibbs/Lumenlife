@@ -1,6 +1,18 @@
-# Lumenlife 10.4 · The Short Crossing
+# Lumenlife 10.5 · What Survives
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## What survives
+
+In a wild sea, press **F7** for Places. Choose a shelter and press **R** to inspect its recent history. Where the release was observed, a placement can show several causes. A visitor’s row can include the release date and the mover’s death. These dates refer to the same frond and revision. A missing cause can mean the history began too late.
+
+**L** in Places opens three recorded histories. You can open them even when your own sea has no shelters. **Page Up** and **Page Down** select events. **←** and **→** move one tick at a time. **Space** plays the short interval around the event. **V** changes the camera and **Tab** selects another site. **Esc** or **End** brings you back to your original selection. The marks count events. Their spacing does not measure elapsed time.
+
+1. **Finn’s last release.** The first recording opens at tick 12,585 in ordinary Sea 71003. Step back once. Finn is holding frond #118. Step forward again. Finn reached the age limit and the frond joined #115. **Page Down** shows a visitor from another founding line. The visitor’s incremental shade saving reached 0.05894 energy at 13,894.
+2. **A broken link.** In ordinary Sea 71012 the connection between #130 and #45 broke at 11,995. A child of #98 joined another frond to #45. The child died. At 12,687, #98 released #130 and the original pieces rejoined. Guest #124 took shade there. Other cover was present during the break. The broken link alone cannot tell us whether the service had failed.
+3. **An empty place.** In Second Nature Sea 71012, #214 was last inside the 96-unit circle around frond #95 at 19,644. The next visitor entered at 21,712. All 2,067 intervening ticks were empty. The [earlier study](Continuity9.md) also measured a circle centred between two shelters. Its vacancy lasted 2,122 ticks.
+
+The study withholds **Legacy** when it cannot verify that a lost service returned through the work of a living later generation after the original makers died. Inherited shelter, a new link and a guest benefit are separate observations.
 
 ## The short crossing
 
@@ -329,12 +341,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.4 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.5 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds104`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.3 keeps its saves in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds105`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.4 keeps its saves in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

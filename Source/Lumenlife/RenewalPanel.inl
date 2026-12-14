@@ -130,7 +130,7 @@ if(A->Renewal){
     if(Row.IsRelease()||Row.Kind==FSiteKind::Death){
         if(Row.Kind==FSiteKind::Release&&Row.Peer)Append(Detail,FString::Printf(TEXT("#%d joined #%d"),Row.Piece,Row.Peer));
         const TCHAR* Causes[]={TEXT("Grip signal"),TEXT("Strain"),TEXT("Energy depleted"),
-            TEXT("Age limit"),TEXT("Grip disabled"),TEXT("Rejoin rule")};
+            TEXT("Age limit"),TEXT("Grip disabled"),TEXT("Prior break recorded")};
         for(int32 I=0;I<6;I++)if(Row.Causes&(1u<<I))Append(Detail,Causes[I]);
         if(!(Row.Causes&63u))Append(Detail,TEXT("Cause unrecorded"));
     }else if(Row.Kind==FSiteKind::Guest){

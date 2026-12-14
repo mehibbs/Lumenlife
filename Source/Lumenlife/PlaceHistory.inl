@@ -33,7 +33,7 @@ if(Shelter){
             case EPlaceEntry::Placement:
             case EPlaceEntry::Repair:
                 if(Event.Kind==EPlaceEntry::Repair){
-                    Action=TEXT("Repair");Colour=Mint;
+                    Action=TEXT("Join");Colour=Mint;
                     Title=FString::Printf(TEXT("%s joined #%d to #%d"),*Person(Event.Id),Event.Piece,Event.Other);
                     Aside=TEXT("After a broken link");
                 }else{
@@ -43,6 +43,21 @@ if(Shelter){
                 Detail=Event.Born<Book.Start?
                     FString::Printf(TEXT("Frond #%d predates this window    /    revision %d"),Event.Piece,Event.Revision):
                     FString::Printf(TEXT("Frond #%d appeared at %d    /    revision %d"),Event.Piece,Event.Born,Event.Revision);
+                if(Event.bCauseKnown){
+                    FString Causes;
+                    const auto AddCause=[&](unsigned Flag,const TCHAR* TextValue){
+                        if(Event.Causes&Flag){
+                            if(!Causes.IsEmpty())Causes+=TEXT(" + ");
+                            Causes+=TextValue;
+                        }
+                    };
+                    AddCause(LL_RELEASE_MOTOR,TEXT("grip opened"));
+                    AddCause(LL_RELEASE_STRAIN,TEXT("strain limit"));
+                    AddCause(LL_RELEASE_STARVED,TEXT("energy depleted"));
+                    AddCause(LL_RELEASE_AGE,TEXT("age limit"));
+                    AddCause(LL_RELEASE_CONTROLS,TEXT("grip disabled"));
+                    if(!Causes.IsEmpty())Detail=FString::Printf(TEXT("Revision %d    /    Release    %s"),Event.Revision,*Causes);
+                }else Detail+=TEXT("    /    Release unrecorded");
                 break;
             case EPlaceEntry::Visit:{
                 Action=Event.LeftShelter?TEXT("Return"):TEXT("Shade");Colour=Event.Selected?Gold:Mint;
@@ -52,6 +67,9 @@ if(Shelter){
                     FString::Printf(TEXT("Visitor generation %d"),Visitor.Generation);
                 Detail=FString::Printf(TEXT("%s    /    moved by %s    /    revision %d"),
                     *Context,*Person(Event.Other),Event.Revision);
+                if(Event.Released)Detail+=FString::Printf(TEXT("    /    released %d"),Event.Released);
+                if(Event.MoverDied&&Event.MoverDied<Event.Tick)
+                    Detail+=FString::Printf(TEXT("    /    mover died %d"),Event.MoverDied);
                 Aside=Event.Selected?TEXT("Selected visit"):Event.Same?TEXT("Same shelter"):
                     Event.Shared==Event.Total&&Event.Total==int32(Site->Pieces.size())?TEXT("Same pieces, other episode"):
                     Event.Shared?FString::Printf(TEXT("%d of %d pieces in common"),Event.Shared,Event.Total):
@@ -86,7 +104,8 @@ if(Shelter){
             Button(TEXT("Right    Next"),XAt(514),YAt(592),156,EKeys::Right);
         }
         Text(FString::Printf(TEXT("%d of %d"),History.Page+1,History.Pages()),685,601,18,118,Gray);
-        Text(TEXT("Pieces are compared with the selected shelter."),1289,601,18,478,Gray,1);
+        Text(History.bCauseGap?TEXT("Some release causes could not be checked."):
+            TEXT("Pieces are compared with the selected shelter."),1289,601,18,478,Gray,1);
         Text(TEXT("Mint marks any Lume inside    /    gaps over 6 seconds listed"),350,650,18,605,White);
         Text(FString::Printf(TEXT("Longest gap %.2f s   /   %s now"),History.Longest/16.,
             History.Presence.back()?TEXT("Occupied"):TEXT("Empty")),1289,650,18,316,Gold,1);

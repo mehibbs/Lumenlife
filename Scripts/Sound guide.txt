@@ -1,4 +1,7 @@
-Lumenlife 10.4   /   The Short Crossing
+Lumenlife 10.5   /   What Survives
+
+Press F7 and L to follow a shelter after its maker dies. Page Up and
+Page Down select events, Tab moves to the next place and Esc returns.
 
 Use Home and H to follow a traveller across the water. V shows the path
 from above. C switches copies at the same tick. Tab visits another route.
@@ -63,5 +66,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds104. Open older worlds in the
+This version keeps its own saves in Worlds105. Open older worlds in the
 version that saved them.

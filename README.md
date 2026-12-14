@@ -151,7 +151,7 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 10.4 · The Short Crossing** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 10.5 · What Survives** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
 1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
 2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
@@ -160,6 +160,10 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 ![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
 *Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### What Survives
+
+Press **F7**, then **L**. Finn’s last reed joined a shelter on the tick he died. Step back once to see it in his grip. **Page Down** jumps to a visitor who was born later and took shade there. **Tab** opens the next [shelter history](Notes/Guide.md#what-survives).
 
 ### The Short Crossing
 
@@ -237,7 +241,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds104`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds105`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -361,5 +365,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v10.2` | [A Second Try](Notes/Practice.md) | Follow repeated attempts and compare them with practice and teaching controls. |
 | `v10.3` | [Where Food Gathers](Notes/Guide.md#where-food-gathers) | Follow drifting food after a reed changes hands or comes to rest. |
 | `v10.4` | [The Short Crossing](Notes/Guide.md#the-short-crossing) | Compare travel, footing, wear and shade across the same channel. |
+| `v10.5` | [What Survives](Notes/Guide.md#what-survives) | Trace a release at death, a later rejoin and an empty shelter. |
 
 </details>

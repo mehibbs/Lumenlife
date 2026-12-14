@@ -79,6 +79,13 @@ jobs:
           ./Tests/ShoreReplay/Run.ps1 -Footing
           ./Tests/CrossingView/Run.ps1
           ./Tests/FootingStudy/Run.ps1
+          ./Tests/BindingCore/Run.ps1
+          ./Tests/ShelterStudy/Run.ps1
+          ./Tests/RenewalView/Run.ps1
+          ./Tests/ShoreReplay/Run.ps1 -Renewal
+          node Tests/Renewal/Check.cjs
+          node Tests/Renewal/Fixtures.cjs
+          ./Tests/Renewal/Run.ps1 -Phase Timeline -Check
           ./Tests/WorkingShore/Run.ps1 -Phase Check
           node Tests/ReedOutcomes/Check.cjs
           node Tests/Performance100/NativeCheck.cjs --archive
@@ -125,6 +132,7 @@ jobs:
           ./Scripts/VerifyReach.ps1 -Tag WithinReach
           ./Scripts/VerifyFlow.ps1 -Tag Drift
           ./Scripts/VerifyStudy.ps1 -Study Footing -Tag Crossing
+          ./Scripts/VerifyStudy.ps1 -Study Renewal -Tag Shelter
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light

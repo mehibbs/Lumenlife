@@ -58,6 +58,9 @@ void ALumeStage::PlaceInput(FKey Button)
         return;
     }
     const auto Key=[&](FKey K){return Button.IsValid()?K==Button:Observer->WasInputKeyJustPressed(K);};
+    if(Key(EKeys::L)){
+        OpenRenewal();return;
+    }
     if(Key(EKeys::Escape)||Key(EKeys::F7)){
         bFreeze=Places->WasPaused;
         Places.Reset();Hits.Reset();

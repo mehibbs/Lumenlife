@@ -16,6 +16,8 @@
 #include "WithinReachPanel.h"
 #include "FlowPanel.h"
 #include "CrossingPanel.h"
+#include "RenewalPanel.h"
+#include "LumeRenewal.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -181,6 +183,7 @@ void ALandfallHUD::DrawHUD()
     };
 #include "SoundPanel.inl"
 #include "LessonSheet.inl"
+#include "RenewalPanel.inl"
 #include "CrossingPanel.inl"
 #include "FlowPanel.inl"
 #include "WithinReachPanel.inl"
