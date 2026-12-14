@@ -11,7 +11,7 @@ int main(){
     auto ctx=std::make_unique<unsigned char[]>(ll_size());
     auto control=std::make_unique<unsigned char[]>(ll_size());
     auto out=std::make_unique<LLRenewalTick>();
-    assert(ll_size()==2833280&&LL_RENEWAL_ABI==105001&&LL_RENEWAL_TRAVEL==10);
+    assert(ll_size()==2833280+4104&&LL_RENEWAL_ABI==105001&&LL_RENEWAL_TRAVEL==10);
     const unsigned rules[]={LL_RULE_REFERENCE,LL_RULE_SHORE,LL_RULE_WILD,LL_RULE_SOCIAL,
         LL_RULE_WORKING_SHORE_V1,LL_RULE_WORKING_SHORE_V2,LL_RULE_SHORE_FIXED,
         LL_RULE_SHORE_MARKER,LL_RULE_FLOW,LL_RULE_FLOW_CURRENT,LL_RULE_FLOW_UNTOUCHED,

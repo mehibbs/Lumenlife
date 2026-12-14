@@ -18,6 +18,7 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #include "../Source/ThirdParty/Lumen/LumeInquiry.h"
 #include "../Source/ThirdParty/Lumen/LumeSocial.h"
 #include "../Source/ThirdParty/Lumen/LumeShore.h"
+#include "../Source/ThirdParty/Lumen/LumeBlueprint.h"
 #include "../Source/ThirdParty/Lumen/LumeFlow.h"
 #include "../Source/ThirdParty/Lumen/LumeFooting.h"
 #include "../Source/ThirdParty/Lumen/LumeRenewal.h"
@@ -44,6 +45,10 @@ static void ll_begin(void *ctx,unsigned int seed,int wild,uint rules){
     activeContext->tide.wild=wild;
     activeContext->shore.rules=rules;
     activeContext->seed=seed;
+    if(blueprint_rule(rules)){
+        activeContext->blueprint.version=LL_BLUEPRINT_ABI;
+        activeContext->blueprint.rules=rules;
+    }
     unsigned int saved=ll_fp_begin();init(seed,30);ll_fp_end(saved);
 }
 void ll_init(void *ctx,unsigned int seed){ll_begin(ctx,seed,0,0);}
@@ -72,6 +77,9 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
         case LL_RULE_FLOW_UNTOUCHED:
         case LL_RULE_FLOW_CURRENT:
         case LL_RULE_RENEWAL:
+        case LL_RULE_BLUEPRINT:
+        case LL_RULE_BLUEPRINT_FIXED:
+        case LL_RULE_BLUEPRINT_MARKER:
             ll_begin(ctx,seed,1,rules);activeContext->livingShore=1;break;
         default: return 0;
     }
@@ -79,7 +87,7 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
 }
 unsigned int ll_rules(const void *ctx){
     const LLContext *c=ctx;
-    if(!c||c->state.epoch<1)return LL_RULE_UNKNOWN;
+    if(!c||c->state.epoch<1||!blueprint_valid(c))return LL_RULE_UNKNOWN;
     if(shore_rule(c->shore.rules)&&c->livingShore==1&&
        c->tide.wild==1&&!c->social.enabled)return c->shore.rules;
     if(!shore_disabled(&c->shore))return LL_RULE_UNKNOWN;
@@ -98,6 +106,34 @@ static uint shore_hash_add(uint h,const void *data,usize size){
 static uint shore_hash(const void *data,usize size){
     return shore_hash_add(2166136261u,data,size);
 }
+int ll_blueprint_hash(const void *ctx,unsigned int *out){
+    if(!out)return 0;
+    *out=0;
+    uint rules=ll_rules(ctx);
+    if(blueprint_rule(rules)){
+        const BlueprintState *b=&((const LLContext*)ctx)->blueprint;
+        *out=shore_hash(b,sizeof *b);
+    }
+    return rules!=LL_RULE_UNKNOWN;
+}
+int ll_blueprint_birth(const void *ctx,int id,LLBlueprintBirth *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    uint rules=ll_rules(ctx);
+    if(id<1||!blueprint_rule(rules))return 0;
+    const LLContext *c=ctx;
+    for(int i=0;i<c->state.n;i++){
+        const Mote *a=c->state.life+i;
+        if(a->id!=id)continue;
+        const BlueprintGene *g=c->blueprint.gene+i;
+        int operation=!a->parent?LL_BLUEPRINT_FOUNDER:g->delta?LL_BLUEPRINT_CHANGE:LL_BLUEPRINT_COPY;
+        *out=(LLBlueprintBirth){LL_BLUEPRINT_ABI,rules,c->seed,c->state.epoch,id,a->birth,a->parent,
+            g->origin,g->parentOrigin,operation,blueprint_key(c,a),
+            g->inherited,g->delta,g->units,blueprint_applied(c,i)};
+        return 1;
+    }
+    return 0;
+}
 int ll_shore_hashes(const void *ctx,LLShoreHashes *out){
     if(!out)return 0;
     memset(out,0,sizeof *out);
@@ -115,6 +151,17 @@ static void shore_clear_record(LLShoreTick *out){
     out->scope=(LLShoreScope){0};
     out->mouths=out->meals=out->hauls=out->effects=out->blocked=out->unresolved=out->efforts=0;
 }
+// Check a new world's native bindings and geometry before stepping, even
+// on the raw path. A bad instruction must never fall back to a v1 hand.
+static int ll_advance_checked(void *ctx,uint rules,int ticks){
+    if(!rules)return 0;
+    activeContext=ctx;
+    uint fp=ll_fp_begin();
+    int ok=!blueprint_rule(rules)||(ticks<=2000000000-s.tick&&materials_valid()&&shore_valid());
+    if(ok)advance(ticks);
+    ll_fp_end(fp);
+    return ok;
+}
 int ll_shore_step(void *ctx,LLShoreTick *out){
     if(!out||shoreRecord)return 0;
     shore_clear_record(out);
@@ -122,8 +169,9 @@ int ll_shore_step(void *ctx,LLShoreTick *out){
     if(!shore_rule(rules))return 0;
     shoreRecord=out;
     out->scope.complete=1;
-    ll_step(ctx,1);
+    int advanced=ll_advance_checked(ctx,rules,1);
     shoreRecord=NULL;
+    if(!advanced){shore_clear_record(out);return 0;}
     out->scope=(LLShoreScope){LL_SHORE_ABI,rules,activeContext->seed,
         s.epoch,s.tick,out->scope.complete};
     return 1;
@@ -201,9 +249,10 @@ static int renewal_advance(void *ctx,LLRenewalTick *out,int bypass){
     renewalRecord=out;
     renewalBypass=bypass;
     out->scope.complete=1;
-    ll_step(ctx,1);
+    int advanced=ll_advance_checked(ctx,rules,1);
     renewalBypass=0;
     renewalRecord=NULL;
+    if(!advanced){out->scope.complete=0;return 0;}
     out->scope=(LLShoreScope){LL_RENEWAL_ABI,rules,activeContext->seed,s.epoch,s.tick,out->scope.complete};
     return 1;
 }
@@ -306,6 +355,122 @@ int ll_shore_body(void *ctx,int id,LLShoreBody *out){
     memset(out,0,sizeof *out);
     return shore_read(ctx,id,&out->grip,out);
 }
+
+static int blueprint_readable(uint rules){
+    return rules==LL_RULE_WORKING_SHORE_V1||blueprint_rule(rules);
+}
+static LLShoreScope blueprint_scope(void){
+    return (LLShoreScope){LL_BLUEPRINT_ABI,activeContext->shore.rules,activeContext->seed,s.epoch,s.tick,1};
+}
+// Use the native heading approximation for both attachments and shaft axes.
+// Never install a hypothetical reach or instruction on the live actor.
+static int blueprint_pose(const Mote *a,const ShoreBodyMap *map,const LLBlueprintSwap *swap,
+                          LLBlueprintBody *out){
+    float reach=swap&&swap->kind==LL_BLUEPRINT_REACH?swap->value:a->reach;
+    float d=swap&&swap->kind==LL_BLUEPRINT_GROWTH?swap->value:blueprint_d(a);
+    LLGrowthTip tip;
+    if(!blueprint_tip(a,map,reach,d,&tip))return 0;
+    float fx=cs(a->angle),fy=sn(a->angle),hip=map->hip[0].forward;
+    *out=(LLBlueprintBody){blueprint_scope(),a->id,a->birth,maturity((Mote*)a),map->pairs,1,1,
+        a->x,a->y,a->angle,fx,fy,map->radius,blueprint_stage(a),hip,
+        a->x+map->radius*hip*fx,a->y+map->radius*hip*fy,reach,a->power,d,
+        tip.scale,tip.extension,tip.pickupRadius,tip.targetX,tip.targetY};
+    return 1;
+}
+int ll_blueprint_body(void *ctx,int id,LLBlueprintBody *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    const LLContext *c=ctx;
+    if(id<1||!blueprint_readable(ll_rules(c))||c->state.n<1||c->state.n>MAX)return 0;
+    LLContext *saved=activeContext;
+    activeContext=ctx;
+    uint fp=ll_fp_begin();
+    for(int i=0;i<s.n;i++)if(s.life[i].id==id){
+        ShoreBodyPose pose;
+        if(c->shore.pair[i]==1&&shore_body_pose(s.life+i,1,&pose))
+            blueprint_pose(s.life+i,&pose.map,NULL,out);
+        break;
+    }
+    ll_fp_end(fp);
+    activeContext=saved;
+    return out->id==id;
+}
+
+static int blueprint_candidate(const Mote *a,const ShoreBodyMap *map,const LLBlueprintSwap *swap,
+                               LLBlueprintTest *test){
+    LLBlueprintBody *b=&test->body;
+    if(!blueprint_pose(a,map,swap,b))return 0;
+    if(!a->holding&&a->grip>.15f&&!(s.materials.controls&MAT_NO_GRIP)){
+        float dx,dy;
+        test->winner=1+mat_nearest_at(a,b->targetX,b->targetY,b->pickupRadius,&dx,&dy);
+    }
+    return 1;
+}
+static void blueprint_gap(LLBlueprintTest *test,const LLBlueprintPickup *p){
+    const LLBlueprintShaft *shaft=&p->shaft;
+    const LLBlueprintBody *body=&test->body;
+    float dx=shaft->x-body->targetX,dy=shaft->y-body->targetY;
+    float offset=limit(-dx*shaft->fx-dy*shaft->fy,-shaft->half,shaft->half);
+    float distance2=sq(dx+offset*shaft->fx)+sq(dy+offset*shaft->fy);
+    test->offset=offset;
+    test->nearestX=shaft->x+offset*shaft->fx;
+    test->nearestY=shaft->y+offset*shaft->fy;
+    test->distance=root(distance2);
+    test->gap=test->distance-body->pickupRadius;
+    test->reachable=distance2<sq(body->pickupRadius);
+    test->centreEligible=sq(dx)+sq(dy)<=sq(body->pickupRadius+shaft->half);
+    test->eligible=test->reachable&&test->centreEligible&&!shaft->owner&&!p->holding&&!p->disabled&&p->grip>.15f;
+}
+// Called by materials_drag, after earlier actors have had their chance,
+// before this hand can acquire ownership or move the centre of its body.
+static void blueprint_measure(const Mote *a){
+    LLBlueprintPickup *p=blueprintProbe->out;
+    const LLBlueprintSwap *swap=blueprintProbe->swap;
+    ShoreBodyMap map;
+    if(activeContext->shore.pair[a-s.life]!=1||!shore_body_map(a,1,&map)||
+       !blueprint_candidate(a,&map,NULL,&p->actual)||
+       (swap&&!blueprint_candidate(a,&map,swap,&p->comparison))){
+        p->scope.complete=0;
+        return;
+    }
+    p->observed=1;p->compared=swap!=NULL;p->grip=a->grip;p->holding=a->holding;
+    p->disabled=!!(s.materials.controls&MAT_NO_GRIP);
+    int slotNumber=blueprintProbe->reed?blueprintProbe->reed:p->actual.winner;
+    if(!slotNumber||slotNumber>s.materials.count)return;
+    const LLFrond *r=s.materials.pieces+slotNumber-1;
+    p->shaft=(LLBlueprintShaft){{slotNumber,r->born},r->revision,r->owner,r->grabTick,
+        r->x,r->y,r->angle,cs(r->angle),sn(r->angle),r->half,r->width};
+    blueprint_gap(&p->actual,p);
+    if(swap)blueprint_gap(&p->comparison,p);
+}
+int ll_blueprint_step(void *copy,int id,int reed,const LLBlueprintSwap *swap,
+                      LLBlueprintPickup *out,LLShoreTick *shore){
+    if(blueprintProbe||shoreRecord||flowRecord||footingRecord||renewalRecord||watch6||watchFaces)return 0;
+    if(shore)shore_clear_record(shore);
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    if(id<1||reed<0||reed>MAT_MAX||!blueprint_readable(ll_rules(copy)))return 0;
+    if(swap&&!((swap->kind==LL_BLUEPRINT_REACH&&swap->value>=.03f&&swap->value<=.97f)||
+               (swap->kind==LL_BLUEPRINT_GROWTH&&swap->value>=-.125f&&swap->value<=.125f)))return 0;
+    LLContext *previous=activeContext;
+    activeContext=copy;
+    uint fp=ll_fp_begin();
+    int accepted=s.tick<2000000000&&valid();
+    if(accepted){
+        BlueprintProbe probe={out,reed,swap};
+        blueprintProbe=&probe;
+        out->id=id;out->scope.complete=1;
+        if(shore)accepted=ll_shore_step(copy,shore);
+        else step();
+        blueprintProbe=NULL;
+        int complete=out->scope.complete&&(!shore||shore->scope.complete)&&out->picked==out->actual.winner;
+        out->scope=blueprint_scope();
+        out->scope.complete=complete;
+    }
+    ll_fp_end(fp);
+    activeContext=previous;
+    return accepted;
+}
 int ll_shore_light(const void *ctx,int slot,LLShoreLight *key,float *x,float *y){
     if(key)*key=(LLShoreLight){0};
     if(x)*x=0;
@@ -364,11 +529,20 @@ int ll_social(const void *ctx,int id,LLSocialView *out){
     }
     return 0;
 }
-void ll_step(void *ctx,int ticks){activeContext=(LLContext*)ctx;unsigned int saved=ll_fp_begin();advance(ticks);ll_fp_end(saved);}
+void ll_step(void *ctx,int ticks){
+    ll_advance_checked(ctx,ll_rules(ctx),ticks);
+}
 const LLMaterials *ll_materials(const void *ctx){return &((const LLContext*)ctx)->state.materials;}
 int ll_tick(const void *ctx){return ((const LLContext*)ctx)->state.tick;}
-int ll_nudge(void *ctx,int kind,float x,float y){activeContext=(LLContext*)ctx;unsigned int saved=ll_fp_begin();int accepted=influence(kind,x,y);ll_fp_end(saved);return accepted;}
-int ll_valid(void *ctx){activeContext=(LLContext*)ctx;return valid();}
+int ll_nudge(void *ctx,int kind,float x,float y){
+    if(!ll_rules(ctx))return 0;
+    activeContext=(LLContext*)ctx;
+    unsigned int saved=ll_fp_begin();
+    int accepted=influence(kind,x,y);
+    ll_fp_end(saved);
+    return accepted;
+}
+int ll_valid(void *ctx){if(!ctx)return 0;activeContext=(LLContext*)ctx;return valid();}
 const unsigned char *ll_bytes(const void *ctx){return (const unsigned char*)&((const LLContext*)ctx)->state;}
 unsigned int ll_hash(const void *ctx){
     const byte *p=ll_bytes(ctx); uint h=2166136261u;

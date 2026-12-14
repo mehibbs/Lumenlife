@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include "../../Bridge/LumenCore.c"
 
-_Static_assert(sizeof(LLContext)==2833280&&sizeof(World)==2607084,"Existing checkpoint layout");
+_Static_assert(offsetof(LLContext,blueprint)==2833280&&sizeof(World)==2607084,"Existing checkpoint layout");
 _Static_assert(sizeof(LLShoreTick)==50228&&LL_SHORE_ABI==102001,"Independent shore record");
 enum { PEAK=8192 };
 static LLContext live,plain,copy;
@@ -20,7 +20,9 @@ static void legacy(void){
         assert(ll_init_rules(&live,709,rules[i])&&!ll_flow_step(&live,&flow,&shore)&&!ll_tick(&live));
         ll_history_init(&live,&h);
         ll_history_step(&live,&h,4100);
-        assert(ll_valid(&live)&&shore_hash(&live,sizeof live)==context[i]&&shore_hash(&h,sizeof h)==notes[i]);
+        static const BlueprintState disabled={0};
+        assert(ll_valid(&live)&&!memcmp(&live.blueprint,&disabled,sizeof disabled));
+        assert(shore_hash(&live,offsetof(LLContext,blueprint))==context[i]&&shore_hash(&h,sizeof h)==notes[i]);
     }
     puts("PASS v10.2 context and history digests, rules 1, 2, 3, 4, 100, 101");
 }
@@ -209,7 +211,7 @@ int main(void){
     pilot(LL_RULE_FLOW_CURRENT);
     pilot(LL_RULE_FLOW_UNTOUCHED);
     pilot(LL_RULE_FLOW);
-    printf("Context %u unchanged, caller flow %zu, scratch batch %zu bytes\n",
+    printf("Context %u, caller flow %zu, scratch batch %zu bytes\n",
            ll_size(),sizeof(LLFlowTick),sizeof(LLFlowBatch));
     return 0;
 }
