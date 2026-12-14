@@ -158,7 +158,8 @@ static int flow_rule(uint rules){
          rules==LL_RULE_FOOTING_FLOW;
 }
 static int shore_rule(uint rules){
-  return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules)||flow_rule(rules)||rules==LL_RULE_FOOTING;
+  return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules)||flow_rule(rules)||
+         rules==LL_RULE_FOOTING||rules==LL_RULE_RENEWAL;
 }
 static int shore_disabled(const ShoreState *state){
   static const ShoreState empty={0};

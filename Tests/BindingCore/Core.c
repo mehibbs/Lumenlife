@@ -2,8 +2,8 @@
 #include <assert.h>
 #include <stdio.h>
 #include "../../Bridge/LumenCore.c"
-static LLContext sea,plain;
-static LLRenewalTick recordTick;
+static LLContext sea,plain,control,bypass;
+static LLRenewalTick recordTick,off;
 
 static Mote *setup(uint rules){
     assert(ll_init_rules(&sea,709,rules));
@@ -87,10 +87,97 @@ static void guest(void){
     }
     assert(p->shared==1&&p->uses==1);
 }
+static LLFrond *rotate(float angle){
+    Mote *a=setup(LL_RULE_RENEWAL);
+    a->x=450;a->grip=-1;
+    LLFrond *p=s.materials.pieces;
+    p->angle=angle;p->wear=.3f;p[1].wear=.4f;
+    mat_grab(a,1,0);
+    p->angle=0;
+    return p;
+}
+static void compare_translation(void){
+    control=bypass=sea;
+    control.shore.rules=LL_RULE_WORKING_SHORE_V1;
+    ll_step(&control,1);
+    assert(ll_renewal_bypass_step(&bypass,&off)&&off.scope.complete);
+    bypass.shore.rules=LL_RULE_WORKING_SHORE_V1;
+    assert(!memcmp(&bypass,&control,sizeof control));
+    observe();
+    assert(recordTick.releases==1&&off.releases==1);
+    assert(recordTick.release[0].tipEligible==off.release[0].tipEligible&&!off.release[0].tipBound);
+    assert(sea.state.rng==control.state.rng);
+}
+static void no_binding(void){
+    compare_translation();
+    const LLRelease *r=recordTick.release;
+    assert(!r->tipEligible&&!r->tipBound&&!r->joins&&r->newRevision==r->oldRevision);
+    assert(!s.materials.placements&&!s.materials.repairs);
+    control.shore.rules=LL_RULE_RENEWAL;
+    assert(!memcmp(&sea,&control,sizeof sea));
+}
+static void tip_cases(void){
+    LLFrond *p=rotate(.5f*PI);
+    p->wet=p[1].wet=.25f; // inclusive wetness threshold
+    compare_translation();
+    const LLRelease *r=recordTick.release;
+    assert(r->flags==LL_RELEASE_MOTOR&&!r->center2&&fabsf(r->tip2-800)<.001f);
+    assert(r->newRevision==2&&r->tipEligible==1&&r->tipBound==1&&r->joins==1);
+    assert(!off.joins&&!off.release[0].tipBound&&off.release[0].tipEligible==1);
+    assert(p->maker==1&&p->previousWorker==2&&s.materials.placements==1&&s.materials.links==1);
+    assert(!s.materials.repairs&&p->wear==.3f&&p[1].wear==.4f);
+    // Rotate apart and back on the same two instances. The old joint can
+    // break, but neither a fresh credit nor a wear refund can be farmed.
+    mat_grab(s.life,1,0);p->angle=.5f*PI;
+    observe();
+    assert(recordTick.breaks==1&&!recordTick.joins&&!s.materials.links);
+    mat_grab(s.life,1,0);p->angle=0;
+    observe();
+    assert(!recordTick.joins&&!s.materials.repairs&&s.materials.placements==1);
+    assert(p->revision==2&&p->wear==.3f&&p[1].wear==.4f);
+
+    p=rotate(.5f*PI);
+    s.materials.count=5;
+    for(int i=2;i<5;i++){p[i]=p[1];p[i].born+=i;p[i].y+=i;}
+    compare_translation();
+    assert(recordTick.joins==3&&recordTick.release[0].tipBound==3&&s.materials.placements==1);
+    assert(off.release[0].tipEligible==3);
+    for(int i=0;i<3;i++)assert(recordTick.link[i].peer.slot==i+2&&!recordTick.link[i].repair);
+    // Translation keeps the ordinary placement and repair arithmetic.
+    p=rotate(.5f*PI);p->liftX-=10;p->broken=8000;
+    compare_translation();
+    assert(recordTick.joins==1&&recordTick.link[0].repair&&!recordTick.release[0].tipEligible);
+    control.shore.rules=LL_RULE_RENEWAL;
+    assert(!memcmp(&sea,&control,sizeof sea));
+    puts("PASS fixed-centre turn, exact translation bypass, one placement for three joins, rocking and native repair");
+}
+static void exclusions(void){
+    LLFrond *p=rotate(PI);p->liftX-=9;p[1].x=526;
+    no_binding();
+    assert(!recordTick.release[0].tip2&&recordTick.release[0].center2==81);
+    p=rotate(.4f);p[1].x=528;no_binding();
+    assert(recordTick.release[0].tip2<100);
+    p=rotate(.5f*PI);p[1].x=505;no_binding(); // already touching at lift
+    p=rotate(.5f*PI);p->wet=.249f;p[1].wet=.25f;no_binding();
+    p=rotate(.5f*PI);p[1].broken=8000;no_binding();
+    p=rotate(.5f*PI);p[1].grabTick=s.tick;no_binding();
+    p=rotate(.5f*PI);p[1].wear=1;p[1].broken=7000;no_binding();
+    p=rotate(.5f*PI);
+    s.materials.count=5;s.materials.links=s.materials.joins=3;
+    for(int i=2;i<5;i++){
+        p[i]=p[1];p[i].x=555;
+        memset(p[i].links,0,sizeof p[i].links);
+        p[i].links[0]=2;p[1].links[i-2]=i+1;
+    }
+    no_binding();
+    puts("PASS end-for-end flip, short turn, old contact, dry joint, previous break, intervening handling and occupied sockets");
+}
 int main(void){
     simultaneous(LL_RULE_WILD);simultaneous(LL_RULE_SOCIAL);
     simultaneous(LL_RULE_WORKING_SHORE_V1);simultaneous(LL_RULE_WORKING_SHORE_V2);
     broken();guest();
     puts("PASS simultaneous release flags, endpoint identities, both wear changes, same-tick join and break, guest increments and byte parity");
+    tip_cases();
+    exclusions();
     return 0;
 }
