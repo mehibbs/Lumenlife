@@ -27,7 +27,7 @@ struct FBlueprintSession
         using namespace LumeBlueprint;
         if(!Record.ReadAt(Through,View,Live)||View.Tick!=Through||View.Count<1||View.Count>3||
            View.Members[0].Life.Id!=Subject||
-           (View.Rules!=LL_RULE_WORKING_SHORE_V1&&View.Rules!=LL_RULE_BLUEPRINT))return false;
+           (View.Rules!=LL_RULE_WORKING_SHORE_V1&&!LumeHasGrowth(View.Rules)))return false;
         const auto& Head=View.Members[0];
         Clip.Sea={{View.Run.A,View.Run.B,View.Run.C,View.Run.D},View.Seed,View.Rules,Head.Life.Era};
         Clip.Archived=!Live;

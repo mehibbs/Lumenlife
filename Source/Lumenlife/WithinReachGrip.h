@@ -1,5 +1,6 @@
 #pragma once
 #include "LumeShore.h"
+#include "GrowthRules.h"
 #include <algorithm>
 #include <cmath>
 
@@ -94,7 +95,7 @@ template<class Body,class Frond,class Frame>
 FHand HandFor(const Body& B,const Frond* Reed,const Frame& F)
 {
     const bool Held=Reed&&Reed->Owner==B.Id;
-    const bool Growing=F.Rules==LL_RULE_BLUEPRINT;
+    const bool Growing=LumeHasGrowth(F.Rules);
     if(!Growing&&F.Rules!=LL_RULE_WORKING_SHORE_V1&&!HasLoadModel(F.Rules))return {1,Held};
     if(!B.bHasShoreGrip)return {};
     const LLShoreGrip& G=B.ShoreGrip;
@@ -116,7 +117,7 @@ FHand HandFor(const Body& B,const Frond* Reed,const Frame& F)
     return {G.boundPair,true,G.loadedX,G.loadedY,Sample};
 }
 
-// Rule 110 has a single front target and no measured 101 feet or tilt.
+// The growing hand has a single front target and no measured 101 feet or tilt.
 // X/Y are the midpoint of the two opposed palms, in centimetres. Span
 // separates the tissue symmetrically without changing that midpoint.
 struct FGrowthHand
@@ -137,7 +138,7 @@ struct FGrowthHand
 template<class Body,class Frond,class Frame>
 FGrowthHand GrowthHandFor(const Body& B,const Frond* Reed,const Frame& F)
 {
-    if(F.Rules!=LL_RULE_BLUEPRINT||!B.bHasShoreBody)return {};
+    if(!LumeHasGrowth(F.Rules)||!B.bHasShoreBody)return {};
     const FHand Hand=HandFor(B,Reed,F);
     const auto& P=B.ShoreBody;
     const auto& S=P.scope;

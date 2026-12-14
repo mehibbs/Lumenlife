@@ -64,7 +64,7 @@ bool ValidTest(const FTest& T,const FClip& C,int Index,int Tick,bool Growth,bool
     if(T.Copy.Result==EResult::Unknown)return !T.Donor&&T.Original.Result==EResult::Unknown;
     if(!T.Shoulder.Finite()||!T.A.Finite()||!T.B.Finite()||(!Attempt&&T.Original.Result!=EResult::SameReed))return false;
     const auto& Child=C.Family.Members[Index];
-    const bool Endless=C.Sea.Rules==LL_RULE_BLUEPRINT;
+    const bool Endless=LumeHasGrowth(C.Sea.Rules);
     const int Units=Endless?C.Instructions[Index].units:0;
     if(!Growth){
         const auto* Parent=Index+1<C.Family.Count?&C.Family.Members[Index+1]:nullptr;
@@ -105,7 +105,7 @@ bool FClip::Valid() const
     if(!Family.Count&&(Attempts[0].Tick||Attempts[1].Tick))return false;
     for(int I=0;I<3;++I){
         const auto& M=Family.Members[I];
-        if((Sea.Rules!=LL_RULE_BLUEPRINT||I>=Family.Count)&&Instructions[I].version)return false;
+        if((!LumeHasGrowth(Sea.Rules)||I>=Family.Count)&&Instructions[I].version)return false;
         if(I>=Family.Count){
             if(M.Id||Grips[I][0].Tick||Grips[I][1].Tick)return false;
             continue;
@@ -114,7 +114,7 @@ bool FClip::Valid() const
            M.Parent<0||M.Parent>=M.Id||(M.Parent&&M.Entered!=M.Birth)||
            (M.Death&&(M.Death<=M.Entered||M.Death>Through))||M.Pairs<1||M.Pairs>LL_SHORE_PAIRS||
            !(M.Size>=0&&M.Size<=1)||(M.HasBody&&!(M.Reach>=0&&M.Reach<=1&&M.Power>=0&&M.Power<=1)))return false;
-        if(Sea.Rules==LL_RULE_BLUEPRINT&&!ValidBirth(*this,I))return false;
+        if(LumeHasGrowth(Sea.Rules)&&!ValidBirth(*this,I))return false;
         if(I){
             const auto& Child=Family.Members[I-1];
             if(Child.Parent!=M.Id||M.Id>=Child.Id||M.Gen!=Child.Gen-1||
@@ -129,7 +129,7 @@ bool FClip::Valid() const
                (M.Death&&G.Tick>=M.Death)||(G.Tick-M.Birth>=M.Maturity())!=bool(Age)||
                G.Piece<1||G.Piece>MAT_MAX||G.Born<0||G.Born>G.Tick||G.Revision<0||
                G.Pair<1||G.Pair>M.Pairs||G.Tip!=1||
-               ((Sea.Rules==LL_RULE_WORKING_SHORE_V1||Sea.Rules==LL_RULE_BLUEPRINT)&&G.Pair!=1)||
+               ((Sea.Rules==LL_RULE_WORKING_SHORE_V1||LumeHasGrowth(Sea.Rules))&&G.Pair!=1)||
                (G.Released&&(G.Released<=G.Tick||G.Released>Through||(M.Death&&G.Released>M.Death)))||
                (G.Cause&&(!G.Released||G.Cause<LL_SHORE_RELEASE_GRIP||G.Cause>LL_SHORE_RELEASE_DISABLED))||
                !std::isfinite(G.Grasp)||!std::isfinite(G.Carry)||

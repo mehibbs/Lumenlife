@@ -39,6 +39,8 @@ if(A->Blueprint){
     const auto Event=View.Grip(),Free=View.Attempt(),Test=View.Measurement();
     const bool Bodies=View.Bodies(),Copy=View.Comparing(),Growth=View.Growing();
     const bool Forms=View.Endless(),Neutral=Forms&&View.Instruction(0).units!=0;
+    const auto GrowthTitle=View.Sea().Rules==LL_RULE_TASTE?
+        TEXT("Two lights   /   Experiment"):TEXT("Endless Forms   /   Experiment");
     const auto GrowthKey=Growth?TEXT("G  Original"):Neutral?TEXT("G  Neutral"):TEXT("G  Growth");
     struct FBlueButton {FBlueKey Key;FKey Code;FString Caption;float Span=0;bool On=false;};
     FBlueButton Keys[12]{};
@@ -104,7 +106,7 @@ if(A->Blueprint){
 
     if(Bodies){
         Rect(0,0,Width,Dock-10,Panel);
-        Write(Forms?TEXT("Endless Forms   /   Experiment"):TEXT("The Living Blueprint"),
+        Write(Forms?GrowthTitle:TEXT("The Living Blueprint"),
             Pad,14,Forms?.83f*Large:Large,Width*.52f,White);
         Write(Date,Width-Pad,17,Small,Width*.45f,Mint,1);
         if(!Family.Count){
@@ -190,7 +192,7 @@ if(A->Blueprint){
     Rect(Split-2,0,2,Dock-10,Alpha(Mint,.35f));
     Rect(Split,0,Width-Split,2*Line+27,Panel);
     Write(Date,Split+Pad,12,Small,Wide,Mint);
-    Write(Forms?TEXT("Endless Forms   /   Experiment"):
+    Write(Forms?GrowthTitle:
         View.Archived()?TEXT("Working Shore   /   Recording"):TEXT("Working Shore   /   Family replay"),
         Split+Pad,12+Line,Small,Wide,White);
     Write(Copy?Growth?Neutral?TEXT("NEUTRAL GROWTH COPY"):TEXT("CONSTRUCTED GROWTH COPY"):

@@ -1,5 +1,6 @@
 #pragma once
 #include "FamilyBodies.h"
+#include "GrowthRules.h"
 #include "FlowPanel.h"
 #include "LumeBlueprint.h"
 #include "LumeFrame.h"
@@ -114,7 +115,7 @@ public:
     float Scale() const {return std::isfinite(TextScale)?std::clamp(TextScale,1.f,2.f):1.f;}
     float Split() const {return .43f+.05f*(Scale()-1.f);}
     bool Archived() const {return Clip.Archived;}
-    bool Endless() const {return Clip.Sea.Rules==LL_RULE_BLUEPRINT;}
+    bool Endless() const {return LumeHasGrowth(Clip.Sea.Rules);}
     bool RecordOnly() const {return Clip.RecordOnly;}
     bool Interrupted() const {return Clip.Interrupted;}
     int LostAt() const {return !Selected&&Clip.LostAt<=At?Clip.LostAt:0;}

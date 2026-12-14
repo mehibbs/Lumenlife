@@ -1,4 +1,5 @@
 #include "BlueprintRecord.h"
+#include "GrowthRules.h"
 #include "LumeClock.h"
 
 namespace LumeBlueprint
@@ -119,7 +120,7 @@ struct FRecord::FState
             auto& Life=Line.Members[Count].Life;
             if((bRecording&&Id!=Life.Id)||!Ledger.ReadOne(Id,Line.Tick,Life))return false;
             if(Count&&Life.Era!=Line.Members[0].Life.Era)return false;
-            if(Line.Rules==LL_RULE_BLUEPRINT){
+            if(LumeHasGrowth(Line.Rules)){
                 auto& Instruction=Line.Members[Count].Instruction;
                 if(!Ledger.ReadInstruction(Id,Line.Tick,Instruction)||Instruction.seed!=Line.Seed)return false;
             }
@@ -177,7 +178,7 @@ struct FRecord::FState
                 LLShoreBody Body{};
                 if(!Ledger.ReadOne(P.owner,Scanned,Life)||Life.Death||!Life.bHasBody||
                    (Life.Parent&&Life.Entered==Scanned)||!ll_shore_body(Data,P.owner,&Body))return false;
-                if(Line.Rules==LL_RULE_BLUEPRINT){
+                if(LumeHasGrowth(Line.Rules)){
                     LLBlueprintBirth Observed{};
                     if(!ll_blueprint_birth(Data,P.owner,&Observed)||
                        FMemory::Memcmp(&Observed,&Member.Instruction,sizeof Observed))return false;
