@@ -70,7 +70,13 @@ static void Travel()
     assert(P.Open(R.Clip)&&P.Active()&&P.HasTrip()&&P.Index()==6&&P.Overhead()&&!P.Running());
     assert(P.Id()==48&&P.AtEnd()&&P.Present(FrameAt(P))&&P.Enabled(EKey::Tab));
     const auto Old=FrameAt(P);
+    auto Placed=Old;
+    Placed.Placement=P.Tick()+1;assert(!P.Present(Placed));
+    Placed.Placement=P.Trip().Arrive;assert(!P.Present(Placed));
+    Placed.Placement=P.Tick();assert(P.Present(Placed));
     P.Input(EKey::PageDown);
+    auto Other=FrameAt(P);
+    Other.Placement=P.Tick();assert(!P.Present(Other));
     assert(P.Index()==7&&P.Id()==49&&P.AtEnd()&&!P.Enabled(EKey::PageDown)&&!P.HasFrame());
     assert(!P.Present(Old));
     P.Input(EKey::PageUp);assert(P.Present(Old));

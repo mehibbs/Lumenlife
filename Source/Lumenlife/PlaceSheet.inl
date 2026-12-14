@@ -1,5 +1,5 @@
 // Own this frame's hit list. No live or interpolated positions enter a route.
-if(A->Mapping()&&!A->Renewal){
+if(A->Mapping()&&!A->Renewal&&!A->District){
     const auto& Reader=*A->Places->Reader;
     const auto& Book=Reader.Book;
     const auto& Choice=A->Places->Selection;
@@ -19,8 +19,9 @@ if(A->Mapping()&&!A->Renewal){
     Text(TEXT("Places"),30,12,41,164,White);
     Text(FString::Printf(TEXT("Sea %u    /    %s    /    Era %d"),Book.Seed,
         Reader.Social?TEXT("Second Nature"):TEXT("Wild"),Book.Epoch),205,29,21,368,Mint);
-    Button(TEXT("L   What survives"),XAt(590),YAt(18),189,EKeys::L);
-    Text(FString::Printf(TEXT("Paused at tick %d"),Book.Through),1127,29,19,220,Gray,1);
+    Button(TEXT("L   What survives"),XAt(582),YAt(18),178,EKeys::L);
+    Button(TEXT("J   Journeys"),XAt(770),YAt(18),139,EKeys::J);
+    Text(FString::Printf(TEXT("Paused at tick %d"),Book.Through),1127,29,19,208,Gray,1);
     Button(TEXT("Esc   Close"),XAt(1152),YAt(18),138,EKeys::Escape);
 
     if(Reader.Failed||!Book.Ready){

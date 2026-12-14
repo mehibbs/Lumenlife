@@ -37,6 +37,8 @@ namespace LumeCrossing { class FPanel; }
 struct FCrossingSession;
 namespace LumeRenewal { class FPanel; }
 struct FRenewalSession;
+namespace LumeDistrict { class FPanel; }
+struct FDistrictSession;
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
 
@@ -117,6 +119,14 @@ public:
     void UpdateRenewal(float Dt);
     void CloseRenewal();
     void RenewalTest();
+    TSharedPtr<LumeDistrict::FPanel> District;
+    TSharedPtr<FDistrictSession> DistrictStudy;
+    bool bDistrictProof=false;
+    void OpenDistrict(bool Recorded);
+    void DistrictInput(FKey Button);
+    void UpdateDistrict(float Dt);
+    void CloseDistrict();
+    void DistrictTest();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;

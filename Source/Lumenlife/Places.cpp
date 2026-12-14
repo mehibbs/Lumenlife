@@ -61,6 +61,9 @@ void ALumeStage::PlaceInput(FKey Button)
     if(Key(EKeys::L)){
         OpenRenewal();return;
     }
+    if(Key(EKeys::J)){
+        OpenDistrict(!Places->Reader->Book.Ready||Places->Reader->Failed);return;
+    }
     if(Key(EKeys::Escape)||Key(EKeys::F7)){
         bFreeze=Places->WasPaused;
         Places.Reset();Hits.Reset();

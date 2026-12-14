@@ -47,6 +47,7 @@ struct FFrame
     int ActorId=0;
     LumeFlow::FPoint Position; // native XYZ including rendered lift
     float Radius=0,Heading=0;
+    int Placement=0; // verified release of the carried reed after arrival
 };
 
 // A single north-up extent for the selected journey. Both axes use the
@@ -261,7 +262,9 @@ public:
         Shore.Ready=false;
         FPoint P;
         const bool Same=Active()&&!Leaving&&F.Verified&&F.Tick==Tick()&&F.Sea.Same(Clip.Sea);
-        if(!Same||F.HasActor!=HasTrip()||(HasTrip()&&
+        if(!Same||F.HasActor!=HasTrip()||
+           (F.Placement&&(!HasTrip()||!Trip().HoldKnown||!Trip().Carry||
+                          F.Placement<=Trip().Arrive||F.Placement>F.Tick))||(HasTrip()&&
            (F.ActorId!=Id()||!F.Position.Valid()||!std::isfinite(F.Heading)||
             !(F.Radius>0&&std::isfinite(F.Radius))||!PointAt(Tick(),P)||
             std::abs(F.Position.X-P.X)>.01f||std::abs(F.Position.Y-P.Y)>.01f))){

@@ -91,6 +91,16 @@ jobs:
           ./Tests/ServiceEvidence/Run.ps1 -Phase Check
           node Tests/Renewal/Audit.cjs Notes/Data/10.5/Service
           ./Tests/Renewal/Run.ps1 -Phase Guests -Check
+          node Tests/Districts/Check.cjs
+          node Tests/Districts/Tables.cjs
+          ./Tests/Settlement106/Run.ps1 -Phase Check
+          ./Tests/RouteEvidence/Run.ps1 -Phase Check
+          ./Tests/Footprint/Run.ps1 -Phase Check
+          ./Tests/Footprint/Run.ps1 -Phase Fixtures
+          ./Tests/Districts/Run.ps1
+          ./Tests/JourneyStudy/Run.ps1
+          ./Tests/DistrictView/Run.ps1
+          ./Tests/ShoreReplay/Run.ps1 -District
           ./Tests/WorkingShore/Run.ps1 -Phase Check
           node Tests/ReedOutcomes/Check.cjs
           node Tests/Performance100/NativeCheck.cjs --archive
@@ -138,6 +148,7 @@ jobs:
           ./Scripts/VerifyFlow.ps1 -Tag Drift
           ./Scripts/VerifyStudy.ps1 -Study Footing -Tag Crossing
           ./Scripts/VerifyStudy.ps1 -Study Renewal -Tag Shelter
+          ./Scripts/VerifyStudy.ps1 -Study District -Tag Journeys
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light

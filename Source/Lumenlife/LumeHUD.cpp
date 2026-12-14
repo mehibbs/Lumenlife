@@ -17,6 +17,7 @@
 #include "FlowPanel.h"
 #include "CrossingPanel.h"
 #include "RenewalPanel.h"
+#include "DistrictPanel.h"
 #include "LumeRenewal.h"
 
 void ALandfallHUD::DrawHUD()
@@ -184,6 +185,14 @@ void ALandfallHUD::DrawHUD()
 #include "SoundPanel.inl"
 #include "LessonSheet.inl"
 #include "RenewalPanel.inl"
+    if(A->District){
+        // Keep the large chart renderer separate from the live HUD.
+        const auto DrawJourneys=[&](){
+#include "DistrictPanel.inl"
+        };
+        DrawJourneys();
+        return;
+    }
 #include "CrossingPanel.inl"
 #include "FlowPanel.inl"
 #include "WithinReachPanel.inl"

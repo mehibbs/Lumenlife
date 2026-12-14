@@ -76,11 +76,17 @@ The [condition counts](Data/10.6/Districts/Conditions.csv) apply each test to al
 
 **Dependence.** The [same-place copies](Data/9.6/Continuity/SamePlace.csv) measured the location that changed. A test of dependence would interrupt a verified service at one end and measure use at the other for 120 seconds. It needs an intact copy, an agreeing sham, matched natural alternatives, unchanged incoming supply, local availability and unrelated services, and a meaningful loss threshold chosen before comparison. The synthetic test checks those requirements. No downstream effect or empirical threshold was available here.
 
+The separate [interruption study](Settlement106.md) reconstructed those copies from the original seeds. Four comparisons ran for the full two minutes. Activity fell in three and rose in one when new food arrived on the same schedule. Local stocks and cover changed, so the effect of losing a single service remains unresolved.
+
 ## Reading a live map
 
 Live locations start at the first observed Places pin of each retained disk. The research example uses the two archived midpoints instead. A group count includes known shelter episodes pinned inside that still stand at the selected tick. The first tick after an episode ends marks its loss. Another group can stand there at the same time. A loss need not mean all shade disappeared.
 
 The [read-only map](../Source/Lumenlife/DistrictRoutes.h) reads one verified book through its paused cursor. It shows up to eight disjoint disks, marks clipped sites, and retains the latest 32 completed journeys and 16 unmatched exits with their totals. The traveller's positions come from that book. A carry requires one uninterrupted pickup of the same material through departure and arrival. The historical interval tables alone contain neither the intervening positions nor a complete grip log.
+
+An [independent native replay](Routes.md) recovered all 45 legs. For #280, the same pickup persisted from the last tick inside site 3 at 22,043 through arrival at site 4 at 22,080. Choose **Page Up** once from #312 in the [recorded example](Guide.md#journeys) to see the return.
+
+At 22,095, fifteen ticks after arrival, Asa placed #91. On [copies of that moment](Data/10.6/Footprint/Transfers.csv), moving the reed from the pickup pose to the release pose added 964 square units above the shade threshold at site 4 and removed 136 at site 3. The finer grid gave a combined gain of 827, compared with 828 on the first grid. These are exploratory estimates of area. They cannot establish that a visitor benefited or that Asa intended to change either site.
 
 ## Reproduce the checks
 

@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 10.5
+# Build, test and capture Lumenlife 10.6
 
 [Return to Lumenlife](../README.md) · [Observer guide](Guide.md) · [Intelligence experiments](Intelligence6.md)
 
@@ -45,10 +45,10 @@ Release checks the project title, builds the native library and editor module, t
 
 Launch **Start Second Nature.cmd** or add `-LumeSocial` to a normal launch. The **B** option in the Home menu also starts a new social world. Use **Meet Otis.cmd** or `-LumeOtis` to open the memory display in Sea 709 at tick 1,744. The ordinary wild controls and original showcases retain their existing rules.
 
-- **Simulation.** The 10.5 client allocates `ll_size()` bytes for each world. `ll_init_social` starts a fresh social ecology. The ordinary `ll_init_wild` continues to reproduce the historical surveys. Social records travel with living animals when slots are compacted. The extra state takes 164,868 bytes per full context. [SocialMemory.c](../Tests/SocialMemory.c) checks fading, independent directions, eviction, transfers, inheritance, slot reuse, extinction, new founders, byte-identical histories and isolation during observation.
+- **Simulation.** The 10.6 client allocates `ll_size()` bytes for each world. `ll_init_social` starts a fresh social ecology. The ordinary `ll_init_wild` continues to reproduce the historical surveys. Social records travel with living animals when slots are compacted. The extra state takes 164,868 bytes per full context. [SocialMemory.c](../Tests/SocialMemory.c) checks fading, independent directions, eviction, transfers, inheritance, slot reuse, extinction, new founders, byte-identical histories and isolation during observation.
 - **Experiments.** Follow [Recognition](Recognition.md) for the matched learning task and natural re-encounters. The [paired ecological checks](Data/9.0/Field/README.md) include all 1,024 new pairs, the fixed cutoffs and the reason social memory is optional.
 - **Observer.** [VerifySocial.ps1](../Scripts/VerifySocial.ps1) routes pointer and keyboard events through Slate. It checks an earlier view before a drain, an expired record, enlarged panes, a dead animal and a new era. It checks [encounter history](FamiliarFaces.md) from both perspectives and requires 27 distinct fresh images and two verified saves under an isolated user folder. Add `-Width 1280 -Height 720` to test a smaller display. With `-Editor` it runs on the compiled editor module.
-- **Time and saves.** Memory is read directly from the current context or reconstructed from a retained checkpoint no more than 159 ticks earlier. Schema 105001 records the rule ID, policy, original world bytes and checksums for the world, tide, memory, rules, body and lights. Restore reruns from the seed under the recorded rules and verifies the reconstructed result before accepting the world. Keep earlier versions and their saves separate.
+- **Time and saves.** Memory is read directly from the current context or reconstructed from a retained checkpoint no more than 159 ticks earlier. Schema 106001 records the rule ID, policy, original world bytes and checksums for the world, tide, memory, rules, body and lights. Restore reruns from the seed under the recorded rules and verifies the reconstructed result before accepting the world. Keep earlier versions and their saves separate.
 - **Timings.** Run `./Scripts/BenchSocial.ps1 -Windows "$PWD/Saved/Package/Windows" -Baseline "$PWD/Saved/FirstLight83/Windows" -CheckNative -ReversePair -WatchLoad` on an idle machine. The 8.3 build has no quarter-speed benchmark flag, so that pair uses the current build with ordinary wild rules as the control. Leave out `-Baseline` to use the current ordinary rules at every speed. Use a fresh tag for another run. `-WatchLoad` waits up to two minutes before each trial and samples for competing jobs once a second. `-ReversePair` switches which version runs first. `-Speeds 1,3` limits the run to those two settings. Add `-ReportOnly` to check existing records. With `-CheckNative`, run BuildCore with `-Test` first. Its standalone simulation advances each sea without rendering and supplies the expected world, tide and memory checksums.
 
 ## Learn more
@@ -108,7 +108,7 @@ To regenerate a master, run the corresponding renderer without `--check`. Back u
 
 ## A Sea of Lives
 
-Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 10.5 saves live under `Worlds105`. Proofs use `ProofWorlds105` and never need an earlier save directory.
+Run **Explore Willa.cmd** or add `-LumeFamily` to open the tree in Sea 709 at tick 9,600. Use an isolated `-UserDir` for experiments. Normal 10.6 saves live under `Worlds106`. Proofs use `ProofWorlds106` and never need an earlier save directory.
 
 `BuildCore.ps1 -Test` includes two relevant native checks. **Lives** compares the observer against direct scans of four seas, with batched stepping, a one-tick life, slot reuse, a rejected callback and over a million generated IDs. Run `./Intermediate/Native/Lives.exe 7` separately to follow wild seed 72001 for seven simulated days. **Population** checks the step graph, first peak, line totals, trait bins and exact changes, including population changes that cancel on the same tick.
 
@@ -146,7 +146,7 @@ The first command alternates which build goes first across three pairs per speed
 - **The Long Watch** uses PowerShell 7, Node.js and the same MSVC and SDK tools as the core. The [full study](LongWatch.md#repeat-the-experiment) generates the data for the in-game pages under `Saved/Hunt`. The game builds directly from the archived `Source/Lumenlife/HuntResults.h`. The native test replays wild seed 306 with probes and checks both hashes.
 
 - **Wild shores** use `ll_init_wild`. Run `./Scripts/Wild.ps1 -CheckOnly` for the short mechanism and replay checks. The full command above produces `Saved/Wild/Wild-70001-64-12.csv`. Compare its lines to [the 64 archived results](Data/7.0/Wild.csv). See [simulation rules](Tide.md).
-- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds105` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
+- **Wild proof** captures 23 views. It checks the atlas, stepping, highlights, the rewind limit, four autosaves, restoration and a same-seed restart in Sea 709. It then reconstructs Sea 71044, checks both same-tick return drains, cycles all three study pages, plays Tara and Eos in order and returns to Sea 709. Success writes `Wild/Verified.txt` with both hashes. The proof uses a separate `ProofWorlds106` directory. Keep the default proof seed because arbitrary worlds may lack specific encounters. The `-Wild` switch to Verify6 adds this proof to the earlier Shipping checks. For benchmarks the live scene uses wild seed 709. Add `-LumeClassic` to `-LumeBench -LumeLive` to measure the older scene.
 - **Play shortcuts** are copied next to the packaged executable by the Package phase. Ordinary launch picks a random seed. `-LumeSeed=709` starts the same wild sea at the beginning. `-LumeAtlas` starts at ten minutes with the atlas open. `-LumeHunt` opens Tara's pursuit log at tick 40,789. No network connection is needed.
 
 - **What Zora kept** runs the native fork regression as part of BuildCore -Test. `./Scripts/Intelligence.ps1 -Test Replay` runs it independently. See Intelligence6.md for all comparisons. Verify6 checks the shipping build in isolated user folders. Use `./Scripts/Verify6.ps1 -Bench -Baseline 'C:\path\to\Lumenlife-5'` to run the paired benchmarks.
@@ -193,6 +193,30 @@ Use a quiet host, a fresh tag and the preserved 10.0 and 10.1 packages. The [run
 ./Tests/Performance101/Run.ps1 -Tag Compare101 -Load -Stage MeasureFrames
 ./Tests/Performance101/Run.ps1 -Tag Compare101 -Load -Stage Report
 ```
+
+## Cities of the Tide verification
+
+Use **F7 → J** to [follow a traveller](Guide.md#journeys). The live map reads the current Places book. The recording reconstructs ordinary Sea 71014 from the seed and checks 11 pairs of world and tide hashes and all 28 local shade receipts from enrolment through tick 23,203. Its 15 temporary checkpoints use 42,499,200 bytes. The [native replay](../Tests/JourneyStudy/Journeys.cpp) checks all 2,627 positions across eight clips. The map itself occupies 3,096 bytes, excluding the shared tracks, sparse holds and scratch space.
+
+```powershell
+node Tests/Districts/Check.cjs
+node Tests/Districts/Tables.cjs
+./Tests/Settlement106/Run.ps1 -Phase Check
+./Tests/RouteEvidence/Run.ps1 -Phase Check
+./Tests/Footprint/Run.ps1 -Phase Check
+./Tests/Footprint/Run.ps1 -Phase Fixtures
+./Tests/Districts/Run.ps1
+./Tests/JourneyStudy/Run.ps1
+./Tests/DistrictView/Run.ps1
+./Tests/ShoreReplay/Run.ps1 -District
+./Scripts/VerifyStudy.ps1 -Study District -Editor
+```
+
+For Shipping replace `-Editor` with `-Windows $Windows`. The proof starts on a rewound cursor. It checks a live journey, cancellation, returning to the recording, both directions, a one-tick step, the empty map and the original camera, focus, time, pause state and selected page. No study writes a player save.
+
+The [fixed locations](Districts.md) and [interruption tests](Settlement106.md) use the same six pairs. The first study counts traffic in existing records. The second recreates each change on fresh copies, keeps the history before intervention identical and repeats with fixed arrivals. Four comparisons had a full 120 seconds of follow-up. None reached the predeclared loss of 480 body-ticks in the other district. The other two ended after 168 ticks.
+
+The [independent route reader](Routes.md) reproduces the archived stay intervals and checks 24,093 positions. To repeat the [coverage checks](Data/10.6/Footprint/Protocol.md), run `./Tests/Footprint/Run.ps1 -Phase Replay -Verify`. This replays two historical seas. Each instrumented world must match the unobserved control across all 2,833,280 bytes.
 
 ## What Survives verification
 

@@ -1,6 +1,23 @@
-# Lumenlife 10.5 · What Survives
+# Lumenlife 10.6 · Cities of the Tide
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## Journeys
+
+In a wild sea press **F7**, then **J**. Places uses up to five minutes of history ending at the paused tick. **Tab** switches between your world and a recorded example. If you open Journeys while Places is still reading, the recording opens first. You can visit the example even when your sea has no routes.
+
+In the recording, find **#312** in ordinary Sea 71014. The two circles mark fixed locations around neighbouring shelters. Each has a radius of 96 units. Watch the route from site 4 to site 3.
+
+1. Press **Space** to replay the journey. Press **V** to follow the animal close to the water. The trace follows its recorded positions at 16 ticks per second.
+2. Use **↑** and **↓** to move between visits, departure and arrival. At 22,017, #312 earned shade on frond #182. At 22,152 it was outside site 4. At 22,198 it entered site 3. At 22,270 it earned shade on #176. Use **←** and **→** to check one tick at a time.
+3. Press **Page Down**. A different traveller, **#324**, went the other way. Its trip between circles took more than 47 seconds. Press **Page Up** twice to find **Asa #280**. Asa carried reed #91 all the way back from site 3 to site 4, without a recorded shade visit at either end. Replay the last second. Asa arrived at 22,080 and placed the reed at 22,095.
+4. Press **Esc** or **End** to return to the same selection in Places. Close Places to return to the sea.
+
+In your sea, each circle starts with an observed guest visit, a meal or a step onto land. Earlier circles take priority when locations overlap. The map keeps up to eight circles and the latest 32 completed journeys between them. A return leg needs the same traveller in reverse. A crossing here records a change to walking. It does not establish support from a built span. An empty period measures the absence of living centres. A shelter can change while animals are still present.
+
+The table counts visits through the paused map tick. **Inside** counts animals there at that tick. **Last group end** dates the most recent change that ended a shelter episode. Other shade can remain. The dates beside the traveller follow the replay clock.
+
+The recording uses the [earlier study’s fixed locations](Continuity9.md) so that the same journey can be checked again. Its two groups both provided shade. In between, Grace #312 spent 50 consecutive ticks without shade. See [the paths](Routes.md), [the map counts](Districts.md), [the shade Asa moved](Footprint.md) and [what happened when a shelter’s effect was switched off](Settlement106.md).
 
 ## What survives
 
@@ -341,12 +358,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.5 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.6 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds105`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.4 keeps its saves in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds106`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.5 keeps its saves in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

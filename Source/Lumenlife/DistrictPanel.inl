@@ -84,8 +84,10 @@ if(A->District){
     Rect(Split-1,0,1,Foot+14,Alpha(Mint,.32f));
     Write(TEXT("Journeys"),Left,10,Large,Span*.57f,White);
     Write(Clip.Archived?TEXT("EXAMPLE"):TEXT("LIVE"),Split-Margin,14,Small,Span*.4f,Mint,1);
-    const auto Origin=FString::Printf(TEXT("%s %u    ·    Era %d"),
-        Clip.Sea.Rules==LL_RULE_SOCIAL?TEXT("Second Nature"):TEXT("Wild"),Map.Seed,Map.Epoch);
+    const TCHAR* Ecology=Clip.Sea.Rules==LL_RULE_SOCIAL?TEXT("Second Nature"):
+        Clip.Sea.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Working Shore"):
+        Clip.Sea.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):TEXT("Wild");
+    const auto Origin=FString::Printf(TEXT("%s %u    ·    Era %d"),Ecology,Map.Seed,Map.Epoch);
     Write(Origin,Left,Head-Line-10,Small,Span,Gray);
 
     // Site counts cover the full paused window. The two dated credits by
@@ -100,7 +102,7 @@ if(A->District){
             TEXT("entries"),TEXT("empty"),TEXT("group end")};
         const auto Cell=[&](int32 I,float Row,const FString& S,FLinearColor Ink){
             const float CX=X+Space*.5f*(Edge[I]+Edge[I+1]);
-            Write(S,CX,Y+Row*Line,Small,Space*(Edge[I+1]-Edge[I])-3,Ink,.5f);
+            Write(S,CX,Y+Row*Line,Small,Space*(Edge[I+1]-Edge[I])-9,Ink,.5f);
         };
         for(int32 I=0;I<7;I++){
             if(HeaderRows==2&&Upper[I])Cell(I,0,Upper[I],Gray);
@@ -203,8 +205,8 @@ if(A->District){
     if(Arrived&&Trip.HoldKnown&&Trip.Carry>0)
         Write(FString::Printf(TEXT("Carried #%d"),Trip.Carry),Width-Margin,Head-Line-10,Small,Room*.32f,White,1);
 
-    const float Facts=Foot-2.18f*Line,Bar=Facts-21;
-    Rect(Split,Bar-16,Width-Split,Foot+30-Bar,Panel);
+    const float Facts=Foot-2.18f*Line,TripBar=Facts-21;
+    Rect(Split,TripBar-16,Width-Split,Foot+30-TripBar,Panel);
     for(int32 I=0;I<2;I++){
         const int32 At=I?Trip.Arrive:Trip.Depart,Use=I?Trip.ToUse:Trip.FromUse;
         const int32 Piece=I?Trip.ToPiece:Trip.FromPiece;
@@ -215,13 +217,16 @@ if(A->District){
         Write(Where,Right,Y,Small,Room*.43f,I?White:Gold);
         if(Use&&Use<=View.Tick())Write(FString::Printf(TEXT("Guest shade #%d at %d"),Piece,Use),
             Width-Margin,Y,Small,Room*.55f,White,1);
+        else if(I&&View.HasFrame()&&View.Frame().Placement)
+            Write(FString::Printf(TEXT("Placed #%d at %d"),Trip.Carry,View.Frame().Placement),
+                Width-Margin,Y,Small,Room*.55f,Gold,1);
     }
     const auto TimeX=[&](int32 Tick){return Right+Room*float(Tick-View.First())/float(View.Last()-View.First());};
-    Rect(Right,Bar-1,Room,2,Gray);
-    Rect(Right,Bar-2,TimeX(View.Tick())-Right,4,Mint);
+    Rect(Right,TripBar-1,Room,2,Gray);
+    Rect(Right,TripBar-2,TimeX(View.Tick())-Right,4,Mint);
     for(int32 T:{Trip.FromUse,Trip.Depart,Trip.Arrive,Trip.ToUse})
-        if(T>0&&T>=View.First()&&T<=View.Last())Rect(TimeX(T)-1.5f,Bar-7,3,14,White);
-    Rect(TimeX(View.Tick())-4,Bar-9,8,18,Gold);
+        if(T>0&&T>=View.First()&&T<=View.Last())Rect(TimeX(T)-1.5f,TripBar-7,3,14,White);
+    Rect(TimeX(View.Tick())-4,TripBar-9,8,18,Gold);
 
     // Sample every intervening tick. A receipt is one square at its real
     // position. The current location is a ring, also in monochrome.
@@ -243,7 +248,7 @@ if(A->District){
     }
     if(Linked)Circle(Prior,8,White,2.4f,0);
     if(!View.HasFrame()){
-        Rect(Split,Head,Width-Split,Bar-16-Head,Panel);
+        Rect(Split,Head,Width-Split,TripBar-16-Head,Panel);
         Write(TEXT("Waiting for the selected frame…"),Right,Height*.45f,Small,Room,Gray);
         return;
     }
@@ -251,7 +256,7 @@ if(A->District){
     FVector2D Seen;
     if(PC->ProjectWorldLocationToScreen(FVector(Pos.X*10.,Pos.Y*10.,Pos.Z*10.),Seen)){
         const float CX=float(Seen.X)/K,CY=float(Seen.Y)/K;
-        if(CX>Right+28&&CX<Width-Margin-28&&CY>Head+28&&CY<Bar-42&&Above)
+        if(CX>Right+28&&CX<Width-Margin-28&&CY>Head+28&&CY<TripBar-42&&Above)
             for(float D:{-1.f,1.f}){
                 Stroke({CX+18*D,CY},{CX+27*D,CY},Gold,2.6f);
                 if(!View.Reduced)Stroke({CX,CY+18*D},{CX,CY+27*D},Gold,2.6f);
