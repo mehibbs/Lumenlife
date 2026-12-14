@@ -1,4 +1,4 @@
-Lumenlife 12.5   /   My Field Guide
+Lumenlife 12.6   /   A Life in Moments
 
 Open the Field Guide with 0 to keep a dated observation, question or photograph.
 
@@ -104,5 +104,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds125. Open older worlds in the
+This version keeps its own saves in Worlds126. Open older worlds in the
 version that saved them.

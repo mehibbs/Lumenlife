@@ -16,7 +16,7 @@ using namespace LumeGuide;
 
 namespace
 {
-constexpr unsigned Schema = 125001;
+constexpr unsigned Schema = 126001;
 const auto Saved = FS::absolute(*FPaths::ProjectSavedDir());
 
 FView At(FLumeClock& Clock, const FGuide& Book, double Tick)
@@ -307,7 +307,7 @@ void Saves()
     FPage Read;
     assert(Player.Read(Page, nullptr, Read) == EResult::Missing);
     assert(Book.Lookup("../" + Leaf, Link) == EResult::Invalid);
-    assert(Book.Bind(Clock, "Lumenlife-125Export-709-300-12345678.lumen") == EResult::Invalid);
+    assert(Book.Bind(Clock, "Lumenlife-126Export-709-300-12345678.lumen") == EResult::Invalid);
     for (int i = 0; i < 6; ++i)
     {
         At(Clock, Book, 500 + 160 * i);

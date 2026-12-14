@@ -275,7 +275,7 @@ namespace
         assert(Clock.Frame.Focus==Subject&&Clock.Cursor()==9600&&!Clock.InPast());
 
         const auto File=Clock.Export();
-        assert(!File.IsEmpty()&&FS::path(*File).filename().string().find("Lumenlife-125Weight-709-9600-")==0);
+        assert(!File.IsEmpty()&&FS::path(*File).filename().string().find("Lumenlife-126Weight-709-9600-")==0);
         const auto Saves=Clock.Library();
         assert(Saves.Num()==1&&Saves[0].Rules==LL_RULE_WORKING_SHORE_V2);
         auto Wrong=Saves[0];Wrong.Rules=LL_RULE_WORKING_SHORE_V1;
