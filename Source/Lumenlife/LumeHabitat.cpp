@@ -2,6 +2,7 @@
 
 #include "LumeFrame.h"
 #include "LumeMaterials.h"
+#include "LumeTaste.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
@@ -670,10 +671,15 @@ static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
         // Pearls have three orbiting lights. Every food item comes from
         // the actual simulation, including the dry land variant.
         const bool bPearl=Food.Type==2;
+        const int32 Profile=F.Rules==LL_RULE_TASTE&&Food.Type==1?Food.Profile:0;
         const float Phase=static_cast<float>(Food.Position.X*.00213+Food.Position.Y*.00173);
         const float Breath=FMath::Sin(F.Time*1.7f+Phase);
         const FVector CentrePoint=Food.Position+Up*((bPearl?47.f:19.f)+4.7f*Breath);
+        // Equal linear luminance under Glow8. The fleck keeps the
+        // continuous halo, including the original drift and deep bloom.
+        constexpr float Green=.47f+(.2126f*(1.f-.083f)+.0722f*(.045f-.686f))/.7152f;
         const FLinearColor C=bPearl?FLinearColor(.322f,.764f,1.f,.83f):
+            Profile==LL_TASTE_FLECK?FLinearColor(.083f,Green,.686f,.91f):
             FLinearColor(1.f,.47f,.045f,.91f);
         const bool Deep=F.bWild&&F.Elevation(Food.Position.X,Food.Position.Y)<F.Level-24;
         const float Bloom=Deep?1.f+.52f*(1.f-F.Daylight):1.f;
@@ -695,6 +701,10 @@ static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
                 const float A=K*Tau*.1f;
                 const FVector Dir=U*FMath::Cos(A)+V*FMath::Sin(A);
                 FLinearColor Mid=C;Mid.A=Attenuation*(.52f+.12f*FMath::Sin(A+Phase+F.Time));
+                // Five bright and five dim sectors form a grainy rim.
+                // Redistribute opacity within the same disc, leaving the
+                // nucleus, outer boundary and cached indices unchanged.
+                if(Profile==LL_TASTE_GRAIN)Mid.A+=Attenuation*(K%2?-.35f:.35f);
                 FLinearColor Halo=C;Halo.A=0;
                 const float Radius=Size*(1.f+.062f*FMath::Sin(3.f*A+Phase));
                 M.V(P+Dir*(.61f*Radius),ToView,Mid);
@@ -786,6 +796,7 @@ struct FLumeCoastStage
     int32 LastTide=INDEX_NONE;
     int32 LastParticles=INDEX_NONE;
     int32 LastFoodVertices=INDEX_NONE;
+    bool TasteLights=false;
     float LastDay=-1.f;
     float LastTime=-1.f;
     FVector LastCamera=FVector::ZeroVector;
@@ -1037,7 +1048,10 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     S.Stars->SetRelativeLocation(Camera);
     S.Clouds->SetRelativeLocation(Camera);
     if(S.Clouds->IsVisible()!=(F.Time>=154.f))S.Clouds->SetVisibility(F.Time>=154.f);
-    if(!bAdvance&&S.LastCamera.Equals(Camera,.01))return;
+    // A paused restart can change the food rule at the same time and view.
+    const bool bTasteLights=F.Rules==LL_RULE_TASTE;
+    if(!bAdvance&&S.TasteLights==bTasteLights&&S.LastCamera.Equals(Camera,.01))return;
+    S.TasteLights=bTasteLights;
     S.LastCamera=Camera;
     S.LastTime=F.Time;
     // A seek can trade eight 21-vertex food discs for 21 eight-vertex
