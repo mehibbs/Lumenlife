@@ -157,6 +157,15 @@ bool FPanel::Passed(EArm Arm) const
     return At==TurnTicks&&Turn()&&Turn()->Stop==EStop::Complete&&Held(Arm)==TurnTicks&&Moved(Arm)>=1;
 }
 
+int FPanel::NextEdit() const
+{
+    if(Birth())for(int Offset=1;Offset<Clip.BirthCount;++Offset){
+        const int I=(BirthIndex+Offset)%Clip.BirthCount;
+        if(Clip.Births[I].Edit!=EEdit::Copy)return I;
+    }
+    return -1;
+}
+
 bool FPanel::Enabled(EKey Key) const
 {
     if(Leaving)return false;
@@ -195,7 +204,10 @@ void FPanel::Handle(EKey Key)
         if(Comparing){
             TurnIndex=(TurnIndex+1)%Clip.TurnCount;
             At=0;Selected=EArm::Split;
-        }else BirthIndex=(BirthIndex+1)%Clip.BirthCount;
+        }else{
+            const int Next=NextEdit();
+            BirthIndex=Next<0?(BirthIndex+1)%Clip.BirthCount:Next;
+        }
     }else{
         int& Cursor=Comparing?At:BirthIndex;
         Cursor+=Key==EKey::Left?-1:1;
