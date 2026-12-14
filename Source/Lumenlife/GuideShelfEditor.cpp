@@ -1,4 +1,8 @@
 #include "Landfall.h"
+#if UE_BUILD_SHIPPING
+// Slate stores the file name in widget metadata, including Shipping builds.
+#line 5 "GuideShelfEditor.cpp"
+#endif
 #include "GuideHost.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
