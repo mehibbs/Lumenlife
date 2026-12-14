@@ -1,5 +1,9 @@
 # Build, test and capture Lumenlife 12.7
 
+## The Patient Camera verification
+
+Run `./Tests/PatientCamera/Run.ps1`, `./Tests/WatchView/Run.ps1`, `./Tests/FrondFollow/Run.ps1` and the guide film tests. For the live route run `./Scripts/VerifyObservation.ps1 -Editor -Route Director -Tag CameraA`. Replace `-Editor` with `-Windows <archive-folder>` for Shipping. Review the animal, grip, join and manual takeover frames. Check that seed 71003 reaches tick 12585 with the same world and tide as the Frond route. Repeat the offline film check for the separate page retrospective.
+
 ## A Life in Moments verification
 
 Run `./Tests/GuideFilm/Run.ps1` and `./Tests/GuideShelf/Run.ps1`. Use `./Tests/GuideFilm/Verify.ps1 -Phase Run -Tag StoryA` with a compiled editor. For Shipping add `-Executable` with the absolute path to the archived inner Win64 executable. Use a fresh tag for each run.

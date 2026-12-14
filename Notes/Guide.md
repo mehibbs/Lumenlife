@@ -1,5 +1,13 @@
 # Lumenlife 12.7 · The Patient Camera
 
+## The Patient Camera
+
+Select a Lume or frond in a live sea, or choose **Stay here** at a favourite spot. Choose **Watch for me** or press **Comma**. The camera waits with that subject through uneventful stretches. If it loses sight of a Lume, it can hold on the water. The clock stays at your chosen speed.
+
+Move the camera or press **Esc** to take over. Press **Comma** during the watch to recover your earlier view instead. Choose **Still camera** with **7** for a fixed lens. Reduced motion disables cinematic moves.
+
+To look back, open **Make a film** in the Field Guide and choose **Play my page**. This temporary sequence uses the observations you kept. Your saved edit stays intact.
+
 ## A Life in Moments
 
 Press **0**, open a page and choose **More → Make a film**. Start with a photograph. Add an earlier sighting and a later entry without a picture. Play the result and watch the dates. A missing picture gets a dated card. The editor keeps the observations in order, even when you change the cover.
