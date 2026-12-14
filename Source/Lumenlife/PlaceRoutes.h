@@ -2,6 +2,7 @@
 // Temporary observation of a single paused cursor. No controller, world,
 // history or save structures depend on this header. Used in native tests too.
 #include "LumenCore.h"
+#include "LumeShore.h"
 #include "LumeSocial.h"
 #include "PlaceEvents.h"
 #include <algorithm>
@@ -365,23 +366,27 @@ struct FSelection
 };
 
 // Bounded readback on the game thread. The retained source and visible cursor
-// are borrowed only during construction. Publication requires three checksums.
+// are borrowed only during construction. Verify the rule and all its hashes
+// before publishing any guest, placement or death.
 struct FReader
 {
     FBook Book;
     FEvents Events;
+    // One flag word per placement, in Events.Moves order. Missing is unknown.
+    std::vector<unsigned> MoveCauses;
+    bool CauseGap=false;
     const bool Social;
-    const unsigned WorldHash,TideHash,MemoryHash;
+    const unsigned Rules,WorldHash,TideHash,MemoryHash;
     bool Failed=false;
 
     FReader(const void* Stamp,const void* Cursor,unsigned Seed,int Era,int FirstId,int Oldest)
         : Book(Seed,Era,FirstId,Oldest,ll_tick(Cursor)),Social(ll_is_social(Cursor)!=0),
-          WorldHash(ll_hash(Cursor)),TideHash(ll_tide_hash(Cursor)),MemoryHash(ll_social_hash(Cursor)),
+          Rules(ll_rules(Cursor)),WorldHash(ll_hash(Cursor)),TideHash(ll_tide_hash(Cursor)),MemoryHash(ll_social_hash(Cursor)),
           Copy(ll_size()),Picture(std::make_unique<LLPicture>())
     {
         const int Begin=ll_tick(Stamp);
         Failed=Begin>Oldest||Oldest-Begin>=160||Oldest>Book.Through||Book.Through-Oldest>Window||
-            (ll_is_social(Stamp)!=0)!=Social;
+            (ll_is_social(Stamp)!=0)!=Social||ll_rules(Stamp)!=Rules||!ll_shore_hashes(Cursor,&Expected);
         if(!Failed)std::memcpy(Copy.data(),Stamp,Copy.size());
     }
     void Step(int Limit)
@@ -395,13 +400,17 @@ struct FReader
             if(!Book.Observe(*Picture)){Failed=true;return;}
             if(Picture->epoch==Book.Epoch)Events.Observe(*Picture,Book.FirstId);
             if(Book.SeenThrough==Book.Through){
-                Failed=WorldHash!=ll_hash(State)||TideHash!=ll_tide_hash(State)||
-                    MemoryHash!=ll_social_hash(State)||!Book.Finish();
+                LLShoreHashes Actual{};
+                Failed=Rules!=ll_rules(State)||WorldHash!=ll_hash(State)||TideHash!=ll_tide_hash(State)||
+                    MemoryHash!=ll_social_hash(State)||!ll_shore_hashes(State,&Actual)||
+                    Expected.rules!=Actual.rules||Expected.body!=Actual.body||Expected.lights!=Actual.lights||
+                    !Book.Finish();
                 return;
             }
         }
     }
 private:
+    LLShoreHashes Expected{};
     std::vector<unsigned char> Copy;
     std::unique_ptr<LLPicture> Picture;
 };
