@@ -40,12 +40,14 @@ static void rules_and_resets(void){
         disabled(&first,rules[i]);
         ll_step(&first,12);
         copy=first;
-        assert(!ll_init_rules(&first,306,LL_RULE_WORKING_SHORE_V1+1));
+        assert(!ll_init_rules(&first,306,LL_RULE_WORKING_SHORE_V2+1));
         assert(!ll_init_rules(&first,306,LL_RULE_UNKNOWN));
         assert(!ll_init_rules(&first,306,LL_SHORE_ABI));
         assert(!memcmp(&first,&copy,sizeof first));
         first.shore.rules=LL_RULE_WORKING_SHORE_V1;
         assert(!ll_valid(&first));
+        first.shore.rules=LL_RULE_WORKING_SHORE_V2;
+        assert(!ll_valid(&first)); // changing the ID cannot initialise a body
         first.shore.rules++;
         rejected(&first);
         first=copy;
