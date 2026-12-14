@@ -18,6 +18,9 @@ std::string CursorText(double Cursor)
 
 std::string LifeText(const FLife& Life)
 {
+    // Founders enter with an initial age. Their birth predates the record.
+    if (!Life.Parent)
+        return "#" + to_string(Life.Id) + " (founder, entered at tick " + to_string(Life.Entered) + ")";
     return "#" + to_string(Life.Id) + " (born " + to_string(Life.Birth) + ", entered "
         + to_string(Life.Entered) + ")";
 }
