@@ -28,6 +28,18 @@ static void single(int slot,float x,float y){
     s.lights[slot-1]=(Light){x,y,1,s.tick};
     activeContext->shore.generation[slot-1]++;
 }
+static LLFrond *reed(float x,float y,float angle){
+    assert(s.materials.count<MAT_MAX);
+    LLFrond *p=s.materials.pieces+s.materials.count++;
+    p->born=PEAK-512;
+    p->originX=p->x=x;p->originY=p->y=y;p->originAngle=p->angle=angle;
+    p->wet=1;p->width=8;p->half=20;
+    return p;
+}
+static LLFlowMask mask_for(const LLFlowMove *m){
+    assert(m->piece);
+    return (LLFlowMask){m->light,m->birth,m->generation,m->piece,m->born,m->revision,m->grabTick};
+}
 static LLReedScene scene_at(LLContext *ctx){
     activeContext=ctx;
     return (LLReedScene){s.tick,NULL,NULL,ctx,shore_light,shore_height};

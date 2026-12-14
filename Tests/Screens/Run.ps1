@@ -17,10 +17,12 @@ $oldLib=$env:LIB
 try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /WX "/Fo$out/Drift.obj" "/Fe$out/Drift.exe" "$PSScriptRoot/Drift.c"
-    if($LASTEXITCODE){throw 'Drift compilation failed'}
-    & "$out/Drift.exe"
-    if($LASTEXITCODE){throw 'Drift fixture failed'}
+    foreach($test in 'Drift','Obstruction'){
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /WX "/Fo$out/$test.obj" "/Fe$out/$test.exe" "$PSScriptRoot/$test.c"
+        if($LASTEXITCODE){throw "$test compilation failed"}
+        & "$out/$test.exe"
+        if($LASTEXITCODE){throw "$test fixture failed"}
+    }
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
