@@ -1,7 +1,7 @@
 # Exercise the real controls in an isolated profile. Only Forms saves a player world.
 [CmdletBinding(DefaultParameterSetName='Shipping')]
 param(
-    [Parameter(Mandatory)][ValidateSet('Flow','Footing','Renewal','District','Blueprint','Forms','Tips')][string]$Study,
+    [Parameter(Mandatory)][ValidateSet('Flow','Footing','Renewal','District','Blueprint','Forms','Tips','Meals')][string]$Study,
     [Parameter(ParameterSetName='Shipping')][string]$Windows,
     [Parameter(Mandatory,ParameterSetName='Editor')][switch]$Editor,
     [Parameter(ParameterSetName='Editor')][string]$Engine='C:\Program Files\Epic Games\UE_5.8',
@@ -23,6 +23,11 @@ if($Editor){
 $run=$Study+'-'+[guid]::NewGuid().ToString('N').Substring(0,10)
 $dest=(New-Item -ItemType Directory -Path "$root\Saved\Checks\$Tag\$run").FullName
 switch($Study){
+    'Meals' {
+        $report=Join-Path $dest 'Saved\MealStudy'
+        $expected='PASS MEALS'
+        $names='Home','Arrival','Lights','Grain','Gain','Diet','Family','Parent','Loss','Push','LastPush','Cap','Full','Earlier','Founder'
+    }
     'Tips' {
         $report=Join-Path $dest 'Saved\TipStudy'
         $expected='PASS TIPS'

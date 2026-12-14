@@ -42,6 +42,7 @@ struct FDistrictSession;
 namespace LumeBlueprint { class FPanel; class FLineReplay; }
 struct FBlueprintSession;
 namespace LumeTips { class FPanel; }
+namespace LumeMeals { class FPanel; }
 struct FTipSession;
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
@@ -152,6 +153,12 @@ public:
     void TipInput(FKey Button);
     void UpdateTips(float Dt);
     void TipTest();
+    TSharedPtr<LumeMeals::FPanel> Meals;
+    bool bMealProof=false;
+    void OpenMeals();
+    void MealInput(FKey Button);
+    void UpdateMeals(float Dt);
+    void MealTest();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;

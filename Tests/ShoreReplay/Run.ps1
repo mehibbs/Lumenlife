@@ -8,7 +8,8 @@ param(
     [Parameter(ParameterSetName='Renewal')][switch]$Renewal,
     [Parameter(ParameterSetName='District')][switch]$District,
     [Parameter(ParameterSetName='Blueprint')][switch]$Blueprint,
-    [Parameter(ParameterSetName='Tips')][switch]$Tips
+    [Parameter(ParameterSetName='Tips')][switch]$Tips,
+    [Parameter(ParameterSetName='Meals')][switch]$Meals
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -41,7 +42,7 @@ try {
     if($Birth){
         $core="$root/Tests/Birth101/Fixture.c"
         $client="$root/Tests/Birth101/Birth.cpp"
-    }elseif($Lights -or $Flow -or $Footing -or $Renewal -or $District -or $Blueprint -or $Tips){
+    }elseif($Lights -or $Flow -or $Footing -or $Renewal -or $District -or $Blueprint -or $Tips -or $Meals){
         $core="$root/Bridge/LumenCore.c"
         $client="$PSScriptRoot/$($PSCmdlet.ParameterSetName).cpp"
     }else{

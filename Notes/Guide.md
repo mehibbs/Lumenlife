@@ -1,6 +1,23 @@
-# Lumenlife 11.1 · Happy Accidents
+# Lumenlife 11.2 · A Taste for Light
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## A Taste for Light
+
+Press **Home → F**. These six recordings follow solitary lights in three Endless Forms seas. Each light keeps the profile assigned when it arrived. A fleck has 90% component A and 10% B. A grain has the reverse mixture. The two patterns are for the viewer. The swimmer receives its usual light signal and feeds automatically on contact.
+
+1. **Follow the grain.** Use **← →** to step through events or **Space** to play them. **A** goes back to arrival. **M** jumps to the meal. At tick 1,002 in Sea 71038, Bram (#32) eats the grain.
+2. **Try a different meal.** Press **C**. Bram kept 9.9364 units of energy. On a copy, the child's digestive allocation favours B by one step and the grain gives 10.0446. Swap only the composition and it gives 9.8282. Reversing just the allocation has the same effect.
+3. **Look at the family.** Press **F** to compare parent Kea (#29) with Bram. Press **F** again to visit the parent's earlier meal. **D** opens the eater's intake through the current contact. Nearby counts describe the lights within vision range at the time of the bite. They do not tell you what the swimmer preferred.
+4. **Check the fleck.** Press **L**, then **2**, **M** and **C**. Bram eats a fleck at tick 1,193. The change that helped on the grain now costs energy.
+
+Use **R** to return to the route, **Tab** for the next light and **Esc** to return to Home. In the light list **1–4** pick a row and **Tab** changes pages.
+
+In the fourth recording Mel (#50) moves the light 30 times with reed 8, then eats it four ticks after the last push. At the meal the swimmer has room for only 10.7579 more energy. Both offers fill it to 122. In the fifth recording a previous bite in that same tick has already filled Hope (#62). The second light disappears and supplies zero energy.
+
+The last light arrived at tick 6,577 in Sea 71013. It stayed in the water when the population died out. A new founder, Nova (#59), ate it in the next era, at tick 7,864. The light keeps its original identity. The new family starts without a parent link to the earlier population.
+
+[Six recordings](MealRecord.md) · [Meal budget and controls](LightMeals.md) · [Independent checks](MealAudit.md)
 
 ## Happy Accidents
 
@@ -398,14 +415,14 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 11.1 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 11.2 save on pause |
 | Home → U | Compare three generations on Working Shore |
 | Home → E | Start an experimental sea with inherited growth |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds111`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 11.0 uses `Worlds110`, 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds112`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 11.1 uses `Worlds111`, 11.0 uses `Worlds110`, 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

@@ -168,7 +168,7 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 11.1 · Happy Accidents** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 11.2 · A Taste for Light** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
 Ordinary wild is the default. The guided recordings run on separate copies. Older saves open in the game version that made them.
 
@@ -179,6 +179,12 @@ Ordinary wild is the default. The guided recordings run on separate copies. Olde
 ![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
 *Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### A Taste for Light
+
+**Home → F** follows a light from its arrival to the mouth of a swimmer. Press **M**, then **C**. The first two recordings show Bram eating a grain and a fleck. Use **Tab** to switch between them. A small change in digestion raises the return from one meal and lowers it from the other.
+
+The study assigns profiles to existing arrivals using the sea seed. It adds no extra food. The positions, pushes and meals come from recorded seas. The new diets run on copies. [See how the light budget balances.](Notes/LightMeals.md)
 
 ### Happy Accidents
 
@@ -289,7 +295,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds111`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds112`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -382,7 +388,7 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 ## Release history
 
 <details>
-<summary>From the first WebAssembly sea to Happy Accidents</summary>
+<summary>From the first WebAssembly sea to A Taste for Light</summary>
 
 ![Lightning over the coast as a Lume walks ashore in The First Shore, version 4.1.](Notes/Images/Lumenlife-4.1-First-Storm.png)
 
@@ -422,5 +428,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v10.7` | [The Long Shore](Notes/Review107.md) | Compare four modes, revisit the recorded shore and check a two-hour save. The Windows build stays at 10.6. |
 | `v11.0` | [The Living Blueprint](Notes/Guide.md#the-living-blueprint) | Watch three generations grip reeds, try a parent's reach and follow an inherited change through a gain and a loss. |
 | `v11.1` | [Happy Accidents](Notes/Guide.md#happy-accidents) | Trace a projected split and loss through ten births and compare four ways to hold one reed. |
+| `v11.2` | [A Taste for Light](Notes/Guide.md#a-taste-for-light) | Follow a fleck and a grain, then swap their compositions on copies of the same meal. |
 
 </details>

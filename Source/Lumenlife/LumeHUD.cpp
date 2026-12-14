@@ -21,6 +21,7 @@
 #include "BlueprintView.h"
 #include "BlueprintLine.h"
 #include "TipView.h"
+#include "MealView.h"
 #include "LumeRenewal.h"
 
 void ALandfallHUD::DrawHUD()
@@ -187,6 +188,13 @@ void ALandfallHUD::DrawHUD()
     };
 #include "SoundPanel.inl"
 #include "LessonSheet.inl"
+    if(A->Meals){
+        const auto DrawMeals=[&](){
+#include "MealView.inl"
+        };
+        DrawMeals();
+        return;
+    }
     if(A->Tips){
         const auto DrawTips=[&](){
 #include "TipView.inl"
