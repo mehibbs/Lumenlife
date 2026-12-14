@@ -20,12 +20,38 @@ try {
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     $compiler="$vc/bin/Hostx64/x64/cl.exe"
     $common='/nologo','/O2','/fp:strict','/MD','/utf-8'
+    # Keep a second, unmodified core with its own static storage. Only the
+    # comparison entry point is exported. No snapshots go to disk.
     & $compiler @common /TC /std:c11 /c /FoGeometry.obj "$PSScriptRoot/Geometry.c"
-    if($LASTEXITCODE){throw 'Native geometry compilation failed'}
-    & $compiler @common /std:c++17 /EHsc /FeGeometry.exe "$PSScriptRoot/Reference.cpp" Geometry.obj
-    if($LASTEXITCODE){throw 'C++ geometry compilation failed'}
-    & ./Geometry.exe
-    if($LASTEXITCODE){throw 'Growth geometry failed'}
+    if($LASTEXITCODE){throw 'Native reference compilation failed'}
+    & $compiler @common /std:c++17 /EHsc /LD /FeReference.dll "$PSScriptRoot/Reference.cpp" Geometry.obj
+    if($LASTEXITCODE){throw 'C++ reference compilation failed'}
+
+    # As in Tests/Body, instrument an isolated copy. Keep the actual grid,
+    # decision, pickup, cost and haul implementations in the experiment.
+    New-Item -ItemType Directory -Force -Path Core | Out-Null
+    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
+    Copy-Item -LiteralPath "$root/Bridge/Core/engine.c" -Destination Core
+    $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/materials.h"
+    $hooks=[ordered]@{
+        'static void mat_hand('='static float fixture_radius(const Mote *,float);
+static void fixture_before_drag(Mote *);
+static void mat_hand(const Mote *,float *,float *);
+static void original_hand('
+        'static int mat_nearest('='static int mat_nearest(Mote *,float,float *,float *);
+static int original_nearest('
+        '1-d/pickup)'='1-d/fixture_radius(a,pickup))'
+        'static float materials_drag(Mote *a){'='static float materials_drag(Mote *a){fixture_before_drag(a);'
+    }
+    foreach($anchor in $hooks.Keys){
+        if([regex]::Matches($code,[regex]::Escape($anchor)).Count -ne 1){throw "Review growth fixture hook $anchor"}
+        $code=$code.Replace($anchor,$hooks[$anchor])
+    }
+    Set-Content -LiteralPath Core/materials.h -Encoding utf8 -Value $code
+    & $compiler @common /std:c11 /I. "/I$root/Bridge" "/I$root/Bridge/Core" /FeGrowth.exe "$PSScriptRoot/Growth.c" Reference.lib
+    if($LASTEXITCODE){throw 'Growth fixture compilation failed'}
+    & ./Growth.exe
+    if($LASTEXITCODE){throw 'Growth fixture failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
