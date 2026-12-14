@@ -223,6 +223,8 @@ The [independent replay](Service.md) follows both ordinary sites and the social 
 
 To repeat the full census, run `./Tests/Renewal/Extend.ps1 -Check` after the checked pilot above. Leave its executable and output together. Of 153,237 releases across 48 Working Shore seas, 414 moved the tip far enough while the centre stayed close. Three made new eligible joints on experimental copies. None yielded qualifying guest credit on the new placement in the next six seconds. This rule remains a [research experiment](../Tests/Renewal/README.md).
 
+All [32 Shipping launches](Data/10.5/Performance/Frames.csv) matched the reference endpoints with no detected overlap. The [eight comparisons against 10.4](Data/10.5/Performance/Summary.csv) ranged from −1.94% to +1.18% in paired p95 frame time across the four playable modes. These scenes exclude the paused shelter viewer.
+
 ## The Short Crossing verification
 
 Use **Home → H** to [follow a traveller](Guide.md#the-short-crossing). The [controlled courses](../Tests/Crossings/README.md) check moving with and without a load, use wear, breaks and repair. The [five site checks](../Tests/FootingStudy/Sites.c) verify the keys used in the game, including the different arrival ticks and full-clip energy totals. They read completed positions. The separate field test starts at movement input, so the reading for a completed position can have the next tick’s number.
