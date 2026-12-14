@@ -1,6 +1,7 @@
 # Compile a temporary observer build. No production files are modified.
 [CmdletBinding()]
-param([ValidateSet('Fixtures','Build','First','Pilot','Report')][string]$Phase='Fixtures')
+param([ValidateSet('Fixtures','Build','First','Pilot','Development','Repeat','Report','Follow')][string]$Phase='Fixtures',
+    [ValidateRange(1,3)][int]$Workers=1)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $dir=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore103F").FullName
@@ -8,6 +9,32 @@ $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $dir
 try {
+    if($Phase -in 'Development','Repeat'){
+        if((Get-Content -LiteralPath Binary.txt) -cne (Get-FileHash Survey.exe).Hash){throw 'Changed program between blocks'}
+        $start=if($Phase -eq 'Development'){71005}else{71025}
+        $last=if($Phase -eq 'Development'){71024}else{71048}
+        & node "$PSScriptRoot/Study.cjs" ($start-1)
+        if($LASTEXITCODE){throw 'Prior block incomplete'}
+        $done=@($start..$last | ForEach-Object -Parallel {
+            $ErrorActionPreference='Stop'
+            $seed=$_
+            $out=$using:dir
+            Push-Location -LiteralPath $out
+            try {
+                foreach($rule in 103,100,10301,10302){
+                    $data=@(& "$out/Survey.exe" $seed $rule)
+                    if($LASTEXITCODE -or $data.Count -ne 5){throw "Failed sea $seed rule $rule"}
+                    [IO.File]::WriteAllLines("$out/$seed-$rule-Field.csv",[string[]]$data,[Text.Encoding]::ASCII)
+                }
+                Write-Host "PASS four arms $seed"
+                $seed
+            } finally {Pop-Location}
+        } -ThrottleLimit $Workers)
+        if($done.Count -ne $last-$start+1){throw 'Incomplete run'}
+        & node "$PSScriptRoot/Study.cjs" $last
+        if($LASTEXITCODE){throw 'Block check failed'}
+        return
+    }
     if($Phase -in 'First','Pilot','Report'){
         if($Phase -ne 'Report'){
             $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath Survey.exe).Hash
@@ -24,7 +51,8 @@ try {
             }
         }
         if($Phase -eq 'First'){return}
-        & node "$PSScriptRoot/Study.cjs"
+        $last=if($Phase -eq 'Pilot'){71004}else{71048}
+        & node "$PSScriptRoot/Study.cjs" $last
         if($LASTEXITCODE){throw 'Allocation report failed'}
         return
     }
@@ -39,6 +67,13 @@ try {
     if(!$sdk){throw 'Install Windows SDK'}
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
+    if($Phase -eq 'Follow'){
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FeFollow.exe "$PSScriptRoot/Follow.c" "$root/Bridge/LumenCore.c"
+        if($LASTEXITCODE){throw 'Follow-up compilation failed'}
+        & node "$PSScriptRoot/Follow.cjs"
+        if($LASTEXITCODE){throw 'Follow-up failed'}
+        return
+    }
     foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen','Tests/Social'){
         $dest=New-Item -ItemType Directory -Force -Path "src/$source"
         Get-ChildItem -LiteralPath "$root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
