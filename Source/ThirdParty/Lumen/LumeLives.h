@@ -1,5 +1,6 @@
 #pragma once
 #include "LumeHistory.h"
+#include "LumeShore.h"
 
 // A separate observer for a single forward run. No pointers or ledger pages
 // are retained in the world, rewind stamps or LLHistory.
@@ -7,10 +8,11 @@
 extern "C" {
 #endif
 
-enum { LL_LIVES_ABI=80101, LL_LIVES_SLOTS=256 };
+enum { LL_LIVES_ABI=101001, LL_LIVES_SLOTS=256 };
 typedef struct {
     int parent,epoch,gen,birth,clan,pairs;
     float hue,gene[6],wild[5];
+    LLShoreBirth shore; // Native birth values, independent of the current pose.
 } LLEntry;
 
 // A null entry closes the life at tick (exclusive). New entries arrive in
