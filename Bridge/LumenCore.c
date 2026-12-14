@@ -19,11 +19,14 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #include "../Source/ThirdParty/Lumen/LumeSocial.h"
 #include "../Source/ThirdParty/Lumen/LumeShore.h"
 #include "../Source/ThirdParty/Lumen/LumeFlow.h"
+#include "../Source/ThirdParty/Lumen/LumeFooting.h"
 #include "../Source/ThirdParty/Lumen/LumeFaces.h"
 static LL6Trial *watch6;
 // Set only while advancing a private observer copy. No observer pointers
 // or encounter records are stored in a world or any rewind checkpoint.
 static LLFaceHistory *watchFaces;
+static LLFootingTick *footingRecord;
+static const LLFootingOmit *footingOmit;
 static void ll_face_event(int kind,int actor,int peer,float one,float two);
 #include "Core/engine.c"
 _Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
@@ -151,6 +154,37 @@ int ll_flow_masked_step(void *copy,const LLFlowOmit *omit,LLFlowTick *out,LLShor
        omit->reed.born<0||omit->reed.born>scope->tick||omit->revision<0||omit->grabTick<0||
        omit->grabTick>scope->tick)return 0;
     return flow_advance(copy,omit,out,shore);
+}
+static int footing_advance(void *ctx,const LLFootingOmit *omit,int masked,
+                           LLFootingTick *out,LLShoreTick *shore){
+    if(footingRecord||flowRecord||shoreRecord)return 0;
+    if(shore)shore_clear_record(shore);
+    if(!out)return 0;
+    memset(out,0,offsetof(LLFootingTick,actor));
+    uint rules=ll_rules(ctx);
+    if(rules!=LL_RULE_FOOTING&&rules!=LL_RULE_FOOTING_FLOW)return 0;
+    const LLContext *c=ctx;
+    if(masked){
+        if(!omit||omit->id<1)return 0;
+        const LLShoreScope *scope=&omit->scope;
+        if(scope->version!=LL_FOOTING_ABI||scope->complete!=1||scope->rules!=rules||
+           scope->seed!=c->seed||scope->epoch!=c->state.epoch||scope->tick<1||
+           scope->tick>2000000000||scope->tick-1>c->state.tick||
+           omit->birth< -24*HZ||omit->birth>scope->tick)return 0;
+    }
+    footingRecord=out;
+    footingOmit=omit;
+    if(shore)ll_shore_step(ctx,shore);
+    else ll_step(ctx,1);
+    footingOmit=NULL;
+    footingRecord=NULL;
+    return 1;
+}
+int ll_footing_step(void *ctx,LLFootingTick *out,LLShoreTick *shore){
+    return footing_advance(ctx,NULL,0,out,shore);
+}
+int ll_footing_masked_step(void *copy,const LLFootingOmit *omit,LLFootingTick *out,LLShoreTick *shore){
+    return footing_advance(copy,omit,1,out,shore);
 }
 // Reach and power are the child's actual, immutable palm traits. The
 // origin fields instead describe the parent and cannot stand in for them.
