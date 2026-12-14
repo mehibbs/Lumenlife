@@ -1,6 +1,6 @@
 # Shallow-water fixtures
 
-Run `./Tests/Screens/Run.ps1` using the [native Windows tools](../../Notes/Build.md#build-on-windows). The three C11 programs run serially and write build products under `Saved/Shore103H`. They construct terrain, lights and reed poses in Working Shore rule 100 storage. Only the fixtures call [shore_flow.h](../../Bridge/Core/shore_flow.h). They do not activate a new sea or change rule 100.
+Run `./Tests/Screens/Run.ps1` using the [native Windows tools](../../Notes/Build.md#build-on-windows). The four C11 programs run serially and write build products under `Saved/Shore103H`. They construct terrain, lights and reed poses in Working Shore rule 100 storage. The fixtures call [shore_flow.h](../../Bridge/Core/shore_flow.h) directly. They do not activate a new sea or change rule 100.
 
 ## What moves
 
@@ -19,3 +19,7 @@ The untouched control excludes grabbed pieces and reeds involved in links. In th
 [Gap.c](Gap.c) follows the same light past two tips for 96 ticks. It compares an opening, a prescribed placement, still water, current alone, untouched material, and removal of one interaction for either one tick or the whole interval. Passage means reaching x = 679.5. The three-light case counts distinct lights and simultaneous congestion separately from repeated contacts. It also restores a checkpoint mid-obstruction.
 
 Feeding uses fixed mouth positions and the native contact order specified by the fixture. The upstream visitor has room for only 0.25 energy. The downstream visitor can reach a light only if it travels far enough past the gate. The output counts meals, actual absorption, zero-value meals and uneaten study lights. A separate check exercises the native grid, feeding and held sweep in sequence. These examples measure physical displacement and allocation under controlled conditions. They cannot establish how often this happens, what a Lume learned or whether a screen benefits a population.
+
+## Following the same pair
+
+[Attribution.c](Attribution.c) checks a placement followed by another holder's shorter movement. The last recorded release must agree with the current material, grab, pose and era. A guest must be a different individual who absorbs positive energy. The comparison copy may omit one reed for one light from the first contact through the following 95 ticks. Check eligibility before each drift using that copy's previous completed tick. A regrip or meal after drift ends the intervention before the next step. Once stopped, the mask stays off. A later sweep interrupts attribution even when the meal itself can still be observed.
