@@ -2,7 +2,7 @@
 # Verify an observer journey in a new profile, including the real HUD hit list.
 [CmdletBinding(DefaultParameterSetName='Shipping')]
 param(
-    [Parameter(Mandatory)][ValidateSet('Camera','Frond')][string]$Route,
+    [Parameter(Mandatory)][ValidateSet('Camera','Frond','Revisit')][string]$Route,
     [Parameter(Mandatory,ParameterSetName='Shipping')][string]$Windows,
     [Parameter(Mandatory,ParameterSetName='Editor')][switch]$Editor,
     [string]$Engine = "$env:ProgramFiles/Epic Games/UE_5.8",
@@ -34,6 +34,12 @@ switch ($Route) {
         $folder = 'FrondFollow'
         $expected = 'LUMEN_FROND_DONE seed=71003 piece=118 born=4058 tick=12585 world=884318756 tide=1857522478'
         $stills = 'Held','Joined'
+    }
+    Revisit {
+        $flags += @('-LumeRevisitProof','-LumeSeed=71003')
+        $folder = 'Revisit'
+        $expected = 'LUMEN_REVISIT_DONE seed=71003 tick=16045 world=1201799081 tide=2714091386'
+        $stills = 'Held','Joined','Moved'
     }
 }
 $log = "$($profile.FullName)/Run.log"

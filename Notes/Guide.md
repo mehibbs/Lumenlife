@@ -1,5 +1,11 @@
 # Lumenlife 12.3 · A Bend in the Shore
 
+## A Bend in the Shore
+
+Press **6** to stay by a pool or shelter. Let the sea run, then press **.** to revisit that place. Left and Right switch between dates. **Enter** leaves you at the marked view. **Esc** restores the view you came from.
+
+Use the same ridge or patch of ground as a reference. A moved frond can leave a gap even while its last visitor remains nearby. Counts refer to the area at the two dates. Two snapshots cannot tell you who visited between them. The mark belongs to this session. Rewinding before its date hides the later information.
+
 ## A Ripple in the Light
 
 Watch the pulse travel from a giver to its neighbour. The shell responds to the transfer in stages. A nearby swimmer can pass a light without eating it. Use **Look closer → Just now** to check the participants and the order of events.

@@ -1,3 +1,4 @@
+#include "Revisit.h"
 #include "Landfall.h"
 #include "RevisitSession.h"
 #include "Camera/CameraComponent.h"
