@@ -23,13 +23,13 @@ function parse(data, label) {
 }
 function tables(directory) {
     const hash = createHash('sha256'), data = {};
-    for (const name of ['Access','Additions','Cover','Guests','Journey','Pickups','Returns','Seas','Stock','Strips']) {
+    for (const name of ['Access','Additions','Cover','Guests','Journey','Pickups','Returns','Seas','Stock','Strips','Transfers']) {
         const text = csv(root, name);
         if (directory) assert(csv(directory, name) === text, name + ' differs from archive');
         hash.update(name).update(text);
         data[name] = parse(text);
     }
-    assert.equal(hash.digest('hex'), '69fd64e32caa4b759068dadd5ccb6f109b038b429490e4159645d08993535dbb');
+    assert.equal(hash.digest('hex'), 'c001166cbf5911ef4f2ff7fcc85918339d3cb8921d11d0f23c2e8ff27e16caba');
     return data;
 }
 function mask(r, strips) {
@@ -118,6 +118,8 @@ function site(data, locations, seed, site) {
     }
     const positive = A.filter(a => a.gained > a.lost);
     const used = positive.filter(a => G.some(g => matches(a,g)));
+    const losses = A.filter(a => a.gained < a.lost);
+    const usedLosses = losses.filter(a => G.some(g => matches(a,g)));
     const guest = G.find(g => matches(used[0],g));
     const after = r => r.tick >= d.enrol;
     const pickups = [];
@@ -141,7 +143,7 @@ function site(data, locations, seed, site) {
     return {seed,site,area:[loose.area,start.area,last.area],retained,gained:last.area-retained,lost:start.area-retained,
         survival:[previous.length,same.length,stayed.length,unchanged.length,exact.length],error,
         placements:[A.length,positive.length,used.length],later:[count(A,after),count(positive,after),count(used,after)],
-        first:[positive[0].tick,used[0].tick,guest.tick],pickups};
+        negative:[losses.length,usedLosses.length],first:[positive[0].tick,used[0].tick,guest.tick],pickups};
 }
 
 function trace(data, old) {
@@ -171,6 +173,7 @@ function trace(data, old) {
     }
     assert.deepEqual(positions.filter(r => r.qualified).map(r => [r.tick,r.winner]),
         [[22017,182],[22184,22],[22270,176]]);
+    assert(!positions.some(r => r.winner === 91));
     assert.deepEqual(runs.map(r => [r.covered,r.from,r.to]),
         [[true,22017,22084],[false,22085,22172],[true,22173,22270]]);
     return {runs,zero:count(positions,r => !r.discount),total:sum(runs,r => r.distance),
@@ -197,6 +200,28 @@ function rejoin(data) {
         r.tick === credit.last && r.placed === a.tick && r.revision === a.revision);
     assert(Math.abs(guest.credit - credit.focal) < 1e-7);
 }
+function transfers(data) {
+    // Enumerate every cross-disk move from the independent local placements.
+    const net = [];
+    for (const a of data.Additions) {
+        const from = data.Cover.find(r => r.seed === a.seed && r.epoch === a.epoch &&
+            r.site !== a.site && Math.hypot(a.x0-r.x,a.y0-r.y) <= 96);
+        if (!from) continue;
+        const t = data.Transfers.find(r => r.seed === a.seed && r.tick === a.tick && r.piece === a.piece);
+        assert.deepEqual([t.from,t.to,t.epoch,t.born,t.revision,t.maker,t.heldSince,t.toArea,t.toLift],
+            [from.site,a.site,a.epoch,a.born,a.revision,a.maker,a.heldSince,a.area,a.lift]);
+        assert.equal(t.net, t.fromArea - t.fromLift + t.toArea - t.toLift);
+        assert.equal(t.fineNet, t.fromFine - t.fromFineLift + t.toFine - t.toFineLift);
+        assert(data.Pickups.some(p => p.seed === a.seed && p.site === t.from && p.start === a.heldSince &&
+            p.user === a.maker && p.piece === a.piece && p.born === a.born && p.release === a.tick &&
+            p.local && !p.inside && p.placed));
+        assert(!data.Guests.some(g => g.seed === t.seed && g.site === t.to && g.piece === t.piece &&
+            g.born === t.born && g.revision === t.revision && g.placed === t.tick));
+        net.push([t.tick,t.net,t.fineNet]);
+    }
+    assert.equal(net.length,data.Transfers.length);
+    assert.deepEqual(net,[[10122,1488,1487],[22095,828,827],[23879,216,219]]);
+}
 function check(directory) {
     const data = tables(directory), old = archive();
     for (const s of data.Seas) {
@@ -208,8 +233,11 @@ function check(directory) {
     const sites = [[71014,4],[71014,3],[71012,2]].map(([seed,id]) => site(data,locations,seed,id));
     const journey = trace(data,old);
     rejoin(data);
+    transfers(data);
+    const image = fs.readFileSync(path.join(root,'Maps.svg'),'utf8').replaceAll('\r\n','\n');
+    assert(image === require('./Maps.cjs').maps(data), 'Maps.svg does not match the archived cells');
     console.log(JSON.stringify({sites,journey},null,2));
-    console.log('PASS two historical endpoints, three sites, 451 snapshots, 134 placements, 278 pickups, #312 and the rejoin');
+    console.log('PASS two historical endpoints, three sites, 451 snapshots, 134 placements, 278 pickups, 3 transfers, #312 and the rejoin');
 }
 if (require.main === module) check(process.argv[2]);
 module.exports = {tables,root};
