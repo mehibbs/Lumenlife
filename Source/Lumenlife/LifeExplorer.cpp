@@ -52,6 +52,7 @@ void FLifeExplorer::Select(int32 Id)
     if(State.Selected!=Id||State.bPopulation)Push();
     State.Selected=Id;
     State.bSiblings=false;
+    State.bBodies=false;
     State.bPopulation=false;
     State.Page=-1;
     State.Pane=0;
@@ -76,6 +77,7 @@ void FLifeExplorer::Results(const FLifeFilter& Filter)
     Push();
     State.Filter=Filter;
     State.bSiblings=false;
+    State.bBodies=false;
     State.bPopulation=false;
     State.Page=State.ChildPage=State.SiblingPage=State.Sort=0;
     State.FocusRegion=State.Pane=1;
@@ -134,8 +136,8 @@ public:
         const auto Tab=[M=InModel,Help](bool Population){
             return Button(Population?TEXT("Population"):TEXT("Family tree"),[M,Population,Help]{
                 if(Help)M->Send(ELifeAction::Help);
-                if(M->State.bPopulation!=Population||M->State.bSiblings){
-                    M->Push();M->State.bPopulation=Population;M->State.bSiblings=false;
+                if(M->State.bPopulation!=Population||M->State.bSiblings||M->State.bBodies){
+                    M->Push();M->State.bPopulation=Population;M->State.bSiblings=M->State.bBodies=false;
                     if(!Help)M->Refresh();
                 }
             },!Help&&PageIs(M,Population),16,Population?TEXT("LifePopulation"):TEXT("LifeFamily"));
@@ -217,7 +219,10 @@ private:
     bool bShowingHelp=false;
     bool bSliding=false;
     int32 PreviewTick=0;
-    static bool PageIs(const TSharedRef<FLifeExplorer>& M,bool Population){return !M->State.bSiblings&&M->State.bPopulation==Population;}
+    static bool PageIs(const TSharedRef<FLifeExplorer>& M,bool Population)
+    {
+        return !M->State.bSiblings&&!M->State.bBodies&&M->State.bPopulation==Population;
+    }
 
     TSharedRef<SWidget> ClockBar(TSharedRef<FLifeExplorer> M)
     {
@@ -285,6 +290,7 @@ private:
         }
         Line(TEXT("Population"),TEXT("Choose a founder to compare a line with the whole sea. Select a trait bar for the exact list of living Lumes in that interval."));
         Line(TEXT("Siblings"),TEXT("Press S on a branch or life card. Compare children of the same parent through the selected tick. Left and Right page through siblings. Page Up and Page Down scroll."));
+        if(M->bShowBodies)Line(TEXT("Bodies"),TEXT("Press B on a life card to compare three generations. M matches growth to the selected Lume or restores actual ages. The recorded poses keep their own dates."));
         Line(TEXT("Time"),TEXT("The slider changes the record without moving the sea. Enter a tick for a precise view. The last five minutes can be revisited. Recent recordings have a separate limit."));
         Line(TEXT("Keyboard"),TEXT("Tab moves between controls. Enter or Space activates a button. Esc takes you back one step. F5 closes the explorer."));
         Line(TEXT("Return"),TEXT("Follow a living Lume or visit a moment on pause. Close restores your earlier view. Press End in play to return to live time."));

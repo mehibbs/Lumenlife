@@ -1,4 +1,4 @@
-#include "../../Source/Lumenlife/FamilyBodies.h"
+#include "../../Source/Lumenlife/FamilyPosture.h"
 #include "LumeLives.h"
 #include "LumeShore.h"
 #include <cassert>
@@ -47,6 +47,32 @@ static void Synthetic()
     std::puts("PASS founder, three generations, actual and matched growth, one-tick life, rewind and gaps");
 }
 
+static void Diagram()
+{
+    using namespace LumeBodies;
+    FPosture Pose;
+    int Feet=0,Grips=0,Paddles=0,Tilts=0;
+    const auto Stroke=[&](EStroke Ink,const auto& Points){
+        for(const auto& P:Points)
+            assert(P.X>=0&&P.X<=286&&P.Y>=0&&P.Y<=160);
+        Feet+=Ink==EStroke::Foot&&Points.size()==33;
+        Paddles+=Ink==EStroke::Paddle&&Points.size()==3;
+        Grips+=Ink==EStroke::Grip&&Points.size()==5;
+        if(Ink==EStroke::Tilt&&Points.size()==2){
+            assert(Points[1].Y<Points[0].Y);
+            ++Tilts;
+        }
+    };
+    Draw(Pose,1,Stroke);
+    assert(!Tilts);
+    Pose.Radius=9;Pose.Tilt=.28f;Pose.Pair=2;
+    Pose.Marks={{1,EUse::Foot,4,12},{1,EUse::Foot,4,-12},
+        {2,EUse::Grip,15,0},{3,EUse::Paddle,-10,-8}};
+    Draw(Pose,Pose.Extent(),Stroke);
+    assert(Feet==2&&Grips==1&&Paddles==1&&Tilts==1);
+    std::puts("PASS top and side projections, missing pose, pad and paddle marks, alternate grip");
+}
+
 static int Record(void* Data,int Tick,int Id,const LLEntry* Entry)
 {
     auto& Rows=*static_cast<std::vector<FRow>*>(Data);
@@ -91,5 +117,5 @@ static void Native()
 
 int main()
 {
-    Synthetic();Native();
+    Synthetic();Diagram();Native();
 }
