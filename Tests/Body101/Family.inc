@@ -31,6 +31,12 @@ static void lineage(uint rules,Carrier rows[3]){
         r->id=a->id;r->parent=a->parent;r->birth=view.birth;r->rng=s.rng;
         float applied=rules==LL_RULE_WORKING_SHORE_V2?r->birth.bias:0;
         r->body=develop(a,applied);
+        assert(view.poseValid&&view.appliedBias==applied);
+        for(int i=0;i<r->body.pairs;i++){
+            assert(view.pair[i].capacity==r->body.pair[i].share);
+            assert(view.pair[i].span==r->body.pair[i].span);
+            assert(view.pair[i].power==r->body.pair[i].strength);
+        }
         // Three perpendicular shafts presented separately. The nearest
         // course also measures the same load on matched flat ground.
         const float gap[]={14,24,36};
