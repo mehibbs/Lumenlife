@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$Find)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $out=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore103H").FullName
@@ -17,11 +17,19 @@ $oldLib=$env:LIB
 try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    foreach($test in 'Drift','Obstruction','Gap','Attribution'){
+    $tests=if($Find){'Finder'}else{'Drift','Obstruction','Gap','Attribution'}
+    foreach($test in $tests){
         & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /WX "/Fo$out/$test.obj" "/Fe$out/$test.exe" "$PSScriptRoot/$test.c"
         if($LASTEXITCODE){throw "$test compilation failed"}
-        & "$out/$test.exe"
-        if($LASTEXITCODE){throw "$test fixture failed"}
+        if($Find){
+            foreach($seed in 709,71001,71002,71003,71004){
+                & "$out/Finder.exe" $seed "$out/Find-$seed.csv"
+                if($LASTEXITCODE){throw "Screen comparison failed in $seed"}
+            }
+        } else {
+            & "$out/$test.exe"
+            if($LASTEXITCODE){throw "$test fixture failed"}
+        }
     }
 } finally {
     $env:INCLUDE=$oldInc
