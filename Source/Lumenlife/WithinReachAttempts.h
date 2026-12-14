@@ -19,7 +19,7 @@ struct FProgress
 {
     EPossession Possession=EPossession::Unknown;
     bool HasEffort=false,HasMotion=false;
-    int Pushes=0;
+    int Pushes=0,ReleaseTick=0;
     double Grip=0,Carry=0,Moved=0;
 };
 
@@ -78,6 +78,9 @@ struct FAttempt
         P.HasEffort=P.HasMotion=true;
         for(int I=0;I<=Last;I++){
             const auto& S=Steps[I];
+            const auto Prior=I?Steps[I-1].Possession:Start;
+            if(!P.ReleaseTick&&Prior==EPossession::Held&&S.Possession==EPossession::Loose)
+                P.ReleaseTick=First+I;
             if(S.HasEffort&&std::isfinite(S.Grip)&&std::isfinite(S.Carry)&&S.Grip>=0&&S.Carry>=0){
                 P.Grip+=S.Grip;P.Carry+=S.Carry;
             }else P.HasEffort=false;
