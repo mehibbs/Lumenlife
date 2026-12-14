@@ -1,6 +1,7 @@
 #include "Landfall.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
+#include "Engine/World.h"
 #include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Misc/Parse.h"
@@ -34,6 +35,56 @@ namespace
     {
         if(!FMath::IsNearlyEqual(Voice->VolumeMultiplier,Value,.0001f)||(Value==0.f&&Voice->VolumeMultiplier>0.f))
             Voice->SetVolumeMultiplier(Value);
+    }
+
+    // Seconds on the audio clock, independent of the simulation rate.
+    struct FContactEnvelope
+    {
+        float Attack=0.f;
+        float Level=1.f;
+        float ReleaseAt=0.f;
+        float RepeatAfter=0.f;
+    };
+
+    FContactEnvelope ContactEnvelope(int32 Kind)
+    {
+        // Leave the second release of Share and the opening of Bud intact.
+        switch(Kind){
+        case LL_FEED:  return {.110f,.90f,.170f,.55f};
+        case LL_SHARE: return {.085f,.84f,.295f,.65f};
+        case LL_BUD:   return {.095f,.94f};
+        default:       return {};
+        }
+    }
+
+    bool IsContactTake(const TArray<TObjectPtr<USoundWave>>& Bank,USoundBase* Wave,int32 Kind)
+    {
+        const int32 First=2*(Kind-1);
+        return Wave&&Bank.IsValidIndex(First+1)&&(Wave==Bank[First].Get()||Wave==Bank[First+1].Get());
+    }
+
+    // Reuse each voice's last start time even after its tail finishes.
+    // An intervening sound may reuse that voice and end the run of repeats.
+    bool RecentMeal(const TArray<TObjectPtr<UAudioComponent>>& Voices,
+        const TArray<TObjectPtr<USoundWave>>& Bank,int32 Kind,float Now)
+    {
+        const float Gap=ContactEnvelope(Kind).RepeatAfter;
+        if(Gap<=0.f)return false;
+        for(const auto& Voice:Voices){
+            if(IsContactTake(Bank,Voice->GetSound(),Kind)&&Now-Voice->TimeAudioComponentPlayed<Gap)return true;
+        }
+        return false;
+    }
+
+    void ReleaseMeal(UAudioComponent* Voice,const TArray<TObjectPtr<USoundWave>>& Bank,float Now)
+    {
+        if(!Voice->IsPlaying()||Voice->GetPlayState()!=EAudioComponentPlayState::Playing)return;
+        for(const int32 Kind:{LL_FEED,LL_SHARE}){
+            if(!IsContactTake(Bank,Voice->GetSound(),Kind))continue;
+            if(Now-Voice->TimeAudioComponentPlayed>=ContactEnvelope(Kind).ReleaseAt)
+                Voice->FadeOut(.075f,0.f);
+            return;
+        }
     }
 }
 
@@ -75,7 +126,11 @@ void ALumeStage::ClearContacts(int32 Tick)
 {
     HeardTick=Tick;
     ContactWait=DuckLeft=0;
-    for(auto& Voice:Contacts)if(Voice->IsPlaying())Voice->Stop();
+    for(auto& Voice:Contacts){
+        if(Voice->IsPlaying())Voice->Stop();
+        // A seek, mute or new world also clears the last meal on each voice.
+        if(Voice->GetSound())Voice->SetSound(nullptr);
+    }
 }
 
 void ALumeStage::ResetAudio(uint32 Seed,int32 Tick)
@@ -191,6 +246,8 @@ void ALumeStage::UpdateSeaSound(float Dt)
 void ALumeStage::HearContact(float Dt)
 {
     if(!bAudio)return;
+    const float Now=float(GetWorld()->GetAudioTimeSeconds());
+    for(auto& Voice:Contacts)ReleaseMeal(Voice,Gestures,Now);
     const auto& F=Simulation.Frame;
     ContactWait=FMath::Max(0.f,ContactWait-Dt);
     const int32 From=HeardTick;
@@ -218,6 +275,8 @@ void ALumeStage::HearContact(float Dt)
         const unsigned Id=LumeScore::Mix(F.Seed^(unsigned(E.Tick)*7919u)^(unsigned(E.A)*193u)^unsigned(E.B));
         const int32 Index=2*(E.Kind-1)+int32(Id&1);
         if(!Gestures.IsValidIndex(Index)||!Gestures[Index])return;
+        // Keep the shared timer and ducking schedule even for a skipped repeat.
+        if(!Wild.Playback&&RecentMeal(Contacts,Gestures,E.Kind,Now))return;
         UAudioComponent* Channel=nullptr;
         for(auto& Voice:Contacts)if(!Voice->IsPlaying()){Channel=Voice;break;}
         if(!Channel)return;
@@ -227,7 +286,8 @@ void ALumeStage::HearContact(float Dt)
         const FVector Origin=SubjectBody?SubjectBody->Position:E.Position;
         const FVector RelativePos=Origin-Lens->GetComponentLocation();
         const float Across=float(FVector::DotProduct(RelativePos,Lens->GetRightVector()));
-        float Pan=FMath::Clamp(3.f*Across/FMath::Max(1.f,float(RelativePos.Size())),-.72f,.72f);
+        const float Distance=FMath::Max(1.f,float(RelativePos.Size()));
+        float Pan=FMath::Clamp(3.f*Across/Distance,-.72f,.72f);
         if(Reply){
             const auto* Other=F.Get(E.B);
             const double Separation=Other?FVector::DotProduct(Origin-Other->Position,Lens->GetRightVector()):0.;
@@ -236,8 +296,15 @@ void ALumeStage::HearContact(float Dt)
         Channel->SetRelativeLocation(FVector(120.,Pan*100.,0.));
         Channel->SetSound(Gestures[Index]);
         Channel->SetPitchMultiplier(.975f+.05f*float((Id>>9)&255u)/255.f);
-        Channel->SetVolumeMultiplier(CreatureLevel*.01f*(Returning?.82f:1.f));
-        Channel->Play();
+        // Keep the close view at full level. Live contacts across the bay
+        // recede with distance even though the pan arc travels with the lens.
+        constexpr float DefaultRadius=170.f; // same fallback as the camera, in cm
+        constexpr float CloseRadii=12.f; // start of the wide view in UpdateSeaSound
+        const float Radius=SubjectBody?SubjectBody->Radius:DefaultRadius;
+        const float Proximity=Wild.Playback?1.f:FMath::Min(1.f,CloseRadii*Radius/Distance);
+        const FContactEnvelope Envelope=ContactEnvelope(E.Kind);
+        Channel->SetVolumeMultiplier(CreatureLevel*.01f);
+        Channel->FadeIn(Envelope.Attack,Envelope.Level*Proximity*(Returning?.82f:1.f));
     };
     Speak(*Selected,false);
     if(Reply)Speak(*Reply,true);
