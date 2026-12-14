@@ -25,6 +25,8 @@ struct FObserverHit
 
 class UCameraComponent;
 class UGameViewportClient;
+struct FFrondPicker;
+struct FFrondReturn;
 struct FLumeFastForwardProof;
 struct FGuideHost;
 struct FGuideProof;
@@ -221,6 +223,10 @@ public:
     TSharedPtr<struct FJustNowSession> JustNow;
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
     bool Orbiting() const { return bOrbiting; }
+    TSharedPtr<FFrondPicker> FrondPicker;
+    bool FrondSelected() const { return PlayerView.State().Material.Id > 0; }
+    const FLumeFrond* SelectedFrond() const;
+    FString FrondStatus(const FLumeFrond& Piece) const;
     void LessonTest();
     void LessonInput(FKey Button);
     bool bLessonQA=false;
@@ -350,6 +356,18 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     LumeWatch::TCamera<FTransform> PlayerView;
+    TSharedPtr<FFrondReturn> BeforeFrond;
+    LumeWatch::FRun FrondRun() const;
+    void PickSubject(float X, float Y);
+    void BrowseFronds();
+    void ShowFrondPicker(const TSharedPtr<FFrondPicker>& Picker);
+    void FrondInput(FKey Button);
+    void SelectFrond(LumeWatch::FMaterial Key);
+    void FollowFrond();
+    void ReturnFromFrond();
+    void UpdateFrond();
+    bool bFrondProof = false;
+    void FrondTest();
     LumeWatch::TCamera<FTransform>::FSnapshot TravelView;
     TWeakObjectPtr<UGameViewportClient> TravelViewport;
     FDelegateHandle TravelActivation;
