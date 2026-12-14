@@ -10,6 +10,7 @@ namespace LumeReach
 struct FPanel
 {
     FPreview View;
+    FAttempt Attempt;
     FScene Scene;
     FHeights BeforeZ;
     bool CanSwitch=false,Archived=true;
@@ -18,9 +19,25 @@ struct FPanel
     bool HasContact=false;
     float TextScale=1;
 
+    bool OpenAttempt(const FWindow& W,const FAttempt& A,const FPass* Pass=nullptr,const FFollow* Follow=nullptr)
+    {
+        if(!View.OpenAttempt(Archived?EEntry::Home:EEntry::FieldNotes,W,A,Pass,Follow))return false;
+        Attempt=A;
+        return true;
+    }
+    FProgress Progress() const {return Attempt.Progress(View.Tick(),View.Facts());}
+
     bool HasScene() const
     {
         if(!Scene.Valid(View.VisibleWindow()))return false;
+        if(View.IsAttempt()){
+            const auto R=View.Facts();
+            if(R.Death||R.End!=EEnd::Unknown)return false;
+            const auto& Z=Scene.Z;
+            if(!(Z.A>=0&&Z.B>=0&&Z.Light>=0&&(Scene.LeadIn||Z.Grip>=0)))return false;
+            const auto State=Progress().Possession;
+            if(Scene.LeadIn?State!=EPossession::Loose:State!=EPossession::Held)return false;
+        }
         if(Scene.LeadIn)return View.BeforePass(Scene.Current);
         const auto R=View.Facts();
         return View.Matches(Scene.Current)&&!R.Death&&R.End==EEnd::Unknown;
@@ -28,19 +45,23 @@ struct FPanel
     bool ShowOffMeal() const
     {
         const auto R=View.Facts();
-        return R.Pass==EPass::Displaced&&!OffUneatenThrough&&OffEater>0&&OffMealTick>R.Tick&&
+        return !View.IsAttempt()&&R.Pass==EPass::Displaced&&!OffUneatenThrough&&OffEater>0&&OffMealTick>R.Tick&&
             OffMealTick<=View.Tick()&&OffMealTick-R.Tick<=FollowTicks;
     }
     bool ShowOffUneaten() const
     {
         const auto R=View.Facts();
-        return R.Pass==EPass::Displaced&&!OffMealTick&&!OffEater&&OffUneatenThrough>R.Tick&&
+        return !View.IsAttempt()&&R.Pass==EPass::Displaced&&!OffMealTick&&!OffEater&&OffUneatenThrough>R.Tick&&
             OffUneatenThrough<=View.Tick()&&OffUneatenThrough-R.Tick==FollowTicks;
     }
     float Scale() const {return std::isfinite(TextScale)?std::clamp(TextScale,1.f,2.f):1.f;}
     bool Enabled(EKey Key) const
     {
         if(Key==EKey::Tab)return CanSwitch&&View.Current()==EPage::Reed;
+        if(Key==EKey::PageUp||Key==EKey::PageDown){
+            if(!View.IsAttempt()||View.Current()!=EPage::Reed)return false;
+            return Key==EKey::PageUp?Attempt.Index>0:Attempt.Index+1<Attempt.Count;
+        }
         return View.Enabled(Key);
     }
 
