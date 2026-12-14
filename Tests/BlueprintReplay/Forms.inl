@@ -7,27 +7,55 @@ constexpr uint32 Seed=71038;
 // the compact ledger even for a body that died before the rewind interval.
 struct FAdmissions
 {
+    uint32 Sea;
     TArray<uint8> World;
     LLHistory Notes{};
     LLLifeWatch Watch{};
     TArray<LLBlueprintBirth> Births;
-    TArray<int> Entered;
+    TArray<int> Entered,Death;
     static int Capture(void* User,int Tick,int Id,const LLEntry* Entry)
     {
         auto& A=*static_cast<FAdmissions*>(User);
-        if(!Entry)return 1;
+        if(!Entry){
+            assert(Id>0&&Id<=A.Births.Num()&&!A.Death[Id-1]&&Tick>A.Entered[Id-1]);
+            A.Death[Id-1]=Tick;
+            return 1;
+        }
         LLBlueprintBirth B{};
         assert(Id==A.Births.Num()+1&&ll_blueprint_birth(A.World.GetData(),Id,&B));
         assert(B.id==Id&&B.birth==Entry->birth&&B.parent==Entry->parent&&B.epoch==Entry->epoch);
-        assert(B.seed==Seed&&B.rules==LL_RULE_BLUEPRINT&&B.version==LL_BLUEPRINT_ABI);
-        A.Births.Add(B);A.Entered.Add(Tick);
+        assert(B.seed==A.Sea&&B.rules==LL_RULE_BLUEPRINT&&B.version==LL_BLUEPRINT_ABI);
+        A.Births.Add(B);A.Entered.Add(Tick);A.Death.Add(0);
         return 1;
     }
-    FAdmissions()
+    explicit FAdmissions(uint32 InSeed=Seed):Sea(InSeed)
     {
         World.SetNumZeroed(ll_size());
-        assert(ll_init_rules(World.GetData(),Seed,LL_RULE_BLUEPRINT));
+        assert(ll_init_rules(World.GetData(),Sea,LL_RULE_BLUEPRINT));
         assert(ll_lives_init(World.GetData(),&Notes,&Watch,&Capture,this));
+    }
+    void CheckLives(const FLumeClock& C) const
+    {
+        const int T=C.Frame.Tick;
+        int Visible=0,Dead=0;
+        assert(C.Ledger.Num()==Births.Num());
+        for(int I=0;I<Births.Num();++I){
+            LLBlueprintBirth B{};
+            FLifeRow Life;
+            if(Entered[I]>T){
+                assert(!C.Ledger.ReadInstruction(I+1,T,B)&&!B.version&&!C.Ledger.ReadOne(I+1,T,Life));
+                continue;
+            }
+            ++Visible;
+            const int End=Death[I]<=T?Death[I]:0;
+            Dead+=End!=0;
+            assert(C.Ledger.ReadOne(I+1,T,Life)&&Life.Entered==Entered[I]&&Life.Death==End);
+            assert(Life.Birth==Births[I].birth&&Life.Era==Births[I].epoch&&Life.Parent==Births[I].parent);
+            assert(C.Ledger.ReadInstruction(I+1,Entered[I],B)&&!std::memcmp(&B,&Births[I],sizeof B));
+            assert(C.Ledger.ReadInstruction(I+1,T,B)&&!std::memcmp(&B,&Births[I],sizeof B));
+            assert(!C.Ledger.ReadInstruction(I+1,Entered[I]-1,B)&&!B.version&&!B.id&&!B.mutationKey);
+        }
+        assert(Visible==C.Record().serial&&Dead==C.Record().deaths&&Visible-Dead==C.Record().count);
     }
     void Match(const FLumeClock& C)
     {
@@ -39,13 +67,7 @@ struct FAdmissions
         assert(C.CopyShoreAt(T,Copy)&&Copy==World);
         uint32 Hash=0,Native=0;
         assert(C.BlueprintHash(Hash)&&ll_blueprint_hash(World.GetData(),&Native)&&Hash==Native);
-        assert(C.Record().serial==Births.Num());
-        for(int I=0;I<Births.Num();++I){
-            LLBlueprintBirth B{};
-            assert(C.Ledger.ReadInstruction(I+1,Entered[I],B)&&!std::memcmp(&B,&Births[I],sizeof B));
-            assert(C.Ledger.ReadInstruction(I+1,T,B)&&!std::memcmp(&B,&Births[I],sizeof B));
-            assert(!C.Ledger.ReadInstruction(I+1,Entered[I]-1,B)&&!B.version&&!B.id&&!B.mutationKey);
-        }
+        CheckLives(C);
         for(const auto& Actor:C.Frame.Bodies){
             const auto& B=Births[Actor.Id-1];
             assert(Actor.bHasShoreBody&&Actor.bHasShoreGrip&&Actor.ShoreBody.scope.rules==110);

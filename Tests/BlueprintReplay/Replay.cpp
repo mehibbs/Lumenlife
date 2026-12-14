@@ -622,6 +622,7 @@ void DeathAndBirth()
 
 #include "Line.inl"
 #include "Forms.inl"
+#include "Long.inl"
 
 int main(int argc,char** argv)
 {
@@ -645,4 +646,6 @@ int main(int argc,char** argv)
     }
     if(Phase=="All"||Phase=="Line")CheckLine::Run();
     if(Phase=="All"||Phase=="Forms")CheckForms::Run();
+    // The two-hour native run is deliberately outside the normal suite.
+    if(Phase=="Long")CheckForms::Long();
 }
