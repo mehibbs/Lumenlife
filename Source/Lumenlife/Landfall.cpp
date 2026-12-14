@@ -140,6 +140,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bFrondProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeFrondProof"));
     bRevisitProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeRevisitProof"));
+    bDirectorProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeDirectorProof"));
     bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
     bReedProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeReachProof"));
     bFlowProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFlowProof"));
@@ -204,7 +205,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
         if (!TravelProof)
             return;
     }
-    else if (bRevisitProof)
+    else if (bRevisitProof || bDirectorProof)
     {
         Visit(71003, 12584, false, true);
         Shot = 0;
@@ -360,6 +361,7 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
     Simulation.Seek(AtTick);Simulation.Render();
     MarkedPlace.Reset();
     Revisit.Reset();
+    Patient.Reset();
     bReturnFromCrossing = false;
     PlayerView = {};
     WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
@@ -544,6 +546,7 @@ void ALumeStage::Advance(float DeltaSeconds)
 
 void ALumeStage::SeekForViewer(double Target,bool Live)
 {
+    StopDirector();
     const int32 Old = Simulation.Frame.Focus;
     const LLPerson* Person = Simulation.Person(Old);
     const int32 Parent = Person ? Person->parent : 0;
@@ -721,7 +724,8 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if(WildInput(Button))return;
     if(Key(EKeys::Escape)){
-        if(bHelp)bHelp=false;
+        if (Directing()) StopDirector();
+        else if(bHelp)bHelp=false;
         else if(AgeFilm>=0.)FinishWeave();
         else if(Genesis>=0.)EndTide(true);
         else if(Film>=0.)LeaveFilm(true);
@@ -778,6 +782,12 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::K)){Visit(101,8480,false);return;}
     if(Key(EKeys::N)){BeginWild(FGuid::NewGuid().A);return;}
     if(Film>=0.)return;
+    if (Key(EKeys::Comma))
+    {
+        ToggleDirector();
+        // A held movement key or drag in this same frame still wins.
+        if (Button.IsValid()) return;
+    }
     if (Key(EKeys::Period))
     {
         OpenRevisit();
@@ -906,6 +916,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         Controls.ViewportWidth = Width;
     }
     MoveWatch(Controls, DeltaSeconds);
+    if (PlayerView.NeedsPlacement()) StopDirector();
 }
 void ALumeStage::Camera(float DeltaSeconds)
 {
@@ -920,6 +931,7 @@ void ALumeStage::Camera(float DeltaSeconds)
         if (FrondSelected() && WatchMode() == LumeWatch::EMode::Follow && DeltaSeconds > 0.f
             && !bFrameChoice && !bLibrary && !Wild.Open && !Simulation.Review)
             UpdateFrond();
+        if (Directing()) UpdateDirector(DeltaSeconds);
         PlayerCamera(DeltaSeconds, Ocean);
         return;
     }
@@ -1152,6 +1164,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     }
     else if(!PrimeLeft)TestFrame(Dt);
     const bool TravelFrame = WasTravelling || FastTravel.Active();
+    if (Directing() && !CanDirect()) StopDirector();
     if (TravelFrame)
     {
         UpdateFastTravel();
@@ -1315,6 +1328,11 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if (bDirectorProof)
+    {
+        DirectorTest();
+        return;
+    }
     if (bRevisitProof)
     {
         RevisitTest();

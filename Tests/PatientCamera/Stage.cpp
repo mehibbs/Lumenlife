@@ -1,0 +1,162 @@
+#include "../ShoreReplay/Standalone.h"
+#include "LumeClock.cpp"
+#include "LifeLedger.cpp"
+#include "LessonMemory.cpp"
+#include "SiteMemory.cpp"
+#include "PatientCamera.h"
+
+using FTransform = int;
+#include "RevisitSession.h"
+
+struct FPatientSession;
+template<class T> auto MakeShared() { return std::make_shared<T>(); }
+template<class T> struct THandle : TSharedPtr<T>
+{
+    using TSharedPtr<T>::operator=;
+    void Reset() { this->reset(); }
+};
+
+struct ALumeStage
+{
+    FLumeClock Simulation;
+    LumeWatch::TCamera<FTransform> PlayerView;
+    THandle<FPatientSession> Patient;
+    THandle<FRevisitSite> MarkedPlace;
+    FVector OrbitPoint, PreviousAim;
+    TArray<int> Hits;
+    struct FTravel
+    {
+        bool Open = false;
+        bool Active() const { return Open; }
+    } FastTravel;
+    struct FAtlas { bool Open = false, Playback = false; } Wild;
+    struct FViewport
+    {
+        void GetViewportSize(int& X, int& Y) const
+        {
+            X = 1920;
+            Y = 1080;
+        }
+    } Viewport;
+    FViewport* Observer = &Viewport;
+    bool bReducedMotion = false, bAutoCamera = false, bOrbiting = false, bFrameChoice = false, bGallery = false;
+    bool bPanel = false, bJournal = false, bWorks = false, bHelp = false, bMixOpen = false, bLibrary = false;
+    bool JustNow = false, FrondPicker = false, Revisit = false, SettingsMenu = false;
+    bool Meals = false, Tips = false, Blueprint = false, District = false, Renewal = false, Passage = false;
+    bool Flow = false, Reach = false, bFreeze = true, bCut = false, bHiddenUI = false;
+    int PrimeLeft = 0, Shot = 0;
+    double Genesis = -1., Film = -1., AgeFilm = -1., Rate = 1.;
+    bool Mapping() const { return false; }
+    bool Learning() const { return false; }
+    bool Exploring() const { return false; }
+    bool CanRevisit() const { return MarkedPlace && MarkedPlace->Then.Visible(Simulation); }
+    LumeWatch::FRun FrondRun() const { return LumeRevisit::RunOf(Simulation); }
+    LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
+    void Note(const char*) {}
+
+    bool CanDirect() const;
+    void StopDirector(bool ReturnView = false);
+    void ToggleDirector();
+    void UpdateDirector(double Seconds);
+
+    void Present()
+    {
+        assert(PlayerView.NeedsPlacement());
+        const auto View = PlayerView.Requested();
+        assert(PlayerView.Placed({PlayerView.State().Lens.World + 1, float(View.Fov), 1400.f, 3.f, -.3f},
+            View.Distance, View.Altitude));
+        bCut = false;
+    }
+};
+
+#include "PatientStage.inl"
+
+int main()
+{
+    using namespace LumeWatch;
+    ALumeStage Stage;
+    auto& Clock = Stage.Simulation;
+    auto& View = Stage.PlayerView;
+    assert(Clock.Reset(71003, true));
+    Clock.Seek(12584.);
+    Clock.Render();
+    const FRun Run = Stage.FrondRun();
+    constexpr int Finn = 105;
+    Clock.Frame.Focus = Finn;
+    const auto* Body = Clock.Frame.Get(Finn);
+    assert(Body && Body->Holding == 118 && Clock.StateHash() == 3372576946u);
+    const FLife Life{Run, Clock.Frame.Epoch, Finn, Body->Birth};
+    View.Begin(Run, {}, Life);
+    Stage.Present();
+    const auto Original = View.Capture();
+    Stage.ToggleDirector();
+    assert(Stage.Patient);
+    Stage.UpdateDirector(.02);
+    assert(Stage.bCut);
+    Stage.Present();
+    Stage.ToggleDirector();
+    assert(!Stage.Patient && View.State().Lens.World == Original.Lens.World && Stage.bFreeze);
+    assert(Clock.Cursor() == 12584. && Stage.Rate == 1. && Clock.TideHash() == 3923410349u);
+    View.Still();
+    Stage.ToggleDirector();
+    assert(!Stage.Patient && Stage.WatchMode() == EMode::Still);
+    View.Release();
+    Stage.bReducedMotion = true;
+    Stage.ToggleDirector();
+    assert(!Stage.Patient);
+    Stage.bReducedMotion = false;
+    std::puts("PASS stage animal entry, composition return, Still and reduced motion");
+
+    for (bool* Modal : {&Stage.JustNow, &Stage.Revisit, &Stage.FrondPicker, &Stage.FastTravel.Open,
+                        &Stage.Wild.Open, &Stage.bLibrary, &Stage.SettingsMenu, &Stage.bJournal})
+    {
+        Stage.ToggleDirector();
+        assert(Stage.Patient);
+        *Modal = true;
+        Stage.UpdateDirector(.25);
+        *Modal = false;
+        Stage.UpdateDirector(15.);
+        assert(!Stage.Patient && !View.NeedsPlacement());
+    }
+    Stage.ToggleDirector();
+    assert(View.Move({10., 25., 5.}, [](double, double) { return 0.; }));
+    const auto Manual = View.Requested();
+    Stage.UpdateDirector(.125);
+    assert(!Stage.Patient && View.NeedsPlacement() && View.Requested().Heading == Manual.Heading);
+    Stage.Present();
+    Stage.UpdateDirector(20.);
+    assert(!View.NeedsPlacement() && Stage.WatchMode() == EMode::FreeRoam);
+    std::puts("PASS modal handoff and manual takeover without a delayed request");
+
+    const FMaterial Key{Run, 118, 4058};
+    assert(View.InspectFrond(Key));
+    Clock.Frame.Focus = 0;
+    const auto& Piece = Clock.Frame.Fronds[Key.Id - 1];
+    assert(View.FollowFrond({Key, {Piece.Position.X, Piece.Position.Y, Piece.Position.Z}, Piece.Half}, 16./9.));
+    Stage.Present();
+    View.StayHere();
+    Stage.MarkedPlace = MakeShared<FRevisitSite>();
+    const auto Place = View.Place(Clock.Frame.Epoch);
+    assert(Stage.MarkedPlace->Then.Read(Clock, Place));
+    Stage.ToggleDirector();
+    Stage.UpdateDirector(.02);
+    Stage.Present();
+    assert(Stage.Patient && View.State().View.Aim.X == Place.Centre.X && View.State().View.Aim.Y == Place.Centre.Y);
+    const auto Caller = View.Capture();
+    Stage.StopDirector();
+    Stage.ToggleDirector();
+    Stage.UpdateDirector(.02);
+    Stage.Present();
+    const auto Directed = View.Capture();
+    assert(Stage.Patient && Directed.Material.Same(Key) && Directed.View.Distance != Caller.View.Distance);
+    Stage.bFreeze = false;
+    Clock.Seek(12585.);
+    Clock.Render();
+    Stage.UpdateDirector(.0625);
+    assert(Stage.Patient && !View.NeedsPlacement() && View.State().Lens.World == Directed.Lens.World);
+    Stage.ToggleDirector();
+    assert(!Stage.Patient && View.State().Lens.World == Caller.Lens.World && View.State().Material.Same(Key));
+    assert(!Stage.bFreeze && Stage.Rate == 1. && Clock.Cursor() == 12585. && Clock.Present() == 12585);
+    assert(Clock.StateHash() == 884318756u && Clock.TideHash() == 1857522478u);
+    std::puts("PASS stage marked place, #118 release and live return at the advanced native tick");
+}

@@ -30,6 +30,18 @@ try {
     if($LASTEXITCODE){throw 'Director compilation failed'}
     & ./Patient.exe | Tee-Object -FilePath Results.txt
     if($LASTEXITCODE){throw 'Patient camera regression'}
+    # Unmodified clock and director with the real stage method bodies.
+    # The offscreen proof exercises Unreal input, projection and placement.
+    foreach($name in 'Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager'){
+        New-Item -ItemType File -Force -Path "$name.h" | Out-Null
+    }
+    Get-Content -LiteralPath "$source/PatientStage.cpp" | Where-Object {$_ -notmatch '^#include '} |
+        Set-Content -LiteralPath PatientStage.inl -Encoding utf8
+    & $compiler @flags /std:c++17 /EHsc /W4 /WX /I. "/I$root/Tests/ShoreReplay" "/I$root/Source/ThirdParty/Lumen" "/I$source" `
+        /FeStage.exe "$PSScriptRoot/Stage.cpp" PatientCamera.obj Core.obj Crypt32.lib
+    if($LASTEXITCODE){throw 'Director stage compilation failed'}
+    & ./Stage.exe | Tee-Object -FilePath Results.txt -Append
+    if($LASTEXITCODE){throw 'Director stage regression'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
