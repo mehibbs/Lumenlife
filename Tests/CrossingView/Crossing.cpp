@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdio>
 #include <limits>
+#include "Canvas.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -152,8 +153,66 @@ static void Lens()
     std::puts("PASS low traveller tracking, fixed overhead site, either branch and far route bounds");
 }
 
+static void Canvas()
+{
+    namespace Keys=FlowCheck::EKeys;
+    FlowCheck::FCrossingSurface Screen;
+    FPanel P;P.CanSwitch=true;
+    Screen.Paint(P);
+    assert(Screen.Has(Keys::Escape)&&Screen.Controls.size()==1&&Screen.Says(L"Checking"));
+    assert(P.Open(Example())&&P.Present(Sample(P)));
+    Screen.Paint(P);
+    assert(Screen.Has(Keys::Right)&&!Screen.Has(Keys::Left)&&Screen.Has(Keys::C)&&Screen.Has(Keys::Tab));
+    P.Input(EKey::Space);P.Advance(2);P.Input(EKey::Space);
+    const auto Original=Sample(P);
+    assert(P.Present(Original));
+    for(const auto Size:{std::pair{1280,720},std::pair{1920,1080},std::pair{3440,1440}}){
+        Screen.W=float(Size.first);Screen.H=float(Size.second);
+        for(float Scale:{1.f,1.5f,2.f}){
+            P.TextScale=Scale;P.Reduced=false;
+            Screen.Paint(P);
+            assert(Screen.Controls.size()==9&&Screen.Has(Keys::V));
+            assert(Screen.Says(L"Recorded")&&Screen.Says(L"Carrying reed #31"));
+            assert(Screen.Says(L"2 pre-move contacts")&&Screen.Says(L"#7    25.0% worn"));
+            assert(Screen.Says(L"Shade saved 0.1250")&&Screen.Says(L"Spent 1.5000"));
+            assert(Screen.Says(L"Windward")&&Screen.Says(L"Uncovered")&&Screen.Says(L"Footing"));
+            assert(!Screen.Says(L"Crossed")&&!Screen.Says(L"other bank"));
+            P.Input(EKey::V);
+            Screen.Paint(P);
+            const auto Full=Screen.Strokes.size();
+            P.Reduced=true;Screen.Paint(P);
+            assert(Screen.Strokes.size()<Full&&Screen.Says(L"2 pre-move contacts"));
+            P.Input(EKey::C);Screen.Paint(P);
+            assert(Screen.Says(L"MATCHED COPY")&&!Screen.Says(L"worn")&&Screen.Strokes.empty());
+            auto Comparison=Sample(P);
+            Comparison.Disconnected=Comparison.HasGap=true;Comparison.Opening=2.25f;
+            Comparison.EdgeA={95,121,1};Comparison.EdgeB={97.25f,121,1};
+            Comparison.Free.OutcomeTick=100;Comparison.Free.Outcome=EOutcome::TurnedBack;
+            Comparison.Free.EntryBank=Comparison.Free.ExitBank=8;
+            assert(P.Present(Comparison));Screen.Paint(P);
+            assert(Screen.Says(L"Returned to the same bank")&&Screen.Says(L"Disconnected")&&Screen.Says(L"Gap 2.25"));
+            assert(Screen.Says(L"Relief 0.0%")&&!Screen.Says(L"Footing"));
+            P.Input(EKey::C);P.Input(EKey::V);assert(P.Present(Original));
+        }
+    }
+    auto Interrupted=Original;
+    Interrupted.Actual.Holding=0;Interrupted.Actual.Relief=0;
+    Interrupted.Actual.Outcome=EOutcome::AlongBank;Interrupted.Actual.OutcomeTick=100;
+    Interrupted.Actual.Shade=.19f;
+    Interrupted.Pieces[0].Verified=Interrupted.Pieces[1].Verified=false;
+    assert(P.Present(Interrupted));Screen.Paint(P);
+    assert(Screen.Says(L"Along the bank")&&Screen.Says(L"Shade saved 0.1900")&&!Screen.Says(L"worn"));
+    assert(!Screen.Says(L"Carrying")&&Screen.Says(L"No verified foot contact"));
+    P.Input(EKey::Left);
+    assert(P.Present(Sample(P)));Screen.Paint(P);
+    assert(!Screen.Says(L"Along the bank"));
+    P.Input(EKey::Escape);Screen.Paint(P);
+    assert(Screen.Strokes.empty()&&Screen.Controls.empty()&&Screen.Captions.empty());
+    std::puts("PASS HUD hit areas, independent shade, carrying, comparison, return, 720p to ultrawide and 100–200% text");
+}
+
 int main()
 {
-    Timing();Evidence();Lens();
+    Timing();Evidence();Lens();Canvas();
     std::printf("Panel %zu B, frame %zu B, clip %zu B\n",sizeof(FPanel),sizeof(FFrame),sizeof(FClip));
 }
