@@ -1,6 +1,14 @@
-# Lumenlife 11.2 · A Taste for Light
+# Lumenlife 12.0 · A Face in the Shoal
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## A Face in the Shoal
+
+After the opening or its skip, you control the view. Drag with the middle mouse button or hold **Shift** and use the arrows to pan. Right-drag to turn and use the wheel to zoom. Click a Lume to inspect it. **5** starts Follow, **6** holds a place and **7** locks the camera. Repeat to release. Moving the camera returns you to Free roam.
+
+Try picking out a swimmer by its mantle pattern and the movement of its fins. **H** hides the display. To check a recent encounter, choose **Look closer** or press **Enter**, then **Just now**. The sea pauses while up to six seconds play. The replay ends at the moment you were looking at, including in rewind. A quiet clip may have no marked encounter.
+
+Press **Space** to pause the clip and use the arrows to step one tick. **F8** takes a picture. **Esc** goes back one level. **Return to my view** or **Backspace** restores the starting lens, selection, time and pace. Tab and Enter work on the controls.
 
 ## A Taste for Light
 
@@ -233,7 +241,7 @@ The memory view has no controls for changing an animal or its past. Newborns can
 
 ## Explore the records
 
-Click **Explore** in the upper left of the live display or press **F5**. The sea pauses while you look around. The first card belongs to the Lume you were following. **F6** opens Population instead. The quick family summary stays on **F**, the journal on **G** and the jump to a living parent or child on **J**.
+Click **Explore** in the upper left of the live display or press **F5**. The sea pauses while you look around. The first card belongs to the selected Lume when available. **F6** opens Population instead. The quick family summary stays on **F**, the journal on **G** and the jump to a living parent or child on **J**.
 
 Start with **Explore Willa.cmd** or `-LumeFamily`. Willa #83 is a sixth-generation descendant of Cyra. At tick 9,600, Willa is alive and her parent Lyra is dead. Willa’s three children and one grandchild are all alive.
 
@@ -295,7 +303,7 @@ The [study pages](LongWatch.md) use archived results from 48 paired seas. They s
 
 ## Watch a new sea
 
-Launch **Lumenlife.exe**. Each opening gives you a fresh seed. The first Lume under the camera has five extra inherited traits. Watch for the curve of its feeding appendages, the bands across its back and its trailing fins. **Click** a neighbour to follow it, **I** closes the inspector, **J** visits a living relative and **A** compares ancestors.
+Launch **Lumenlife.exe**. Each opening gives you a fresh seed. The first Lume under the camera has five extra inherited traits. Watch for the curve of its feeding appendages, the bands across its back and its trailing fins. **Click** a neighbour to inspect it, **5** starts following, **I** closes the inspector, **J** visits a living relative and **A** compares ancestors.
 
 Look for a gold light flowing towards the mouth. Blue pearls feed two Lumes. A green stream shows a gift from one animal to another. A red stream shows energy being taken. Pink tissue stretches between a parent and a new bud, and violet light marks a meal from remains. A newborn cannot give or receive a drain for its first four seconds. It can receive gifts immediately.
 
@@ -325,7 +333,7 @@ The atlas draws from the latest 512 encounters within the five-minute rewind win
 
 ### Worlds and saves
 
-**Home** opens the browser. Select a row by clicking or using Up and Down, then choose **Load** or press Enter. If you have unsaved progress, the browser offers to save the current moment, continue without saving or cancel. **N** starts a fresh wild sea. **B inside the browser** starts a new Second Nature sea. **R inside the browser** restarts the current wild seed under its existing rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under different rules.
+**Home** opens Worlds. Experiments start new seas and Recordings pause your current sea while you explore an example. Select a row by clicking or using Up and Down, then choose **Load selected** or press Enter. If you have unsaved progress, the browser offers to save the current moment, continue without saving or cancel. **N** starts a fresh wild sea. **B inside the browser** starts a new Second Nature sea. **R inside the browser** restarts the current wild seed under its existing rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under different rules.
 
 New and historical wild seas each keep four automatic saves. They are taken every two minutes of active play and on some transitions, such as opening the browser or starting a new sea, once ten simulated seconds have passed since the last automatic save. **S** keeps a separate permanent copy. Use it for a world you care about and before leaving a classic world. **L** tries recent saves, newest first. The browser loads the exact row selected. Both reopen paused.
 
@@ -369,7 +377,7 @@ A useful move saves at least 0.056 energy during one visit compared with leaving
 
 ## Watching without doing anything
 
-Leave the game running. The controls recede after ten seconds of stillness. Move the pointer to bring them back or press **H** for a completely unobstructed view. The camera follows the current creature. If it dies, the observer looks for its youngest surviving child, a parent, a pupil and then another member of the same founding family, in that order. If none is alive it follows a different family. The first crossing always goes to the actual pioneer.
+Leave the game running. The controls recede after ten seconds of stillness. Move the pointer to bring them back or press **H** for a completely unobstructed view. Free roam holds your view as swimmers come and go. When a followed animal dies, the camera stays where you were watching. Choose a new subject to follow when you are ready.
 
 **G opens the world journal.** Nine moments accumulate through the actions of the creatures. The unobtrusive question in the corner changes with the world. All nine can happen in any order the simulation permits. After the ninth the next goal follows groups of five generations. A fragile world may never reach every milestone. Waiting, replaying, speeding up and clicking earn no points of their own.
 
@@ -407,7 +415,10 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | Key | Action |
 | --- | --- |
 | Space, Enter | Pause or resume, skip the film |
-| Left click, Tab | Follow a visible Lume, cycle through the population |
+| Left click, Tab | Inspect a Lume or cycle through the population |
+| Middle drag, Shift + arrows | Pan across the sea |
+| 5, 6, 7 | Follow the selection, stay at a place, lock the camera |
+| Enter in live play, then J | Look closer and replay the recent interval |
 | Right drag, Q and E, vertical arrows | Orbit and change elevation |
 | Wheel, + or − | Change distance |
 | V, C | Cycle close, horizon and aerial views, toggle automatic orbit |
@@ -427,14 +438,14 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 11.2 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 12.0 save on pause |
 | Home → U | Compare three generations on Working Shore |
 | Home → E | Start an experimental sea with inherited growth |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds112`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 11.1 uses `Worlds111`, 11.0 uses `Worlds110`, 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds120`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 11.2 uses `Worlds112`, 11.1 uses `Worlds111`, 11.0 uses `Worlds110`, 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

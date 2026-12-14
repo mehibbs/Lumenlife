@@ -168,11 +168,13 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 11.2 · A Taste for Light** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 12.0 · A Face in the Shoal** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+
+Start in **Free roam**. Drag with the middle mouse button or use **Shift + arrows** to move across the sea. Choose **Look closer → Just now** to replay up to six seconds and **Return to my view** to pick up where you left off.
 
 Ordinary wild is the default. The guided recordings run on separate copies. Older saves open in the game version that made them.
 
-1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
+1. **Follow a life.** Click a swimmer or press **Tab** to select one. Press **5** to follow. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
 2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
 3. **Find the next generation.** Press **F5**, choose **Siblings** on a life card and compare the lessons each child has copied. **F6** shows how the whole population has changed.
 
@@ -301,7 +303,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds112`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds120`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -435,5 +437,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v11.0` | [The Living Blueprint](Notes/Guide.md#the-living-blueprint) | Watch three generations grip reeds, try a parent's reach and follow an inherited change through a gain and a loss. |
 | `v11.1` | [Happy Accidents](Notes/Guide.md#happy-accidents) | Trace a projected split and loss through ten births and compare four ways to hold one reed. |
 | `v11.2` | [A Taste for Light](Notes/Guide.md#a-taste-for-light) | Watch inherited digestion in Two Lights, then compare a grain and a fleck on copies of the same meal. |
+| `v12.0` | [A Face in the Shoal](Notes/Guide.md#a-face-in-the-shoal) | Roam the bay, recognise a familiar swimmer and revisit the last few seconds. |
 
 </details>
