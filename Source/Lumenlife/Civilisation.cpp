@@ -111,7 +111,7 @@ void ALumeStage::EndWeave()
     bWorks=bBeforeWorks;bFreeze=bBeforePause;Rate=BeforeRate;
     DisplayGain=0.f;StoryTick=F.Tick;StoryDelay=10.f;Idle=0.f;
     if(!bReplayWeave){
-        ShowDiscovery(TEXT("The first shared shelter"),FString::Printf(TEXT("%d fronds, moved by %d Lumes. B opens field notes. U replays this moment."),Site.Members,Site.Builders));
+        ShowDiscovery(TEXT("The first shared shelter"),FString::Printf(TEXT("%d fronds, placed by %d Lumes. B opens field notes. U replays this moment."),Site.Members,Site.Builders));
     }
     Sound();
 }

@@ -186,7 +186,7 @@ if(A->Mapping()&&!A->Renewal&&!A->District){
     const auto TickText=[](int32 T){return T?FString::FromInt(T):FString(TEXT("—"));};
     Text(Use.Returned?TEXT("Returned"):Use.Next>=0?TEXT("Used again"):Journey.Died?TEXT("Visitor died"):
         Site->Last<Book.Through?TEXT("Shelter changed"):TEXT("No return seen"),974,130,28,315,Use.Returned?Mint:White);
-    const FString Kind=Shelter?FString::Printf(TEXT("Shade from #%d   ·   moved by %s #%d"),Use.Piece,*LumeName(Use.Maker,Book.Seed),Use.Maker):
+    const FString Kind=Shelter?FString::Printf(TEXT("Shade from #%d   ·   placed by %s #%d"),Use.Piece,*LumeName(Use.Maker,Book.Seed),Use.Maker):
         Choice.Tab==1?TEXT("Gained food within 48 units of this pin"):TEXT("Began walking within 48 units of this pin");
     Text(Kind,975,178,18,313,Gray);
     Detail(218,TEXT("Visit"),TickText(Use.Tick),Gold);
