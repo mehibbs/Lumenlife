@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "LumenCore.c"
+#include "Stock.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -27,8 +28,12 @@ int main(void){
     assert(same_supply(&audit,&copy));
     copy.arrivals[1].x+=.25f;
     assert(!same_supply(&audit,&copy));
+    Stock stock;
+    open_stock(&stock);
     reset_audit();
     assert(ll_flow_step(&test,&drift,&feeding)&&drift.scope.complete&&feeding.scope.complete);
+    close_stock(&stock,&drift,&feeding);
+    assert(stock.clipped==1&&stock.singles==1&&stock.remainingPearls==1&&stock.remaining==0);
     assert(audit.tick==5001&&!audit.arrived&&drift.count==1&&drift.singles==1);
     const LLFlowPath *p=drift.move;
     const LLShoreMeal *meal=feeding.meal;

@@ -6,7 +6,7 @@ typedef struct {
     unsigned generation;
     float x,y;
 } Arrival;
-typedef struct { int type; float x,y; double debit; } Depletion;
+typedef struct { int type,cells; float x,y; double debit; } Depletion;
 typedef struct {
     int offered,arrived,charged,tick,epoch;
     unsigned rng;
@@ -40,13 +40,15 @@ static void before_flow(void){
     memcpy(audit.incoming,s.lights,sizeof s.lights);
     memcpy(audit.generations,activeContext->shore.generation,sizeof audit.generations);
 }
-static double fertility_total(void){
-    double total=0;
-    for(int i=0;i<sizeof s.fertility/sizeof *s.fertility;i++)total+=s.fertility[i];
-    return total;
-}
-static void feeding_cost(float x,float y,int type,double before){
-    double debit=before-fertility_total();
+static void feeding_cost(float x,float y,int type,const float *before){
+    int cells=0;
+    double debit=0;
+    for(int i=0;i<sizeof s.fertility/sizeof *s.fertility;i++){
+        assert(before[i]>=s.fertility[i]);
+        cells+=before[i]>s.fertility[i];
+        debit+=(double)before[i]-s.fertility[i];
+    }
     assert(audit.charged<FOOD&&(type==1||type==2)&&debit>=0&&debit<=(type==1?.120001:.280001));
-    audit.charges[audit.charged++]=(Depletion){type,x,y,debit};
+    assert(cells<=4);
+    audit.charges[audit.charged++]=(Depletion){type,cells,x,y,debit};
 }
