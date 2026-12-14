@@ -3,28 +3,13 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "../../Bridge/LumenCore.c"
+#include <Bridge/LumenCore.c>
 #include "Field.h"
 
 enum { WILD,REFERENCE,FIXED,INERT,ACTIVE,COUNT };
 static const unsigned arm[COUNT]={3,100,10101,10102,101};
 static LLContext sea[COUNT];
 static LLShoreTick fixedLog,inertLog;
-
-static int same_physics(const LLContext *left,const LLContext *right){
-    return !memcmp(&left->state,&right->state,sizeof(World)) &&
-           !memcmp(&left->tide,&right->tide,sizeof(Tide));
-}
-static int same_receipts(const LLShoreTick *a,const LLShoreTick *b){
-    if(a->scope.seed!=b->scope.seed || a->scope.epoch!=b->scope.epoch ||
-       a->scope.version!=LL_SHORE_ABI || b->scope.version!=LL_SHORE_ABI ||
-       a->scope.tick!=b->scope.tick || !a->scope.complete || !b->scope.complete ||
-       a->blocked!=b->blocked || a->unresolved!=b->unresolved)return 0;
-#define SAME(count,values) (a->count==b->count && !memcmp(a->values,b->values,a->count*sizeof *a->values))
-    return SAME(mouths,mouth) && SAME(meals,meal) && SAME(hauls,haul) &&
-           SAME(effects,effect) && SAME(efforts,effort);
-#undef SAME
-}
 
 // Rebuild the released allocation marker in serial order from the seed,
 // founding era and parent. Never read the simulation's draw or mutation.
