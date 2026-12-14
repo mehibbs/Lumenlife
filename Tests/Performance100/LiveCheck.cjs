@@ -127,7 +127,7 @@ function checkFiles(dir,job,build){
     const pending=new Set([9600,115200]);
     for(const name of files){
         const save=JSON.parse(text(path.join(dir,name)));
-        assert([100001,101001,102001,103001,104001,105001,106001].includes(save.schema),'unknown save schema');
+        assert([100001,101001,102001,103001,104001,105001,106001,110001].includes(save.schema),'unknown save schema');
         assert.equal(path.basename(path.dirname(name)),'ProofWorlds'+Math.floor(save.schema/1000));
         assert(save.seed===709&&save.rules===job.rule&&pending.delete(save.tick),'readback save');
     }
