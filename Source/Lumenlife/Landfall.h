@@ -202,6 +202,7 @@ public:
     int32 LiveFocus=0;
     bool bWatch=false;
     void WatchTest();
+    TSharedPtr<struct FJustNowSession> JustNow;
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
     bool Orbiting() const { return bOrbiting; }
     void LessonTest();
@@ -318,6 +319,10 @@ private:
     bool bReturnFromCrossing=false;
     bool bWatchViewProof=false;
     void WatchViewTest();
+    void OpenJustNow();
+    void JustNowInput(FKey Button);
+    void UpdateJustNow(float DeltaSeconds);
+    bool LeaveJustNow();
     LumeWatch::FSubject WatchSubject(int32 Id) const;
     void BeginWatch(bool Opening = false);
     void InspectLife(int32 Id);
@@ -367,6 +372,7 @@ private:
     void Replay(bool bFromViewer=false);
     void LeaveFilm(bool bFinish);
     void Inputs(float DeltaSeconds);
+    void Photograph();
     void Camera(float DeltaSeconds);
     void Sound();
     void Choose(int32 Id);

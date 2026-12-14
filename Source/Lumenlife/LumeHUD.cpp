@@ -23,6 +23,7 @@
 #include "TipView.h"
 #include "MealView.h"
 #include "LumeRenewal.h"
+#include "JustNowSession.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -219,6 +220,11 @@ void ALandfallHUD::DrawHUD()
         return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
     };
 #include "SoundPanel.inl"
+    if (A->JustNow)
+    {
+#include "JustNowStrip.inl"
+        return;
+    }
 #include "LessonSheet.inl"
     if(A->Meals){
         const auto DrawMeals=[&](){
@@ -611,11 +617,14 @@ void ALandfallHUD::DrawHUD()
             Box(X0,Dock+44*K,157*Energy,2,Tone);
         }else Label(F.Bodies.IsEmpty() ? TEXT("Waiting for life") : TEXT("Select a Lume"), X0, Dock, 22, Gray);
         if(!Quiet){
-            const float Left=290*K;
+            const float Left = 275 * K;
+            const float ActionsWidth = 168.f + (Hero ? 108.f : 0.f) + (Kin ? 155.f : 0.f);
+            Bar(Left, Dock, ActionsWidth);
+            RailButton(TEXT("Enter   Look closer"), Left, Dock, 168, EKeys::Enter);
             if(Hero){
-                Bar(Left,Dock,Kin?296.f:112.f);
-                RailButton(TEXT("I   Inspect"),Left,Dock,112,EKeys::I,A->bPanel);
-                if(Kin)RailButton(FString(TEXT("J   Follow "))+LumeName(Kin->Id,F.Seed),Left+112*K,Dock,184,EKeys::J);
+                RailButton(TEXT("I   Inspect"), Left + 168 * K, Dock, 108, EKeys::I, A->bPanel);
+                if (Kin)
+                    RailButton(FString(TEXT("J   Follow ")) + LumeName(Kin->Id, F.Seed), Left + 276 * K, Dock, 155, EKeys::J);
             }
             const float End=W-28*K;
             const bool Notes=Reeds.count||A->bWorks;
@@ -638,9 +647,11 @@ void ALandfallHUD::DrawHUD()
                     else if(Peer.returns)Caption=FString::Printf(TEXT("F10   %s is nearest again"),*Name);
                     break;
                 }
-                const float Centre=.5f*(Left+296*K+End-Width*K);
-                Bar(Centre-153*K,Dock,306);
-                RailButton(Caption,Centre-153*K,Dock,306,EKeys::F10);
+                const float Free = (End - Left) / K - Width - ActionsWidth;
+                const float Span = FMath::Min(306.f, Free - 16.f);
+                const float MemoryX = Left + (ActionsWidth + .5f * (Free - Span)) * K;
+                Bar(MemoryX, Dock, Span);
+                RailButton(Caption, MemoryX, Dock, Span, EKeys::F10);
             }
             Bar(End-Width*K,Dock,Width);
             if(Notes)RailButton(TEXT("B   Field notes"),End-481*K,Dock,163,EKeys::B,A->bWorks);
@@ -666,6 +677,7 @@ void ALandfallHUD::DrawHUD()
         Button(TEXT("Close"),X+590*K,Y+20*K,82,EKeys::F1);
         struct FGuideRow {const TCHAR* Keys;const TCHAR* Action;};
         const FGuideRow Guide[]={
+            {TEXT("Enter   /   Enter"),TEXT("Look closer, then replay up to six seconds with Just now")},
             {TEXT("Click   /   Tab   /   J"),TEXT("Select, cycle the selection or follow a relative")},
             {TEXT("5   /   6   /   7"),TEXT("Follow, stay here or lock the lens. Repeat to release.")},
             {TEXT("Middle drag   /   Shift + arrows"),TEXT("Pan across the sea. Any camera movement takes over.")},
@@ -686,7 +698,7 @@ void ALandfallHUD::DrawHUD()
             {TEXT("Esc"),TEXT("Close a panel, skip a film or open settings and quit options")}
         };
         for(int32 J=0;J<UE_ARRAY_COUNT(Guide);J++){
-            const float Row=Y+(76+30*J)*K;
+            const float Row=Y+(76+28*J)*K;
             Fit(Guide[J].Keys,X+32*K,Row,18,220,Mint);
             Fit(Guide[J].Action,X+263*K,Row,18,411,White);
         }
