@@ -1,6 +1,6 @@
 # Compile a temporary observer build. No production files are modified.
 [CmdletBinding()]
-param()
+param([ValidateSet('Fixtures','Build','First','Pilot','Report')][string]$Phase='Fixtures')
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $dir=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore103F").FullName
@@ -8,6 +8,26 @@ $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $dir
 try {
+    if($Phase -in 'First','Pilot','Report'){
+        if($Phase -ne 'Report'){
+            $hash=(Get-FileHash -Algorithm SHA256 -LiteralPath Survey.exe).Hash
+            if($Phase -eq 'First'){Set-Content -LiteralPath Binary.txt -Value $hash -Encoding ascii}
+            elseif((Get-Content -LiteralPath Binary.txt) -cne $hash){throw 'Pilot binary changed'}
+            foreach($seed in 709,71001,71002,71003,71004){
+                foreach($rule in 103,100,10301,10302){
+                    if(($Phase -eq 'First') -ne ($seed -eq 709 -and $rule -eq 103)){continue}
+                    $data=@(& ./Survey.exe $seed $rule)
+                    if($LASTEXITCODE -or $data.Count -ne 5){throw "Failed sea $seed rule $rule"}
+                    [IO.File]::WriteAllLines("$dir/$seed-$rule-Field.csv",[string[]]$data,[Text.Encoding]::ASCII)
+                    Write-Host "PASS $seed $rule"
+                }
+            }
+        }
+        if($Phase -eq 'First'){return}
+        & node "$PSScriptRoot/Study.cjs"
+        if($LASTEXITCODE){throw 'Allocation report failed'}
+        return
+    }
     $pf=[Environment]::GetFolderPath('ProgramFilesX86')
     $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if(!$vs){throw 'Install MSVC Desktop C++'}
@@ -25,6 +45,12 @@ try {
     }
     Copy-Item -LiteralPath "$root/Tests/Lab.h" -Destination src/Tests
     Copy-Item -LiteralPath "$PSScriptRoot/Capture.h" -Destination src/Bridge/Core
+    # Import only the historical counters. Keep its original test entry
+    # point and the shared sources untouched in the checkout.
+    $prior=Get-Content -Raw -LiteralPath "$root/Tests/WorkingShore/Field.c"
+    $entry=$prior.IndexOf('int main(int argc,char **argv)')
+    if($entry -lt 1){throw 'Check historical field reader'}
+    Set-Content -LiteralPath src/Tests/Social/FieldReader.h -Encoding utf8 -Value $prior.Substring(0,$entry)
     $engine='src/Bridge/Core/engine.c'
     $habitat='src/Bridge/Core/habitat.h'
     foreach($hook in @(
@@ -38,6 +64,11 @@ try {
         $body=Get-Content -Raw -LiteralPath $path
         if([regex]::Matches($body,[regex]::Escape($key)).Count -ne 1){throw "Check observer anchor $key"}
         Set-Content -LiteralPath $path -Encoding utf8 -NoNewline -Value $body.Replace($key,$replacement)
+    }
+    if($Phase -eq 'Build'){
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/Bridge /Isrc/Tests/Social /FoSurvey.obj /FeSurvey.exe "$PSScriptRoot/Survey.c"
+        if($LASTEXITCODE){throw 'Flow evidence compilation failed'}
+        return
     }
     & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/Bridge /Isrc/Tests /FoFixture.obj /FeFixture.exe "$PSScriptRoot/Fixture.c"
     if($LASTEXITCODE){throw 'Flow audit compilation failed'}
