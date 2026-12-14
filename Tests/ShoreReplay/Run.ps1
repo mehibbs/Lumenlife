@@ -17,7 +17,7 @@ $vc="$vs/VC/Tools/MSVC/$version"
 $kits="$pf/Windows Kits/10"
 $sdk=Get-ChildItem "$kits/Include" -Directory | Where-Object {Test-Path "$($_.FullName)/ucrt/stdio.h"} | Sort-Object {[version]$_.Name} -Descending | Select-Object -First 1 -ExpandProperty Name
 if(!$sdk){throw 'Install Windows SDK'}
-$out=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore105D").FullName
+$out=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore106D").FullName
 $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $out
