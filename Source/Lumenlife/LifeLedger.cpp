@@ -51,7 +51,7 @@ int FLifeLedger::Record(void* User,int Tick,int Id,const LLEntry* Entry)
         auto& InstructionsAtBirth=*Ledger.Instructions;
         LLBlueprintBirth B{};
         if(InstructionsAtBirth.Num()!=Lives.Num()||!ll_blueprint_birth(Capture.World,Id,&B)||
-           B.version!=LL_BLUEPRINT_ABI||B.rules!=LL_RULE_BLUEPRINT||B.id!=Id||B.birth!=Row.Birth||
+           B.version!=LL_BLUEPRINT_ABI||B.rules!=Ledger.InstructionRules||B.id!=Id||B.birth!=Row.Birth||
            B.epoch!=Row.Era||B.parent!=Row.Parent||B.applied!=B.units||
            B.units< -LL_BLUEPRINT_LIMIT||B.units>LL_BLUEPRINT_LIMIT||B.delta< -1||B.delta>1)return 0;
         if(Id==1)Ledger.InstructionSeed=B.seed;
@@ -75,7 +75,9 @@ void FLifeLedger::Begin(void* World,LLHistory& History)
 {
     Rows.Empty();
     Instructions.Reset();
-    if(ll_rules(World)==LL_RULE_BLUEPRINT)Instructions=MakeUnique<FInstructions>();
+    InstructionRules=ll_rules(World);
+    if(InstructionRules==LL_RULE_BLUEPRINT||InstructionRules==LL_RULE_TASTE)
+        Instructions=MakeUnique<FInstructions>();
     InstructionSeed=0;
     Run=FGuid::NewGuid();
     FLifeCapture Capture{*this,World};
@@ -104,7 +106,7 @@ bool FLifeLedger::ReadInstruction(int32 Id,int32 Tick,LLBlueprintBirth& Out) con
     FLifeRow Life;
     if(!Instructions||Instructions->Num()!=Rows.Num()||!ReadOne(Id,Tick,Life))return false;
     const auto& I=(*Instructions)[Id-1];
-    Out={LL_BLUEPRINT_ABI,LL_RULE_BLUEPRINT,InstructionSeed,Life.Era,Life.Id,Life.Birth,Life.Parent,
+    Out={LL_BLUEPRINT_ABI,InstructionRules,InstructionSeed,Life.Era,Life.Id,Life.Birth,Life.Parent,
          I.Origin,I.ParentOrigin,I.Operation,I.Key,I.Inherited,I.Delta,I.Units,I.Units};
     return true;
 }
