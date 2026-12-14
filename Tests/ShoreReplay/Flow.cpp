@@ -47,11 +47,12 @@ namespace
         ll_map(Observed.GetData(),Map.GetData());
         assert(Projector.Frame.Height==Map);
         FShoreStudySession::Project(Projector,Observed);
+        ll_step(Observed.GetData(),3889);
         Plain=Observed;
         auto Flow=MakeUnique<LLFlowTick>();
         auto Shore=MakeUnique<LLShoreTick>();
         int Moves=0;
-        for(int T=1;T<=128;++T){
+        for(int T=3890;T<=3968;++T){
             assert(ll_flow_step(Observed.GetData(),Flow.Get(),Shore.Get()));
             assert(Flow->scope.complete&&Flow->scope.tick==T);
             for(int I=0;I<Flow->count;++I){
@@ -69,13 +70,106 @@ namespace
                 ++Moves;
             }
         }
-        ll_step(Plain.GetData(),128);
-        assert(Plain==Observed&&!Flow->count); // zero-current phase
+        ll_step(Plain.GetData(),3968-3889);
+        assert(Plain==Observed&&!Flow->count&&Moves>0); // zero-current phase
         FShoreStudySession::Project(Projector,Observed);
         assert(!Projector.ResetRules(709,LL_RULE_WILD));
         assert(Player.CopyShore(After)&&Before==After&&Player.Ledger.RunId()==Run&&Player.Cursor()==40);
         assert(!FS::exists(*FPaths::ProjectSavedDir()));
-        std::printf("PASS rule 10301 projection, 128 exact steps, %d paths, no lookahead, player or save changes\n",Moves);
+        std::printf("PASS rule 10301 projection through slack water, %d paths, no lookahead, player or save changes\n",Moves);
+    }
+
+    void MaskedPair()
+    {
+        // A naturally occurring obstruction by an untouched reed. This is a
+        // playback and identity check, not evidence of screen construction.
+        constexpr int First=3891;
+        const LLShoreLight Key{52,3473,1};
+        FLumeClock Projector;
+        TArray<uint8> Actual,Other,Plain,Start;
+        auto Flow=MakeUnique<LLFlowTick>();
+        auto Shore=MakeUnique<LLShoreTick>();
+        Actual.SetNumZeroed(ll_size());
+        assert(Projector.ResetStudy(709,LL_RULE_FLOW_UNTOUCHED));
+        assert(ll_init_rules(Actual.GetData(),709,LL_RULE_FLOW_UNTOUCHED));
+        ll_step(Actual.GetData(),First-1);
+        assert(ll_flow_step(Actual.GetData(),Flow.Get(),Shore.Get()));
+        FFlowSample Untouched;
+        assert(FLumeClock::ReadFlowSample(*Flow,*Shore,Key,Untouched)&&Untouched.Piece==94&&Untouched.bObstructed);
+        assert(Untouched.Scope.rules==LL_RULE_FLOW_UNTOUCHED&&Untouched.Kind==LL_FLOW_UNTOUCHED);
+        FShoreStudySession::Project(Projector,Actual);
+        assert(Projector.ResetStudy(709,LL_RULE_FLOW));
+        assert(ll_init_rules(Actual.GetData(),709,LL_RULE_FLOW));
+        ll_step(Actual.GetData(),First-1);
+        Start=Other=Plain=Actual;
+        FShoreStudySession::Project(Projector,Start);
+        LLFlowOmit Omit{};
+        int Masked=0,Contacts=0;
+        bool Ended[2]={},MaskEnded=false;
+        for(int T=First;T<=First+LL_SHORE_OUTCOME_TICKS;++T){
+            FFlowSample Samples[2];
+            for(int Side=0;Side<2;++Side){
+                auto& World=Side?Other:Actual;
+                LLShoreLight Before{},After{};
+                float X=0,Y=0,U=0,V=0;
+                if(!Ended[Side])assert(ll_shore_light(World.GetData(),Key.slot,&Before,&X,&Y)&&SameSingle(Before,Key));
+                if(Side&&!MaskEnded){
+                    assert(ll_flow_masked_step(World.GetData(),&Omit,Flow.Get(),Shore.Get()));
+                    if(!Flow->masked)MaskEnded=true;
+                    else ++Masked;
+                }else assert(ll_flow_step(World.GetData(),Flow.Get(),Shore.Get())&&!Flow->masked);
+                assert(Flow->scope.complete&&Flow->scope.tick==T&&Shore->scope.complete);
+                if(Ended[Side])continue;
+                FFlowSample& S=Samples[Side];
+                assert(FLumeClock::ReadFlowSample(*Flow,*Shore,Key,S));
+                assert(S.Scope.tick==T&&S.Scope.rules==LL_RULE_FLOW&&S.Scope.seed==709);
+                if(S.bHasDrift)assert(S.StartX==X&&S.StartY==Y);
+                if(!Side&&S.bObstructed)++Contacts;
+                if(T==First&&!Side){
+                    assert(S.bObstructed&&S.Kind==LL_FLOW_UNTOUCHED&&!S.bAmbiguous);
+                    assert(S.Piece==94&&S.Born==3890&&!S.Revision&&!S.GrabTick);
+                    Omit={S.Scope,Key,S.Path.reed,S.Revision,S.GrabTick};
+                    auto Wrong=Omit;
+                    ++Wrong.scope.seed;
+                    assert(!ll_flow_masked_step(Other.GetData(),&Wrong,Flow.Get(),Shore.Get())&&Other==Start);
+                }
+                const bool Present=ll_shore_light(World.GetData(),Key.slot,&After,&U,&V)&&SameSingle(After,Key);
+                if(S.bMeal||S.bExpired){
+                    assert(!Present);
+                    Ended[Side]=true;
+                }else{
+                    assert(Present);
+                    if(S.bHasEndpoint)assert(S.EndX==U&&S.EndY==V);
+                    else assert(!S.bHasDrift&&U==X&&V==Y);
+                }
+            }
+            if(T==First){
+                const auto& A=Samples[0];const auto& B=Samples[1];
+                assert(Masked==1&&B.bHasDrift&&!B.bObstructed&&B.StartX==A.StartX&&B.StartY==A.StartY);
+                assert(A.EndX==Untouched.EndX&&A.EndY==Untouched.EndY);
+                assert(B.DriftX==A.FreeX&&B.DriftY==A.FreeY&&(B.DriftX!=A.DriftX||B.DriftY!=A.DriftY));
+                assert(!A.bMeal&&!B.bMeal&&!A.bHeldMove&&!B.bHeldMove);
+                // Same tick, two different images. Neither may contain a
+                // position or observation taken from the next frame.
+                for(const auto* Image:{&Actual,&Other,&Actual}){
+                    FShoreStudySession::Project(Projector,*Image);
+                    const auto& Expected=Image==&Actual?A:B;
+                    bool Drawn=false;
+                    for(const auto& Food:Projector.Frame.Food)
+                        if(Food.Position.X==10*Expected.EndX&&Food.Position.Y==10*Expected.EndY)Drawn=true;
+                    assert(Drawn);
+                }
+                std::printf("709 tick %d light 52/3473/1 reed 94/3890 actual %.8g %.8g masked %.8g %.8g\n",
+                    T,A.EndX,A.EndY,B.EndX,B.EndY);
+            }
+        }
+        ll_step(Plain.GetData(),LL_SHORE_OUTCOME_TICKS+1);
+        assert(Plain==Actual&&Masked>0&&Masked<=LL_SHORE_OUTCOME_TICKS&&MaskEnded);
+        FShoreStudySession::Project(Projector,Other);
+        FShoreStudySession::Project(Projector,Start);
+        assert(Projector.Frame.Tick==First-1&&!FS::exists(*FPaths::ProjectSavedDir()));
+        std::printf("PASS rule 103 actual and masked through %d, %d masked ticks, %d contacts, world %u tide %u\n",
+            First+LL_SHORE_OUTCOME_TICKS,Masked,Contacts,ll_hash(Actual.GetData()),ll_tide_hash(Actual.GetData()));
     }
 
     void Samples()
@@ -132,12 +226,14 @@ namespace
         P.freeX=500.25f;Reject();P.freeX=500.125f;
         P.x1=500.15f;Reject();P.x1=500.0625f;
         P.grabTick=65;Reject();P.grabTick=40;
+        P.placed=65;Reject();P.placed=50;
         ++P.light.generation;Reject();P.light=Key;
         ++P.light.born;Reject();P.light=Key;
         ++P.expires;Reject();--P.expires;
         ++Shore->scope.epoch;Reject();--Shore->scope.epoch;
         ++Shore->scope.tick;Reject();--Shore->scope.tick;
         Shore->scope.complete=0;Reject();Shore->scope.complete=1;
+        Flow->scope.complete=2;Reject();Flow->scope.complete=1;
         Flow->count=LL_FLOW_LIGHTS+1;Reject();
         Flow->count=Flow->contacts=0;
         Shore->meals=1;
@@ -154,7 +250,9 @@ namespace
 
 int main()
 {
+    std::setvbuf(stdout,nullptr,_IONBF,0);
     FCommandLine::Flags="-LumeProof";
     ProjectCurrent();
+    MaskedPair();
     Samples();
 }
