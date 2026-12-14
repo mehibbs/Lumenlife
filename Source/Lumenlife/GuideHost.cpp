@@ -14,7 +14,7 @@
 namespace
 {
 using namespace LumeGuide;
-constexpr unsigned GuideSchema = 126001;
+constexpr unsigned GuideSchema = 127001;
 
 std::string GuideName(int Serial, unsigned Seed)
 {

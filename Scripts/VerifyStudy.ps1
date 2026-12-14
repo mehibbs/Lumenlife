@@ -86,17 +86,17 @@ if($record.LastWriteTimeUtc -lt $start -or (Get-Content -Raw $record.FullName) -
 $saves=@(Get-ChildItem -LiteralPath $dest -Filter '*.lumen' -File -Recurse)
 if(@(Get-ChildItem -LiteralPath $dest -Filter '*.lumen.part' -File -Recurse).Count){throw "Partial save in $Study proof"}
 if($Study -eq 'Taste'){
-    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds126' -or
-       $saves[0].Name -notlike 'Lumenlife-126Taste-71038-1002-32-*'){throw 'Wrong Two Lights save'}
+    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds127' -or
+       $saves[0].Name -notlike 'Lumenlife-127Taste-71038-1002-32-*'){throw 'Wrong Two Lights save'}
     $json=Get-Content -Raw -LiteralPath $saves[0].FullName | ConvertFrom-Json
-    if($json.schema -ne 126001 -or $json.rules -ne 112 -or $json.tick -ne 1002 -or
+    if($json.schema -ne 127001 -or $json.rules -ne 112 -or $json.tick -ne 1002 -or
        $json.checksum -ne 1655843010 -or $json.tide -ne 2433341178 -or
        $json.blueprintHash -ne 1865759617 -or $json.tasteHash -ne 874508958){throw 'Incorrect meal checkpoint'}
 }elseif($Study -eq 'Forms'){
-    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds126' -or
-       $saves[0].Name -notlike 'Lumenlife-126Forms-71038-3857-47-*'){throw 'Wrong Forms save'}
+    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds127' -or
+       $saves[0].Name -notlike 'Lumenlife-127Forms-71038-3857-47-*'){throw 'Wrong Forms save'}
     $json=Get-Content -Raw -LiteralPath $saves[0].FullName | ConvertFrom-Json
-    if($json.schema -ne 126001 -or $json.rules -ne 110 -or $json.checksum -ne 980691589 -or
+    if($json.schema -ne 127001 -or $json.rules -ne 110 -or $json.checksum -ne 980691589 -or
        $json.tide -ne 2441513576 -or $json.blueprintHash -ne 3923767216){throw 'Incorrect growth checkpoint'}
 }elseif($saves.Count){throw "Unexpected save in $Study proof"}
 Add-Type -AssemblyName System.Drawing
