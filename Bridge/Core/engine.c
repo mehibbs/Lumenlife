@@ -151,7 +151,7 @@ static int shore_v2(uint rules){
   return rules==LL_RULE_WORKING_SHORE_V2||rules==LL_RULE_SHORE_FIXED||rules==LL_RULE_SHORE_MARKER;
 }
 static int flow_rule(uint rules){
-  return rules==LL_RULE_FLOW_CURRENT;
+  return rules==LL_RULE_FLOW||rules==LL_RULE_FLOW_CURRENT||rules==LL_RULE_FLOW_UNTOUCHED;
 }
 static int shore_rule(uint rules){
   return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules)||flow_rule(rules);
@@ -167,6 +167,7 @@ typedef struct {
 static LLContext *activeContext;
 static LLShoreTick *shoreRecord;
 static LLFlowTick *flowRecord;
+static const LLFlowOmit *flowOmit;
 #define s (activeContext->state)
 #define topo (activeContext->terrain)
 #else
@@ -424,28 +425,59 @@ static void tide_scavenge(Mote *a,float radius){
 #include "working_shore.h"
 #include "shore_flow.h"
 _Static_assert(FOOD==LL_FLOW_LIGHTS&&FOOD==REED_LIGHTS&&HZ==16,"Flow pool and expiry");
+// Check identities after this tick's supply and decay, including a light
+// first supplied on the contact tick. Loss or regrip ends the intervention.
+static int flow_match(LLFlowMask *mask){
+  const LLFlowOmit *o=flowOmit;
+  if(!o||s.epoch!=o->scope.epoch||s.tick-o->scope.tick>=LL_SHORE_OUTCOME_TICKS||
+     o->reed.slot>s.materials.count)return 0;
+  const LLFrond *p=s.materials.pieces+o->reed.slot-1;
+  const Light *l=s.lights+o->light.slot-1;
+  if(p->owner||p->born!=o->reed.born||p->revision!=o->revision||p->grabTick!=o->grabTick||
+     l->type!=1||l->birth!=o->light.born||
+     activeContext->shore.generation[o->light.slot-1]!=o->light.generation)return 0;
+  *mask=(LLFlowMask){o->light.slot,o->light.born,o->light.generation,
+                     o->reed.slot,o->reed.born,o->revision,o->grabTick};
+  return 1;
+}
 // Resolve a complete frozen batch before touching any light. Neither the
 // old sensing grid nor any caller-owned records are inputs to the query.
 static void drift_lights(void){
   LLReedScene scene={s.tick,NULL,NULL,activeContext,shore_light,shore_height};
+  uint rules=activeContext->shore.rules;
+  int mode=rules==LL_RULE_FLOW_CURRENT?FLOW_CURRENT:rules==LL_RULE_FLOW_UNTOUCHED?FLOW_UNWORKED:FLOW_ALL;
+  LLFlowMask mask;
+  int masked=flow_match(&mask);
   LLFlowBatch batch;
-  if(!shore_drift(&scene,&batch))goto invalid;
+  if(!shore_flow(&scene,s.materials.pieces,s.materials.count,mode,masked?&mask:NULL,&batch))goto invalid;
   for(int i=0;i<batch.stats.count;i++){
     const LLFlowMove *m=batch.move+i;
     if((i&&m->light<=batch.move[i-1].light)||!flow_current(&scene,m))goto invalid;
   }
   if(flowRecord){
     const LLFlowStats *stats=&batch.stats;
-    flowRecord->scope=(LLShoreScope){LL_FLOW_ABI,activeContext->shore.rules,activeContext->seed,s.epoch,s.tick,1};
+    flowRecord->scope=(LLShoreScope){LL_FLOW_ABI,rules,activeContext->seed,s.epoch,s.tick,1};
     flowRecord->count=stats->count;flowRecord->singles=stats->singles;
     flowRecord->shallow=stats->shallow;flowRecord->vetoed=stats->vetoed;
+    flowRecord->reeds=stats->reeds;flowRecord->visits=stats->visits;flowRecord->pairs=stats->pairs;
+    flowRecord->contacts=stats->contacts;flowRecord->stalled=stats->stalled;flowRecord->jams=stats->jams;
+    flowRecord->masked=masked;
   }
   for(int i=0;i<batch.stats.count;i++){
     const LLFlowMove *m=batch.move+i;
     Light *p=s.lights+m->light-1;
     p->x=m->x1;p->y=m->y1;
-    if(flowRecord)flowRecord->move[i]=(LLFlowPath){
-      {m->light,m->birth,m->generation},m->expires,m->x0,m->y0,m->freeX,m->freeY,m->x1,m->y1};
+    if(!flowRecord)continue;
+    LLFlowPath *path=flowRecord->move+i;
+    *path=(LLFlowPath){{m->light,m->birth,m->generation},m->expires,
+      m->x0,m->y0,m->freeX,m->freeY,m->x1,m->y1,{m->piece,m->born},m->revision,m->grabTick,
+      m->kind,m->contenders,m->limit,m->fraction,m->contactX,m->contactY,m->radius};
+    if(m->piece){
+      const LLFrond *reed=s.materials.pieces+m->piece-1;
+      path->maker=reed->maker;path->placed=reed->placed;
+      path->pose=(LLShorePose){reed->x,reed->y,reed->angle};
+      path->half=reed->half;path->width=reed->width;path->wet=reed->wet;path->wear=reed->wear;
+    }
   }
   return;
 invalid:
