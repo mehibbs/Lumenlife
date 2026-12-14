@@ -18,13 +18,17 @@ try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     $cc="$vc/bin/Hostx64/x64/cl.exe"
-    $flags='/nologo','/O2','/fp:strict','/MD','/utf-8','/WX'
+    $flags='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8','/WX'
     & $cc @flags /TC /std:c11 /c "/Fo$out/Bridge.obj" "$root/Bridge/LumenCore.c"
     if($LASTEXITCODE){throw 'Native bridge compilation failed'}
     & $cc @flags /std:c++17 /EHsc /W4 "/Fo$out/Contract.obj" "/Fe$out/Contract.exe" "$PSScriptRoot/Contract.cpp" /link "$out/Bridge.obj"
     if($LASTEXITCODE){throw 'Footing contract failed to link'}
     & "$out/Contract.exe"
     if($LASTEXITCODE){throw 'Footing contract regression'}
+    & $cc @flags /TC /std:c11 "/Fo$out/Core.obj" "/Fe$out/Core.exe" "$PSScriptRoot/Core.c"
+    if($LASTEXITCODE){throw 'Footing fixture compilation failed'}
+    & "$out/Core.exe"
+    if($LASTEXITCODE){throw 'Footing fixture regression'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
