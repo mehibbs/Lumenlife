@@ -1,4 +1,4 @@
-// Fixed pilot only. Follow the rule 100 history in both contexts. A
+// Fixed pilot and two historical blocks. Follow the rule 100 history in both contexts. A
 // one-step enabled fork is discarded before the next opportunity.
 #include <assert.h>
 #include <stdio.h>
@@ -154,13 +154,21 @@ static void pilot(unsigned seed){
         seed,c.releases,c.candidates,c.stage[NONE],c.stage[NEW],c.bound,c.interference);
     fflush(stdout);
 }
-int main(void){
+int main(int argc,char **argv){
+    const char *blocks[]={"development1","development2","repeat1","repeat2"};
+    int block=-1;
+    if(argc==2)for(int i=0;i<4;i++)if(!strcmp(argv[1],blocks[i]))block=i;
+    assert(argc==1||block>=0);
     assert(!fopen_s(&summary,"Pilot.csv","w")&&summary);
     assert(!fopen_s(&turns,"Turns.csv","w")&&turns);
     fprintf(summary,"seed,tick,epoch,hash,tideHash,socialHash,ruleHash,bodyHash,lightHash,rng,grips,releases,translations,shortTip,candidates,alive,loose,noUnheldTouch,unavailable,damaged,unknown,alreadyTouching,fresh,sockets,forks,multiple,bound,interference,repairs\n");
     fprintf(turns,"seed,epoch,tick,mover,birth,piece,born,revision,heldSince,degree,flags,center,tip,alive,stage,sockets,peer1,peer2,peer3,releases,bound,interference\n");
     const unsigned seeds[]={709,71001,71002,71003,71004};
-    for(int i=0;i<5;i++)pilot(seeds[i]);
+    if(block<0)for(int i=0;i<5;i++)pilot(seeds[i]);
+    else{
+        const unsigned first[]={71005,71015,71025,71037,71049};
+        for(unsigned seed=first[block];seed<first[block+1];seed++)pilot(seed);
+    }
     assert(!ferror(summary)&&!fclose(summary)&&!ferror(turns)&&!fclose(turns));
     return 0;
 }
