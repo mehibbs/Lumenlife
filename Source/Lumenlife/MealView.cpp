@@ -115,9 +115,15 @@ bool FClip::Valid() const
             if(M.Sea.Seed!=N.Sea.Seed)continue;
             if(M.Sea.Run!=N.Sea.Run||!Compatible(M.Light.Food,N.Light.Food))return false;
             if(M.Light.Slot==N.Light.Slot&&M.Light.Generation==N.Light.Generation)return false;
-            if(M.Sea.Same(N.Sea)&&M.Eater.Id==N.Eater.Id&&
-               (!M.Eater.Same(N.Eater)||!M.Parent.Same(N.Parent)||M.Units!=N.Units||M.ParentUnits!=N.ParentUnits||
-                (M.Tick==N.Tick&&M.Ordinal==N.Ordinal)))return false;
+            if(!M.Sea.Same(N.Sea))continue;
+            if(M.Tick==N.Tick&&M.Ordinal==N.Ordinal)return false;
+            // Cross-check a life whether it appears as eater or parent.
+            if(M.Eater.Id==N.Eater.Id&&(!M.Eater.Same(N.Eater)||!M.Parent.Same(N.Parent)||
+                M.Units!=N.Units||M.ParentUnits!=N.ParentUnits))return false;
+            if(M.Parent.Id==N.Eater.Id&&(!M.Parent.Same(N.Eater)||M.ParentUnits!=N.Units))return false;
+            if(N.Parent.Id==M.Eater.Id&&(!N.Parent.Same(M.Eater)||N.ParentUnits!=M.Units))return false;
+            if(M.Parent.Id&&M.Parent.Id==N.Parent.Id&&
+               (!M.Parent.Same(N.Parent)||M.ParentUnits!=N.ParentUnits))return false;
         }
     }
     return true;

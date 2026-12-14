@@ -42,7 +42,7 @@ if(Page==FMealPage::Copies){
     FString Finding;
     if(!M.Ordinary.Absorbed)Finding=TEXT("The eater was full. Every copy kept zero energy.");
     else if(!Change&&!Swap&&M.Inherited.Offered!=M.Swapped.Offered)
-        Finding=TEXT("The cap erased the difference between the two offers.");
+        Finding=FString::Printf(TEXT("Offers differ. At the cap, each copy kept %.4f energy."),M.Inherited.Absorbed);
     else if(!Change&&!Swap)Finding=TEXT("Both profiles gave the same return as the recorded light.");
     else Finding=FString::Printf(TEXT("Kept vs recorded    ·    %s  %+.4f    ·    %s  %+.4f"),
         *Kind(Light.Food),Change,*Kind(M.Other),Swap);
@@ -90,7 +90,7 @@ if(Page==FMealPage::Copies){
         Energy(401,TEXT("Taken by others"),Diet.Lost);
         Energy(447,TEXT("Gifts received"),Diet.Received);
         Energy(493,TEXT("Gifts given"),Diet.Given);
-        Write(FString::Printf(TEXT("Nearby within %.2f units just before this bite, after earlier lights were removed."),Diet.Range),
+        Write(FString::Printf(TEXT("Nearby counts lights within %.2f units before this bite, after earlier removals."),Diet.Range),
             0,555,Small,Wide,Gold);
     }
 }else{
@@ -108,7 +108,9 @@ if(Page==FMealPage::Copies){
             continue;
         }
         Write(Identity(Life.Id),Mid,236,Small*1.2f,Span-46,White,.5f);
-        Write(FString::Printf(TEXT("Born %d    ·    Entered %d"),Life.Birth,Life.Entered),Mid,296,Small,Span-46,Gray,.5f);
+        const auto Dates=Life.Birth<0?FString::Printf(TEXT("Entered at %d    ·    Age %d ticks"),Life.Entered,Life.Entered-Life.Birth):
+            FString::Printf(TEXT("Born %d    ·    Entered %d"),Life.Birth,Life.Entered);
+        Write(Dates,Mid,296,Small,Span-46,Gray,.5f);
         const float Track=Span-170,Mark=Mid+Units*Track/16;
         Rect(Mid-Track*.5f,371,Track,3,Gray);
         Rect(Mid-1,363,2,19,White);

@@ -1,7 +1,12 @@
 [CmdletBinding()]
-param()
+param([string]$RecordDirectory)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$recording=@()
+if(!$RecordDirectory){$RecordDirectory="$root/Source/Lumenlife"}
+if(Test-Path -LiteralPath (Join-Path $RecordDirectory 'MealRecord.inl')){
+    $recording='/DMEAL_VIEW_RECORDING',"/I$((Resolve-Path -LiteralPath $RecordDirectory).Path)"
+}elseif($PSBoundParameters.ContainsKey('RecordDirectory')){throw 'Missing MealRecord.inl'}
 $out=New-Item -ItemType Directory -Path "$root/Saved/MealView/$([guid]::NewGuid().ToString('N'))"
 $pf=[Environment]::GetFolderPath('ProgramFilesX86')
 $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -20,8 +25,8 @@ try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     New-Item -ItemType File -Path CoreMinimal.h | Out-Null
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX `
-        /I. "/I$root/Source/ThirdParty/Lumen" /FeMeal.exe "$root/Source/Lumenlife/MealView.cpp" "$PSScriptRoot/View.cpp" Gdiplus.lib
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX @recording `
+        /I. "/I$root/Source/Lumenlife" "/I$root/Source/ThirdParty/Lumen" /FeMeal.exe "$root/Source/Lumenlife/MealView.cpp" "$PSScriptRoot/View.cpp" Gdiplus.lib
     if($LASTEXITCODE){throw 'Meal view compilation failed'}
     & ./Meal.exe
     if($LASTEXITCODE){throw 'Meal view regression'}
