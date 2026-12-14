@@ -37,6 +37,92 @@ std::string ManualSave(const FLumeClock& Clock, FGuide& Book)
     return Leaf;
 }
 
+void Modes()
+{
+    for (unsigned Rules : {LL_RULE_SHORE, LL_RULE_WILD, LL_RULE_SOCIAL, LL_RULE_WORKING_SHORE_V1,
+                           LL_RULE_WORKING_SHORE_V2, LL_RULE_BLUEPRINT, LL_RULE_TASTE})
+    {
+        FLumeClock Clock;
+        FGuide Book(Saved, true, Schema);
+        assert(Clock.ResetRules(709, Rules));
+        Book.Begin(Clock);
+        const auto Here = At(Clock, Book, 277.25);
+        const auto Native = FDistrictSession::Active(Clock);
+        FId Page{};
+        FId Entry{};
+        const int Id = Clock.Sample().actors[0].id;
+        assert(Book.Keep(Clock, Here, {ESubject::Life, Id}, {}, Page, Entry) == EResult::Ok);
+        const auto Leaf = ManualSave(Clock, Book);
+        for (const auto& Row : Clock.Library())
+            if (Row.Leaf == Leaf)
+                assert(Clock.Restore(Row));
+        assert(Book.Restored(Clock, Leaf) == EResult::Ok);
+        const auto Loaded = Book.View(Clock, 277, 277);
+        assert(Here.Run != Loaded.Run && Here.World.Same(Loaded.World));
+        assert(Here.Checkpoint == Loaded.Checkpoint && Native == FDistrictSession::Active(Clock));
+        FPage Read;
+        assert(Book.Read(Page, &Loaded, Read) == EResult::Ok && Read.Find(Entry)->Actor.Id == Id);
+        assert(Book.Remove(Page, true) == EResult::Ok);
+        FSave Link;
+        assert(Book.Lookup(Leaf, Link) == EResult::Ok);
+    }
+    std::puts("PASS seven normal playable rules, 277-tick manual binding, restore, native bytes and deletion isolation");
+}
+
+
+void Questions()
+{
+    FGuide Book(Saved / "Questions", true, Schema);
+    assert(Book.Prepare() == EResult::Ok);
+    FLumeClock Clock;
+    assert(Clock.Reset(709, true));
+    Book.Begin(Clock);
+    auto Here = At(Clock, Book, 0);
+    FEdit Draft;
+    Draft.Question = "Does anyone still come here?";
+    FPage Read;
+    FId Pages[4]{};
+    FId Entry{};
+    for (unsigned Index = 0; Index < 4; ++Index)
+    {
+        auto& Page = Pages[Index];
+        assert(Book.Create(Here, Draft, Page) == EResult::Ok);
+        assert(Book.Read(Page, &Here, Read) == EResult::Ok && Read.Entries.empty());
+        FSubject Place{ESubject::Place, 0, Index * 100., 0.};
+        assert(Book.Keep(Clock, Here, Place, {}, Page, Entry) == EResult::Ok);
+        assert(Book.Watch(Page, Entry, Here) == (Index < 3 ? EResult::Ok : EResult::Full));
+    }
+    assert(Book.CheckNow(Clock, Here, {}, Pages[0], Entry) == EResult::Stale);
+    Here = At(Clock, Book, 1);
+    assert(Book.CheckNow(Clock, Here, {}, Pages[0], Entry) == EResult::Ok);
+    assert(Book.Read(Pages[0], &Here, Read) == EResult::Ok && !Read.Find(Entry)->HasGap());
+    Here = At(Clock, Book, 160);
+    assert(Book.CheckNow(Clock, Here, {}, Pages[0], Entry) == EResult::Ok);
+    assert(Book.Read(Pages[0], &Here, Read) == EResult::Ok && Read.Find(Entry)->HasGap());
+    assert(Read.Find(Entry)->CheckedAfter == 1 && Read.Find(Entry)->Subject.Place == Read.Entries.front().Subject.Place);
+    assert(Book.Watching(Pages[0], Here) == Entry);
+    Draft.Closed = true;
+    assert(Book.Edit(Pages[0], &Here, Draft) == EResult::Ok);
+    assert(Book.CheckNow(Clock, Here, {}, Pages[0], Entry) == EResult::Cancelled);
+    for (unsigned Index = 1; Index < PageLimit; ++Index)
+    {
+        Here = At(Clock, Book, 160 + Index);
+        assert(Book.CheckNow(Clock, Here, {}, Pages[1], Entry) == EResult::Ok);
+    }
+    Here = At(Clock, Book, 225);
+    assert(Book.CheckNow(Clock, Here, {}, Pages[1], Entry) == EResult::Full);
+    assert(Book.Watching(Pages[1], Here) == FId{});
+    assert(Book.Read(Pages[1], &Here, Read) == EResult::Ok && Read.Entries.size() == PageLimit);
+    FQuery Query;
+    Query.Questions = true;
+    std::vector<FSummary> Shelf;
+    assert(Book.Shelf(&Here, Query, Shelf) == EResult::Ok && Shelf.size() == 3);
+    Book.Begin(Clock);
+    assert(Book.Watching(Pages[2], Here) == FId{});
+    std::puts("PASS three explicit watches, sampled place, gap across skipped ticks, question closure, page full and replacement");
+}
+
+
 void Events()
 {
     FLumeClock Clock;
@@ -125,6 +211,7 @@ void Pictures()
     FTicket First;
     assert(Book.Pin(Page, Entry, Here, Lens, First) == EResult::Ok);
     Book.Cancel();
+    assert(Book.Read(Page, &Here, Read) == EResult::Ok && Read.Find(Entry)->Picture.Interrupted);
     assert(Book.Finish(First, Here, Lens, 2, 1, Colors.data(), Colors.size()) == EResult::Cancelled);
     FTicket Ticket;
     assert(Book.Pin(Page, Entry, Here, Lens, Ticket) == EResult::Ok);
@@ -215,7 +302,7 @@ void Saves()
     FSave Link;
     assert(Book.Lookup(Leaf, Link) == EResult::Ok);
     const auto Digest = Link.Digest;
-    const auto Original = Saved / "ProofWorlds120" / Leaf;
+    const auto Original = Saved / ("ProofWorlds" + std::to_string(Schema / 1000)) / Leaf;
     assert(Player.Lookup(Leaf, Link) == EResult::Missing);
     FPage Read;
     assert(Player.Read(Page, nullptr, Read) == EResult::Missing);
@@ -256,10 +343,20 @@ void Saves()
         Damage.put('!');
     }
     assert(Book.Lookup(Leaf, Link) == EResult::Corrupt);
+    assert(Book.Bind(Clock, Leaf) == EResult::Incompatible);
     assert(!Clock.Restore(Row));
     FS::remove(Original);
     assert(Book.Lookup(Leaf, Link) == EResult::Missing);
     assert(Book.Read(Page, nullptr, Read) == EResult::Ok);
+    const auto Fresh = ManualSave(Clock, Book);
+    const auto Sidecar = Saved / "ProofFieldGuide1" / (Storage::Hex(Storage::Digest(Fresh.data(), Fresh.size())) + ".link");
+    assert(Storage::Commit(Sidecar, {0, 1, 2}, true) == EResult::Ok);
+    for (const auto& Save : Clock.Library())
+        if (Save.Leaf == Fresh)
+            assert(Clock.Restore(Save));
+    assert(Book.Restored(Clock, Fresh) == EResult::Corrupt && Clock.Frame.Tick == 300);
+    const auto Unlinked = Book.View(Clock, 300, 300);
+    assert(Book.Read(Page, &Unlinked, Read) == EResult::Missing);
     std::puts("PASS proof isolation, four rolling autosaves, changed rule, verified manual restore, copied, corrupt and missing save");
 }
 
@@ -349,6 +446,8 @@ int main()
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     FCommandLine::Flags = "-LumeProof";
     Placement();
+    Modes();
+    Questions();
     Events();
     Pictures();
     Saves();

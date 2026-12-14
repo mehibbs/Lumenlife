@@ -1,6 +1,8 @@
 #include "FieldGuide.h"
 #include "FieldGuideStorage.h"
 #include "LumeClock.h"
+#include "Misc/Base64.h"
+#include "Misc/Crc.h"
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -179,12 +181,32 @@ bool HeaderMatches(const FBytes& Bytes, const FView& View, const FLumeClock& Clo
         && Has("seed", View.World.Seed) && Has("tick", View.Tick) && Has("rules", View.World.Rules)
         && Has("checksum", Clock.StateHash()) && Has("tide", Clock.TideHash()) && Has("social", Clock.SocialHash());
 }
+
+// Check the completed canonical write before assigning a lineage. The save
+// leaf ends with '-' + the clock's eight hex CRC digits + '.lumen'.
+bool CompleteSave(const FBytes& Bytes, const std::string& Leaf)
+{
+    constexpr std::size_t Suffix = 15;
+    if (Bytes.size() < FBase64::GetEncodedDataSize(ll_state_size()) || Bytes.back() != '}'
+        || std::any_of(Bytes.begin(), Bytes.end(), [](auto Byte) { return Byte < 32 || Byte > 126; }))
+        return false;
+    const auto KeyEnd = Leaf.size() - Suffix;
+    unsigned Expected = 0;
+    const char* Digits = Leaf.data() + KeyEnd + 1;
+    const auto Parsed = std::from_chars(Digits, Digits + 8, Expected, 16);
+    if (Parsed.ec != std::errc{} || Parsed.ptr != Digits + 8)
+        return false;
+    const std::basic_string<TCHAR> Key(Leaf.begin(), Leaf.begin() + KeyEnd);
+    const std::basic_string<TCHAR> Json(Bytes.begin(), Bytes.end());
+    return FCrc::StrCrc32(Json.c_str(), FCrc::StrCrc32(Key.c_str())) == Expected;
+}
 }
 
 void FGuide::Begin(const FLumeClock& Clock, EOrigin Origin)
 {
     Cancel();
     LastPage = {};
+    Questions = {};
     ActiveRun = Run(Clock);
     Current = {NewId(), Version, Clock.Frame.Rules, Clock.Frame.Seed, Clock.Frame.Epoch, Origin};
 }
@@ -221,7 +243,7 @@ EResult FGuide::Bind(const FLumeClock& Clock, const std::string& Leaf) const
     const auto Result = ReadFileBytes(Worlds / Leaf, MaxSave, Bytes);
     if (Result != EResult::Ok)
         return Result;
-    if (!HeaderMatches(Bytes, Here, Clock))
+    if (!HeaderMatches(Bytes, Here, Clock) || !CompleteSave(Bytes, Leaf))
         return EResult::Incompatible;
     FSave Link{Here.World, Here.Tick, Here.Checkpoint, Digest(Bytes.data(), Bytes.size()), Leaf};
     const auto File = LinkPath(Root, Leaf);
@@ -275,6 +297,40 @@ EResult FGuide::Restored(const FLumeClock& Clock, const std::string& Leaf)
 EResult FGuide::Keep(const FLumeClock& Clock, const FView& Here, FSubject Subject,
                      const FLens& Lens, FId& Id, FId& EntryId)
 {
+    return Record(Clock, Here, Subject, Lens, Id, EntryId, nullptr);
+}
+
+EResult FGuide::CheckNow(const FLumeClock& Clock, const FView& Here, const FLens& Lens, FId Id, FId& EntryId)
+{
+    const auto Last = Watching(Id, Here);
+    if (Last == FId{})
+        return EResult::Cancelled;
+    FPage Page;
+    const auto Result = Read(Id, &Here, Page);
+    if (Result != EResult::Ok)
+        return Result;
+    const auto* Previous = Page.Find(Last);
+    if (!Previous || Page.Text.Closed || Page.Text.Archived || Page.Text.Question.empty())
+    {
+        Stop(Id);
+        return EResult::Cancelled;
+    }
+    if (Previous->Tick >= Here.Tick)
+        return EResult::Stale;
+    const auto Written = Record(Clock, Here, Previous->Subject, Lens, Id, EntryId, Previous);
+    if (Written == EResult::Ok)
+    {
+        Stop(Id);
+        Watch(Id, EntryId, Here);
+    }
+    else if (Written == EResult::Full || Written == EResult::Incompatible)
+        Stop(Id);
+    return Written;
+}
+
+EResult FGuide::Record(const FLumeClock& Clock, const FView& Here, FSubject Subject,
+                       const FLens& Lens, FId& Id, FId& EntryId, const FEntry* Prior)
+{
     if (!Accept(Here) || Here.Cutoff != Here.Tick || !SameFrame(Here, View(Clock, Here.Tick, Here.Tick)))
         return EResult::Stale;
     if (!ValidLens(Lens))
@@ -292,7 +348,15 @@ EResult FGuide::Keep(const FLumeClock& Clock, const FView& Here, FSubject Subjec
     using namespace std::chrono;
     Entry.Saved = duration_cast<microseconds>(system_clock::now().time_since_epoch()).count();
     if (!Observe(Clock, Entry))
-        return EResult::Invalid;
+        return Prior ? EResult::Incompatible : EResult::Invalid;
+    if (Prior)
+    {
+        if (Entry.Born != Prior->Born || (Subject.Kind == ESubject::Life &&
+            (Entry.Actor.Entered != Prior->Actor.Entered || Entry.Actor.Birth != Prior->Actor.Birth
+             || Entry.Actor.Root != Prior->Actor.Root || Entry.Actor.Parent != Prior->Actor.Parent)))
+            return EResult::Incompatible;
+        Entry.CheckedAfter = Prior->Tick;
+    }
 
     FPage Page;
     const bool New = Id == FId{};
@@ -313,6 +377,13 @@ EResult FGuide::Keep(const FLumeClock& Clock, const FView& Here, FSubject Subjec
                 }
                 if (Previous.Frame == Here.Tick && Previous.Checkpoint != Here.Checkpoint)
                     return EResult::Incompatible;
+                if (Subject.Kind == ESubject::Place && Previous.Subject.Kind == ESubject::Place)
+                {
+                    if (Subject.Place == Previous.Subject.Place && !SameTarget(Previous.Subject, Subject))
+                        return EResult::Incompatible;
+                    if (Subject.Place == FId{} && SameTarget(Previous.Subject, Subject))
+                        Entry.Subject.Place = Previous.Subject.Place;
+                }
                 if (Previous.Cursor == Here.Cursor && SameTarget(Previous.Subject, Subject)
                     && SameLens(Previous.Lens, Lens) && (!New || Previous.Known == Here.Present))
                 {

@@ -23,18 +23,25 @@ std::uint64_t Stamp()
 void Clip(FPage& Page, int Through)
 {
     auto& Entries = Page.Entries;
+    const auto Count = Entries.size();
     Entries.erase(std::remove_if(Entries.begin(), Entries.end(), [Through](const FEntry& Entry)
     {
         return Entry.Known > Through;
     }), Entries.end());
     Page.Revision = 0;
-    Page.Saved = 0;
+    bool Redacted = Count != Entries.size() || Page.Edited > Through;
+    std::uint64_t VisibleDate = 0;
     for (auto& Entry : Entries)
     {
         if (Entry.Picture.Known > Through)
+        {
+            Redacted = true;
             Entry.Picture = {};
-        Page.Saved = std::max(Page.Saved, Entry.Saved);
+        }
+        VisibleDate = std::max(VisibleDate, Entry.Saved);
     }
+    if (Redacted)
+        Page.Saved = VisibleDate;
     if (Page.Edited > Through)
     {
         Page.Text = {};
@@ -168,6 +175,7 @@ EResult FGuide::Read(FId Id, const FView* Scope, FPage& Out) const
     auto Result = Load(Id, Page);
     if (Result != EResult::Ok)
         return Result;
+    const auto Revision = Page.Revision;
     if (Scope)
     {
         if (!Page.World.Same(Scope->World))
@@ -179,6 +187,15 @@ EResult FGuide::Read(FId Id, const FView* Scope, FPage& Out) const
         for (const auto& Entry : Page.Entries)
             if (Entry.Frame == Scope->Tick && Entry.Checkpoint != Scope->Checkpoint)
                 return EResult::Incompatible;
+    }
+    for (auto& Entry : Page.Entries)
+    {
+        if (Entry.Picture.Pending && (Pending.Page != Id || Pending.Entry != Entry.Id
+            || Revision != Pending.Revision))
+        {
+            Entry.Picture.Pending = false;
+            Entry.Picture.Interrupted = true;
+        }
     }
     Out = std::move(Page);
     return EResult::Ok;
@@ -221,7 +238,7 @@ EResult FGuide::Shelf(const FView* Scope, const FQuery& Query, std::vector<FSumm
         FPage Page;
         if (Read(Id, Scope, Page) != EResult::Ok || !Matches(Page, Query))
             continue;
-        if (Order.size() >= 65536)
+        if (Order.size() >= MaxRecords)
             return EResult::Full;
         Order.emplace_back(Page.Saved, Id);
     }
@@ -241,6 +258,23 @@ EResult FGuide::Shelf(const FView* Scope, const FQuery& Query, std::vector<FSumm
     return EResult::Ok;
 }
 
+EResult FGuide::Create(const FView& Scope, const FEdit& Draft, FId& Id)
+{
+    if (!Accept(Scope) || Scope.Cutoff != Scope.Tick)
+        return EResult::Stale;
+    if (Id != FId{} || (Draft.Title.empty() && Draft.Question.empty() && Draft.Note.empty()))
+        return EResult::Invalid;
+    FPage Page;
+    Page.Id = NewId();
+    Page.World = Scope.World;
+    Page.Text = Draft;
+    Page.Edited = Scope.Present;
+    const auto Result = Save(Page);
+    if (Result == EResult::Ok)
+        Id = Page.Id;
+    return Result;
+}
+
 EResult FGuide::Edit(FId Id, const FView* Scope, const FEdit& Draft)
 {
     FPage Page;
@@ -249,7 +283,10 @@ EResult FGuide::Edit(FId Id, const FView* Scope, const FEdit& Draft)
         return Result;
     Page.Text = Draft;
     Page.Edited = Scope ? Scope->Present : INT32_MAX;
-    return Save(Page);
+    const auto Written = Save(Page);
+    if (Written == EResult::Ok && (Draft.Closed || Draft.Archived || Draft.Question.empty()))
+        Stop(Id);
+    return Written;
 }
 
 EResult FGuide::Move(FId Id, const FView* Scope, FId Entry, unsigned Position)
@@ -281,7 +318,10 @@ EResult FGuide::Detach(FId Id, const FView* Scope, FId Entry)
         return EResult::Missing;
     Items.erase(Items.begin() + (Item - Items.data()));
     Page.Edited = Scope ? Scope->Present : INT32_MAX;
-    return Save(Page);
+    const auto Written = Save(Page);
+    if (Written == EResult::Ok)
+        Stop(Id);
+    return Written;
 }
 
 EResult FGuide::Remove(FId Id, bool Confirmed)
@@ -299,6 +339,46 @@ EResult FGuide::Remove(FId Id, bool Confirmed)
         return EResult::Unsaved;
     if (Pending.Page == Id)
         Cancel();
+    Stop(Id);
     return EResult::Ok;
+}
+
+void FGuide::Stop(FId Id)
+{
+    for (auto& Question : Questions)
+        if (Question.Page == Id)
+            Question = {};
+}
+
+FId FGuide::Watching(FId Id, const FView& Scope) const
+{
+    if (Accept(Scope) && Scope.World.Origin == EOrigin::Sea && Scope.Cutoff == Scope.Present)
+        for (const auto& Question : Questions)
+            if (Question.Page == Id && Question.Era == Scope.World.Era && Question.Through <= Scope.Cutoff)
+                return Question.Entry;
+    return {};
+}
+
+EResult FGuide::Watch(FId Id, FId Entry, const FView& Scope)
+{
+    FPage Page;
+    const auto Result = Read(Id, &Scope, Page);
+    if (Result != EResult::Ok)
+        return Result;
+    const auto* Start = Page.Find(Entry);
+    if (Scope.World.Origin != EOrigin::Sea || Scope.Cutoff != Scope.Present || Page.Text.Question.empty()
+        || Page.Text.Closed || Page.Text.Archived || !Start || Start->Subject.Kind == ESubject::Event
+        || (Start->Subject.Kind == ESubject::Life && Start->Actor.Death))
+        return EResult::Invalid;
+    Stop(Id);
+    for (auto& Question : Questions)
+    {
+        if (Question.Page == FId{} || Question.Era != Scope.World.Era)
+        {
+            Question = {Id, Entry, Scope.World.Era, Start->Tick};
+            return EResult::Ok;
+        }
+    }
+    return EResult::Full;
 }
 }

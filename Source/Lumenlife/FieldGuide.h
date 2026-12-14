@@ -20,7 +20,7 @@ constexpr std::uint64_t MediaLimit = 512ull << 20;
 enum class EResult { Ok, Missing, Invalid, Incompatible, Corrupt, Unsaved, Full, Stale, Cancelled };
 enum class ESubject { Life, Piece, Place, Event };
 enum class EOrigin { Sea, Example };
-enum class EMethod { Live, Replay, Rebuilt };
+enum class EMethod { Live, Replay };
 
 struct FWorld
 {
@@ -85,6 +85,7 @@ struct FPicture
     int Height = 0;
     int Known = 0;
     bool Pending = false;
+    bool Interrupted = false; // derived when opening a page without its request
 };
 
 struct FEntry
@@ -94,6 +95,7 @@ struct FEntry
     int Tick = 0; // dated fact, possibly earlier than the frame
     int Frame = 0;
     int Known = 0; // live horizon when this fact was kept
+    int CheckedAfter = -1; // prior completed sample on an explicit question
     std::uint64_t Saved = 0;
     double Cursor = 0;
     EMethod Method = EMethod::Live;
@@ -111,6 +113,7 @@ struct FEntry
     float Value = 0;
     int Occupants = 0;
     FPicture Picture;
+    bool HasGap() const { return CheckedAfter >= 0 && Tick - CheckedAfter > 1; }
 };
 
 struct FEdit
@@ -187,12 +190,19 @@ public:
 
     EResult Shelf(const FView* Scope, const FQuery& Query, std::vector<FSummary>& Out) const;
     EResult Read(FId Page, const FView* Scope, FPage& Out) const;
+    EResult Create(const FView& Scope, const FEdit& Draft, FId& Page);
     EResult Keep(const FLumeClock& Clock, const FView& View, FSubject Subject,
                  const FLens& Lens, FId& Page, FId& Entry);
     EResult Edit(FId Page, const FView* Scope, const FEdit& Draft);
     EResult Move(FId Page, const FView* Scope, FId Entry, unsigned Position);
     EResult Detach(FId Page, const FView* Scope, FId Entry);
     EResult Remove(FId Page, bool Confirmed);
+
+    // Explicit on-demand checks only. No timers, work queue or implicit backfill.
+    EResult Watch(FId Page, FId Entry, const FView& Scope);
+    FId Watching(FId Page, const FView& Scope) const;
+    EResult CheckNow(const FLumeClock& Clock, const FView& Scope, const FLens& Lens, FId Page, FId& Entry);
+    void Stop(FId Page);
 
     EResult Pin(FId Page, FId Entry, const FView& View, const FLens& Lens, FTicket& Out);
     EResult Finish(const FTicket& Ticket, const FView& Delivered, const FLens& Lens,
@@ -211,6 +221,16 @@ private:
     FTicket Pending;
     FView Pinned;
     FId LastPage{};
+    struct FQuestion
+    {
+        FId Page{};
+        FId Entry{};
+        int Era = 0;
+        int Through = -1;
+    };
+    std::array<FQuestion, 3> Questions{};
+    EResult Record(const FLumeClock& Clock, const FView& Scope, FSubject Subject, const FLens& Lens,
+                   FId& Page, FId& Entry, const FEntry* Previous);
     bool Accept(const FView& Scope) const;
     EResult Load(FId Page, FPage& Out) const;
     EResult Save(FPage& Page) const;
