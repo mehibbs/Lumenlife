@@ -1,0 +1,7 @@
+index,seed,era,actor,entered,tick,decisions,fleckEncounters,grainEncounters,both,occluded,mouthEntryLocal,mouthEntryWithin,preBiteLocal,preBiteWithin
+0,71038,1,32,696,1002,51,9,8,44,0,2,1,2,1
+1,71038,1,32,696,1193,83,14,13,65,0,5,1,5,1
+2,71038,1,29,0,979,163,26,30,163,0,6,1,6,1
+3,71038,1,50,3896,4894,166,34,40,158,0,4,1,4,1
+4,71001,1,62,6102,6412,52,29,40,52,0,14,2,13,1
+5,71013,2,59,7864,7864,0,0,0,0,0,27,2,27,2

@@ -1,7 +1,9 @@
 [CmdletBinding()]
-param()
+param([string]$ViewRoot,[switch]$Generate)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if(!$ViewRoot){$ViewRoot=$root}
+$view=Join-Path (Resolve-Path -LiteralPath $ViewRoot).Path 'Source/Lumenlife'
 $out=(New-Item -ItemType Directory -Path "$root/Saved/MealRecord/$([guid]::NewGuid().ToString('N'))").FullName
 $pf=[Environment]::GetFolderPath('ProgramFilesX86')
 $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -78,6 +80,28 @@ try {
     if($LASTEXITCODE){throw 'Meal recording failed'}
     & node "$root/Tests/LightMeals/Check.cjs"
     if($LASTEXITCODE){throw 'Fixed-input reference mismatch'}
+    & node "$PSScriptRoot/Clip.cjs"
+    if($LASTEXITCODE){throw 'Meal clip reconstruction failed'}
+    if($Generate){
+        Write-Output 'Candidate files are in scratch. Archive and panel checks require a normal run.'
+        return
+    }
+    $files='Bites.csv','Pushes.csv','Pins.csv','Local.csv','Exposure.csv','Payments.csv','Summary.csv','MealRecord.inl'
+    foreach($file in $files){
+        $reference=if($file -eq 'MealRecord.inl'){"$root/Source/Lumenlife/$file"}else{"$root/Notes/Data/11.2/Record/$file"}
+        $actual=(Get-Content -Raw -LiteralPath $file).Replace("`r`n","`n")
+        $expected=(Get-Content -Raw -LiteralPath $reference).Replace("`r`n","`n")
+        if($actual -cne $expected){throw "Meal record mismatch in $file"}
+    }
+    Write-Output 'PASS generated MealRecord.inl and seven evidence tables'
+    if((Test-Path -LiteralPath "$view/MealView.cpp") -or $PSBoundParameters.ContainsKey('ViewRoot')){
+        & $cc @flags /std:c++17 /EHsc /W4 "/I$view" "/I$root/Source/Lumenlife" "/I$root/Source/ThirdParty/Lumen" /FeClip.exe "$PSScriptRoot/Clip.cpp" "$view/MealView.cpp"
+        if($LASTEXITCODE){throw 'Meal clip C++ compilation failed'}
+        & ./Clip.exe
+        if($LASTEXITCODE){throw 'Meal clip integration failed'}
+    }else{
+        Write-Output 'MealView is absent in this checkout. Use -ViewRoot for its C++ panel checks.'
+    }
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib

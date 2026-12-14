@@ -14,8 +14,8 @@ static void note_tick(void);
 #include "Observed.c"
 #undef main
 
-// The sixth stop tests an old light consumed on a replacement founder's
-// admission tick. It is an audit fixture, outside the five Home recordings.
+// The sixth stop follows an old light to a replacement founder's first
+// contact on its admission tick, before a second meal on the same tick.
 typedef struct {
     unsigned seed;
     int actor,tick,ordinal,slot,born;
@@ -31,7 +31,7 @@ static const Subject targets[]={
 };
 enum { TARGETS=sizeof targets/sizeof targets[0], MAX_ADMITTED=512 };
 static int recorded[TARGETS];
-static FILE *ledger,*decisions,*mouths,*nearby,*bites,*tracks,*pushes,*pins;
+static FILE *ledger,*decisions,*mouths,*nearby,*bites,*tracks,*pushes,*moves,*pins;
 
 typedef struct {
     int entered,era,atMouth;
@@ -112,15 +112,22 @@ static void note_mouth(int actor,float reach){
     if(!followed(a->id))return;
     assert(account[a->id].atMouth<s.tick);
     account[a->id].atMouth=s.tick;
-    int flecks=0,grains=0;
+    int flecks=0,grains=0,localFlecks=0,localGrains=0;
+    float range=132+165*a->gene[1];
     for(int i=0;i<FOOD;i++){
         const Light *light=s.lights+i;
-        if(light->type!=1||d2(a->x,a->y,light->x,light->y)>=sq(reach))continue;
-        if(current(i)->tag.profile==FLECK)flecks++;
+        if(light->type!=1)continue;
+        float distance2=d2(a->x,a->y,light->x,light->y);
+        if(distance2>=sq(range))continue;
+        int fleck=current(i)->tag.profile==FLECK;
+        if(fleck)localFlecks++;
+        else localGrains++;
+        if(distance2>=sq(reach))continue;
+        if(fleck)flecks++;
         else grains++;
     }
-    fprintf(mouths,"%u,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%d,%d\n",
-        world.seed,s.epoch,s.tick,a->id,a->x,a->y,a->angle,reach,flecks,grains);
+    fprintf(mouths,"%u,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%d\n",
+        world.seed,s.epoch,s.tick,a->id,a->x,a->y,a->angle,reach,flecks,grains,localFlecks,localGrains);
 }
 
 // The selected item is still present here. Credit just ran, and no other
@@ -171,10 +178,14 @@ static void note_push(int k,const LLShoreEffect *effect){
         if(haul->reed.slot!=effect->reed.slot)continue;
         assert(haul->holder==effect->holder&&haul->release==LL_SHORE_HELD&&haul->pair==effect->pair);
         assert(haul->reed.born==effect->reed.born&&haul->revision==effect->revision);
-        fprintf(pushes,"%d,%d,%d,%d,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g\n",
-            k,s.tick,effect->holder,effect->pair,effect->reed.slot,effect->reed.born,effect->revision,
+        float dx=haul->half*cs(haul->after.angle);
+        float dy=haul->half*sn(haul->after.angle);
+        fprintf(pushes,"%d,%d,%d,%d,%d,%d,%d,%d,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,"
+            "%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g\n",
+            k,s.epoch,s.tick,effect->holder,effect->pair,effect->reed.slot,effect->reed.born,effect->revision,
             effect->fromX,effect->fromY,effect->toX,effect->toY,effect->fraction,effect->contactX,effect->contactY,
-            haul->before.x,haul->before.y,haul->before.angle,haul->after.x,haul->after.y,haul->after.angle,haul->half,haul->width);
+            haul->before.x,haul->before.y,haul->before.angle,haul->after.x,haul->after.y,haul->after.angle,haul->half,haul->width,
+            haul->after.x-dx,haul->after.y-dy,haul->after.x+dx,haul->after.y+dy);
         matched++;
     }
     assert(matched==1);
@@ -183,6 +194,13 @@ static void note_push(int k,const LLShoreEffect *effect){
 // Called after the pilot has checked the complete world and applied the
 // winning sweeps to its ledger. A contact uses its pre-removal light XY.
 static void note_tick(void){
+    // Used by the separate reader to rebuild all nearby light positions
+    // at each bite. End-of-life positions can leak a later push.
+    for(int j=0;j<frame.effects;j++){
+        const LLShoreEffect *e=frame.effect+j;
+        fprintf(moves,"%u,%d,%d,%d,%u,%.9g,%.9g,%.9g,%.9g\n",world.seed,s.tick,
+            e->light.slot,e->light.born,e->light.generation,e->fromX,e->fromY,e->toX,e->toY);
+    }
     for(int i=0;i<s.n;i++){
         const Mote *a=s.life+i;
         const TideBody *body=world.tide.bodies+i;
@@ -216,13 +234,14 @@ static void note_tick(void){
 int main(void){
     ledger=table("Ledger.csv","seed,era,tick,order,kind,actor,peer,slot,born,generation,removed,credit,other");
     decisions=table("Decisions.csv","seed,era,tick,actor,slot,born,generation,profile,nearest,occluded");
-    mouths=table("Mouths.csv","seed,era,tick,actor,x,y,angle,reach,flecks,grains");
+    mouths=table("Mouths.csv","seed,era,tick,actor,x,y,angle,reach,flecks,grains,localFlecks,localGrains");
     bites=table("Bites.csv","index,seed,era,tick,ordinal,order,actor,birth,entered,parent,slot,born,generation,"
         "x,y,angle,reach,vision,after,gathered,recycled,stolen");
     nearby=table("Nearby.csv","index,created,slot,born,generation,source,profile,x,y,distance2,within");
     tracks=table("Tracks.csv","index,tick,x,y,present,actorX,actorY,angle,radius");
-    pushes=table("Pushes.csv","index,tick,holder,pair,reed,reedBorn,revision,fromX,fromY,toX,toY,fraction,contactX,contactY,"
-        "beforeX,beforeY,beforeAngle,afterX,afterY,afterAngle,half,width");
+    moves=table("Moves.csv","seed,tick,slot,born,generation,fromX,fromY,toX,toY");
+    pushes=table("Pushes.csv","index,era,tick,holder,pair,reed,reedBorn,revision,fromX,fromY,toX,toY,fraction,contactX,contactY,"
+        "beforeX,beforeY,beforeAngle,afterX,afterY,afterAngle,half,width,ax,ay,bx,by");
     pins=table("Pins.csv","index,seed,rules,era,tick,world,tide,social,ruleHash,body,lights,growth,rng");
     assert(!replay_pilot());
     for(int k=0;k<TARGETS;k++)assert(recorded[k]==1);
@@ -233,7 +252,8 @@ int main(void){
     finish(nearby);
     finish(tracks);
     finish(pushes);
+    finish(moves);
     finish(pins);
-    puts("PASS five dated contacts and the replacement founder, native accounts agree every tick");
+    puts("PASS six dated contacts including a replacement founder, native accounts agree every tick");
     return 0;
 }
