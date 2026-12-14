@@ -33,7 +33,8 @@ namespace
         {LL_RULE_SHORE,           TEXT("Lumenlife-101S-"),    nullptr,                        false,false},
         {LL_RULE_WILD,            TEXT("Lumenlife-101V-"),    TEXT("Lumenlife-101H-"),        true,false},
         {LL_RULE_SOCIAL,          TEXT("Lumenlife-101W-"),    TEXT("Lumenlife-101A-"),        true,true},
-        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-101Reach-"),TEXT("Lumenlife-101ReachAuto-"),true,false}
+        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-101Reach-"),TEXT("Lumenlife-101ReachAuto-"),true,false},
+        {LL_RULE_WORKING_SHORE_V2,TEXT("Lumenlife-101Weight-"),TEXT("Lumenlife-101WeightAuto-"),true,false}
     };
     const FSaveFormat* SaveFormat(uint32 Rules)
     {
@@ -105,6 +106,22 @@ namespace
         Body.Fang=A.fang;Body.Plate=A.plate;Body.Veil=A.veil;
         Body.Burst=A.burst;Body.Rot=A.rot;
     }
+    bool BodySample(void* World,const FLumeFrame& Frame,int32 Tick,int32 Era,int32 Id,int32 Birth,
+                    int32 Pairs,LLShoreBody& Out)
+    {
+        const auto& S=Out.scope;
+        const auto& G=Out.grip;
+        if(!ll_shore_body(World,Id,&Out)||!S.complete||S.version!=LL_SHORE_BODY_ABI||
+           S.seed!=Frame.Seed||S.rules!=Frame.Rules||S.tick!=Tick||S.epoch!=Era||
+           G.id!=Id||G.birth!=Birth||G.pairs!=Pairs||G.boundPair<0||G.boundPair>Pairs||
+           Out.birth.version!=LL_SHORE_BODY_ABI||!(Out.growth>=0.f&&Out.growth<=1.f))return false;
+        // A free v2 animal can have no reachable sensor target at all.
+        if(!G.activePair)return G.reed.slot==0&&(G.boundPair||S.rules==LL_RULE_WORKING_SHORE_V2);
+        const LLMaterials& M=*ll_materials(World);
+        if(G.activePair<1||G.activePair!=G.boundPair||G.reed.slot<1||G.reed.slot>M.count)return false;
+        const LLFrond& P=M.pieces[G.reed.slot-1];
+        return P.born==G.reed.born&&P.owner==Id;
+    }
 }
 bool FLumeClock::Reset(uint32 Seed,bool Wild,bool Social,bool Working)
 {
@@ -159,6 +176,56 @@ bool FLumeClock::CopyShoreAt(int32 Tick,TArray<uint8>& Out) const
         return false;
     }
     return false;
+}
+bool FLumeClock::ReadBodyAt(int32 Id,int32 Tick,LLShoreBody& Out) const
+{
+    Out={};
+    FLifeRow Life;
+    TArray<uint8> Scratch;
+    if(Tick>Frame.Tick||!Ledger.ReadOne(Id,Tick,Life)||Life.Death||!CopyShoreAt(Tick,Scratch))return false;
+    LLShoreBody Sample{};
+    if(!BodySample(Scratch.GetData(),Frame,Tick,Life.Era,Id,Life.Birth,Life.Pairs,Sample))return false;
+    Out=Sample;
+    return true;
+}
+bool FLumeClock::ReadOppositeLoad(int32 Id,int32 Tick,LLShoreBody& Out) const
+{
+    Out={};
+    FLifeRow Life;
+    if(!IsWorkingShore()||Review||Tick>Frame.Tick||Tick>FMath::FloorToInt(At)||
+       !Ledger.ReadOne(Id,Tick,Life)||Life.Death||Rewind.IsEmpty())return false;
+    int32 First=FMath::Max(Oldest(),Life.Entered);
+    // If a retained checkpoint already has the opposite hold, the last
+    // transition must be at or after it. Do not replay the older prefix.
+    const auto* Current=Tick==Frame.Tick?Frame.Get(Id):nullptr;
+    if(Current&&Current->bHasShoreBody&&Current->Birth==Life.Birth){
+        for(int32 I=Rewind.Num()-1;I>=0&&Rewind[I].Tick>First;--I){
+            const auto& Stamp=Rewind[I];
+            if(Stamp.Tick>=Tick)continue;
+            const LLMaterials& M=*ll_materials(Stamp.Data.GetData());
+            bool Held=false;
+            for(int32 J=0;J<M.count;++J)if(M.pieces[J].owner==Id){Held=true;break;}
+            if(Held!=bool(Current->Holding)){First=Stamp.Tick;break;}
+        }
+    }
+    TArray<uint8> Scratch;
+    if(First>=Tick||!CopyShoreAt(First,Scratch))return false;
+    // One forward pass, one copy. Keep only the last adjacent transition.
+    // A gap breaks continuity even if the same animal appears on both sides.
+    LLShoreBody Previous{},Opposite{};
+    for(int32 T=First;T<=Tick;++T){
+        if(T>First)ll_step(Scratch.GetData(),1);
+        LLShoreBody Sample{};
+        if(!BodySample(Scratch.GetData(),Frame,T,Life.Era,Id,Life.Birth,Life.Pairs,Sample)){
+            Previous={};Opposite={};
+            continue;
+        }
+        if(Previous.scope.complete&&bool(Previous.grip.activePair)!=bool(Sample.grip.activePair))Opposite=Previous;
+        Previous=Sample;
+    }
+    if(!Opposite.scope.complete)return false;
+    Out=Opposite;
+    return true;
 }
 bool FLumeClock::Remember(int32 Id,int32 Tick,LLSocialView& View) const
 {
@@ -346,13 +413,13 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
         const LLActor& Future=Neighbours[I]<0?A:Next->actors[Neighbours[I]];
         FLumeBody& Body=NewSample?Frame.Bodies.AddDefaulted_GetRef():Frame.Bodies[I];
         if(Working&&NewSample){
-            LLShoreGrip Grip{};
-            if(ll_shore_grip(Image.GetData(),A.id,&Grip)&&Grip.id==A.id&&Grip.birth==A.birthTick&&
-               Grip.pairs==A.pairs&&Grip.boundPair>0&&Grip.boundPair<=A.pairs&&
-               Grip.activePair==(A.holding?Grip.boundPair:0)&&Grip.reed.slot==A.holding&&
-               (!A.holding||(A.holding>0&&A.holding<=M.count&&Grip.reed.born==M.pieces[A.holding-1].born))){
-                Body.ShoreGrip=Grip;
-                Body.bHasShoreGrip=true;
+            LLShoreBody SampleBody{};
+            if(BodySample(Image.GetData(),Frame,Tick,Frame.Epoch,A.id,A.birthTick,A.pairs,SampleBody)&&
+               SampleBody.grip.reed.slot==A.holding){
+                Body.bHasShoreBody=true;
+                Body.ShoreBody=SampleBody;
+                Body.ShoreGrip=SampleBody.grip;
+                Body.bHasShoreGrip=SampleBody.grip.boundPair!=0;
             }
         }
         const bool Continuous=!Working||(Now->epoch==Next->epoch&&A.birthTick==Future.birthTick&&

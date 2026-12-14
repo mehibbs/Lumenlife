@@ -23,9 +23,12 @@ struct FLumeBody
     int32 TrailCount=0;
     FVector2D Trail[12]{};
     // Completed tick in native XY, ten centimetres per unit. A free hand
-    // still has a binding and target. Only an active pair has a loaded point.
+    // can lack a binding. Only an active pair has a loaded point.
     LLShoreGrip ShoreGrip{};
-    bool bOnLand=false,bHasShoreGrip=false;
+    // Mechanics and contact endpoints require ShoreBody.poseValid. No
+    // temporary pose is stored in a family row or a rewind checkpoint.
+    LLShoreBody ShoreBody{};
+    bool bOnLand=false,bHasShoreGrip=false,bHasShoreBody=false;
 };
 struct FLumeFrond
 {

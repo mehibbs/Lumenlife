@@ -175,8 +175,8 @@ namespace
         Visit(Clock,160);
         assert(Clock.Export(true).IsEmpty());
         const auto Manual=Save(Clock);
-        for(uint32 Rules:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1}){
-            assert(Clock.Reset(709,true,Rules==LL_RULE_SOCIAL,Rules==LL_RULE_WORKING_SHORE_V1)&&Clock.Frame.Rules==Rules);
+        for(uint32 Rules:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1,LL_RULE_WORKING_SHORE_V2}){
+            assert(Clock.ResetRules(709,Rules)&&Clock.Frame.Rules==Rules);
             for(int I=1;I<=6;++I){
                 Visit(Clock,I*160);
                 Save(Clock,true);
@@ -185,18 +185,18 @@ namespace
         IFileManager::Get().FailMove=true;
         assert(Clock.Export(true).IsEmpty());
         IFileManager::Get().FailMove=false;
-        int Mask[3]={},Count[3]={};
+        int Mask[4]={},Count[4]={};
         bool Found=false;
         for(const auto& Item:Clock.Library()){
             if(Item.Leaf==Manual.Leaf)Found=true;
             if(!Item.bAuto)continue;
             assert(Item.bWild&&Item.Seed==709&&Item.Tick>=480&&Item.Tick<=960&&!(Item.Tick%160));
-            const int Index=Item.Rules==LL_RULE_WORKING_SHORE_V1?2:Item.bSocial?1:0;
+            const int Index=Item.Rules==LL_RULE_WORKING_SHORE_V2?3:Item.Rules==LL_RULE_WORKING_SHORE_V1?2:Item.bSocial?1:0;
             ++Count[Index];Mask[Index]|=1<<(Item.Tick/160);
             if(Item.Tick==960)assert(Clock.Restore(Item)&&Clock.Frame.Rules==Item.Rules);
         }
         assert(Found);
-        for(int I=0;I<3;++I)assert(Count[I]==4&&Mask[I]==120);
+        for(int I=0;I<4;++I)assert(Count[I]==4&&Mask[I]==120);
         assert(Clock.Restore(Manual)&&!Clock.Frame.bWild&&!Clock.HasSocialMemory());
         std::puts("PASS four autos per wild rule, failed move, manual classic");
     }
@@ -209,6 +209,8 @@ namespace
                 Clock.Frame.Tick,Actor,Body?Body->Holding:-1,Reed,Body&&Body->bHasShoreGrip);
         assert(Body&&Body->Holding==Reed&&Body->bHasShoreGrip);
         const auto& Grip=Body->ShoreGrip;
+        assert(Body->bHasShoreBody&&Body->ShoreBody.scope.tick==Clock.Frame.Tick&&
+            !std::memcmp(&Grip,&Body->ShoreBody.grip,sizeof Grip));
         assert(Grip.id==Actor&&Grip.birth==Body->Birth&&Grip.pairs==Body->Pairs);
         assert(Grip.boundPair==Pair&&Grip.activePair==(Reed?Pair:0)&&Grip.reed.slot==Reed);
         if(!Reed){
@@ -250,6 +252,9 @@ namespace
         assert(Clock.CopyShore(Copy)&&Copy==Expected);
         const auto After=Save(Clock);
         CheckGrip(Clock,107,27,1);
+        LLShoreBody Prior{};
+        assert(Clock.ReadOppositeLoad(107,10869,Prior)&&Prior.scope.tick==10868&&!Prior.grip.activePair);
+        assert(!Clock.ReadBodyAt(107,10870,Prior)&&!Prior.scope.complete);
         Trace("sweep",Clock);
         LLShoreHashes Hash{};
         assert(Clock.ShoreHashes(Hash)&&Hash.rules&&Hash.body&&Hash.lights);
@@ -281,6 +286,8 @@ namespace
         Clock.Seek(10868.75);Clock.Render();
         CheckGrip(Clock,107,0,1);
         assert(!Clock.Frame.Fronds[26].Owner);
+        assert(!Clock.ReadOppositeLoad(107,10869,Prior)&&!Prior.scope.complete);
+        assert(!Clock.ReadBodyAt(107,Clock.Oldest()-1,Prior)&&!Prior.scope.complete);
         assert(Clock.CopyShoreAt(Clock.Oldest(),Copy)&&ll_tick(Copy.GetData())==Clock.Oldest());
         assert(!Clock.CopyShoreAt(Clock.Oldest()-1,Copy)&&Copy.IsEmpty());
         assert(!Clock.CopyShoreAt(10869,Copy)&&Copy.IsEmpty());
@@ -335,7 +342,7 @@ namespace
                 }
             }
         }
-        assert(Tick>0);
+        assert(Tick==3893&&Grip.id==41&&Grip.reed.slot==153);
         assert(Clock.ResetRules(709,LL_RULE_WORKING_SHORE_V1));
         Visit(Clock,Tick);
         Clock.Frame.Focus=Grip.id;
@@ -350,13 +357,40 @@ namespace
         assert(Clock.Restore(File)&&Clock.CopyShore(Copy)&&Copy==Control);
         CheckGrip(Clock,Grip.id,Grip.reed.slot,2);
         Trace("alternate pair resume",Clock);
-        Visit(Clock,Tick+96);
-        ll_step(Control.GetData(),96);
-        assert(Clock.CopyShore(Copy)&&Copy==Control);
+        LLShoreBody Previous{};
+        assert(Clock.ReadOppositeLoad(41,3893,Previous)&&Previous.scope.tick==3891&&!Previous.grip.activePair);
+        auto Step=MakeUnique<LLShoreTick>();
+        bool Moved=false,Released=false;
+        FLifeRow Child;
+        for(int T=Tick+1;T<=4090;++T){
+            assert(ll_shore_step(Control.GetData(),Step.Get())&&Step->scope.complete&&Step->scope.tick==T);
+            for(int I=0;I<Step->hauls&&!Released;++I){
+                const auto& Haul=Step->haul[I];
+                if(Haul.holder!=Grip.id)continue;
+                assert(Haul.pair==2&&Haul.reed.slot==Grip.reed.slot&&Haul.reed.born==Grip.reed.born);
+                if(Haul.release==LL_SHORE_HELD){
+                    if(Haul.before.x!=Haul.after.x||Haul.before.y!=Haul.after.y)Moved=true;
+                }else{
+                    assert(Moved&&T==3898&&Haul.release!=LL_SHORE_UNKNOWN&&Haul.release!=LL_SHORE_RELEASE_DEATH);
+                    Released=true;
+                }
+            }
+            if(T>3898&&T<4089)continue;
+            Visit(Clock,T);
+            assert(Clock.CopyShore(Copy)&&Copy==Control);
+            if(T<=3898)CheckGrip(Clock,Grip.id,Released?0:Grip.reed.slot,2);
+            if(T==3898)assert(Clock.ReadOppositeLoad(41,T,Previous)&&Previous.scope.tick==3897&&Previous.grip.activePair==2);
+            if(T==4089)assert(!Clock.Ledger.ReadOne(56,T,Child));
+        }
+        assert(Released&&Clock.Ledger.ReadOne(56,4090,Child)&&Child.Parent==41&&Child.Birth==4090);
+        const auto Parents=Clock.Forebears(56);
+        assert(!Parents.IsEmpty()&&Parents[0].Id==41);
+        CheckGrip(Clock,56,0,2);
         Visit(Clock,Tick);
         CheckGrip(Clock,Grip.id,Grip.reed.slot,2);
+        assert(!Clock.Ledger.ReadOne(56,Clock.Frame.Tick,Child)&&!Child.Id);
         fixture_second_pair(0);
-        std::printf("PASS alternate pair 2, holder %d reed %d tick %d, wrong binding rejected\n",
+        std::printf("PASS pair 2 holder %d reed %d saved %d, moved, released 3898, child 56 born 4090, wrong binding rejected\n",
             Grip.id,Grip.reed.slot,Tick);
     }
 
@@ -409,6 +443,7 @@ namespace
         };
         Trace("before rejection",Clock);
         assert(!Clock.ResetRules(306,LL_RULE_UNKNOWN)&&!Clock.ResetRules(306,LL_SHORE_ABI));
+        assert(!Clock.ResetRules(306,LL_RULE_SHORE_FIXED)&&!Clock.ResetRules(306,LL_RULE_SHORE_MARKER));
         assert(!Clock.Reset(306,true,true,true)&&!Clock.Reset(306,false,false,true));
         Unchanged();
         int Rejections=0;
