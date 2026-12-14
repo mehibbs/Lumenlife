@@ -9,6 +9,7 @@
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/FileManager.h"
@@ -1166,7 +1167,16 @@ void ALumeStage::Tick(float DeltaSeconds)
     {
         UpdateFastTravel();
         if (FastTravel.Running())
+        {
+            // With the world hidden the HUD can otherwise repaint thousands of
+            // times per second. Yield only unused time. The next advance still
+            // charges actual elapsed time, without changing normal play or VSync.
+            constexpr double OverviewPeriod = 1.0 / 120.0;
+            const double Spare = OverviewPeriod - (FPlatformTime::Seconds() - FrameStart);
+            if (Spare > 0.001)
+                FPlatformProcess::SleepNoStats(float(Spare));
             return;
+        }
     }
     if (bOrbiting && (Reading || Learning() || Mapping() || SettingsMenu || Studying() || Exploring()
         || Wild.Open || Simulation.Review || bLibrary || bMixOpen || bHelp || AgeFilm >= 0. || Film >= 0.))

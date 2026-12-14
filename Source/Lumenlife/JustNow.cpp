@@ -1,3 +1,4 @@
+#include "JustNow.h"
 #include "Landfall.h"
 #include "JustNowSession.h"
 #include "Framework/Application/SlateApplication.h"
