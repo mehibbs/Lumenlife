@@ -2,7 +2,7 @@
 // Temporary observation of a single paused cursor. No controller, world,
 // history or save structures depend on this header. Used in native tests too.
 #include "LumenCore.h"
-#include "LumeShore.h"
+#include "LumeRenewal.h"
 #include "LumeSocial.h"
 #include "PlaceEvents.h"
 #include <algorithm>
@@ -29,7 +29,7 @@ struct FPoint
 };
 struct FTrack
 {
-    int First=0,Generation=0;
+    int First=0,Generation=0,Birth=0;
     float Gathered=0;
     bool Walking=false;
     std::vector<FPoint> Points;
@@ -211,7 +211,7 @@ public:
             if(A.id<FirstId)return false;
             FTrack& Row=Tracks[A.id];
             const FPoint Here={A.x,A.y};
-            if(Row.Points.empty()){Row.First=P.tick;Row.Generation=A.gen;}
+            if(Row.Points.empty()){Row.First=P.tick;Row.Generation=A.gen;Row.Birth=A.birthTick;}
             else{
                 if(Row.Last()+1!=P.tick)return false;
                 if(A.gathered>Row.Gathered)Pin(EKind::Food,Here,{P.tick,A.id});
@@ -387,19 +387,35 @@ struct FReader
         const int Begin=ll_tick(Stamp);
         Failed=Begin>Oldest||Oldest-Begin>=160||Oldest>Book.Through||Book.Through-Oldest>Window||
             (ll_is_social(Stamp)!=0)!=Social||ll_rules(Stamp)!=Rules||!ll_shore_hashes(Cursor,&Expected);
-        if(!Failed)std::memcpy(Copy.data(),Stamp,Copy.size());
+        if(!Failed){
+            std::memcpy(Copy.data(),Stamp,Copy.size());
+            Renewal=std::make_unique<LLRenewalTick>();
+        }
     }
     void Step(int Limit)
     {
         if(Failed||Book.Ready)return;
         void* State=Copy.data();
         while(Limit-->0){
-            if(ll_tick(State)<Book.SeenThrough+1)ll_step(State,1);
+            const bool Advanced=ll_tick(State)<Book.SeenThrough+1;
+            if(Advanced&&!ll_renewal_step(State,Renewal.get())){Failed=true;return;}
             if(ll_tick(State)<Book.From)continue;
             ll_view(State,Picture.get());
             if(!Book.Observe(*Picture)){Failed=true;return;}
-            if(Picture->epoch==Book.Epoch)Events.Observe(*Picture,Book.FirstId);
+            if(Picture->epoch==Book.Epoch){
+                const size_t Begin=Events.Moves.size();
+                Events.Observe(*Picture,Book.FirstId);
+                // A stamp exactly at the boundary has a completed picture
+                // but no observation of the step that led to it.
+                if(Advanced&&!Matches(*Renewal))CauseGap=true;
+                else if(Advanced&&Events.Complete&&Begin<Events.Moves.size()){
+                    MoveCauses.resize(Events.Moves.size());
+                    for(size_t I=Begin;I<Events.Moves.size();++I)
+                        MoveCauses[I]=Causes(*Renewal,Events.Moves[I]);
+                }
+            }
             if(Book.SeenThrough==Book.Through){
+                Renewal.reset();
                 LLShoreHashes Actual{};
                 Failed=Rules!=ll_rules(State)||WorldHash!=ll_hash(State)||TideHash!=ll_tide_hash(State)||
                     MemoryHash!=ll_social_hash(State)||!ll_shore_hashes(State,&Actual)||
@@ -413,5 +429,48 @@ private:
     LLShoreHashes Expected{};
     std::vector<unsigned char> Copy;
     std::unique_ptr<LLPicture> Picture;
+    std::unique_ptr<LLRenewalTick> Renewal;
+
+    bool Matches(const LLRenewalTick& T) const
+    {
+        const auto& S=T.scope;
+        return S.complete==1&&S.version==LL_RENEWAL_ABI&&S.rules==Rules&&S.seed==Book.Seed&&
+            S.tick==Book.SeenThrough&&S.epoch==Book.Epoch&&T.releases>=0&&T.releases<=MAT_MAX&&
+            T.links>=0&&T.links<=MAT_MAX*MAT_LINKS&&T.joins>=0&&T.joins<=T.links&&
+            T.breaks==T.links-T.joins&&T.shades>=0&&T.shades<=MAT_VISITORS;
+    }
+    unsigned Causes(const LLRenewalTick& T,const FPlacement& M) const
+    {
+        constexpr unsigned Reasons=LL_RELEASE_MOTOR|LL_RELEASE_STRAIN|LL_RELEASE_STARVED|
+            LL_RELEASE_AGE|LL_RELEASE_CONTROLS;
+        unsigned Flags=0;
+        for(int I=0;I<T.releases;++I){
+            const auto& R=T.release[I];
+            if(R.reed.slot!=M.Piece)continue;
+            if(Flags||R.reed.born!=M.Born||R.mover!=M.Id||R.birth< -24*LL_SHORE_HZ||R.birth>R.heldSince||
+               M.Revision<=0||R.newRevision!=M.Revision||R.oldRevision!=M.Revision-1||
+               R.end.x!=M.X||R.end.y!=M.Y||R.heldSince<M.Born||R.heldSince>M.Tick||
+               !(R.flags&Reasons)||(R.flags&~(Reasons|LL_RELEASE_REJOIN))||
+               R.firstLink<0||R.joins<0||R.joins>MAT_LINKS||R.firstLink>T.joins-R.joins)return 0;
+            const auto Life=Book.Tracks.find(M.Id);
+            if(Life!=Book.Tracks.end()&&Life->second.Birth!=R.birth)return 0;
+            bool Rejoined=false,Partner=false;
+            for(int J=R.firstLink;J<R.firstLink+R.joins;++J){
+                const auto& L=T.link[J];
+                if(L.kind!=LL_RENEWAL_JOIN||L.mover!=M.Id||L.birth!=R.birth||
+                   L.reed.slot!=M.Piece||L.reed.born!=M.Born||L.revision!=M.Revision||
+                   L.peer.slot<1||L.peer.slot>Picture->materials.count||L.peer.slot==M.Piece)return 0;
+                const auto& Peer=Picture->materials.pieces[L.peer.slot-1];
+                if(Peer.born!=L.peer.born||Peer.revision!=L.peerRevision)return 0;
+                if(L.repair){
+                    Rejoined=true;
+                    if(L.peer.slot==M.Partner)Partner=true;
+                }
+            }
+            if((M.Partner&&!Partner)||Rejoined!=bool(R.flags&LL_RELEASE_REJOIN))return 0;
+            Flags=R.flags;
+        }
+        return Flags;
+    }
 };
 }
