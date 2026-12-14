@@ -18,7 +18,7 @@ Push-Location -LiteralPath $out.FullName
 try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX /FeFlowView.exe "$PSScriptRoot/Flow.cpp"
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FeFlowView.exe "$PSScriptRoot/Flow.cpp"
     if($LASTEXITCODE){throw 'Flow viewer fixture compilation failed'}
     & ./FlowView.exe
     if($LASTEXITCODE){throw 'Flow viewer regression'}

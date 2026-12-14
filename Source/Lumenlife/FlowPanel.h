@@ -56,6 +56,10 @@ struct FPath
     bool Guest=false;
     FPoint Trail[12]{}; // consecutive verified samples, oldest first through Tick-1
     int TrailCount=0;
+    bool PresentAt(int Tick) const
+    {
+        return State==EState::Moving||(State==EState::Uneaten&&EndTick==Tick);
+    }
 };
 struct FPiece
 {
@@ -107,10 +111,11 @@ class FPanel
     FPath Visible(const FPath& Source) const
     {
         if(!Source.Light.Same(Clip.Light))return {};
-        if(Source.State==EState::Moving){
+        if(Source.PresentAt(Tick())){
             if(!Source.Position.Valid())return {};
             FPath P;
             P.Light=Source.Light;P.State=Source.State;P.Position=Source.Position;
+            if(P.State==EState::Uneaten)P.EndTick=Source.EndTick;
             if(Source.TrailCount<0||Source.TrailCount>12||Source.TrailCount>Tick()-Clip.First)return P;
             for(int I=0;I<Source.TrailCount;I++){
                 if(!Source.Trail[I].Valid())return P;
@@ -220,11 +225,12 @@ public:
            std::isfinite(F.Opening)&&F.Opening>=0){
             Shown.HasGap=true;Shown.EdgeA=F.EdgeA;Shown.EdgeB=F.EdgeB;Shown.Opening=F.Opening;
         }
-        if(F.HasFlow&&F.FlowAt.Valid()&&std::isfinite(F.DX)&&std::isfinite(F.DY)&&(F.DX!=0||F.DY!=0)){
+        const bool Drift=Shown.Selected().PresentAt(Tick())||
+            (Shown.Selected().State==EState::Eaten&&Shown.Selected().EndTick==Tick());
+        if(Drift&&F.HasFlow&&F.FlowAt.Valid()&&std::isfinite(F.DX)&&std::isfinite(F.DY)&&(F.DX!=0||F.DY!=0)){
             Shown.HasFlow=true;Shown.FlowAt=F.FlowAt;Shown.DX=F.DX;Shown.DY=F.DY;
         }
-        if(F.ContactPiece>0&&F.Contact.Valid()&&
-           (Shown.Selected().State==EState::Moving||Shown.Selected().EndTick==Tick())){
+        if(Drift&&F.ContactPiece>0&&F.Contact.Valid()&&F.Contact.Z>=0){
             for(const auto& Reed:Shown.Pieces)if(Reed.Slot==F.ContactPiece){
                 Shown.ContactPiece=Reed.Slot;Shown.Contact=F.Contact;
             }
@@ -258,7 +264,7 @@ public:
         if(Sample.HasGap){Fit(Sample.EdgeA);Fit(Sample.EdgeB);}
         if(Sample.ContactPiece)Fit(Sample.Contact);
         if(Sample.HasFlow)Fit(Sample.FlowAt);
-        for(const auto* Path:{&Sample.Actual,&Sample.Free})if(Path->State==EState::Moving){
+        for(const auto* Path:{&Sample.Actual,&Sample.Free})if(Path->PresentAt(Tick())){
             Fit(Path->Position);
             for(int I=0;I<Path->TrailCount;I++)Fit(Path->Trail[I]);
         }
