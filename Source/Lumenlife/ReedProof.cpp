@@ -70,11 +70,23 @@ void ALumeStage::ReedTest()
             if(Reach||!bLibrary||!Unchanged()||!Click(EKeys::V))return Fail(TEXT("Cancel and reopen"));
             break;
         case 4:
-            if(Reach->View.Tick()!=23837||Reach->View.Facts().HasOutline()||!Reach->HasScene())return Fail(TEXT("Before"));
+            if(Reach->View.Tick()!=23837||!Reach->View.CleanView()||
+               Reach->View.Facts().HasOutline()||!Reach->HasScene())return Fail(TEXT("Before"));
             Snap(TEXT("Before"));break;
         case 5:
+            if(!Click(EKeys::H)||Reach->View.CleanView()||Reach->View.Tick()!=23837)
+                return Fail(TEXT("Show evidence"));
+            Capture=35;
+            break;
+        case 35:
+            if(!Reach||!Unchanged())return Fail(TEXT("Evidence changed its host"));
+            Act(EKeys::H);
+            if(!Reach->View.CleanView())return Fail(TEXT("Hide evidence"));
+            Act(EKeys::H);
+            if(Reach->View.CleanView()||Reach->View.Tick()!=23837)return Fail(TEXT("Restore evidence"));
             if(!Click(EKeys::Right)||Reach->View.Tick()!=23838||Reach->View.Facts().Reach!=EReach::Unknown)
                 return Fail(TEXT("Pass"));
+            Capture=6;
             Snap(TEXT("Contact"));break;
         case 6:
             if(!Reach->HasScene()||!Click(EKeys::B)||!Reach->View.Outline())return Fail(TEXT("Outline"));

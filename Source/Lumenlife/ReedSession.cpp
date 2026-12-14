@@ -247,7 +247,7 @@ struct FReedSession
         Panel.CanSwitch=Panel.Archived&&UE_ARRAY_COUNT(ReedArchive::Examples)>1;
         if(Count)return Panel.OpenAttempt({Sea,Case.Tick-1,Last,true},Attempt,Haul?&Pass:nullptr,&Follow);
         return Panel.View.Open(Panel.Archived?EEntry::Home:EEntry::FieldNotes,
-                               {Sea,Case.Tick-1,Last,true},&Pass,&Follow);
+                               {Sea,Case.Tick-1,Last,true},&Pass,&Follow,true);
     }
 
     bool Compare(const LLShoreEffect& Effect,LumeReach::FPanel& Panel,LumeReach::FFollow& Follow)
@@ -434,7 +434,7 @@ void ALumeStage::ReedInput(FKey Button)
         {EKeys::Escape,EKey::Escape},{EKeys::End,EKey::End},{EKeys::Left,EKey::Left},
         {EKeys::Right,EKey::Right},{EKeys::SpaceBar,EKey::Space},{EKeys::One,EKey::One},
         {EKeys::Two,EKey::Two},{EKeys::B,EKey::B},{EKeys::V,EKey::V},
-        {EKeys::F5,EKey::F5},{EKeys::F7,EKey::F7}
+        {EKeys::F5,EKey::F5},{EKeys::F7,EKey::F7},{EKeys::H,EKey::Evidence}
     };
     for(const auto& Binding:Bindings)if(Key(Binding.KeyCode)){
         Reach->View.Input(Binding.Command);break;

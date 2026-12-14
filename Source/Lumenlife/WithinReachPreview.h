@@ -6,7 +6,7 @@ namespace LumeReach
 {
 enum class EEntry { Home, FieldNotes };
 enum class EPage { Closed, Reed, Family, Places, Returning };
-enum class EKey { None, Left, Right, Space, One, Two, B, V, Tab, F5, F7, Escape, End, PageUp, PageDown };
+enum class EKey { None, Left, Right, Space, One, Two, B, V, Tab, F5, F7, Escape, End, PageUp, PageDown, Evidence };
 
 // A preview owns its clock and one selected record. The host retains the
 // original sea, cursor, focus, lens, rate and UI unchanged. Hold live time,
@@ -22,6 +22,7 @@ class FPreview
     EEntry Origin=EEntry::Home;
     EPage Page=EPage::Closed,BeforePlaces=EPage::Reed;
     bool Playing=false,Slow=true,Above=false,Compare=false,Other=false;
+    bool Clean=false;
 
     void Return(){Playing=false;Page=EPage::Returning;}
     void MoveTo(double Next)
@@ -31,12 +32,13 @@ class FPreview
         if(Other&&Facts().End!=EEnd::Eaten)Other=false;
     }
 public:
-    bool Open(EEntry From,const FWindow& W,const FPass* Event,const FFollow* Outcome=nullptr)
+    bool Open(EEntry From,const FWindow& W,const FPass* Event,const FFollow* Outcome=nullptr,bool CleanFirst=false)
     {
         if(Active())return false;
         const auto Seen=Read(W,W.Through,Event);
         if(!Seen.HasOutline()||Seen.Tick<=W.First)return false;
         Origin=From;Window=W;Pass=*Event;
+        Clean=CleanFirst;
         if(Outcome)Follow=*Outcome;
         First=Seen.Tick-1;
         Last=Seen.Tick+std::min(FollowTicks,W.Through-Seen.Tick);
@@ -63,6 +65,7 @@ public:
     int Tick() const {return int(Position);}
     FWindow VisibleWindow() const {return {Window.Sea,First,Tick(),Window.Verified};}
     bool Running() const {return Playing;}
+    bool CleanView() const {return Clean&&Page==EPage::Reed;}
     bool QuarterSpeed() const {return Slow;}
     bool Overhead() const {return Above;}
     bool Outline() const {return Compare;}
@@ -107,6 +110,7 @@ public:
             const auto R=Facts();
             return R.End==EEnd::Eaten&&!R.HolderAte();
         }
+        case EKey::Evidence:
         case EKey::V:case EKey::Space:case EKey::One:case EKey::Two:return true;
         default:return false;
         }
@@ -114,6 +118,15 @@ public:
     void Input(EKey Key)
     {
         if(!Enabled(Key))return;
+        if(Key==EKey::Evidence){
+            // Inspect the frame already on screen, including during the
+            // contact hold. Neither direction seeks or changes the lens.
+            if(Clean)Playing=false;
+            Clean=!Clean;
+            Compare=false;
+            return;
+        }
+        if(Key==EKey::Left||Key==EKey::Right||Key==EKey::B)Clean=false;
         if(Key!=EKey::V&&Key!=EKey::One&&Key!=EKey::Two)Hold=0;
         switch(Key){
         case EKey::End:Return();break;
@@ -180,12 +193,13 @@ struct FControls
     };
     double Height=0,SafeHeight=0;
 
-    void PanelKeys(bool CanSwitch)
+    void PanelKeys(bool CanSwitch,bool Clean=false)
     {
         for(auto& B:Buttons){
             if(B.Key==EKey::Tab)B.Label=CanSwitch?L"Tab Switch":nullptr;
             if(B.Key==EKey::F7)B.Label=L"F7 Site";
-            if(B.Key==EKey::End)B.Label=nullptr;
+            if(B.Key==EKey::End)B={EKey::Evidence,L"H  Show evidence",L"H  Hide evidence"};
+            if(Clean&&B.Key!=EKey::Space&&B.Key!=EKey::Evidence&&B.Key!=EKey::Escape)B.Label=nullptr;
         }
     }
 

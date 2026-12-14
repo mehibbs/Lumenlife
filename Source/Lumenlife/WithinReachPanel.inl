@@ -28,6 +28,8 @@ if(A->Reach){
     const bool Inspect=View.Current()==FReachPage::Reed;
     const bool Trace=AtPass&&View.Outline()&&Reach.HasScene()&&Reach.CanTrace();
     const float Small=17*Size,Large=23*Size;
+    const bool Clean=View.CleanView();
+    const auto DrawEvidence=[&](){
     EdgeWash(false,(Study?178:144)*Size);
     Fit(FString::Printf(TEXT("%s    /    %s    /    SEA %u"),
         Study?(Reach.Archived?TEXT("STUDY"):TEXT("ATTEMPTS")):
@@ -178,12 +180,15 @@ if(A->Reach){
         }
     }
 
+    };
+    if(!Clean)DrawEvidence();
     LumeReach::FControls Controls;
-    Controls.PanelKeys(Reach.CanSwitch);
+    Controls.PanelKeys(Reach.CanSwitch,Clean);
     if(!Controls.Layout(W/K,H/K,Small,[&](const wchar_t* S,double Px){return TextWidth(FString(S),float(Px));})){
         Button(TEXT("Esc   Back"),W-214*K,H-64*K,184,EKeys::Escape);
         return;
     }
+    const auto DrawCaption=[&](){
     const float Dock=float(Controls.Buttons[0].Y);
     EdgeWash(true,H/K-Dock+140*Size);
     FString Main=TEXT("Watch the reed and the light.");
@@ -247,6 +252,12 @@ if(A->Reach){
     }
     Fit(Main,W*.5f,(Dock-10-51*Size)*K,Large,W/K-66,White,.5f);
     Fit(Detail,W*.5f,(Dock-10-22*Size)*K,Small,W/K-66,Mint,.5f);
+    };
+    if(!Clean)DrawCaption();
+    else if(!View.Running()){
+        Fit(FString::Printf(TEXT("%s    /    SEA %u"),Reach.Archived?TEXT("ARCHIVE"):TEXT("RECORDED"),
+            View.Sea().Seed),30*K,18*K,Small,W/K-60,Mint);
+    }
 
     const auto Bind=[](FReachKey Key){
         switch(Key){
@@ -261,6 +272,9 @@ if(A->Reach){
         case FReachKey::F5:return EKeys::F5;
         case FReachKey::F7:return EKeys::F7;
         case FReachKey::Escape:return EKeys::Escape;
+#if defined(WITH_ENGINE) && WITH_ENGINE
+        case FReachKey::Evidence:return EKeys::H;
+#endif
         default:return EKeys::Invalid;
         }
     };
@@ -281,9 +295,19 @@ if(A->Reach){
             (Key==FReachKey::Two&&!View.QuarterSpeed())||(Key==FReachKey::F5&&View.Current()==FReachPage::Family)||
             (Key==FReachKey::F7&&View.Current()==FReachPage::Places);
         const float X=float(Cell.X)*K,Y=float(Cell.Y)*K,Span=float(Cell.Width),Tall=float(Controls.Height);
-        const bool Hot=Enabled&&Target(X,Y,Span,Tall,Bind(Key));
+        const auto Bound=Bind(Key);
+        const bool Hot=Enabled&&Bound!=EKeys::Invalid&&Target(X,Y,Span,Tall,Bound);
         Box(X,Y,Span,Tall,Hot||On?Petrol:Alpha(Navy,.85f));
         if(On||Hot)Box(X,Y+(Tall-2)*K,Span,2,Mint);
+        if(Key==FReachKey::Evidence){
+            const float Hint=Small*1.22f;
+            const float Top=Y+(Tall-Hint)*K*.5f;
+            const float Right=X+(Span-Hint-6)*K;
+            Box(Right,Top,Hint,Hint,Petrol);
+            Fit(TEXT("H"),Right+Hint*K*.5f,Top,Small,Hint,Mint,.5f);
+            Fit(Clean?TEXT("Show evidence"):TEXT("Hide evidence"),X+7*K,Top,Small,Span-Hint-18,White);
+            continue;
+        }
         const TCHAR* Caption=Study&&View.AtEnd()&&Key==FReachKey::Space?TEXT("Replay"):
             Key==FReachKey::Left?TEXT("−1 tick"):Key==FReachKey::Right?TEXT("+1 tick"):
             ActionText(On&&Cell.Alternate?Cell.Alternate:Cell.Label);
