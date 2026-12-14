@@ -67,6 +67,9 @@ jobs:
           ./Tests/BlueprintReplay/Run.ps1
           ./Tests/BlueprintView/Run.ps1
           ./Tests/ShoreReplay/Run.ps1 -Blueprint
+          node Tests/BlueprintPerformance/Check.cjs Notes/Data/11.0/Performance/Native Native
+          if ($LASTEXITCODE) { exit 1 }
+          node Tests/FormsDelivery/Archive.cjs
       - name: Check Working Shore contact, replay and paired comparisons
         run: |
           ./Tests/ShoreCore/Run.ps1 -Body101

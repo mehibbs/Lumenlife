@@ -182,6 +182,8 @@ Ordinary wild is the default. The guided recordings run on separate copies. Olde
 
 ### The Living Blueprint
 
+![Yael holds reed 157 on shore. The comparison shows the original hand inside the pickup radius and the neutral copy outside it.](Notes/Images/Lumenlife-110-Yael.png)
+
 Fenn is nine ticks past maturity when the hand closes around reed 55. On the previous tick it closed on empty water. In **Home → U**, use **A** for the adult grip and **←** for that earlier attempt. Press **C** to try Kit’s reach. On the same turn, with the same reed, the copy reaches it. Press **→** to see Fenn catch it unaided a sixteenth of a second later.
 
 **J** takes you to Fenn’s first juvenile grip. **B** shows Kit and Uma at the same date. **M** models all three at the same stage of growth. In a Working Shore sea, try **F5 → B → U** with a family of your own. [How the recording was checked](Notes/BlueprintField.md)
@@ -189,6 +191,8 @@ Fenn is nine ticks past maturity when the hand closes around reed 55. On the pre
 From the recorded family, press **I** for a separate experiment with inherited growth. Yael inherited a longer, narrower hand from Bria and passed the same growth instruction to Silva. Press **1** for the reed Yael caught and **2** for the one Silva missed. Removing the change on copies reversed both outcomes. This tests two grips. It leaves open whether the change helped the family survive.
 
 **Home → E** starts an optional Endless Forms sea. Try **F5 → B → U** to inspect a family’s growth. In [48 paired seas](Notes/BlueprintField.md#what-happened-when-growth-was-inherited), inherited changes gained 2,385 grips and lost 2,747 on otherwise identical attempts. The study found no clear reproductive advantage for longer hands.
+
+Some seeds become much busier under these rules. On the [test machine](Notes/Performance110.md), one sea with only three Lumes on Working Shore held about sixty in Endless Forms. Frame times rose at every speed in that sea.
 
 ### Cities of the Tide
 
