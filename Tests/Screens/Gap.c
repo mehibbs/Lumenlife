@@ -1,6 +1,7 @@
 // Constructed comparison. Fixed mouths at the endpoint, prescribed inputs
 // and frozen material over six seconds. This is not a wild trajectory.
 #include "Reference.h"
+#include "Opening.h"
 
 enum { TARGET=17, GAP_START=PEAK-49, WINDOW=96, MASK_EPISODE=-1 };
 static const float gate=679.5f;
@@ -56,6 +57,7 @@ static Passage passage(int mode,int maskTick,int count,int resume){
     const LLFrond *p=s.materials.pieces;
     LLFlowMask omit={TARGET,GAP_START,1,1,p->born,p->revision,p->grabTick};
     Passage result={0};
+    ScreenOpening opening={0};
     int touched[3]={0};
     for(int t=s.tick-GAP_START+1;t<=WINDOW;t++){
         s.tick++;
@@ -70,6 +72,7 @@ static Passage passage(int mode,int maskTick,int count,int resume){
         int waiting=0;
         for(int i=0;i<batch.stats.count;i++){
             const LLFlowMove *m=batch.move+i;
+            if(m->light==TARGET)screen_opening(&opening,p,2,1,m->x0,m->y0,m->x1,m->y1);
             if(!m->piece)continue;
             int at=m->light-TARGET;
             assert(at>=0&&at<count&&m->piece==1&&m->kind==FLOW_PLACED);
@@ -93,6 +96,10 @@ static Passage passage(int mode,int maskTick,int count,int resume){
         if(t==32&&mode==FLOW_ALL&&!maskTick&&result.first)checkpoint=sea;
     }
     result.finalX=s.lights[TARGET-1].x;
+    if(!p->revision){
+        assert(opening.neighbour==2&&opening.width>1.85&&opening.width<1.86);
+        assert(opening.clearance>.85&&opening.clearance<.86);
+    }else assert(!opening.tick);
     for(int i=0;i<count;i++)result.passed+=s.lights[TARGET-1+i].x>=gate;
     assert(ll_valid(&sea));
     return result;
