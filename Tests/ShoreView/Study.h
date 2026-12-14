@@ -192,10 +192,16 @@ static void Check()
         assert(!Screen.Says(L"Without this push")&&!Screen.Says(L"Fixed reach"));
         assert(Screen.Says(*ShoreCanvas::FString::Printf(L"Grip %.4f",Panel.Progress().Grip)));
         assert(Screen.Says(*ShoreCanvas::FString::Printf(L"Carry %.4f",Panel.Progress().Carry)));
+        assert(Screen.Says(*ShoreCanvas::FString::Printf(L"through %d",Follow.EndTick))&&Screen.Says(L"Space Replay"));
         if(I<2)assert(Screen.Says(L"No one ate")&&Follow.End==EEnd::Uneaten);
         if(I==2)assert(Follow.EndTick==10095&&V.Facts().HolderAte()&&Screen.Says(L"26 pushes")&&Screen.Says(L"After release"));
         while(V.Tick()>=Follow.EndTick)V.Input(EKey::Left);
         assert(V.Facts().End==EEnd::Unknown&&!V.Facts().Eater.Id);
+        V.Input(EKey::Space);V.Advance(100);
+        assert(V.AtEnd());
+        V.Input(EKey::Space);
+        assert(V.Tick()==Begin&&V.Running()&&!Panel.Progress().HasEffort&&!V.Facts().Eater.Id);
+        V.Input(EKey::Space);assert(!V.Running());
         V.Input(EKey::Escape);assert(V.Current()==EPage::Returning&&Before==Data);
         std::printf("PASS Sea 709 #104 first %d gap %.4f medium %d pushes %d effort %.6f recipient %d through %d\n",
             A.First,A.Gap,int(A.Medium),Pushes,Paid,Follow.Eater.Id,Follow.EndTick);

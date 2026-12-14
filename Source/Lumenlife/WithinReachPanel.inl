@@ -218,7 +218,7 @@ if(A->Reach){
                 !Progress.Pushes?FString(TEXT("No push")):FString::Printf(TEXT("%d %s   ·   %.2f units total"),
                     Progress.Pushes,Progress.Pushes==1?TEXT("push"):TEXT("pushes"),Progress.Moved);
             const FString Effort=Progress.HasEffort?
-                FString::Printf(TEXT("Grip %.4f   ·   Carry %.4f energy"),Progress.Grip,Progress.Carry):
+                FString::Printf(TEXT("Grip %.4f   ·   Carry %.4f energy through %d"),Progress.Grip,Progress.Carry,Progress.Through):
                 FString(TEXT("Effort unrecorded"));
             Detail=FString::Printf(TEXT("%s      /      %s"),*Motion,*Effort);
         }
@@ -275,7 +275,9 @@ if(A->Reach){
         const bool Hot=Enabled&&Target(X,Y,Span,Tall,Bind(Key));
         Box(X,Y,Span,Tall,Hot||On?Petrol:Alpha(Navy,.85f));
         if(On||Hot)Box(X,Y+(Tall-2)*K,Span,2,Mint);
-        Fit(On&&Cell.Alternate?Cell.Alternate:Cell.Label,X+Span*K*.5f,Y+(Tall-Small*1.22f)*K*.5f,
+        const TCHAR* Caption=Study&&View.AtEnd()&&Key==FReachKey::Space?TEXT("Space Replay"):
+            On&&Cell.Alternate?Cell.Alternate:Cell.Label;
+        Fit(Caption,X+Span*K*.5f,Y+(Tall-Small*1.22f)*K*.5f,
             Small,Span-8,Hot||On?Mint:Enabled?White:Gray,.5f);
     }
     return;

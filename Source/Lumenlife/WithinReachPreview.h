@@ -127,7 +127,9 @@ public:
         case EKey::Tab:Playing=false;Other=!Other;break;
         case EKey::Left:case EKey::Right:
             Playing=false;MoveTo(Tick()+(Key==EKey::Left?-1:1));break;
-        case EKey::Space:Playing=!Playing;break;
+        case EKey::Space:
+            if(IsAttempt()&&AtEnd())MoveTo(First);
+            Playing=!Playing;break;
         case EKey::One:case EKey::Two:Slow=Key==EKey::One;break;
         case EKey::B:Playing=false;MoveTo(Pass.After.Tick);Compare=!Compare;break;
         case EKey::V:Above=!Above;break;
