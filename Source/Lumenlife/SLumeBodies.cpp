@@ -16,26 +16,38 @@ namespace LumeBodies
 {
 using namespace LifeStyle;
 
-class SPosture final : public SLeafWidget
+class SBodyDiagram final : public SLeafWidget
 {
     struct FPath {TArray<FVector2f> Points;FLinearColor Colour;float Thickness;};
     TArray<FPath> Paths;
+    float Width=286;
+    auto Stroke()
+    {
+        return [this](EStroke Ink,const auto& Points){
+            auto& Path=Paths.AddDefaulted_GetRef();
+            Path.Colour=Ink==EStroke::Grip||Ink==EStroke::Actual?Gold:Ink==EStroke::Foot||Ink==EStroke::Display?
+                Mint:Ink==EStroke::Paddle?FLinearColor(.45f,.72f,1.f):
+                Ink==EStroke::Radius||Ink==EStroke::Birth?Muted:White;
+            Path.Thickness=Ink==EStroke::Grip||Ink==EStroke::Tilt||Ink==EStroke::Display?3.f:Ink==EStroke::Radius?1.1f:2.f;
+            Path.Points.Reserve(int32(Points.size()));
+            for(const auto& P:Points)Path.Points.Emplace(P.X,P.Y);
+        };
+    }
 public:
-    SLATE_BEGIN_ARGS(SPosture) {}
+    SLATE_BEGIN_ARGS(SBodyDiagram) {}
     SLATE_END_ARGS()
     void Construct(const FArguments&,const FPosture& Pose,float Extent)
     {
         SetVisibility(EVisibility::HitTestInvisible);
-        LumeBodies::Draw(Pose,Extent,[this](EStroke Ink,const auto& Points){
-            auto& Path=Paths.AddDefaulted_GetRef();
-            Path.Colour=Ink==EStroke::Grip?Gold:Ink==EStroke::Foot?Mint:Ink==EStroke::Paddle?
-                FLinearColor(.45f,.72f,1.f):Ink==EStroke::Radius?Muted:White;
-            Path.Thickness=Ink==EStroke::Grip||Ink==EStroke::Tilt?3.f:Ink==EStroke::Radius?1.1f:2.f;
-            Path.Points.Reserve(int32(Points.size()));
-            for(const auto& P:Points)Path.Points.Emplace(P.X,P.Y);
-        });
+        LumeBodies::Draw(Pose,Extent,Stroke());
     }
-    FVector2D ComputeDesiredSize(float) const override {return FVector2D(286,160);}
+    void Construct(const FArguments&,const FLine& Line,int Index,bool Matched)
+    {
+        SetVisibility(EVisibility::HitTestInvisible);
+        Width=152;
+        DrawGrowth(Line,Index,Matched,Stroke());
+    }
+    FVector2D ComputeDesiredSize(float) const override {return FVector2D(Width,160);}
     int32 OnPaint(const FPaintArgs&,const FGeometry& Geometry,const FSlateRect&,
         FSlateWindowElementList& Draws,int32 Layer,const FWidgetStyle&,bool) const override
     {
@@ -144,20 +156,36 @@ class SBodySheet final : public SCompoundWidget
         Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Propulsion %.2f    ·    Slip %.2f"),Pose.Propulsion,Pose.Slip),13,White)];
         Info->AddSlot().AutoHeight()[Text(FString::Printf(TEXT("Applied bias %+.3f"),Pose.Applied),13,Muted)];
         return Box(SNew(SHorizontalBox)
-            +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SPosture,Pose,Model->Bodies->Extent())]
+            +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[SNew(SBodyDiagram,Pose,Model->Bodies->Extent())]
             +SHorizontalBox::Slot().VAlign(VAlign_Center).Padding(6,0)[Info],Panel,FMargin(6,3));
     }
     TSharedRef<SWidget> Posture() const
     {
         const FRecord& R=*Model->Bodies;
         const auto List=SNew(SVerticalBox);
-        List->AddSlot().AutoHeight().Padding(0,0,0,5)[Text(TEXT("Recorded posture"),17,Mint,true)];
         if(!R.Current.Valid()){
+            const bool Matched=Model->State.bBodyMatched;
+            List->AddSlot().AutoHeight()[Text(TEXT("Body size at one scale"),17,Mint,true)];
+            const auto Sizes=SNew(SHorizontalBox);
+            for(int I=0;I<R.Count;I++){
+                const auto Diagram=SNew(SVerticalBox)
+                    +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[Text(Model->Label(R.Members[I].Id),14,White,true)]
+                    +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)[SNew(SBodyDiagram,R,I,Matched)]
+                    +SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+                        [Text(FString::Printf(TEXT("%.2f units"),R.Radius(I,Matched)),14,Mint)];
+                Sizes->AddSlot().Padding(0,0,3,0)[Box(Diagram,Panel,FMargin(6,12))];
+            }
+            List->AddSlot().AutoHeight().Padding(0,8)[Sizes];
+            List->AddSlot().AutoHeight()[Note(Matched?
+                TEXT("The bright ring shows the matched radius. Dashes mark a different actual size. The thin ring shows newborn size."):
+                TEXT("The bright ring shows the radius at the recorded age. The thin ring shows newborn size. Match stages to compare growth."))];
+            List->AddSlot().AutoHeight().Padding(0,20,0,5)[Text(TEXT("Recorded posture"),17,Mint,true)];
             List->AddSlot().AutoHeight()[Note(R.Members[0].Death?
                 TEXT("This Lume had died by the selected tick. Its family record remains."):
                 TEXT("No support or load reading is available here. The growth comparison uses the family record."))];
             return List;
         }
+        List->AddSlot().AutoHeight().Padding(0,0,0,5)[Text(TEXT("Recorded posture"),17,Mint,true)];
         List->AddSlot().AutoHeight()[PoseCard(R.Current)];
         List->AddSlot().AutoHeight().Padding(0,6)[Note(TEXT("Facing right. Circles mark feet, chevrons mark paddles and diamonds mark the grip. In shallow water the stronger role sets the symbol. Both shares count."))];
         if(R.Earlier.Valid()){
