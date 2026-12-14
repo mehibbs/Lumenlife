@@ -208,6 +208,8 @@ Use the [Sea 709 observations](Attempts.md) to check the example and the [practi
 
 The encounter reader runs on a copy, in slices of up to 160 ticks. It verifies the endpoint against the selected world before returning up to 64 recent rows. A row uses 344 bytes on the tested Windows build. The temporary native tick record uses 50,228 bytes. Neither becomes part of the rewind ring or a saved world.
 
+The [10.2 frame comparison](Data/10.2/Performance/Summary.csv) used the [short schedule](../Tests/Performance102/README.md) with `-Quick` on Seal. All 16 launches matched the expected endpoints. In busy Sea 91638 the paired p95 changes from 10.1 were −1.63% for ordinary wild and −1.00% for Second Nature at 1×, −0.61% for Working Shore and −0.20% for the body study at ¼×. These small differences cleared the regression check. Two orders give limited precision. The [table hashes](Data/10.2/Performance/Hashes.csv) use LF line endings.
+
 ## Within Reach verification
 
 Run these checks from the checkout being tested. The native fixtures need PowerShell 7, Node and MSVC. The replay test compiles the game clock against a small file and container adapter. It tests both sides of the Sea 709 sweep, a non-front binding, corrupted records and save rotation. The observer checks use the same three encounters as the in-game viewer.
