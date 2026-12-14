@@ -14,8 +14,8 @@ if(A->LightSample!=INDEX_NONE){
         const bool Hot=Target(XAt(U),YAt(66),344,44,A->LearnKey(I));
         Box(XAt(U),YAt(66),344,44,Selected||Hot?Petrol:Ink);
         if(Selected)Box(XAt(U+10),YAt(108),324,2,Mint);
-        const FString Caption=FString::Printf(TEXT("%d     Tick %d    /    %s"),I+1,Samples[I].Tick,*LumeName(Samples[I].Sender,Sea));
-        Fit(Caption,XAt(U+172),YAt(76),21,316,Selected||Hot?Mint:White,.5f);
+        const FString Caption=FString::Printf(TEXT("Tick %d    /    %s"),Samples[I].Tick,*LumeName(Samples[I].Sender,Sea));
+        TopicLabel(Caption,I+1,U,344,Selected||Hot?Mint:White);
     }
     Fit(FString::Printf(TEXT("Did %s’s light change %s’s turn?"),*Sender,*Reader),XAt(38),YAt(121),38,1004,White);
     Fit(FString::Printf(TEXT("%s #%d was the nearest visible neighbour. The pulse was %.3f on a scale up to 1."),
@@ -106,6 +106,6 @@ if(A->LightSample!=INDEX_NONE){
     Button(TEXT("Right    Next"),XAt(866),YAt(660),178,EKeys::Right);
     const bool Hot=Target(XAt(339),YAt(651),402,55,EKeys::SpaceBar);
     Box(XAt(339),YAt(651),402,55,Hot?White:Mint);
-    Fit(Compare?TEXT("Space     Hide replay"):TEXT("Space     Compare turns"),XAt(540),YAt(664),23,380,Ink,.5f);
+    TryLabel(Compare?TEXT("Hide replay"):TEXT("Compare turns"));
     return;
 }

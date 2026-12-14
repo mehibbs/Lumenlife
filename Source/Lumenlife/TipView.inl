@@ -51,7 +51,7 @@ if(A->Tips){
         Write(Loading?TEXT("Checking the recorded family and turns…"):
             View.Interrupted()?TEXT("Recording interrupted. No verified comparison is available."):
             TEXT("No matching birth or turn in this recording."),Wide*.5f,364,Small,Wide,Gold,.5f);
-        Control(Wide*.5f-158,316,FTipKey::Escape,EKeys::Escape,Loading?TEXT("Esc   Cancel"):TEXT("Esc   Return"));
+        Control(Wide*.5f-158,316,FTipKey::Escape,EKeys::Escape,Loading?TEXT("Cancel"):TEXT("Return"));
         return;
     }
     Rect(0,702,Wide,2,Petrol);
@@ -131,11 +131,11 @@ if(A->Tips){
             TEXT("The family lived with one tip. Compare opens a separate test on copies.");
         Write(Note,0,646,Small,Wide,Gray);
         const float Unit=(Wide-32)/5;
-        Control(0,Unit,FTipKey::Left,EKeys::Left,TEXT("←   Birth"));
-        Control(Unit+8,Unit,FTipKey::Right,EKeys::Right,TEXT("→   Birth"));
-        Control(2*(Unit+8),Unit,FTipKey::Tab,EKeys::Tab,View.NextEdit()<0?TEXT("Tab   Next birth"):TEXT("Tab   Next edit"));
-        Control(3*(Unit+8),Unit,FTipKey::C,EKeys::C,TEXT("C   Compare"));
-        Control(4*(Unit+8),Unit,FTipKey::Escape,EKeys::Escape,TEXT("Esc   Return"));
+        Control(0,Unit,FTipKey::Left,EKeys::Left,TEXT("Previous"));
+        Control(Unit+8,Unit,FTipKey::Right,EKeys::Right,TEXT("Next"));
+        Control(2*(Unit+8),Unit,FTipKey::Tab,EKeys::Tab,View.NextEdit()<0?TEXT("Cycle births"):TEXT("Next edit"));
+        Control(3*(Unit+8),Unit,FTipKey::C,EKeys::C,TEXT("Compare"));
+        Control(4*(Unit+8),Unit,FTipKey::Escape,EKeys::Escape,TEXT("Return"));
         return;
     }
 #include "TipViewTurn.inl"
