@@ -8,7 +8,7 @@ typedef struct {
 } Map;
 typedef struct {int n,nearby[MAT_MAX],nf,lights[FOOD];byte standing[MAT_MAX];} Index;
 static Frame original,changed;
-static FILE *maps,*stockTable,*placements,*strips;
+static FILE *maps,*stockTable,*placements,*strips,*transfers;
 static int enrolled[SITE_COUNT][MAT_MAX];
 static void index_frame(const Frame *f,Index *ix){
     const Site *d=sites+f->site;
@@ -127,6 +127,29 @@ static int without_joints(Frame *f){
     }
     return removed;
 }
+// Exploratory follow-up. A placement in one selected disk can remove shade
+// from the other. Both maps use the release tick, including wear and weather.
+static int at_site(const Frame *f,int k,int step){
+    static Frame view;
+    view=*f;view.site=k;
+    return measure(&view,-1,step,NULL,0);
+}
+static void transfer(const Frame *f,const Frame *lift,int area,int liftArea){
+    const Site *to=sites+f->site;
+    const LLRelease *r=&f->release;
+    for(int k=0;k<SITE_COUNT;k++){
+        const Site *from=sites+k;
+        if(from==to||from->seed!=to->seed||from->epoch!=f->epoch||!inside(from,r->initial.x,r->initial.y))continue;
+        assert(d2(from->x,from->y,to->x,to->y)>sq(2*RADIUS));
+        int source=at_site(f,k,2),sourceLift=at_site(lift,k,2);
+        int fineSource=at_site(f,k,1),fineSourceLift=at_site(lift,k,1);
+        int fineTarget=at_site(f,f->site,1),fineTargetLift=at_site(lift,f->site,1);
+        fprintf(transfers,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+            to->seed,f->epoch,from->number,to->number,r->reed.slot,r->reed.born,r->newRevision,
+            r->heldSince,f->tick,r->mover,source,sourceLift,area,liftArea,source-sourceLift+area-liftArea,
+            fineSource,fineSourceLift,fineTarget,fineTargetLift,fineSource-fineSourceLift+fineTarget-fineTargetLift);
+    }
+}
 static void addition(void){
     const Frame *f=&original;
     const Site *d=sites+f->site;
@@ -144,6 +167,7 @@ static void addition(void){
     LLFrond *q=changed.reeds+i;
     q->x=r->initial.x;q->y=r->initial.y;q->angle=r->initial.angle;
     measure(&changed,-1,2,&lift,0);
+    transfer(f,&changed,now.area,lift.area);
     int retained=0;
     for(int j=0;j<CELLS96;j++)retained+=4*(now.covered[j]&&lift.covered[j]);
     assert(mute<=now.area&&cut<=now.area&&both<=cut&&both<=mute);
@@ -234,13 +258,14 @@ int main(int argc,char **argv){
     stockTable=table("Stock.csv","seed,site,epoch,tick,looseStart,piece,born,revision,placed,maker,grabTick,owner,l1,l2,l3,inside,x,y,angle,half,width,wet,wear");
     placements=table("Additions.csv","seed,site,epoch,tick,piece,born,revision,maker,heldSince,flags,x0,y0,a0,x1,y1,a1,wet,wear,joins,removed,area,mute,cut,both,lift,gained,lost,retained");
     strips=table("Strips.csv","seed,site,tick,row,x0,x1,standing");
+    transfers=table("Transfers.csv","seed,epoch,from,to,piece,born,revision,heldSince,tick,maker,fromArea,fromLift,toArea,toLift,net,fromFine,fromFineLift,toFine,toFineLift,fineNet");
     size_t size;
     while((size=fread(&original,1,sizeof original,input))!=0){
         assert(size==sizeof original&&original.site>=0&&original.site<SITE_COUNT&&original.count==MAT_MAX);
         assert(original.kind==SNAP||original.kind==LOOSE||original.kind==ADDITION);
         if(original.kind==ADDITION)addition();else snapshot();
     }
-    assert(feof(input));finish(input);finish(maps);finish(stockTable);finish(placements);finish(strips);
+    assert(feof(input));finish(input);finish(maps);finish(stockTable);finish(placements);finish(strips);finish(transfers);
     puts("PASS fixed geography, matched omissions and snapshot maps");
     return 0;
 }
