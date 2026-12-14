@@ -1,5 +1,6 @@
 #include "Landfall.h"
 #include "GuideHost.h"
+#include "ObservationSession.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Texture2D.h"
 #include "HAL/FileManager.h"
@@ -26,6 +27,7 @@ struct FGuideProof
     LumeGuide::FHash Image{};
     FTransform Lens;
     double Cursor = 0.;
+    int32 Focus = 0;
 };
 
 void ALumeStage::BeginGuideProof(uint32 Seed)
@@ -232,15 +234,20 @@ void ALumeStage::GuideTest()
         Act(EKeys::Escape);
         break;
     case EStep::Closer:
+        Proof.Focus = Simulation.Frame.Focus;
+        Proof.Lens = Lens->GetComponentTransform();
         Act(EKeys::Enter);
         break;
     case EStep::FromCard:
-        if (!JustNow || !Click(EKeys::Zero) || !GuideOpen())
+        if (!Investigation || !JustNow || !Click(EKeys::K) || !Pane(EPane::List)
+            || Guide->CanLoad || Guide->Shelf.Life != Proof.Focus || !Original())
             return Fail(TEXT("Look closer route"));
         break;
     case EStep::Return:
         Act(EKeys::Escape);
-        if (GuideOpen() || !JustNow)
+        if (GuideOpen() || !JustNow || !Investigation || !JustNow->Clip.Current(Simulation)
+            || Investigation->Route.Page.Panel != LumeObservation::EPanel::Card
+            || Simulation.Frame.Focus != Proof.Focus || !Proof.Lens.Equals(Lens->GetComponentTransform(), 1.e-6))
             return Fail(TEXT("return to card"));
         Act(EKeys::Escape);
         break;

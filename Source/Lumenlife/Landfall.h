@@ -27,6 +27,9 @@ class UCameraComponent;
 class UGameViewportClient;
 struct FFrondPicker;
 struct FFrondReturn;
+struct FRevisitSite;
+struct FRevisitSession;
+struct FRevisitMark;
 struct FLumeFastForwardProof;
 struct FGuideHost;
 struct FGuideProof;
@@ -221,6 +224,11 @@ public:
     bool bWatch=false;
     void WatchTest();
     TSharedPtr<struct FJustNowSession> JustNow;
+    TSharedPtr<struct FObservationSession> Investigation;
+    TSharedPtr<struct FObservationBook> SessionNotes;
+    TSharedPtr<FRevisitSession> Revisit;
+    bool CanRevisit() const;
+    bool ReadMarkedPlace(FRevisitMark& Out) const;
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
     bool Orbiting() const { return bOrbiting; }
     TSharedPtr<FFrondPicker> FrondPicker;
@@ -369,6 +377,15 @@ private:
     void UpdateFrond();
     bool bFrondProof = false;
     void FrondTest();
+    TSharedPtr<FRevisitSite> MarkedPlace;
+    void MarkPlace();
+    void ObservePlace();
+    void OpenRevisit();
+    void RevisitInput(FKey Button);
+    void RevisitDate(bool Earlier);
+    void CloseRevisit(bool Stay);
+    bool bRevisitProof = false;
+    void RevisitTest();
     LumeWatch::TCamera<FTransform>::FSnapshot TravelView;
     TWeakObjectPtr<UGameViewportClient> TravelViewport;
     FDelegateHandle TravelActivation;
@@ -398,6 +415,18 @@ private:
     bool bWatchViewProof=false;
     void WatchViewTest();
     void OpenJustNow();
+    void OpenObservation();
+    bool ReturnObservation();
+    void ObservationInput(FKey Button);
+    void ObservationPicker(FKey Button);
+    void BrowseSubjects();
+    void ObservationChild(FKey Action);
+    bool ObservationSideInput(FKey Button);
+    void ResumeObservation();
+    void AdvanceObservation(float Seconds);
+    void MatchObservationPlace();
+    bool bObservationProof = false;
+    void ObservationTest();
     void JustNowInput(FKey Button);
     void UpdateJustNow(float DeltaSeconds);
     bool LeaveJustNow();

@@ -8,6 +8,11 @@ namespace LumeGuide
 enum class EPane { List, Detail, Tools, Photo, Visit, Remove, Detach, Load, Checks };
 enum class EField { None, Search, Title, Note, Question, Ask };
 
+inline FSubject GuidePlace(const LumeWatch::FView& View)
+{
+    return {ESubject::Place, 0, View.Aim.X / 10., View.Aim.Y / 10.};
+}
+
 // Draw a single-line preview. Leave the original UTF-8 text intact for
 // the editor and never cut a multibyte character in half.
 inline std::string Preview(const std::string& Text, unsigned Limit)
@@ -33,6 +38,7 @@ struct FShelf
     FSubject Subject;
     int Life = 0;
     int Piece = 0;
+    int Event = -1;
     FId Watched{};
     FLens Lens;
     FQuery Query;
@@ -67,13 +73,15 @@ struct FShelf
     // never silently becomes a life with the same serial or a new placement.
     FSubject NextSubject() const
     {
-        if (Subject.Kind == ESubject::Life && Piece)
+        if (Subject.Kind == ESubject::Life && Event >= 0)
+            return {ESubject::Event, Event};
+        if ((Subject.Kind == ESubject::Life || Subject.Kind == ESubject::Event) && Piece)
             return {ESubject::Piece, Piece};
         if (Subject.Kind == ESubject::Place && Life)
             return {ESubject::Life, Life};
         if (Subject.Kind == ESubject::Place && Piece)
             return {ESubject::Piece, Piece};
-        return {ESubject::Place, 0, Lens.Orbit.Aim.X / 10., Lens.Orbit.Aim.Y / 10.};
+        return GuidePlace(Lens.Orbit);
     }
 
     template<class TBook>

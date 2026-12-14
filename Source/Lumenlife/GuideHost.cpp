@@ -1,4 +1,6 @@
 #include "GuideHost.h"
+#include "GuideObservation.h"
+#include "ObservationSession.h"
 #include "Landfall.h"
 #include "LumeNames.h"
 #include "Camera/CameraComponent.h"
@@ -12,17 +14,12 @@
 namespace
 {
 using namespace LumeGuide;
-constexpr unsigned GuideSchema = 120001;
+constexpr unsigned GuideSchema = 121001;
 
 std::string GuideName(int Serial, unsigned Seed)
 {
     const FString Name = LumeName(Serial, Seed);
     return TCHAR_TO_UTF8(*Name);
-}
-
-FSubject GuidePlace(const LumeWatch::FView& View)
-{
-    return {ESubject::Place, 0, View.Aim.X / 10., View.Aim.Y / 10.};
 }
 }
 
@@ -111,8 +108,9 @@ bool ALumeStage::GuideOpen() const
 
 bool ALumeStage::CanOpenGuide() const
 {
-    return (!bProof || GuideProof.IsValid()) && !bAudioProof && !bBench && !bWalkthrough && !bGallery
-        && !GuideOpen() && !FastTravel.Active() && !FrondPicker && !ReplaceAction.IsValid() && !bRefreshSea
+    return (!bProof || GuideProof.IsValid() || bObservationProof) && !bAudioProof && !bBench && !bWalkthrough && !bGallery
+        && !GuideOpen() && !FastTravel.Active() && !FrondPicker && !Revisit && (!Investigation || JustNow)
+        && !ReplaceAction.IsValid() && !bRefreshSea
         && !PrimeLeft && Genesis < 0. && Film < 0. && AgeFilm < 0. && !bHelp && !bMixOpen
         && !Simulation.Review && !Wild.Open && !Wild.Playback && !bExplorerClip && !Exploring()
         && !SettingsMenu && !Learning() && !Mapping() && !Reach && !Flow && !Passage && !Renewal
@@ -122,6 +120,22 @@ bool ALumeStage::CanOpenGuide() const
 void ALumeStage::OpenGuide()
 {
     using namespace LumeGuide;
+    if (Investigation && JustNow)
+    {
+        const auto& Route = Investigation->Route;
+        FObservationTargets Targets;
+        if (!Targets.Read(Simulation, JustNow->Clip, Route, JustNow->View.View))
+        {
+            Investigation->Notice = Route.Page.Panel == LumeObservation::EPanel::Kept
+                ? TEXT("Open this tick before keeping it in the field guide.")
+                : TEXT("No matching record at this tick. Open More tools to keep the location.");
+            return;
+        }
+        OpenGuideFor(Targets.Selected);
+        if (GuideOpen())
+            Targets.Apply(Guide->Shelf);
+        return;
+    }
     const auto* Life = Simulation.Frame.Get(Simulation.Frame.Focus);
     if (!JustNow && WatchMode() == LumeWatch::EMode::StayHere)
         OpenGuideFor(GuidePlace(PlayerView.State().View));

@@ -35,6 +35,7 @@ inline TArray<FChoice> Choices(const FShelf& Shelf, bool CanLoad, bool HasPhoto)
         Add(EKeys::R, TEXT("R"), Shelf.Query.IncludeArchived ? TEXT("Hide archive") : TEXT("Show archive"));
         Add(EKeys::A, TEXT("A"), Shelf.All ? TEXT("This sea") : TEXT("All pages"), CanLoad);
         Add(EKeys::B, TEXT("B"), Shelf.NextSubject().Kind == ESubject::Piece ? TEXT("Use frond")
+            : Shelf.NextSubject().Kind == ESubject::Event ? TEXT("Use event")
             : Shelf.NextSubject().Kind == ESubject::Life ? TEXT("Use life") : TEXT("Use place"),
             Here && Shelf.NextSubject().Kind != Shelf.Subject.Kind);
         Add(EKeys::N, TEXT("N"), Shelf.Subject.Kind == ESubject::Piece ? TEXT("Keep frond")

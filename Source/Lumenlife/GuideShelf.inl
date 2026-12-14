@@ -37,7 +37,7 @@ const auto SubjectName = [](const LumeGuide::FSubject& Item, uint32 Seed)
     if (Item.Kind == ESubject::Piece)
         return Item.Key ? FString::Printf(TEXT("Frond #%d"), Item.Key) : FString(TEXT("Frond unavailable"));
     if (Item.Kind == ESubject::Event)
-        return FString(TEXT("Recorded event"));
+        return FString::Printf(TEXT("Encounter %d"), Item.Key + 1);
     return FString::Printf(TEXT("Place at %.0f, %.0f"), Item.X, Item.Y);
 };
 const auto Title = [&](const LumeGuide::FEdit& Text)
@@ -162,12 +162,26 @@ else
             FString Evidence;
             if (Entry->Subject.Kind == ESubject::Piece)
             {
-                Evidence = FString::Printf(TEXT("Piece since %d    /    Placement %d"), Entry->Born, Entry->Revision);
+                Evidence = FString::Printf(TEXT("Born %d   /   Revision %d"), Entry->Born, Entry->Revision);
                 if (Entry->Mover.Id)
-                    Evidence += FString::Printf(TEXT("    /    Mover #%d"), Entry->Mover.Id);
+                    Evidence += FString::Printf(TEXT("   /   Mover #%d"), Entry->Mover.Id);
+                if (Entry->Other.Id)
+                    Evidence += FString::Printf(TEXT("   /   Used by #%d"), Entry->Other.Id);
+                else if (Entry->Actor.Id)
+                    Evidence += FString::Printf(TEXT("   /   Held by #%d"), Entry->Actor.Id);
             }
             else if (Entry->Subject.Kind == ESubject::Place)
                 Evidence = FString::Printf(TEXT("%d present within 96 sea units"), Entry->Occupants);
+            else if (Entry->Subject.Kind == ESubject::Event)
+            {
+                Evidence = FString::Printf(TEXT("%s    /    #%d"), FWildlife::Kind(Entry->Beat), Entry->Actor.Id);
+                if (Entry->Beat == LL_BUD && Entry->Other.Id)
+                    Evidence += FString::Printf(TEXT(" to parent #%d"), Entry->Other.Id);
+                else if (Entry->Other.Id)
+                    Evidence += FString::Printf(TEXT(" and #%d"), Entry->Other.Id);
+                if (Entry->Frame != Entry->Tick)
+                    Evidence += FString::Printf(TEXT("    /    Seen at tick %d"), Entry->Frame);
+            }
             else if (Entry->Actor.Id && !Entry->Actor.Parent)
                 Evidence = FString::Printf(TEXT("Founder    /    Entered at tick %d"), Entry->Actor.Entered);
             else if (Entry->Actor.Id)
@@ -209,6 +223,7 @@ else
     const TCHAR* Help = List ? TEXT("Keep starts a page. Open a page to add another moment.")
         : Checks ? TEXT("Checks sample one tick. Nothing runs in the background.")
         : Tools ? TEXT("Delete a page only from All pages. Saved worlds stay separate.")
+        : !Host.CanLoad ? TEXT("Return to live play or open Worlds to find a matching save.")
         : Shelf.All ? TEXT("Personal library. Use More to find a matching save.")
         : TEXT("Use More for a matching save, a verified revisit or page options.");
     Write(Host.Status.IsEmpty() ? FString(Help) : Host.Status, 0, StatusY, Small, List ? 1020 : Wide,
