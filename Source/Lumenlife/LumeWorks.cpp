@@ -155,6 +155,21 @@ static const FLumeFrond* LinkedPeer(const FLumeFrame& Frame,const FLumeFrond& Pi
     return &Peer;
 }
 
+static float PlacementFlex(const FLumeFrame& F,const FLumeFrond& Piece)
+{
+    if(Piece.Owner||Piece.Placed<=0||Piece.Placed>F.Tick||Piece.Placed<Piece.HeldSince)return 1.f;
+    return FMath::SmoothStep(0.f,4.f,F.Time*16.f-Piece.Placed);
+}
+
+static float ArchHeight(float Supports,float Branches)
+{
+    const float Single=.36f+.088f*Branches;
+    if(Supports<=1.f)return FMath::Lerp(.024f,Single,Supports);
+    const float Pair=.755f+.042f*Branches;
+    if(Supports<=2.f)return FMath::Lerp(Single,FMath::Min(.97f,Pair),Supports-1.f);
+    return FMath::Min(.97f,Pair+.12f*(Supports-2.f));
+}
+
 struct FReed
 {
     const FLumeFrame& World;
@@ -162,7 +177,7 @@ struct FReed
     FVector Axis,Side;
     float Span,Breadth,Curve,ColourKey,Fresh,Damp;
     float Hold=0.f,Grip=-1.f,Load=0.f,Settle=1.f,ReleaseLift=0.f;
-    float Fork,ForkSide;
+    float Fork,ForkSide,Fray,Crease=-1.f;
     float FootA=0,FootB=0;
     int32 Degree=0;
     FLinearColor Stem,Tip,Petal,Fire;
@@ -178,22 +193,29 @@ struct FReed
         const FLumeBody* Carrier=B.Owner>0?F.Get(B.Owner):nullptr;
         if(Carrier&&Carrier->Holding==B.Id)BindHand(*Carrier);
         if(!B.Owner&&B.Placed>0&&B.Placed<=F.Tick&&B.Placed>=B.HeldSince){
+            // After another grab the old offset no longer identifies this
+            // placement. Leave the mark off until the next recorded move.
+            if(B.Maker&&B.Revision>0&&B.HeldSince>=B.Born)Crease=Sat(.5f+.5f*B.GrabOffset/Span);
             // The completed placement already owns its links. Only vertical
             // flex settles over the next four ticks, including after a seek.
-            Settle=FMath::SmoothStep(0.f,4.f,F.Time*16.f-B.Placed);
+            Settle=PlacementFlex(F,B);
             if(Settle<1.f){
                 const auto* Maker=F.Get(B.Maker);
                 ReleaseLift=Maker?.34f*Maker->Radius:.5f*Breadth;
             }
         }
-        int32 Branches=0;
+        float Supports=0.f,Branches=0.f;
         bool Served=B.Uses>0;
         for(const int32 J:B.Links){
             const auto* Peer=LinkedPeer(F,B,J);
             if(!Peer)continue;
             ++Degree;
             Served|=Peer->Uses>0;
-            for(const int32 K:Peer->Links)if(K!=B.Id&&LinkedPeer(F,*Peer,K))++Branches;
+            // Ties are immediate, but the supporting leaf takes up the
+            // new load over the same interval as the placed leaf.
+            const float Tension=PlacementFlex(F,*Peer);
+            Supports+=Tension;
+            for(const int32 K:Peer->Links)if(K!=B.Id&&LinkedPeer(F,*Peer,K))Branches+=Tension;
         }
         const uint32 Key=uint32(B.Id)*2654435761u+F.Seed*3457u;
         // The fork stays with the leaf through each move until it regrows.
@@ -210,12 +232,11 @@ struct FReed
             Breadth*=.008f+.992f*Open*Open;
         }
         Fresh=(1.f-Sat(B.Wear))*(1.f-.15f*Sat(B.Age/150.f));
+        Fray=FMath::SmoothStep(.06f,.79f,B.Wear);
         Damp=Sat(B.Wet);
         // Links compress a long reed into an arch. Ends always meet the
         // ground, and the exact grasp centre is shared with the hand mesh.
-        const float Bow=Degree==0?.024f:Degree==1?.36f+.088f*Branches:
-                        FMath::Min(.97f,.755f+.12f*(Degree-2)+.042f*Branches);
-        Curve=Bow*(.84f+.16f*Fresh);
+        Curve=ArchHeight(Supports,Branches)*(.84f+.16f*Fresh);
         if(Degree){
             const FVector A=B.Position-Axis*Span,Z=B.Position+Axis*Span;
             FootA=F.Surface(A.X,A.Y);FootB=F.Surface(Z.X,Z.Y);
@@ -276,6 +297,15 @@ struct FReed
         if(Settle<1.f)P.Z=FMath::Lerp(Released,P.Z,double(Settle));
         return P;
     }
+    // Damage follows the edge in material coordinates. Native wear can
+    // decrease when pieces join again. Never shorten the shaft or its ties.
+    float Split(float U,float V) const
+    {
+        const float Centre=V*ForkSide>0.f?.77f-.12f*ColourKey:Fork;
+        const float Width=.041f+.066f*Fray;
+        return Fray*(1.f-FMath::SmoothStep(0.f,Width,FMath::Abs(U-Centre)))*FMath::Abs(V);
+    }
+
     // A folded blade. Thin ridges float above the translucent lamina.
     FVector Edge(float U,float V) const
     {
@@ -284,7 +314,7 @@ struct FReed
         const float Fold=(.04f+.08f*Damp+.15f*float(Degree>0))*V*V;
         const float Border=FMath::Abs(V);
         const float Scallop=1.f+.055f*FMath::Sin(5.f*Tau*U+ColourKey*Tau+.8f*V)*Border*Border;
-        const float Width=Breadth*(.002f+.78f*S*(.70f+.59f*U))*Scallop;
+        const float Width=Breadth*(.002f+.78f*S*(.70f+.59f*U))*Scallop*(1.f-.46f*Split(U,V));
         const float Twist=(.135f*ColourKey+.06f)*FMath::Sin(U*5.f+ColourKey*3.f);
         const float Droop=(1.f-Settle+.16f*Load)*.22f*Border*Border;
         FVector Q=Spine(U)+Side*(V*Width)+Up*(Width*(Fold+Twist*V-Droop));
@@ -303,14 +333,16 @@ struct FStations
 {
     static constexpr int32 MaxSteps=30;
     static constexpr int32 MaxTies=std::extent_v<decltype(FLumeFrond::Links)>;
-    float Along[MaxSteps+1+1+MaxTies]; // uniform samples, grip, ties
+    float Along[MaxSteps+1+2+MaxTies]; // uniform samples, centre, grip, ties
     int32 Steps;
 
     FStations(const FReed& R,int32 Detail)
     {
         Steps=Detail==2?MaxSteps:Detail==1?16:R.Degree?11:7;
         for(int32 I=0;I<=Steps;++I)Along[I]=float(I)/Steps;
+        if((Steps%2)&&(R.Degree||R.Grip>=0.f||R.Crease>=0.f))Insert(.5f);
         if(R.Grip>=0.f)Insert(R.Grip);
+        else if(R.Crease>=0.f)Insert(R.Crease);
         if(!R.Degree)return;
         for(int32 Id:R.Piece.Links){
             const auto* Peer=LinkedPeer(R.World,R.Piece,Id);
@@ -358,6 +390,9 @@ static void LeafFans(FPass& Wood,const FReed& R,int32 Detail)
     // Only the visible folds cast onto the bank and other leaves. Their
     // separation admits the habitat light directly, including at low sun.
     const int32 Rows=Detail==2?7:Detail?4:2;
+    // A carried piece may already have ties. Keep its pleats narrow
+    // through release, then let them open as the arch takes the load.
+    const float Spread=R.Grip>=0.f?.48f:.48f+.52f*R.Settle;
     const FLinearColor Wax=Mix(R.Petal,FLinearColor(.16f,.49f,.32f),.38f*R.Damp);
     const FLinearColor Lip=Mix(Wax,R.Tip,.47f);
     for(float Side:{-1.f,1.f}){
@@ -365,7 +400,7 @@ static void LeafFans(FPass& Wood,const FReed& R,int32 Detail)
             const float Root=.065f+.20f*I+.021f*Side;
             const float Phase=R.ColourKey*Tau+I*2.4f+Side;
             const float Reach=.84f+.10f*FMath::Sin(Phase);
-            const float Width=.039f+.009f*FMath::Cos(Phase);
+            const float Width=(.039f+.009f*FMath::Cos(Phase))*(1.f-.49f*R.Fray)*Spread;
             for(int32 J=0;J<=Rows;++J){
                 const float T=Side>0.f?float(J)/Rows:float(Rows-J)/Rows;
                 const float V=Side*T*Reach;
@@ -385,11 +420,59 @@ static void LeafFans(FPass& Wood,const FReed& R,int32 Detail)
     }
 }
 
+// Clear a little film where a living body's footprint actually overlaps it.
+// This is a local visibility treatment, independent of past users, placement
+// credit and the larger thermal neighbourhood in the simulation.
+struct FVisitors
+{
+    TArray<const FLumeBody*,TInlineAllocator<4>> Nearby;
+
+    explicit FVisitors(const FReed& R)
+    {
+        if(!R.Degree||R.Piece.Owner)return;
+        for(const auto& Body:R.World.Bodies){
+            if(Body.Radius<=0.f)continue;
+            const double Limit=R.Span+R.Breadth+Body.Radius;
+            if((Body.Position-R.Piece.Position).SizeSquared2D()<Limit*Limit)Nearby.Add(&Body);
+        }
+    }
+
+    float At(const FVector& Point) const
+    {
+        float Amount=0.f;
+        for(const auto* Body:Nearby){
+            const FVector Delta=Point-Body->Position;
+            const float Radius=Body->Radius;
+            const float Distance2=float(Delta.SizeSquared2D());
+            if(Distance2>=Radius*Radius)continue;
+            const float Overlap=1.f-FMath::SmoothStep(.08f,1.f,Distance2/(Radius*Radius));
+            const float Above=FMath::SmoothStep(-.5f,.1f,float(Delta.Z)/Radius);
+            Amount=FMath::Max(Amount,Overlap*Above);
+        }
+        return Amount;
+    }
+
+    FLinearColor Filter(const FReed& R,const FVector& Point,float Border,FLinearColor C) const
+    {
+        // Thin film between the ribs transmits the view through successive
+        // layers. Let the thicker rim keep its outline.
+        const float Window=4.f*Border*(1.f-Border);
+        const float Light=Window*R.World.Daylight;
+        C=Mix(C,FLinearColor(.37f,.67f,.41f,C.A),.25f*Light*R.Fresh);
+        C.A*=1.f-.42f*Window;
+        const float Passing=At(Point);
+        C=Mix(C,FLinearColor(.29f,.68f,.54f,C.A),.42f*Passing*Border);
+        C.A*=1.f-.56f*Passing;
+        return C;
+    }
+};
+
 static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Detail,bool Veiled)
 {
     // Preserve the same translucent film at every distance. Background
     // surfaces carry a subtle midrib in their dye rather than solid fill.
     const FStations Stations(R,Detail);
+    const FVisitors Visitors(R);
     const int32 Steps=Stations.Steps;
     const int32 Cuts=Detail==2?8:Detail==1?4:2;
     const float W=R.Breadth;
@@ -410,21 +493,16 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
             const float V=2.f*J/Cuts-1.f;
             const FVector Normal=(SpineNormal-R.Side*(V*(R.Degree?.51f:.19f))).GetSafeNormal();
             const float Border=FMath::Abs(V);
+            const FVector Point=R.Edge(U,V);
             FLinearColor C=Mix(R.Petal,R.Tip,.19f*Border*Border+.075f*U);
             if(!Detail&&J==1)C=Mix(C,R.Stem,.42f);
             const float Grain=.5f+.5f*FMath::Sin(27.f*U-1.4f*Border+R.ColourKey*Tau);
             C=Mix(C,R.Tip,.09f*Grain*R.Fresh);
+            C=Mix(C,FLinearColor(.65f,.34f,.12f),.73f*R.Split(U,V));
             C=Mix(C,FLinearColor(.024f,.013f,.027f),.74f*Pad*(1.f-Border));
             C.A=R.Petal.A*(.75f+.18f*Border+.07f*FMath::Sin(6.f*Tau*U))*(Detail?1.f:.82f);
-            if(R.Degree){
-                // Thin film between the ribs transmits the view through
-                // successive layers. Let the thicker rim keep its outline.
-                const float Window=4.f*Border*(1.f-Border);
-                const float Light=Window*R.World.Daylight;
-                C=Mix(C,FLinearColor(.37f,.67f,.41f,C.A),.25f*Light*R.Fresh);
-                C.A*=1.f-.42f*Window;
-            }
-            const int32 K=Glass.V(R.Edge(U,V),Normal,C,U,.5f+.5f*V);
+            if(R.Degree)C=Visitors.Filter(R,Point,Border,C);
+            const int32 K=Glass.V(Point,Normal,C,U,.5f+.5f*V);
             if(I&&J){
                 const int32 A=K-Cuts-2;
                 Glass.Tri.Add(A);Glass.Tri.Add(A+1);Glass.Tri.Add(K-1);
@@ -432,7 +510,7 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
             }
         }
     }
-    if(Veiled||(!Detail&&!R.Degree&&R.Grip<0.f))return;
+    if(Veiled||(!Detail&&!R.Degree&&R.Grip<0.f&&R.Crease<0.f))return;
 
     const auto Stem=[&](float U){return R.Spine(U);};
     const int32 Base=Wood.Pigment.Num();
@@ -442,9 +520,11 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
         const float U=Stations.Along[J];
         const float Occlusion=.57f*Pressure(U);
         const float Ridge=.5f+.5f*FMath::Sin((9.f*U+R.ColourKey)*Tau);
+        const float Rub=R.Crease<0.f?0.f:1.f-FMath::SmoothStep(.01f,.085f,FMath::Abs(U-R.Crease));
         for(int32 K=0;K<=Sides;++K){
             FLinearColor& Colour=Wood.Pigment[Base+J*(Sides+1)+K];
             Colour=Mix(Colour,R.Tip,.32f*Ridge*Ridge);
+            Colour=Mix(Colour,FLinearColor(.86f,.53f,.24f),.65f*Rub);
             Colour=Mix(Colour,FLinearColor(.024f,.013f,.027f),Occlusion);
         }
     }
@@ -579,7 +659,8 @@ struct FLumeWorks::FBuffers
     FVector ClipPoint=FVector::ZeroVector;
     bool bClip=false;
     int32 LastTier=-1,LastFeatured=0,LastLevel=0,LastTick=-1;
-    uint32 LastSeed=0;
+    int32 LastEpoch=-1,LastCount=-1;
+    uint32 LastSeed=0,LastRules=0;
     float LastTime=-1.f,LastDay=-1.f;
 };
 
@@ -607,12 +688,16 @@ void FLumeWorks::Draw(const FLumeFrame& F,const FVector& Eye,int32 Tier,int32 Fe
     const auto* Lens=B.Lens.Get();
     const FVector Forward=Lens?Lens->GetForwardVector():FVector::ZeroVector;
     if(B.LastPieces.Num()==F.Fronds.Num()&&B.LastTime==F.Time&&B.LastSeed==F.Seed&&
+       B.LastRules==F.Rules&&B.LastEpoch==F.Epoch&&B.LastCount==F.Bodies.Num()&&
        B.LastTick==F.Tick&&B.LastDay==F.Daylight&&B.bClip==(Clip!=nullptr)&&
        (!Clip||B.ClipPoint.Equals(Clip->Position,.01))&&
        B.LastLevel==F.Level&&B.LastFeatured==Featured&&B.LastTier==Tier&&
        B.Camera.Equals(Eye,.01)&&B.Direction.Equals(Forward,.00001)&&
        FMemory::Memcmp(B.LastPieces.GetData(),F.Fronds.GetData(),sizeof(FLumeFrond)*F.Fronds.Num())==0)return;
     B.LastTime=F.Time;B.LastLevel=F.Level;B.LastSeed=F.Seed;
+    B.LastRules=F.Rules;
+    B.LastEpoch=F.Epoch;
+    B.LastCount=F.Bodies.Num();
     B.LastFeatured=Featured;B.LastTier=Tier;B.LastPieces=F.Fronds;
     B.LastTick=F.Tick;B.LastDay=F.Daylight;
     B.Camera=Eye;B.Direction=Forward;B.bClip=Clip!=nullptr;
