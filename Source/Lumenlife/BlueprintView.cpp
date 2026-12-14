@@ -2,6 +2,7 @@
 #if UE_BUILD_SHIPPING
 #line 4 "BlueprintView.cpp"
 #endif
+#include "../../Bridge/Core/growth.h"
 
 namespace LumeBlueprint
 {
@@ -21,14 +22,56 @@ bool OnShaft(FPoint A,FPoint B,FPoint P)
     return std::hypot(P.X-A.X-T*X,P.Y-A.Y-T*Y)<.001;
 }
 
-bool ValidTest(const FTest& T,const LumeBodies::FMember& Child,const LumeBodies::FMember* Parent,bool Growth,bool Attempt)
+bool ValidBirth(const FClip& C,int Index)
+{
+    const auto& B=C.Instructions[Index];
+    const auto& M=C.Family.Members[Index];
+    if(B.version!=LL_BLUEPRINT_ABI||B.rules!=C.Sea.Rules||B.seed!=C.Sea.Seed||B.epoch!=C.Sea.Era||
+       B.id!=M.Id||B.birth!=M.Birth||B.parent!=M.Parent||B.applied!=B.units||
+       B.inherited< -LL_BLUEPRINT_LIMIT||B.inherited>LL_BLUEPRINT_LIMIT||
+       !(C.Pace[Index]>=0&&C.Pace[Index]<=1)||!M.HasBody||M.Pairs<2||
+       !(M.Reach>=.03f&&M.Reach<=.97f&&M.Power>=.03f&&M.Power<=.97f))return false;
+    if(!M.Parent)return B.operation==LL_BLUEPRINT_FOUNDER&&B.origin==M.Id&&!B.parentOrigin&&
+        !B.inherited&&!B.units&&!B.delta&&!B.mutationKey;
+    if(B.parentOrigin<1||B.parentOrigin>B.parent)return false;
+    if(Index+1<C.Family.Count){
+        const auto& Parent=C.Instructions[Index+1];
+        if(B.inherited!=Parent.units||B.parentOrigin!=Parent.origin)return false;
+    }
+    // The supplied key is the birth draw. Show the realised change after
+    // reflection, including when the proposed step went beyond a bound.
+    const unsigned Draw=B.mutationKey&15u;
+    const int Delta=Draw==0?-1:Draw==1?1:0;
+    const int Proposed=B.inherited+Delta;
+    return B.delta==Delta&&B.operation==(Delta?LL_BLUEPRINT_CHANGE:LL_BLUEPRINT_COPY)&&
+        B.origin==(Delta?B.id:B.parentOrigin)&&
+        B.units==(std::abs(Proposed)>LL_BLUEPRINT_LIMIT?B.inherited-Delta:Proposed);
+}
+
+float InstructionValue(int Units){return float(Units)/float(LL_BLUEPRINT_DENOMINATOR);}
+int ComparisonUnits(int Actual){return Actual?0:LL_BLUEPRINT_LIMIT;}
+
+FHandShape Develop(const LumeBodies::FMember& M,float Pace,float Stage,int Units,float Reach)
+{
+    const float Hip=.49f+.105f*Pace,Radius=M.Radius(Stage);
+    LLGrowthTip Tip{};
+    if(!ll_growth_tip(0,0,1,0,Radius,Hip,Reach,Stage,InstructionValue(Units),&Tip))return {};
+    return {Stage,Radius,Radius*Hip,Tip.targetX,Tip.extension,Tip.pickupRadius,Units};
+}
+
+bool ValidTest(const FTest& T,const FClip& C,int Index,int Tick,bool Growth,bool Attempt)
 {
     if(T.Copy.Result==EResult::Unknown)return !T.Donor&&T.Original.Result==EResult::Unknown;
     if(!T.Shoulder.Finite()||!T.A.Finite()||!T.B.Finite()||(!Attempt&&T.Original.Result!=EResult::SameReed))return false;
+    const auto& Child=C.Family.Members[Index];
+    const bool Endless=C.Sea.Rules==LL_RULE_BLUEPRINT;
+    const int Units=Endless?C.Instructions[Index].units:0;
     if(!Growth){
+        const auto* Parent=Index+1<C.Family.Count?&C.Family.Members[Index+1]:nullptr;
         if(T.Change!=EChange::Reach||!Parent||T.Donor!=Parent->Id||T.Donor!=Child.Parent||
            !Child.HasBody||!Parent->HasBody||T.From!=Child.Reach||T.To!=Parent->Reach)return false;
-    }else if(T.Change!=EChange::Growth||T.Donor||T.From!=0||!(std::abs(T.To)<=.125f))return false;
+    }else if(T.Change!=EChange::Growth||T.Donor||T.From!=InstructionValue(Units)||
+             (Endless?T.To!=InstructionValue(ComparisonUnits(Units)):!(std::abs(T.To)<=.125f)))return false;
     for(const auto* Trial:{&T.Original,&T.Copy}){
         if(!Trial->Hand.Finite()||!Trial->Nearest.Finite()||!OnShaft(T.A,T.B,Trial->Nearest)||
            !(Trial->Radius>0&&std::isfinite(Trial->Radius))||!std::isfinite(Trial->Gap)||
@@ -36,6 +79,13 @@ bool ValidTest(const FTest& T,const LumeBodies::FMember& Child,const LumeBodies:
            (Trial->Result==EResult::SameReed&&Trial->Gap>0)||
            (Trial->Result==EResult::Miss&&Trial->Gap<0)||
            std::abs(Distance(Trial->Hand,Trial->Nearest)-Trial->Radius-Trial->Gap)>.001)return false;
+        if(Endless){
+            const bool Changed=Trial==&T.Copy;
+            const float Stage=std::min(1.f,float(Tick-Child.Birth)/Child.Maturity());
+            const auto Shape=Develop(Child,C.Pace[Index],Stage,
+                Growth&&Changed?ComparisonUnits(Units):Units,!Growth&&Changed?T.To:Child.Reach);
+            if(std::abs(Trial->Radius-Shape.PickupRadius)>.0001f)return false;
+        }
     }
     // The native winner and the strict comparison are authoritative. Never
     // reclassify a just-touching tip from rounded screen coordinates.
@@ -45,6 +95,7 @@ bool ValidTest(const FTest& T,const LumeBodies::FMember& Child,const LumeBodies:
 
 bool FClip::Valid() const
 {
+    if(Sea.Rules==LL_RULE_BLUEPRINT_MARKER||Sea.Rules==LL_RULE_BLUEPRINT_FIXED)return false;
     if(!Verified||!Sea.Same(Sea)||First<0||Through<First||Through>2000000000||
        (Initial&&(Initial<First||Initial>Through))||LostAt<0||LostAt>Through||
        Family.Count<0||Family.Count>3)return false;
@@ -54,6 +105,7 @@ bool FClip::Valid() const
     if(!Family.Count&&(Attempts[0].Tick||Attempts[1].Tick))return false;
     for(int I=0;I<3;++I){
         const auto& M=Family.Members[I];
+        if((Sea.Rules!=LL_RULE_BLUEPRINT||I>=Family.Count)&&Instructions[I].version)return false;
         if(I>=Family.Count){
             if(M.Id||Grips[I][0].Tick||Grips[I][1].Tick)return false;
             continue;
@@ -62,6 +114,7 @@ bool FClip::Valid() const
            M.Parent<0||M.Parent>=M.Id||(M.Parent&&M.Entered!=M.Birth)||
            (M.Death&&(M.Death<=M.Entered||M.Death>Through))||M.Pairs<1||M.Pairs>LL_SHORE_PAIRS||
            !(M.Size>=0&&M.Size<=1)||(M.HasBody&&!(M.Reach>=0&&M.Reach<=1&&M.Power>=0&&M.Power<=1)))return false;
+        if(Sea.Rules==LL_RULE_BLUEPRINT&&!ValidBirth(*this,I))return false;
         if(I){
             const auto& Child=Family.Members[I-1];
             if(Child.Parent!=M.Id||M.Id>=Child.Id||M.Gen!=Child.Gen-1||
@@ -76,15 +129,14 @@ bool FClip::Valid() const
                (M.Death&&G.Tick>=M.Death)||(G.Tick-M.Birth>=M.Maturity())!=bool(Age)||
                G.Piece<1||G.Piece>MAT_MAX||G.Born<0||G.Born>G.Tick||G.Revision<0||
                G.Pair<1||G.Pair>M.Pairs||G.Tip!=1||
-               (Sea.Rules==LL_RULE_WORKING_SHORE_V1&&G.Pair!=1)||
+               ((Sea.Rules==LL_RULE_WORKING_SHORE_V1||Sea.Rules==LL_RULE_BLUEPRINT)&&G.Pair!=1)||
                (G.Released&&(G.Released<=G.Tick||G.Released>Through||(M.Death&&G.Released>M.Death)))||
                (G.Cause&&(!G.Released||G.Cause<LL_SHORE_RELEASE_GRIP||G.Cause>LL_SHORE_RELEASE_DISABLED))||
                !std::isfinite(G.Grasp)||!std::isfinite(G.Carry)||
                (G.Pressure!=-2&&!(G.Pressure>=-1&&G.Pressure<=1)))return false;
             if(Attempt&&(G.Released||G.Cause||G.Carry>0||Grips[I][Age].Tick==G.Tick||
                (!G.Test.Donor&&G.Growth.Copy.Result==EResult::Unknown)))return false;
-            const auto* Parent=I+1<Family.Count?&Family.Members[I+1]:nullptr;
-            if(!ValidTest(G.Test,M,Parent,false,Attempt)||!ValidTest(G.Growth,M,nullptr,true,Attempt))return false;
+            if(!ValidTest(G.Test,*this,I,G.Tick,false,Attempt)||!ValidTest(G.Growth,*this,I,G.Tick,true,Attempt))return false;
             if(G.Test.Donor&&G.Growth.Copy.Result!=EResult::Unknown&&
                (!G.Test.A.Same(G.Growth.A)||!G.Test.B.Same(G.Growth.B)||
                 !G.Test.Shoulder.Same(G.Growth.Shoulder)||
@@ -150,6 +202,24 @@ LumeBodies::FLine FPanel::Family() const
     return Result;
 }
 
+LLBlueprintBirth FPanel::Instruction(int Member) const
+{
+    if(!Active()||Leaving||!Endless()||Member<0||Member>=Clip.Family.Count-Selected||
+       Clip.Family.Members[Selected+Member].Entered>At)return {};
+    return Clip.Instructions[Selected+Member];
+}
+
+FHandShape FPanel::Shape(int Member,bool Matched,EKey Swap) const
+{
+    const auto B=Instruction(Member);
+    if(!B.version)return {};
+    const auto Line=Family();
+    const auto& M=Line.Members[Member];
+    if(Swap==EKey::C&&Member+1>=Line.Count)return {};
+    return Develop(M,Clip.Pace[Selected+Member],Line.Stage(Member,Matched),
+        Swap==EKey::G?ComparisonUnits(B.units):B.units,Swap==EKey::C?Line.Members[Member+1].Reach:M.Reach);
+}
+
 int FPanel::Observed(int Member,bool Adult) const
 {
     if(!Active()||Leaving||Member<0||Member>=Clip.Family.Count-Selected)return 0;
@@ -204,8 +274,10 @@ bool FPanel::Enabled(EKey Key) const
     case EKey::Space:return !FamilyPage&&Replay&&Start()<Last()&&(Playing||At<Last());
     case EKey::R:return !FamilyPage&&HasFrame()&&Grip().Tick>0&&Piece()!=0;
     case EKey::V:return !FamilyPage&&HasFrame();
-    case EKey::C:return !FamilyPage&&Measurement().Test.Donor>0;
-    case EKey::G:return !FamilyPage&&Measurement().Growth.Copy.Result!=EResult::Unknown;
+    case EKey::C:return !FamilyPage&&(Measurement().Test.Donor>0||
+        (Endless()&&HasFrame()&&!Measurement().Tick&&Selected+1<Clip.Family.Count));
+    case EKey::G:return (Endless()&&(FamilyPage||HasFrame()))||
+        (!FamilyPage&&Measurement().Growth.Copy.Result!=EResult::Unknown);
     default:return false;
     }
 }
@@ -293,7 +365,7 @@ bool FPanel::Present(const FSea& Source,const FLumeFrame& Scene)
        S.epoch!=Source.Era||S.rules!=Source.Rules||Body.birth.version!=LL_SHORE_BODY_ABI||
        Body.birth.reach!=B->Reach||Body.birth.power!=B->Power||G.id!=Id()||G.birth!=B->Birth||
        G.pairs!=B->Pairs||G.reed.slot!=B->Holding||G.boundPair<0||G.boundPair>G.pairs||
-       (Source.Rules==LL_RULE_WORKING_SHORE_V1&&G.boundPair!=1)||
+       ((Source.Rules==LL_RULE_WORKING_SHORE_V1||Endless())&&G.boundPair!=1)||
        bool(G.boundPair)!=B->bHasShoreGrip||bool(G.activePair)!=bool(B->Holding)||
        G.id!=B->ShoreGrip.id||G.birth!=B->ShoreGrip.birth||G.pairs!=B->ShoreGrip.pairs||
        G.boundPair!=B->ShoreGrip.boundPair||G.activePair!=B->ShoreGrip.activePair||
@@ -313,6 +385,13 @@ bool FPanel::Present(const FSea& Source,const FLumeFrame& Scene)
     const float Station=P.Pair&&G.pairs>1?1.f-2.f*(P.Pair-1)/(G.pairs-1):1.f;
     const float Hip=Body.radius*(.49f+.105f*B->Traits[0])*Station;
     P.Shoulder={Body.x+Hip*ShaftSine(Body.angle+1.5707963f),Body.y+Hip*ShaftSine(Body.angle)};
+    if(Endless()){
+        const auto Actual=Shape(0,false);
+        const FPoint Expected{Body.x+Actual.Target*ShaftSine(Body.angle+1.5707963f),
+                              Body.y+Actual.Target*ShaftSine(Body.angle)};
+        if(Clip.Pace[Selected]!=B->Traits[0]||std::abs(Actual.Radius-Body.radius)>.0001f||
+           std::abs(Actual.Stage-Body.growth)>.00001f||Distance(P.Target,Expected)>.001)return false;
+    }
     P.BodyZ=B->Position.Z*.1+.4*P.Radius;
     const auto Height=[&](FPoint Pt){return .1*Scene.Surface(10.*Pt.X,10.*Pt.Y)+.34*P.Radius;};
     P.HandZ=P.Bound?Height(P.Hand):P.BodyZ;

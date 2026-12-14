@@ -44,6 +44,31 @@ inline bool Trim(FPoint& A,FPoint& B,FPoint Centre,float HalfWidth,float HalfHei
     return true;
 }
 
+// A front attachment facing right. One scale across the three family
+// cards and both stages, with the shoulder held fixed on every toggle.
+template<class Line>
+void HandDiagram(FHandShape Actual,FHandShape Shown,bool Model,FPoint Centre,float Width,float Height,Line Stroke)
+{
+    if(!Shown.Radius||Width<60||Height<50)return;
+    // In native units, radius <= 16.4, shoulder <= .595 radii and
+    // extension <= 1.21 radii. Include the full pickup disk on either side.
+    const float Scale=std::min((Height-10)/33.f,(Width-12)/63.f);
+    const FPoint Shoulder{Centre.X-4*Scale,Centre.Y};
+    const auto At=[&](float DX,float DY){return FPoint{Shoulder.X+Scale*DX,Shoulder.Y+Scale*DY};};
+    const auto End=At(Shown.Extension,0);
+    const float Side=.53f*Shown.Radius;
+    if(Model){
+        Circle(At(-Actual.Shoulder,0),Scale*Actual.Radius,EInk::Prior,1.5f,true,Stroke);
+        Circle(At(Actual.Extension,0),Scale*Actual.PickupRadius,EInk::Prior,1.5f,true,Stroke);
+    }
+    Circle(At(-Shown.Shoulder,0),Scale*Shown.Radius,EInk::Body,2,false,Stroke);
+    Circle(End,Scale*Shown.PickupRadius,EInk::Hand,2.5f,false,Stroke);
+    Stroke(At(0,Side),End,EInk::Hand,2);
+    Stroke(At(0,-Side),End,EInk::Hand,2);
+    Stroke(Shoulder,End,EInk::Reed,2);
+    Circle(End,3,EInk::Reed,2,false,Stroke);
+}
+
 // Diamond = hand, open ring = pickup boundary, double line = shaft.
 // With the copy open, both boundaries refer to the unhauled reed.
 template<class Line>
@@ -54,6 +79,7 @@ void Diagram(const FPanel& Panel,FPoint Centre,float Width,float Height,Line Str
     const auto G=Panel.Measurement();
     const auto& T=Panel.Growing()?G.Growth:G.Test;
     const bool Testing=Panel.Comparing()&&T.Copy.Result!=EResult::Unknown;
+    const float Pickup=Panel.Endless()?Panel.Shape(0,false).PickupRadius:0;
     const bool Shaft=Testing||P.Width>0;
     const FPoint A=Testing?T.A:P.A,B=Testing?T.B:P.B;
     const FPoint Origin=Testing?T.Shoulder:P.Shoulder;
@@ -73,7 +99,7 @@ void Diagram(const FPanel& Panel,FPoint Centre,float Width,float Height,Line Str
         Include(T.Copy.Nearest,P.Width*.5f);
     }else{
         Include(P.Centre,P.Radius);
-        if(P.Bound){Include(End,P.Width*.5f);Include(P.Target,1);}
+        if(P.Bound){Include(End,P.Width*.5f);Include(P.Target,std::max(Pickup,1.f));}
         if(Shaft&&!P.Piece){
             const auto& Gaps=G.Test.Donor?G.Test:G.Growth;
             Include(Gaps.Original.Nearest,P.Width*.5f);
@@ -103,6 +129,7 @@ void Diagram(const FPanel& Panel,FPoint Centre,float Width,float Height,Line Str
         Stroke(Plot(End),Plot(T.Copy.Nearest),EInk::Contact,2);
         Circle(Plot(T.Copy.Nearest),4,EInk::Contact,2.f,false,Stroke);
     }else if(P.Bound){
+        if(Pickup>0)Circle(Plot(P.Target),Pickup*Plot.Scale,EInk::Hand,2,true,Stroke);
         // Two shoulders lead to one measured target. A loaded hand follows
         // the reed, while the small hollow mark retains the free target.
         for(const float Sign:{-1.f,1.f}){

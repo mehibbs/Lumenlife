@@ -411,6 +411,8 @@ void Layout(FLumeClock& Clock,const FClip& Clip,const TArray<FLifeRow>& Rows,int
 }
 }
 
+#include "Forms.h"
+
 int main()
 {
     FLumeClock Clock;
@@ -425,6 +427,7 @@ int main()
         Layout(Clock,C,Rows,1280,720,Size);
         Layout(Clock,C,Rows,1920,1080,Size);
     }
+    FormsFixture::Run();
     Gdiplus::GdiplusShutdown(Token);
     std::printf("PASS panel %zu bytes\n",sizeof(LumeBlueprint::FPanel));
 }
