@@ -336,8 +336,8 @@ struct FWave
     float KX,KY,Speed,Amplitude;
 };
 constexpr FWave Swell[]={
-    {.0041f,.0092f,1.26f,4.61f},{-.0087f,.0051f,1.47f,3.55f},
-    {.0141f,-.002f,1.81f,1.78f},{-.0094f,-.0162f,2.13f,.92f}
+    {.0029f,.0064f,1.02f,5.38f},{-.0087f,.0051f,1.47f,3.18f},
+    {.0141f,-.002f,1.81f,1.32f},{-.0094f,-.0162f,2.13f,.71f}
 };
 struct FWavePoint
 {
@@ -345,6 +345,29 @@ struct FWavePoint
     float Depth=0, Strength=0, Scale=0;
     FLinearColor Shade;
     FColor Packed;
+    bool bTouched=false;
+};
+
+// Keep the crossing sun on the low pass. After landing, use the phase
+// from night.h to distinguish morning from evening at equal brightness.
+struct FCoastLight
+{
+    float Rise;
+    float Yaw;
+    float Pitch;
+    FVector Shadow;
+
+    explicit FCoastLight(const FLumeFrame& F)
+    {
+        const float Sun=Unit((F.Daylight-.115f)/.885f);
+        const float Elapsed=F.FirstLanding>0?F.Time-F.FirstLanding/16.f:0.f;
+        Rise=Fade(12.f,64.f,Elapsed);
+        const float Phase=(Elapsed-12.f)*Tau/360.f;
+        Yaw=-163.f+39.f*Rise*FMath::Sin(Phase);
+        Pitch=6.f-(14.f+31.f*Rise)*Sun;
+        const float Direction=FMath::Lerp(-127.f,Yaw,Fade(.09f,.51f,Sun));
+        Shadow=Azimuth(Direction*Tau/360.f)*(.52f-.23f*Sun*Rise);
+    }
 };
 
 struct FSurface
@@ -389,11 +412,12 @@ struct FSurface
         for(FWavePoint& Q:Wave)
         {
             const float Thickness=FMath::Max(0.f,(Level-Q.Depth)*8.7f);
-            const float T=Q.Strength*FMath::Exp(-Thickness*.0067f);
-            Q.Shade=Mix(FLinearColor(.007f,.026f,.089f),FLinearColor(.028f,.257f,.276f),T);
-            Q.Shade=Mix(Q.Shade,FLinearColor(.165f,.421f,.356f),T*T*T*.69f);
+            const float T=Q.Strength*FMath::Exp(-Thickness*.0052f);
+            Q.Shade=Mix(FLinearColor(.006f,.021f,.065f),FLinearColor(.014f,.192f,.246f),T);
+            const float ShelfLight=Q.Strength*(1.f-Fade(14.f,143.f,Thickness));
+            Q.Shade=Mix(Q.Shade,FLinearColor(.107f,.367f,.292f),ShelfLight*.88f);
             Q.Packed=Q.Shade.ToFColor(false);
-            Q.Scale=Q.Strength*(.36f+.64f*Fade(0.f,17.f,Level-Q.Depth));
+            Q.Scale=Q.Strength*(.23f+.77f*Fade(0.f,112.f,Thickness));
         }
     }
     // Sample the two triangles from M.Strip exactly, including local
@@ -414,7 +438,8 @@ struct FSurface
         for(int32 K=0;K<4;++K) FMath::SinCos(&S[K],&C[K],Swell[K].Speed*F.Time);
         for(int32 I=0;I<Wave.Num();++I)
         {
-            const FWavePoint& Q=Wave[I];
+            FWavePoint& Q=Wave[I];
+            Q.bTouched=false;
             float H=0,DX=0,DY=0;
             for(int32 K=0;K<4;++K)
             {
@@ -429,15 +454,18 @@ struct FSurface
             M.UV[I].Y=0.;
         }
         // Bounded work per swimmer, including local bioluminescent lighting.
+        const FCoastLight Light(F);
         for(const FLumeBody& B:F.Bodies)
         {
-            if(B.Ground>=1.f)continue;
+            if(B.Ground>=1.f||B.Radius<=0.f)continue;
             const float X=static_cast<float>(B.Position.X),Y=static_cast<float>(B.Position.Y);
             const int32 CX=Edge+FMath::Clamp(FMath::RoundToInt(.01f*X),0,180);
             const int32 CY=Edge+FMath::Clamp(FMath::RoundToInt(.01f*Y),0,117);
             const float Wet=1.f-B.Ground;
-            const FVector Course=B.Velocity.GetSafeNormal();
-            const float Drive=Fade(27.f,530.f,float(B.Velocity.Size()));
+            const FVector Motion(B.Velocity.X,B.Velocity.Y,0.);
+            const FVector Course=Motion.GetSafeNormal();
+            const float Drive=Fade(8.f,340.f,float(Motion.Size()));
+            const FVector OffsetShadow=Light.Shadow*B.Radius;
             const float Reach=3.33f*B.Radius+93.f;
             const int32 Half=FMath::Min(Edge-1,FMath::CeilToInt(Reach*.01f));
             for(int32 J=CY-Half;J<=CY+Half;++J)
@@ -447,7 +475,10 @@ struct FSurface
                 const float A=static_cast<float>(M.P[At].X)-X,D=static_cast<float>(M.P[At].Y)-Y;
                 const float R=FMath::Sqrt(A*A+D*D+1.f);
                 if(R>=Reach)continue;
-                const float Amount=Wet*(1.f-Fade(.22f,1.f,R/Reach));
+                FWavePoint& Sample=Wave[At];
+                const float Immersion=Fade(0.f,18.f,8.7f*(F.Level-Sample.Depth));
+                if(Immersion<=0.f)continue;
+                const float Amount=Wet*Immersion*(1.f-Fade(.22f,1.f,R/Reach));
                 const float Aft=-float(A*Course.X+D*Course.Y);
                 const float Across=float(D*Course.X-A*Course.Y);
                 const float Offset=FMath::Abs(Across)-(.62f*B.Radius+.37f*Aft);
@@ -456,16 +487,21 @@ struct FSurface
                 const float Phase=(R-.53f*Drive*Aft)*.025f-F.Time*3.78f+1.73f*B.Id;
                 float Sin,Cos;
                 FMath::SinCos(&Sin,&Cos,Phase);
-                const float Height=Amount*(2.03f+Wing*3.61f);
+                const float Height=Amount*(1.63f*Drive+Wing*3.45f);
                 const float Slope=.025f*Cos*Height;
                 M.P[At].Z+=Height*Sin;
                 M.N[At].X-=Slope*(A/R+.53f*Drive*Course.X);
                 M.N[At].Y-=Slope*(D/R+.53f*Drive*Course.Y);
-                // Accumulate overlapping wakes in linear colour. The rest of
-                // the surface can reuse the bytes packed at the last tide.
-                if(M.UV[At].Y==0.)M.Colours[At]=Wave[At].Shade;
-                M.UV[At].Y=FMath::Max(M.UV[At].Y,double(Amount*(.12f+Wing*.88f)));
-                M.Colours[At]+=B.Colour*(Amount*.039f*(1.f+B.Flash));
+                // The contact shadow can persist without a moving wake.
+                // Break the foam at the body and let it catch the outer V.
+                const float Distance2=FMath::Square(A-float(OffsetShadow.X))+FMath::Square(D-float(OffsetShadow.Y));
+                const float Shade=Amount*(1.f-Fade(.12f,2.25f,Distance2/(B.Radius*B.Radius)));
+                const float Foam=Amount*(.042f*Drive+.71f*Wing)*Fade(.62f,1.08f,R/B.Radius);
+                M.UV[At].Y=FMath::Max(M.UV[At].Y,double(Foam));
+                if(!Sample.bTouched)M.Colours[At]=Sample.Shade;
+                Sample.bTouched=true;
+                M.Colours[At]=M.Colours[At]*(1.f-.51f*Shade);
+                M.Colours[At]+=B.Colour*(Amount*.019f*(1.f+Unit(B.Flash))*(1.f-Shade));
                 M.Colours[At].A=1.f;
             }
         }
@@ -474,7 +510,7 @@ struct FSurface
             // The signed, moving water column drives foam, independently of
             // the animated light that a swimmer contributes to the vertex.
             const FWavePoint& Q=Wave[I];
-            Colours[I]=M.UV[I].Y>0.?M.Colours[I].ToFColor(false):Q.Packed;
+            Colours[I]=Q.bTouched?M.Colours[I].ToFColor(false):Q.Packed;
             M.UV[I].X=8.7f*(F.Level-Q.Depth)+M.P[I].Z+1300.f*(1.f-Q.Strength);
             M.N[I].Normalize();
             M.Tangents[I]=FProcMeshTangent(FVector(M.N[I].Z,0,-M.N[I].X).GetSafeNormal(),false);
@@ -668,49 +704,60 @@ static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
     M.Reset();
     for(const FLumeFood& Food:F.Food)
     {
-        // Pearls have three orbiting lights. Every food item comes from
-        // the actual simulation, including the dry land variant.
+        // Completed XY only. The presentation lift is also projected by
+        // the reed and flow studies. Never infer motion from compact slots.
         const bool bPearl=Food.Type==2;
         const int32 Profile=F.Rules==LL_RULE_TASTE&&Food.Type==1?Food.Profile:0;
         const float Phase=static_cast<float>(Food.Position.X*.00213+Food.Position.Y*.00173);
         const float Breath=FMath::Sin(F.Time*1.7f+Phase);
         const FVector CentrePoint=Food.Position+Up*((bPearl?47.f:19.f)+4.7f*Breath);
-        // Equal linear luminance under Glow8. The fleck keeps the
-        // continuous halo, including the original drift and deep bloom.
+        // Equal linear luminance under Glow8 for the two Taste profiles.
         constexpr float Green=.47f+(.2126f*(1.f-.083f)+.0722f*(.045f-.686f))/.7152f;
         const FLinearColor C=bPearl?FLinearColor(.322f,.764f,1.f,.83f):
             Profile==LL_TASTE_FLECK?FLinearColor(.083f,Green,.686f,.91f):
             FLinearColor(1.f,.47f,.045f,.91f);
         const bool Deep=F.bWild&&F.Elevation(Food.Position.X,Food.Position.Y)<F.Level-24;
-        const float Bloom=Deep?1.f+.52f*(1.f-F.Daylight):1.f;
-        const float Size=(bPearl?12.5f:10.f)*Bloom*(1.f+.16f*Breath);
-        const float Attenuation=1.f-.81f*Fade(2950.f,10500.f,float((Camera-CentrePoint).Size()));
+        const float Bloom=Deep?1.f+.21f*(1.f-F.Daylight):1.f;
+        const float Distance=float((Camera-CentrePoint).Size());
+        const float Attenuation=1.f-.51f*Fade(2950.f,10500.f,Distance);
+        FVector ToView=(Camera-CentrePoint).GetSafeNormal();
+        if(ToView.IsNearlyZero())ToView=Up;
+        FVector U=FVector::CrossProduct(Up,ToView).GetSafeNormal();
+        if(U.IsNearlyZero())U=FVector::RightVector;
+        const FVector V=FVector::CrossProduct(ToView,U);
         for(int32 J=0;J<(bPearl?3:1);++J)
         {
-            const FVector P=bPearl?CentrePoint+Azimuth(Phase+.91f*F.Time+J*Tau/3.f)*22.f:CentrePoint;
-            // A dense drifting nucleus and diffuse outer membrane. These
-            // are visual tracers for the simulated food, with no HUD sprite.
-            const FVector ToView=(Camera-P).GetSafeNormal();
-            FVector U=FVector::CrossProduct(Up,ToView).GetSafeNormal();
-            if(U.IsNearlyZero())U=FVector::RightVector;
-            const FVector V=FVector::CrossProduct(ToView,U);
-            FLinearColor CentreTint=Mix(C,FLinearColor(.88f,1.f,.91f,1.f),.45f);
-            CentreTint.A*=Attenuation;
+            // The same three discs now form a single paired pearl. A soft
+            // central membrane connects two fixed lobes about its true centre.
+            const bool Membrane=bPearl&&J==0;
+            const float Offset=bPearl&&!Membrane?(J==1?-12.f:12.f):0.f;
+            const FVector P=CentrePoint+U*Offset;
+            const float Opacity=Attenuation*(Membrane?.24f:1.f);
+            const float Core=Membrane?14.f:bPearl?7.3f:6.2f;
+            const float Edge=Membrane?26.f:bPearl?14.5f:12.4f;
+            const float Radius=Edge*Bloom*(1.f+.035f*Breath);
+            FLinearColor CentreTint=Mix(C,FLinearColor(1.f,1.f,.94f,1.f),.57f);
+            CentreTint.A=Opacity;
             const int32 Start=M.V(P,ToView,CentreTint);
             for(int32 K=0;K<10;++K){
                 const float A=K*Tau*.1f;
-                const FVector Dir=U*FMath::Cos(A)+V*FMath::Sin(A);
-                FLinearColor Mid=C;Mid.A=Attenuation*(.52f+.12f*FMath::Sin(A+Phase+F.Time));
+                float Sine,Cosine;
+                FMath::SinCos(&Sine,&Cosine,A);
+                const FVector Dir=U*Cosine+V*Sine;
+                FLinearColor Mid=C;
+                Mid.A=Opacity*.55f;
                 // Five bright and five dim sectors form a grainy rim.
                 // Redistribute opacity within the same disc, leaving the
                 // nucleus, outer boundary and cached indices unchanged.
-                if(Profile==LL_TASTE_GRAIN)Mid.A+=Attenuation*(K%2?-.35f:.35f);
-                FLinearColor Halo=C;Halo.A=0;
-                const float Radius=Size*(1.f+.062f*FMath::Sin(3.f*A+Phase));
-                M.V(P+Dir*(.61f*Radius),ToView,Mid);
-                M.V(P+Dir*(1.77f*Radius),ToView,Halo);
+                if(Profile==LL_TASTE_GRAIN)Mid.A+=Opacity*(K%2?-.37f:.37f);
+                FLinearColor Halo=C;
+                Halo.A=0;
+                M.V(P+Dir*Core,ToView,Mid);
+                M.V(P+Dir*Radius,ToView,Halo);
                 const int32 Id=Start+1+K*2,Next=Start+1+((K+1)%10)*2;
-                M.Face(Start,Next,Id);M.Face(Id,Next,Next+1);M.Face(Id,Next+1,Id+1);
+                M.Face(Start,Next,Id);
+                M.Face(Id,Next,Next+1);
+                M.Face(Id,Next+1,Id+1);
             }
         }
     }
@@ -738,7 +785,8 @@ static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
         }
     }
     FRandomStream RNG(static_cast<int32>(F.Seed^0x76ac8143u));
-    for(int32 I=0;I<1064;++I)
+    // Keep drifting pollen sparse beside the bright cores of real food.
+    for(int32 I=0;I<784;++I)
     {
         const float A=RNG.FRand()*Tau;
         const float X=RNG.FRand()*FLumeFrame::Width,Y=RNG.FRand()*FLumeFrame::Depth;
@@ -750,8 +798,8 @@ static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
         if(F.Bed(X,Y)<-182.f && WaterColumn<=0.f) continue;
         const float Height=F.Surface(X,Y)+23.f+360.f*Phase-342.f*WaterColumn;
         const FVector P=FVector(X,Y,Height)+Azimuth(A+F.Time*.29f)*64.f;
-        const float Alpha=FMath::Sin(Phase*Tau*.5f)*(.047f+.16f*Fade(1.f,3.f,Size))*
-                          (1.f-Fade(5000.f,8300.f,Distance))*(F.Bed(X,Y)<-182.f?WaterColumn:1.f);
+        const float Alpha=FMath::Sin(Phase*Tau*.5f)*(.032f+.092f*Fade(1.f,3.f,Size))*
+                          (1.f-Fade(3500.f,6500.f,Distance))*(F.Bed(X,Y)<-182.f?WaterColumn:1.f);
         M.Spore(P,FVector::ForwardVector,Up*Size*1.3f,Size,FLinearColor(.29f,.785f,.92f,Alpha));
     }
     return FoodVertices;
@@ -796,7 +844,7 @@ struct FLumeCoastStage
     int32 LastTide=INDEX_NONE;
     int32 LastParticles=INDEX_NONE;
     int32 LastFoodVertices=INDEX_NONE;
-    bool TasteLights=false;
+    uint32 LastRules=LL_RULE_UNKNOWN;
     float LastDay=-1.f;
     float LastTime=-1.f;
     FVector LastCamera=FVector::ZeroVector;
@@ -819,6 +867,7 @@ void FLumeHabitat::Init(AActor* Owner)
     S.Key->SetAtmosphereSunLight(true);
     S.Key->SetAtmosphereSunLightIndex(0);
     S.Key->SetLightSourceAngle(1.64f);
+    S.Key->SetSpecularScale(.78f);
     S.Key->SetDynamicShadowDistanceMovableLight(21800.f);
     S.Key->SetVolumetricScatteringIntensity(1.14f);
     S.Key->SetIntensity(9.5f);
@@ -872,6 +921,7 @@ void FLumeHabitat::Init(AActor* Owner)
     S.SubjectLight->SetCastShadows(false);
     S.SubjectLight->SetUseInverseSquaredFalloff(false);
     S.SubjectLight->SetSourceRadius(48.f);
+    S.SubjectLight->SetSpecularScale(.34f);
     S.SubjectLight->SetLightFalloffExponent(2.26f);
     S.SubjectLight->SetIntensity(0.f);
     S.SubjectLight->RegisterComponent();
@@ -946,7 +996,9 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     const FSquall Gale(F,Film,bCalm);
     const bool WeatherChange=Gale.Rain!=S.Storm||Gale.Light!=S.Light;
     const bool bTide=S.LastTide!=F.Level;
-    const bool bAdvance=bTide||S.LastTime!=F.Time;
+    // A paused recording can replace another rule at exactly this seed and
+    // time. Neither the compact food slots nor the actors carry across.
+    const bool bAdvance=bTide||S.LastTime!=F.Time||S.LastRules!=F.Rules;
     const bool bRefocus=S.LastFocus!=F.Focus;
     if(bTide)
     {
@@ -1005,15 +1057,15 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     // move begins. Re-enable its geometry before the two layers dissolve.
     if(F.Time>=155.f && !S.Sea->IsVisible())S.Sea->SetVisibility(true);
     if(F.Time<155.f && S.Sea->IsVisible())S.Sea->SetVisibility(false);
-    if(WeatherChange||bDepthChange||S.LastDay!=F.Daylight||bTide)
+    if(WeatherChange||bDepthChange||S.LastDay!=F.Daylight||bTide||(bAdvance&&F.FirstLanding>0))
     {
         // A warm grazing key catches plate rims and stone. The diffuse sky
         // stays cool, even when a break in the storm reveals the sun.
         // Keep the low sun in the crossing. On subsequent days a higher
         // arc lights the landward side of the shelf and shortens shadows.
-        const float Rise=F.FirstLanding>0?Fade(12.f,64.f,F.Time-F.FirstLanding/16.f):0.f;
-        S.Key->SetRelativeRotation(FRotator(6.f-(14.f+31.f*Rise)*Sun,-163.,0.));
-        S.Key->SetIntensity((.21f+(11.2f-4.8f*Rise)*Sun)*(1.f-.89f*Depth)*(1.f-.73f*Gale.Rain));
+        const FCoastLight Light(F);
+        S.Key->SetRelativeRotation(FRotator(Light.Pitch,Light.Yaw,0.));
+        S.Key->SetIntensity((.21f+(11.2f-4.8f*Light.Rise)*Sun)*(1.f-.89f*Depth)*(1.f-.73f*Gale.Rain));
         S.Moon->SetIntensity(2.37f*(1.f-Fade(.035f,.78f,Sun)));
         S.Key->SetLightColor(Mix(FLinearColor(.19f,.34f,1.f),FLinearColor(1.f,.739f,.54f),Sun));
         S.Fill->SetIntensity(1.39f+.37f*Sun-.61f*Depth+.61f*Gale.Rain+2.13f*Gale.Light);
@@ -1048,10 +1100,8 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     S.Stars->SetRelativeLocation(Camera);
     S.Clouds->SetRelativeLocation(Camera);
     if(S.Clouds->IsVisible()!=(F.Time>=154.f))S.Clouds->SetVisibility(F.Time>=154.f);
-    // A paused restart can change the food rule at the same time and view.
-    const bool bTasteLights=F.Rules==LL_RULE_TASTE;
-    if(!bAdvance&&S.TasteLights==bTasteLights&&S.LastCamera.Equals(Camera,.01))return;
-    S.TasteLights=bTasteLights;
+    if(!bAdvance&&S.LastCamera.Equals(Camera,.01))return;
+    S.LastRules=F.Rules;
     S.LastCamera=Camera;
     S.LastTime=F.Time;
     // A seek can trade eight 21-vertex food discs for 21 eight-vertex
