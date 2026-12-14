@@ -376,7 +376,7 @@ namespace LumeAnatomy
             Ground=Ease(B.Ground);
             float Sn,Cs; FMath::SinCos(&Sn,&Cs,B.Angle);
             Forward=FVector(Cs,Sn,0); Side=FVector(-Sn,Cs,0);
-            if (!Frame.Fronds.IsEmpty()||B.bHasShoreBody)
+            if (!Frame.Fronds.IsEmpty()||LumeReach::HasLoadModel(Frame.Rules))
             {
                 const auto* Piece=B.Holding>0&&Frame.Fronds.IsValidIndex(B.Holding-1)?&Frame.Fronds[B.Holding-1]:nullptr;
                 auto Hand=LumeReach::HandFor(B,Piece,Frame);
