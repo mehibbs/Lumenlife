@@ -41,7 +41,8 @@ function contributors(site,groups,joins){
         for(const p of g.piecesAtStart)if(p.maker)makers.add(p.maker);
         for(const [a,b] of edges(g)){
             const latest=joins.findLast(j=>j.tick<=site.start&&(matches(j,a,b)||matches(j,b,a)));
-            assert(latest&&latest.epoch===site.epoch&&latest.maker>0&&latest.tick<=g.begin,'missing original join');
+            assert(latest&&latest.epoch===site.epoch&&latest.maker>0&&latest.tick>=Math.max(a.born,b.born)&&
+                latest.tick<=g.begin,'missing original join');
             makers.add(latest.maker);
         }
     }

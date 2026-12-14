@@ -81,7 +81,14 @@ for(const p of pairSites){
         if(!work.has(key))work.set(key,{visits:0,death:v.death===v.placed,fresh:false});
         const item=work.get(key);
         item.visits++;
-        item.fresh ||= links.some(j=>fresh(g,j,v));
+        if(!item.fresh&&links.some(j=>fresh(g,j,v))){
+            item.fresh=true;
+            // Check the original members at the placement boundary.
+            // A standing group alone cannot tell us how much shade worked.
+            item.adjacent=original.some(o=>o.end===v.placed-1&&o.piecesAtStart.every(a=>
+                g.piecesAtStart.some(b=>material(a)===material(b)&&a.revision===b.revision&&a.x===b.x&&a.y===b.y)));
+            item.generationOverlap=makers.some(id=>life[id]?.gen===v.moverGen);
+        }
     }
     const used=visits.find(v=>v.after&&(v.replacement||v.repair&&(v.continuous||v.originalLink)));
     const ready=used&&residents.second?Math.max(used.tick,residents.second):0;
@@ -142,8 +149,12 @@ for(const social of [0,1]){
 const placements=[...work.values()];
 const totals=[sum(placements,x=>x.visits),work.size,sum(placements,x=>x.death),sum(placements,x=>!x.death&&x.fresh)];
 assert.deepEqual(totals,[61,12,3,3]);
+const living=placements.filter(x=>!x.death&&x.fresh);
+assert.equal(living.filter(x=>x.adjacent).length,2);
+assert(living.every(x=>x.adjacent||x.generationOverlap));
 console.log('Pair records',totals[0],'qualifying use rows,',totals[1],'distinct placements,',
     totals[2],'at death,',totals[3],'living with same-episode credit.');
+console.log('Two follow a standing group immediately. The third shares a generation with an original maker.');
 
 // Finn's death and his placement coincide. The matched ticks remove
 // wear reduction only. They cannot show a choice or an earlier outage.
