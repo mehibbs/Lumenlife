@@ -23,6 +23,25 @@ The [native comparison](Data/10.0/Performance/Gate.csv) uses eight rounds per sc
 
 The first isolated comparison ran the unmodified haul on a freshly copied context while the solver used the original address. We discarded that cost estimate because the two memory access patterns differed. The [corrected test](Data/10.0/Performance/Held.csv) restores the same inputs at the same address, warms both paths, alternates ABBA and BAAB order and measures empty timer calls. It verifies that only eligible light positions differ. The additional cost per tick with a held piece was **0.447 µs** in the quiet scene and **0.396 µs** in the busy one. These are [warm-input measurements](Data/10.0/Performance/HeldSummary.csv).
 
+## Packaged frame times
+
+All 192 accepted Shipping launches matched their [native endpoints](Data/10.0/Performance/Endpoints.csv). Four pairs overlapped another monitored process and were repeated in full. The [launch table](Data/10.0/Performance/Frames.csv) and [intervals](Data/10.0/Performance/Frames-ms.csv) retain all 200 launches. Among the 138,240 accepted intervals, 24 exceeded 33 ms and 17 exceeded 33.333 ms.
+
+The [paired changes](Data/10.0/Performance/Pairs.csv) use four rounds, reversing the order on alternate rounds. The table gives the median percentage change in p95 frame time. The two historical columns compare 10.0 with the preserved 9.6 runtime under the same rules. The last column compares two different seas inside 10.0, each starting from the same seed.
+
+| Sea | Speed | Ordinary | Second Nature | Working Shore vs ordinary |
+| --- | ---: | ---: | ---: | ---: |
+| Quiet | ¼× | +0.67 | −0.35 | −0.42 |
+| Busy | ¼× | +1.22 | +1.74 | **+33.20** |
+| Quiet | 1× | +0.08 | +0.07 | −4.10 |
+| Busy | 1× | −1.16 | +2.07 | **+10.42** |
+| Quiet | 3× | +0.16 | +0.63 | −9.45 |
+| Busy | 3× | −1.15 | −0.02 | +5.96 |
+| Quiet | 10× | −1.79 | −1.12 | **+10.26** |
+| Busy | 10× | +0.93 | −1.23 | +5.67 |
+
+All 16 same-rule cells stayed within the 10% limit. Three of the eight Working Shore comparisons exceeded it. The busiest slow scene rose from 21.10 to 28.09 ms despite having fewer animals. That difference remains unexplained. Keep the population limits and revisit rendering in the same scene. The [summary](Data/10.0/Performance/Summary.csv) includes population ranges, means, percentiles and tail counts. One of four busy 10× Second Nature candidate runs fell short of 160 ticks per second under fixed steps. The live clock above measures a different workload.
+
 ## Save and rewind
 
 Each native context grew by 1,540 bytes, or 49,280 bytes across the 32 rewind copies. The [Shipping probes](Data/10.0/Performance/LiveOperations.csv) measured 92,420,576 bytes of allocated rewind storage at both ten minutes and two hours. Recorded life rows occupy 88 bytes. The caller-owned observation buffer uses 45,104 bytes and stays out of checkpoints.
@@ -37,6 +56,7 @@ Use PowerShell 7 with host-wide process visibility, an idle machine and the [Win
 node Tests/Performance100/NativeCheck.cjs --archive
 node Tests/Performance100/LiveCheck.cjs --self-test
 ./Tests/Performance100/Native.ps1 -Tag NativeRepeat -Measure
+./Tests/Performance100/Frames.ps1 -Windows $Windows -Baseline $Windows96 -Tag FramesRepeat -Rounds 4
 ./Tests/Performance100/LiveBuild.ps1 -Build -Windows $Windows -Tag ProbeRepeat
 ./Tests/Performance100/Live.ps1 -BuildTag ProbeRepeat -Tag ClockRepeat -Readback
 ```
