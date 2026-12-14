@@ -10,7 +10,7 @@ Choose **More → Save sea** to link a manual save. **Find save** looks for a ve
 
 ## Look Closer
 
-Select a Lume or a frond and open **Look closer**. **What’s here?** lists overlapping subjects. **What happened?** opens dated evidence. A visit can lead to the supporting frond, the Lume that moved it and the relevant placement. **Why this caption?** explains what the record supports. Use **Back** to retrace a step or **Return to my view** to leave the whole investigation.
+Select a Lume or a frond and open **Look closer**. **What’s here?** lists overlapping subjects. **What happened?** opens dated evidence. A visit can lead to the supporting frond, the Lume that placed it and the date of that placement. **Why this caption?** explains what the record supports. Use **Back** to retrace a step or **Return to my view** to leave the whole investigation.
 
 Choose **Keep for this session** to set aside a moment. **Kept moments** appears when there is an entry at this date. Session entries end when you change worlds. In **Family**, choose **Outline** to browse parents, siblings and children with their dates. A missing parent, an ended branch and a life beyond the current date have different meanings.
 
@@ -134,7 +134,7 @@ The recording uses the [earlier study’s fixed locations](Continuity9.md) so th
 
 ## What survives
 
-In a wild sea, press **F7** for Places. Choose a shelter and press **R** to inspect its recent history. Where the release was observed, a placement can show several causes. A visitor’s row can include the release date and the mover’s death. These dates refer to the same frond and revision. A missing cause can mean the history began too late.
+In a wild sea, press **F7** for Places. Choose a shelter and press **R** to inspect its recent history. Where the release was observed, a placement can show several causes. A visitor’s row can include the release date and the death of the Lume that placed it. These dates refer to the same frond and revision. A missing cause can mean the history began too late.
 
 **L** in Places opens three recorded histories. You can open them even when your own sea has no shelters. **Page Up** and **Page Down** select events. **←** and **→** move one tick at a time. **Space** plays the short interval around the event. **V** changes the camera and **Tab** selects another site. **Esc** or **End** brings you back to your original selection. The marks count events. Their spacing does not measure elapsed time.
 
