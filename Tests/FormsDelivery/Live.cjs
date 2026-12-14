@@ -68,10 +68,10 @@ function checkSaves(dir,clock){
     const files=fs.readdirSync(dir,{recursive:true}).filter(p=>/\.lumen(?:\.part)?$/i.test(p));
     const ticks=[];
     for(const name of files){
-        assert(path.dirname(name)===path.join('Saved','ProofWorlds111')&&
-            /^Lumenlife-111FormsAuto-.*\.lumen$/.test(path.basename(name)),'unexpected save');
+        assert(path.dirname(name)===path.join('Saved','ProofWorlds112')&&
+            /^Lumenlife-112FormsAuto-.*\.lumen$/.test(path.basename(name)),'unexpected save');
         const save=json(path.join(dir,name));
-        assert(save.schema===111001&&save.seed===91638&&save.rules===110&&save.blueprintHash>0&&
+        assert(save.schema===112001&&save.seed===91638&&save.rules===110&&save.blueprintHash>0&&
             save.rulesHash===655854939&&save.hz===16,'autosave identity');
         const bytes=Buffer.from(save.origin,'base64');
         let hash=2166136261;

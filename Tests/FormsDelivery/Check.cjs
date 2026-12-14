@@ -120,13 +120,13 @@ function window(job,attempt,overlap){
     fs.writeFileSync(path.join(saved,'LiveDone.txt'),'LUMEN_FORMS_110');
     load(job,attempt,overlap,dir,probe,['LiveFrames.csv','LiveState.csv','LiveDone.txt']);
     if(job.seconds===300){
-        fs.mkdirSync(path.join(saved,'ProofWorlds111'));
+        fs.mkdirSync(path.join(saved,'ProofWorlds112'));
         for(const tick of [28800,48000]){
             const bytes=Buffer.alloc(4);bytes.writeInt32LE(tick);
             let checksum=2166136261;
             for(const b of bytes)checksum=Math.imul(checksum^b,16777619);
-            save(path.join(saved,'ProofWorlds111','Lumenlife-111FormsAuto-'+tick+'.lumen'),
-                {schema:111001,seed:91638,rules:110,hz:16,tick,blueprintHash:5,rulesHash:655854939,
+            save(path.join(saved,'ProofWorlds112','Lumenlife-112FormsAuto-'+tick+'.lumen'),
+                {schema:112001,seed:91638,rules:110,hz:16,tick,blueprintHash:5,rulesHash:655854939,
                     origin:bytes.toString('base64'),checksum:checksum>>>0});
         }
         assert.throws(()=>checkSaves(dir,{autosaves:''}),/schedule/);
