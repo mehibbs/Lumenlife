@@ -2,6 +2,7 @@
 [CmdletBinding(DefaultParameterSetName='Smoke')]
 param(
     [Parameter(ParameterSetName='Pilot')][switch]$Pilot,
+    [Parameter(ParameterSetName='Pressure')][switch]$Pressure,
     [Parameter(ParameterSetName='Teaching')][switch]$Teaching
 )
 $ErrorActionPreference = 'Stop'
@@ -26,7 +27,13 @@ try {
     $env:INCLUDE = "$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB = "$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     Write-Host "MSVC $ver, SDK $sdk. Proof in $($out.FullName)"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FePractice.exe "$PSScriptRoot/Practice.c"
+    $source = "$PSScriptRoot/Practice.c"
+    if ($Pressure) {
+        & node "$PSScriptRoot/PreparePressure.cjs"
+        if ($LASTEXITCODE) { throw 'Pressure scratch preparation failed' }
+        $source = 'src/Tests/Practice/Pressure.c'
+    }
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FePractice.exe $source
     if ($LASTEXITCODE) { throw 'Practice compilation failed' }
     $options = @()
     if ($Pilot) { $options += 'pilot' }
