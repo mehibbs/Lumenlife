@@ -218,6 +218,8 @@ The [fixed locations](Districts.md) and [interruption tests](Settlement106.md) u
 
 The [independent route reader](Routes.md) reproduces the archived stay intervals and checks 24,093 positions. To repeat the [coverage checks](Data/10.6/Footprint/Protocol.md), run `./Tests/Footprint/Run.ps1 -Phase Replay -Verify`. This replays two historical seas. Each instrumented world must match the unobserved control across all 2,833,280 bytes.
 
+The [eight comparisons with 10.5](Data/10.6/Performance/Summary.csv) ranged from −2.16% to +1.93% in paired p95 frame time. The [launch table](Data/10.6/Performance/Frames.csv) preserves four rejected runs from two pairs where other activity was detected. All 32 accepted launches matched the reference endpoints. The scenes cover the four playable modes outside the map.
+
 ## What Survives verification
 
 Run these checks from the repository root. The [historical checks](../Tests/Renewal/README.md) preserve the older site and vacancy definitions. The [archive reader](../Source/Lumenlife/RenewalArchive.h) verifies each mark against its world, tide and social hashes and retains only the short ranges needed for playback. The live Places reader takes one 70,188-byte scratch record and keeps four bytes of flags per observed placement. It uses the existing replay window and leaves the saved context unchanged.
