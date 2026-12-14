@@ -64,6 +64,8 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
         case LL_RULE_SHORE_FIXED:
         case LL_RULE_SHORE_MARKER:
         case LL_RULE_FLOW:
+        case LL_RULE_FOOTING:
+        case LL_RULE_FOOTING_FLOW:
         case LL_RULE_FLOW_UNTOUCHED:
         case LL_RULE_FLOW_CURRENT:
             ll_begin(ctx,seed,1,rules);activeContext->livingShore=1;break;
@@ -162,7 +164,7 @@ static int footing_advance(void *ctx,const LLFootingOmit *omit,int masked,
     if(!out)return 0;
     memset(out,0,offsetof(LLFootingTick,actor));
     uint rules=ll_rules(ctx);
-    if(rules!=LL_RULE_FOOTING&&rules!=LL_RULE_FOOTING_FLOW)return 0;
+    if(!footing_rule(rules))return 0;
     const LLContext *c=ctx;
     if(masked){
         if(!omit||omit->id<1)return 0;
