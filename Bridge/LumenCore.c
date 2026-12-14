@@ -20,6 +20,7 @@ static void ll_fp_end(unsigned int saved){(void)saved;}
 #include "../Source/ThirdParty/Lumen/LumeShore.h"
 #include "../Source/ThirdParty/Lumen/LumeFlow.h"
 #include "../Source/ThirdParty/Lumen/LumeFooting.h"
+#include "../Source/ThirdParty/Lumen/LumeRenewal.h"
 #include "../Source/ThirdParty/Lumen/LumeFaces.h"
 static LL6Trial *watch6;
 // Set only while advancing a private observer copy. No observer pointers
@@ -27,6 +28,7 @@ static LL6Trial *watch6;
 static LLFaceHistory *watchFaces;
 static LLFootingTick *footingRecord;
 static const LLFootingOmit *footingOmit;
+static LLRenewalTick *renewalRecord;
 static void ll_face_event(int kind,int actor,int peer,float one,float two);
 #include "Core/engine.c"
 _Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
@@ -187,6 +189,23 @@ int ll_footing_step(void *ctx,LLFootingTick *out,LLShoreTick *shore){
 }
 int ll_footing_masked_step(void *copy,const LLFootingOmit *omit,LLFootingTick *out,LLShoreTick *shore){
     return footing_advance(copy,omit,1,out,shore);
+}
+int ll_renewal_step(void *ctx,LLRenewalTick *out){
+    if(!out||renewalRecord||footingRecord||flowRecord||shoreRecord)return 0;
+    memset(out,0,offsetof(LLRenewalTick,release));
+    uint rules=ll_rules(ctx);
+    if(rules!=LL_RULE_WILD&&rules!=LL_RULE_SOCIAL&&!shore_rule(rules))return 0;
+    renewalRecord=out;
+    out->scope.complete=1;
+    ll_step(ctx,1);
+    renewalRecord=NULL;
+    out->scope=(LLShoreScope){LL_RENEWAL_ABI,rules,activeContext->seed,s.epoch,s.tick,out->scope.complete};
+    return 1;
+}
+int ll_renewal_bypass_step(void *copy,LLRenewalTick *out){
+    (void)copy;
+    if(out&&!renewalRecord)memset(out,0,offsetof(LLRenewalTick,release));
+    return 0;
 }
 // Reach and power are the child's actual, immutable palm traits. The
 // origin fields instead describe the parent and cannot stand in for them.
