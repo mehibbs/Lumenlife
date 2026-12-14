@@ -69,10 +69,10 @@ for(int J=0;J<(View.Arm()==FTipArm::Single?1:2);++J){
     }
 }
 Circle(Plot(Pose.Shoulder),4,FTipInk::Body,2);
+const bool Released=!Pose.Primary&&(View.Held(View.Arm())||Turn.Frame[int(View.Arm())][0].Primary);
 const auto Contact=Pose.Primary?FString::Printf(TEXT("Tip %d holds    ·    %s"),Pose.Primary,
-    Pose.Second?TEXT("Both bear"):TEXT("One contact")):!Step?FString(TEXT("Before pickup")):
-    (View.Held(View.Arm())||Turn.Frame[int(View.Arm())][0].Primary)?
-    FString::Printf(TEXT("Released at step %d"),View.Held(View.Arm())+1):
+    Pose.Second?TEXT("Two contacts"):TEXT("One contact")):!Step?FString(TEXT("Before pickup")):
+    Released?FString::Printf(TEXT("Released at step %d"),View.Held(View.Arm())+1):
     FString(TEXT("Missed the shaft"));
 Write(Contact,Mid,485,Small,Sketch-28,Pose.Primary?Mint:Gold,.5f);
 
@@ -85,7 +85,7 @@ const auto Columns=[&](float Y,const FString& Name,const FString& Held,const FSt
     Write(Distance,Move,Y,Small,Room*.25f,Ink,1);
     Write(Cost,Wide-18,Y,Small,Room*.25f,Ink,1);
 };
-Columns(169,TEXT("Hand"),TEXT("Held"),TEXT("Moved (R)"),TEXT("Effort"),Gray);
+Columns(169,TEXT("Hand"),TEXT("Held"),TEXT("Moved (R)"),TEXT("Effort cost"),Gray);
 const TCHAR* Names[]={TEXT("1   Split"),TEXT("2   Single"),TEXT("3   Muted"),TEXT("4   Half force")};
 const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
 for(int Arm=0;Arm<Turn.Arms();++Arm){
@@ -94,15 +94,17 @@ for(int Arm=0;Arm<Turn.Arms();++Arm){
     const bool Chosen=Choice==View.Arm(),Hot=Hit(Table,Y,Room,60,Keys[Arm]);
     Rect(Table,Y,Room,60,Hot||Chosen?Petrol:Navy);
     if(Chosen)Rect(Table,Y,4,60,Mint);
+    const double Moved=View.Moved(Choice);
     Columns(Y+25-.59f*Small,Names[Arm],FString::Printf(TEXT("%d"),View.Held(Choice)),
-        FString::Printf(TEXT("%.5f"),View.Moved(Choice)),
+        Moved<1&&Moved>=.999995?FString(TEXT("<1.00000")):FString::Printf(TEXT("%.5f"),Moved),
         FString::Printf(TEXT("%.6f"),View.Pose(Choice)->Cost),Chosen||Hot?Mint:White);
     const float BarX=Hold+Room*.04f,Length=Move-BarX;
     Rect(BarX,Y+52,Length,2,Gray);
-    if(View.Moved(Choice)>0)Rect(BarX,Y+50,Length*float(View.Moved(Choice)/Furthest),5,Mint);
+    if(Moved>0)Rect(BarX,Y+50,Length*float(Moved/Furthest),5,Mint);
     Rect(BarX+Length/float(Furthest)-1,Y+47,2,11,Gold);
 }
-Write(TEXT("Muted keeps full force on the first contact."),Table+16,485,Small,Room-26,Gray);
+Write(Released&&!Turn.Constructed?TEXT("Reed and cost readings stop at release."):
+    TEXT("Muted keeps full force on the first contact."),Table+16,485,Small,Room-26,Gray);
 Write(TEXT("Goal    ·    Hold for 16 ticks and move the reed centre one body radius (R)."),0,554,Small,Wide,White);
 FString Result;
 if(Last&&Turn.Stop==LumeTips::EStop::Dead)Result=TEXT("The Lume died. No complete turn.");
@@ -116,8 +118,13 @@ else{
             Other->Cost==Split->Cost&&Other->Error==Split->Error;
     };
     if(Equal(FTipArm::Single)&&Equal(FTipArm::Muted))Result=TEXT("Equal result for split, single and muted.");
-    else if(!View.Passed(FTipArm::Split))Result=TEXT("No benefit on this test. Split fell short.");
-    else if(View.Passed(FTipArm::Single))Result=TEXT("No extra success. Single also passed.");
+    else if(!View.Passed(FTipArm::Split)){
+        const int Held=View.Held(FTipArm::Split);
+        if(Held==1)Result=TEXT("No benefit. Split held for only one tick.");
+        else if(Held>1&&Held<LumeTips::TurnTicks)Result=FString::Printf(TEXT("No benefit. Split held for only %d ticks."),Held);
+        else Result=TEXT("No benefit on this test. Split fell short.");
+    }else if(View.Passed(FTipArm::Single))Result=View.Passed(FTipArm::Muted)?
+        TEXT("Split, single and muted all met the goal."):TEXT("Split and single both met the goal.");
     else if(View.Passed(FTipArm::Muted))Result=TEXT("Muted also passed with one contact.");
     else Result=TEXT("Split passed. Single and muted fell short.");
 }
