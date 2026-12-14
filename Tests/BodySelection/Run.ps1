@@ -27,10 +27,14 @@ try {
         & node "$PSScriptRoot/Admissions.cjs"
         if($LASTEXITCODE){throw 'Legacy observations changed'}
     }
-    foreach($test in 'Tradeoffs','Pedigree'){
+    foreach($test in 'Tradeoffs','Pedigree','Safety'){
         & node "$PSScriptRoot/$test.cjs"
         if($LASTEXITCODE){throw "$test fixture failed"}
     }
+    & node "$root/Tests/WorkingShore/Study.cjs" Check
+    if($LASTEXITCODE){throw 'Working Shore field archive changed'}
+    & node "$root/Tests/ReedOutcomes/Check.cjs"
+    if($LASTEXITCODE){throw 'Reed outcome archive changed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
