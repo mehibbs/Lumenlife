@@ -90,10 +90,10 @@ if(A->bLibrary){
     Choice(RecordX, 345, EKeys::U, TEXT("Living Blueprint"), TEXT("Compare three generations of hands."));
     Choice(RecordX, 407, EKeys::K, TEXT("Happy Accidents"), TEXT("Try a split fingertip on a family copy."));
     Choice(RecordX, 469, EKeys::F, TEXT("A Taste for Light"), TEXT("Replay six meals and compare their yields."));
-    Label(TEXT("Classic openings"), RecordX, AtY(544), 22, Mint);
-    Label(TEXT("Start a classic world with a film"), RecordX, AtY(574), 16, Gray);
-    Button(TEXT("T   First Tide"), RecordX, AtY(604), 179, EKeys::T);
-    Button(TEXT("D   Civilisation"), RecordX + 187 * K, AtY(604), 186, EKeys::D);
+    Choice(RecordX, 531, EKeys::A, TEXT("A Habit of Its Own?"), TEXT("Compare Nico’s turns with and without light."));
+    Fit(TEXT("Classic openings   /   Start a world with a film"), RecordX, AtY(591), 17, ColumnWidth, Mint);
+    Button(TEXT("T   First Tide"), RecordX, AtY(615), 179, EKeys::T);
+    Button(TEXT("D   Civilisation"), RecordX + 187 * K, AtY(615), 186, EKeys::D);
 
     Label(TEXT("Saved worlds"), SaveX, AtY(96), 24, Mint);
     const int32 Count = A->Seas.Num();
@@ -109,7 +109,7 @@ if(A->bLibrary){
     }
     for(int32 Row = 0; Row < A->SeaRows && FirstRow + Row < Count; ++Row){
         const FSeaSave& Sea = A->Seas[FirstRow + Row];
-        const float Top = AtY(159 + 73 * Row);
+        const float Top = AtY(159.f + 73.f * Row);
         const bool Hover = Target(SaveX, Top, SaveWidth, 68, FWildlife::RowKey(Row));
         const bool Selected = FirstRow + Row == A->SeaIndex;
         Box(SaveX, Top, SaveWidth, 68, Selected || Hover ? Petrol : Navy);

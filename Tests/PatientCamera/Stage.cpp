@@ -12,7 +12,8 @@ using FTransform = int;
 
 struct FPatientSession;
 enum class EKeys { Invalid, Escape, Comma, Zero, AnyKey, LeftMouseButton, F8, Eight, C, SpaceBar, Seven, Tab,
-                   Enter, LeftAlt, RightAlt };
+                   Enter, LeftAlt, RightAlt, BackSpace, Home, Left, Right, MouseScrollUp, MouseScrollDown,
+                   F1, F2, F3, F4, F5, F6, F7, R, W, D, A, Nine, Period };
 struct FKey
 {
     EKeys Code;
@@ -21,6 +22,8 @@ struct FKey
     bool operator==(FKey Other) const { return Code == Other.Code; }
     bool operator!=(FKey Other) const { return Code != Other.Code; }
 };
+#define UE_ARRAY_COUNT(A) std::size(A)
+#include "HabitControls.h"
 template<class T> auto MakeShared() { return std::make_shared<T>(); }
 template<class T> struct THandle : TSharedPtr<T>
 {
@@ -33,6 +36,7 @@ struct ALumeStage
     FLumeClock Simulation;
     LumeWatch::TCamera<FTransform> PlayerView;
     THandle<FPatientSession> Patient;
+    THandle<LumeHabit::FView> Habit;
     THandle<FRevisitSite> MarkedPlace;
     FVector OrbitPoint, PreviousAim;
     TArray<int> Hits;
@@ -62,6 +66,9 @@ struct ALumeStage
     bool bPanel = false, bJournal = false, bWorks = false, bHelp = false, bMixOpen = false, bLibrary = false;
     bool Investigation = false, JustNow = false, FrondPicker = false, Revisit = false, SettingsMenu = false;
     bool bPhoto = false, bExplorerClip = false, Shelf = false;
+    bool bProof = false, bAudioProof = false, bBench = false, bWalkthrough = false, bRefreshSea = false;
+    bool bObservationProof = false, bDirectorProof = false, bHabitProof = false;
+    FKey GuideProof, ReplaceAction;
     bool Meals = false, Tips = false, Blueprint = false, District = false, Renewal = false, Passage = false;
     bool Flow = false, Reach = false, bFreeze = true, bCut = false, bHiddenUI = false;
     int PrimeLeft = 0, Shot = 0;
@@ -71,7 +78,7 @@ struct ALumeStage
     bool Exploring() const { return false; }
     bool GuideOpen() const { return Shelf; }
     bool Directing() const { return bool(Patient); }
-    bool CanOpenGuide() const { return !Shelf && !Revisit && !FastTravel.Active(); }
+    bool CanOpenGuide() const;
     void OpenGuide()
     {
         assert(!Directing());
@@ -109,6 +116,7 @@ struct ALumeStage
     }
 };
 
+#include "GuideGate.inl"
 #include "PatientStage.inl"
 
 // Start inside the shelf after a director view. Only Slate and the physical
@@ -130,6 +138,11 @@ static void CheckStoryReturn(ALumeStage& Stage)
     assert(Story.Open(Book, Page, &Here, Folder, true) == Ok);
     assert(Story.Show(1) == Ok && Story.PlayPage() == Ok && Story.PlaybackCount() == 2);
     Stage.ToggleDirector();
+    for (FKey Key : {EKeys::Zero, EKeys::A, EKeys::Comma, EKeys::Nine, EKeys::Period, EKeys::Enter})
+    {
+        Stage.Dispatch(Key);
+        assert(Stage.Shelf && !Stage.Habit && !Stage.Patient && Story.Playing());
+    }
     assert(!Stage.Directing() && Story.Advance(7.) == Ok && Story.Index() == 1);
     Story.Stop();
     assert(Story.Advance(60.) == Ok && !Story.Playing() && Story.Index() == 1);
@@ -238,6 +251,39 @@ int main()
     }
     Stage.Viewport.ReportsAnyKey = true;
     std::puts("PASS merged input order, Guide entry already released, individual keys without AnyKey");
+
+    Stage.bProof = true;
+    Stage.bHabitProof = true;
+    Stage.bLibrary = true;
+    assert(Stage.CanOpenGuide());
+    Stage.Habit = MakeShared<LumeHabit::FView>();
+    assert(!Stage.CanOpenGuide());
+    Stage.ToggleDirector();
+    for (FKey KeyCode : {EKeys::Comma, EKeys::Nine, EKeys::Period, EKeys::Enter})
+        Stage.Dispatch(KeyCode);
+    Stage.Dispatch(EKeys::Left);
+    Stage.Viewport.Down = EKeys::Zero;
+    Stage.Dispatch({});
+    Stage.Viewport.Down = {};
+    assert(!Stage.Patient && !Stage.Shelf && Stage.Habit && Stage.Habit->Current().Tick == 1870);
+    Stage.Dispatch(EKeys::Escape);
+    assert(!Stage.Habit && Stage.bLibrary && Stage.bFreeze);
+    Stage.Dispatch(EKeys::Zero);
+    assert(Stage.Shelf && !Stage.Patient && Clock.Cursor() == 12584. && Clock.StateHash() == 3372576946u);
+    Stage.Shelf = false;
+    Stage.bLibrary = false;
+    Stage.bHabitProof = false;
+    Stage.bProof = false;
+    Stage.FrondPicker = true;
+    assert(!Stage.CanOpenGuide());
+    Stage.FrondPicker = false;
+    Stage.Investigation = true;
+    assert(!Stage.CanOpenGuide());
+    Stage.JustNow = true;
+    assert(Stage.CanOpenGuide());
+    Stage.JustNow = false;
+    Stage.Investigation = false;
+    std::puts("PASS Habit holds the director and Guide keys until return to Worlds");
 
     const FMaterial Key{Run, 118, 4058};
     assert(View.InspectFrond(Key));

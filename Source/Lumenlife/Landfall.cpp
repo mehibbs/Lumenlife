@@ -2,6 +2,7 @@
 #include "ExplorerHost.h"
 #include "LumeNames.h"
 #include "JournalWords.h"
+#include "HabitControls.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
@@ -153,6 +154,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bFormsProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFormsProof"));
     bTipProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeTipsProof"));
     bMealProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeMealsProof"));
+    bHabitProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeHabitProof"));
     bTasteProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeTasteProof"));
     bDisplayProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDisplayProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
@@ -230,6 +232,12 @@ void ALumeStage::Enter(ALandfallController* Controller)
         Visit(71003, 12584, false, true);
         Shot = 0;
         bFreeze = true;
+    }
+    else if (bHabitProof)
+    {
+        Visit(709, 416, false, true);
+        if (FParse::Param(FCommandLine::Get(), TEXT("LumeHabitLarge")))
+            ExplorerZoom = 2;
     }
     else if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||
        bFormsProof||bTipProof||bMealProof||bTasteProof){
@@ -475,7 +483,7 @@ void ALumeStage::LeaveFilm(bool bFinish)
 }
 void ALumeStage::Advance(float DeltaSeconds)
 {
-    if (JustNow || FrondPicker || Revisit || FastTravel.Active() || GuideOpen())
+    if (JustNow || FrondPicker || Revisit || Habit || FastTravel.Active() || GuideOpen())
         return;
     if(Simulation.Review)return;
     if(Wild.Open){WildAdvance(DeltaSeconds);return;}
@@ -658,6 +666,17 @@ void ALumeStage::Inputs(float DeltaSeconds)
             RevisitInput(Button);
         return;
     }
+    // Worlds remains mounted underneath the recording. Consume even
+    // unbound keys here, before its field guide shortcut can run.
+    if (Habit)
+    {
+        if (!Fullscreen && LumeHabit::HandleInput(*Habit, Key))
+        {
+            Habit.Reset();
+            Hits.Reset();
+        }
+        return;
+    }
     if (Key(EKeys::Zero) && !Fullscreen && CanOpenGuide())
     {
         OpenGuide();
@@ -713,6 +732,12 @@ void ALumeStage::Inputs(float DeltaSeconds)
         return;
     }
     if(Simulation.Review){LessonInput(Button);return;}
+    if (bLibrary && !Wild.Open && !ReplaceAction.IsValid() && Key(EKeys::A))
+    {
+        Habit = MakeShared<LumeHabit::FView>();
+        Hits.Reset();
+        return;
+    }
     if(bLibrary&&!Wild.Open&&!ReplaceAction.IsValid()&&Key(EKeys::F)){
         OpenMeals();return;
     }
@@ -1195,7 +1220,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
     const auto Studying=[this](){return Reach||Flow||Passage||Renewal||District||Blueprint||Tips||Meals;};
     const bool ShoreFrame=Studying();
-    const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame;
+    const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame||Habit.IsValid();
     if(SettingsMenu)UpdateSettings();
     const bool WasGuide = GuideOpen();
     if(!Reading && !JustNow && !FrondPicker && !Revisit && !WasGuide){
@@ -1213,7 +1238,8 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
-    if (Guide)
+    // A pending shelf return must wait for its parent menu as well.
+    if (Guide && !Habit)
         UpdateGuide();
     const bool GuideFrame = WasGuide || GuideOpen();
     const bool TravelFrame = WasTravelling || FastTravel.Active();
@@ -1262,7 +1288,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     }
     // The replay clock runs independently of bFreeze. Hold it, the camera
     // and live time through the dismissal frame, including in fast forward.
-    if(Reading||Learning()||Mapping()||SettingsMenu){
+    if(Reading||Learning()||Mapping()||SettingsMenu||Habit){
         if(Mapping())DevelopPlaces();
         if(Mapping() && Investigation)MatchObservationPlace();
         UpdateSeaSound(Dt);
@@ -1447,6 +1473,11 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if(bFormsProof){FormsTest();return;}
     if(bTipProof){TipTest();return;}
     if(bMealProof){MealTest();return;}
+    if (bHabitProof)
+    {
+        HabitTest();
+        return;
+    }
     if(bTasteProof){TasteTest();return;}
     if(bSocialProof){SocialTest();return;}
     if(bExplorerProof){ExplorerTest();return;}

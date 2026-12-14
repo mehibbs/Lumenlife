@@ -32,7 +32,7 @@ try {
     if($LASTEXITCODE){throw 'Patient camera regression'}
     # Unmodified clock and director with the real stage method bodies.
     # The offscreen proof exercises Unreal input, projection and placement.
-    foreach($name in 'Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager'){
+    foreach($name in 'InputCoreTypes','Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager'){
         New-Item -ItemType File -Force -Path "$name.h" | Out-Null
     }
     Get-Content -LiteralPath "$source/PatientStage.cpp" | Where-Object {$_ -notmatch '^#include '} |
@@ -44,6 +44,9 @@ try {
     if($start -lt 0 -or $stop -le $start){throw 'Review director input boundaries'}
     $stage.Substring($start,$stop-$start) | Set-Content -LiteralPath BeforeGuide.inl -Encoding utf8
     $hostSource=Get-Content -Raw -LiteralPath "$source/GuideHost.cpp"
+    $gate=[regex]::Matches($hostSource,'(?ms)^bool ALumeStage::CanOpenGuide\(\) const.*?^\}')
+    if($gate.Count -ne 1){throw 'Review Guide entry boundary'}
+    $gate[0].Value | Set-Content -LiteralPath GuideGate.inl -Encoding utf8
     if($hostSource -notmatch 'constexpr unsigned GuideSchema = (\d+);'){throw 'Review guide schema adapter'}
     $schema=$Matches[1]
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /I. "/I$root/Tests/ShoreReplay" "/I$root/Source/ThirdParty/Lumen" "/I$source" `
