@@ -26,6 +26,12 @@ try {
         if($LASTEXITCODE){throw 'Ledger fixture failed'}
         & node "$PSScriptRoot/Admissions.cjs"
         if($LASTEXITCODE){throw 'Legacy observations changed'}
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoGeometry.obj /FeGeometry.exe "$PSScriptRoot/Geometry.c"
+        if($LASTEXITCODE){throw 'Geometry compilation failed'}
+        & ./Geometry.exe
+        if($LASTEXITCODE){throw 'Geometry fixture failed'}
+        & node "$PSScriptRoot/Geometry.cjs"
+        if($LASTEXITCODE){throw 'Geometry comparison failed'}
     }
     foreach($test in 'Tradeoffs','Pedigree','Safety'){
         & node "$PSScriptRoot/$test.cjs"

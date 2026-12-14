@@ -14,30 +14,33 @@ function* schedule(){
     for(let pair=1;pair<=pairs;pair++)
     for(const mirror of [-1,1])yield {mode,pairs,stage,terrain,load,pair,mirror};
 }
-function compare(rows){
+function compare(rows,geometry=false){
+    const measured=geometry?{reachable:1,span:1,propulsion:1,slip:-1}:metrics;
     const groups=new Map();
     for(const r of rows){
         const id=key(r);
         assert(biases.includes(r.bias)&&r.input,'Unknown allocation or missing input');
         assert(r.reachable===0||r.reachable===1);
-        for(const k of Object.keys(metrics))assert(Number.isFinite(r[k])&&r[k]>=0,id+' '+k);
+        for(const k of Object.keys(measured))assert(Number.isFinite(r[k])&&r[k]>=0,id+' '+k);
         if(!groups.has(id))groups.set(id,new Map());
         const cell=groups.get(id);
         assert(!cell.has(r.bias),'Duplicate allocation '+id);
         cell.set(r.bias,r);
     }
     const contrasts=[[-1,0],[1,0],[1,-1]].map(([a,b])=>({a,b,better:0,worse:0,equal:0,
-        firstBetter:null,firstWorse:null}));
+        firstBetter:null,firstWorse:null,counts:Object.fromEntries(Object.keys(measured).map(k=>[k,[0,0,0]]))}));
     let cells=0;
     for(const scene of schedule()){
+        if(geometry&&scene.mode!=='motors')continue;
         const id=key(scene),cell=groups.get(id);
         assert(cell?.size===biases.length,'Incomplete allocation set '+id);
         const reference=cell.get(0);
         for(const r of cell.values())assert.equal(r.input,reference.input,'Unmatched input '+id);
         for(const c of contrasts){
-            for(const [k,sign] of Object.entries(metrics)){
+            for(const [k,sign] of Object.entries(measured)){
                 const a=cell.get(c.a)[k],b=cell.get(c.b)[k];
                 const diff=sign*(a-b),epsilon=1e-6*Math.max(1,a,b);
+                c.counts[k][diff>epsilon?0:diff< -epsilon?1:2]++;
                 if(diff>epsilon){c.better++;c.firstBetter??=id+'/'+k}
                 else if(diff< -epsilon){c.worse++;c.firstWorse??=id+'/'+k}
                 else c.equal++;
