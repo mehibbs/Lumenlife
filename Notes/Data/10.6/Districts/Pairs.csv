@@ -1,0 +1,7 @@
+seed,social,epoch,a,b,enrolled,through,ticks,longestVacancy,trips,forward,reverse,returns,travellers,lines,successive,parentChild,guestTrips,guestForward,guestReverse,guestTravellers,guestLines,guestParentChild,entireTrips,entireSuccessive,history,follow120,vacancy60,traveller,independent,twoWay,usedBoth,independentGuests,twoWayUse,successiveUse,verifiedServices,differentServices,downstreamLoss,settlement96,usedRenewal96,balanced,moreActivity,fixedSupplyGain
+71002,1,1,3,4,18813,28800,9987,510,12,5,7,1,11,3,1,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,1,0,NA,0,1,0,NA,1
+71009,0,1,3,4,23687,28800,5113,307,7,2,5,1,6,1,1,1,1,0,1,1,1,0,0,0,1,1,1,1,0,1,1,0,0,0,1,0,NA,0,1,0,NA,1
+71009,0,1,3,5,28632,28800,168,131,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,NA,0,1,0,NA,1
+71009,0,1,4,5,28632,28800,168,131,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,NA,0,0,0,NA,1
+71010,1,1,3,5,17010,28800,11790,907,1,0,1,0,1,1,0,0,0,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,1,0,NA,0,0,0,NA,1
+71014,0,2,3,4,20445,28800,8355,464,25,14,11,9,16,2,1,1,4,1,3,4,2,0,2,0,1,1,1,1,1,1,1,1,1,1,1,0,NA,0,1,0,NA,0

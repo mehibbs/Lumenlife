@@ -53,10 +53,31 @@ downstream comparison or empirical threshold.
 
 ## Reading a map
 
-`snapshot(observe(history, tick))` returns a frozen view through a completed
+The offline `snapshot(observe(history, tick))` returns a frozen view through a completed
 tick. It keeps up to eight disks, the latest 32 legs, 16 unmatched exits,
 eight missing intervals and eight recent empty intervals per disk, plus
 the longest empty interval and list totals. Site overflow withholds the
 map. The analysis uses the full intervals before display limits. Endpoints
 date a journey at 16 ticks per second. The archive gives no intermediate
 coordinates, route shape or evidence of intention.
+
+## Check the published tables and native projection
+
+```powershell
+node Tests/Districts/Tables.cjs
+./Tests/Districts/Run.ps1
+```
+
+The first command compares the [six tables](../../Notes/Data/10.6/Districts)
+with a fresh reading of the 9.6 archive. Add `--write` to regenerate them.
+The second compiles the [C++17 reader](../../Source/Lumenlife/DistrictRoutes.h)
+with MSVC and the Windows SDK in PowerShell 7. It uses synthetic pictures
+and the 71014 membership fixture, writing only under `Saved/Districts106K`.
+
+The live reader retains the first eight disjoint pins and reports omitted
+sites with `ClippedSites` and `Complete=false`. Each book covers one verified
+cursor and era. The caller owns that book and verifies the run and rules.
+`Sample` reads one position inside the selected traveller's clip. A study
+can supply fixed centres and checked guest receipts instead of live pins
+and shelter visits. See [the findings](../../Notes/Districts.md) for the
+different meanings of the historical and live counts.
