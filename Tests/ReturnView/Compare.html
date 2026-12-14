@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:">
+<title>Lumenlife · Two views of the same sea</title>
+<style>
+*{box-sizing:border-box}
+body{background:#061b26;color:#eff8f5;font:16px/1.4 'Segoe UI',sans-serif;margin:0 auto;padding:clamp(12px,3.4vw,44px);max-width:1760px}
+header,footer,nav,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer{justify-content:space-between}
+h1{font:400 clamp(1.7rem,3.1vw,3.3rem)/1.12 Georgia,serif;letter-spacing:-.02em;margin:.3em 0}
+small{color:#94e4d8;font-weight:600;letter-spacing:.19em}
+p{margin:.3em 0;color:#b6cbd3}
+button,a{border:1px solid #345562;border-radius:6px;padding:.52em .79em;color:inherit;background:transparent;font:inherit;cursor:pointer;text-decoration:none}
+a:hover,button:hover{border-color:#82ccbe}
+button[aria-pressed=true]{background:#a1e9dc;color:#092630;border-color:#a1e9dc}
+nav{margin:1.15em 0 .85em;gap:7px}
+figure{aspect-ratio:16/9;background:#102e3c;isolation:isolate;position:relative;margin:0;overflow:hidden;border-radius:8px;--cut:50%}
+img,.overlay,input{position:absolute;width:100%;height:100%;inset:0;margin:0}
+.overlay{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+input{opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:3px solid #ffdb98}
+#seam{position:absolute;top:0;bottom:0;left:var(--cut);width:2px;background:#fff9db}
+#seam::after{content:'↔';position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);color:#102e3c;background:#fff9db;border-radius:50%;width:40px;height:40px;text-align:center;line-height:38px;font-size:1.5rem;box-shadow:0 2px 14px #001a}
+mark{position:absolute;top:13px;left:13px;color:white;border-radius:4px;background:#011a25de;padding:.3em .75em}
+#now{left:auto;right:13px}
+footer{margin-top:1em}
+#data{font-variant-numeric:tabular-nums;color:#ffdfac}
+</style>
+<header><div><small>LUMENLIFE &nbsp; / &nbsp; THE LONG RETURN</small>
+<h1>Two views of the same sea</h1><p>Drag across the frame or use the arrow keys. The subject, time and lens stay fixed.</p></div>
+<div class="controls"><button id="before">11.2</button><button id="both">Split</button><button id="after">12.8</button></div>
+</header>
+<nav aria-label="Camera record"></nav>
+<figure><img id="current" alt=""><div class="overlay"><img id="prior" alt=""></div>
+<mark id="then">11.2</mark><mark id="now">12.8</mark><div id="seam"></div>
+<input type="range" min="0" max="100" value="50" aria-label="Portion showing 11.2"></figure>
+<footer><div><span id="data"></span><p id="check"></p></div>
+<div class="controls"><a id="original">Open 11.2 still</a><a id="final">Open 12.8 still</a></div></footer>
+<script>
+const records = /*RECORDS*/ []
+const find = id => document.getElementById(id)
+const slider = document.querySelector('input')
+function split(value) {
+    slider.value = value
+    document.querySelector('figure').style.setProperty('--cut', value + '%')
+    find('seam').hidden = value == 0 || value == 100
+    find('then').hidden = value < 17
+    find('now').hidden = value > 83
+    slider.setAttribute('aria-valuetext', value + '% earlier view')
+    for (const [id, match] of [['before',value == 100],['after',value == 0],['both',value > 0 && value < 100]])
+        find(id).setAttribute('aria-pressed', String(match))
+}
+function show(record) {
+    for (const button of document.querySelectorAll('nav button'))
+        button.setAttribute('aria-pressed', String(button.textContent === record.frame))
+    for (const [id, link] of [['prior','original'],['current','final']]) {
+        find(id).alt = record.frame + (id === 'prior' ? ' in 11.2' : ' in 12.8')
+        find(id).src = find(link).href = record[id]
+    }
+    find('data').textContent = 'Sea ' + record.seed + '  ·  Tick ' + record.tick + '  ·  Lume #' + record.focus
+    find('check').textContent = 'Matched world ' + record.world + ' and tide ' + record.tide + '  ·  ' + record.width + ' × ' + record.height
+}
+slider.oninput = () => split(slider.value)
+find('before').onclick = () => split(100)
+find('both').onclick = () => split(50)
+find('after').onclick = () => split(0)
+for (const record of records) {
+    const button = document.createElement('button')
+    button.textContent = record.frame
+    button.onclick = () => show(record)
+    document.querySelector('nav').append(button)
+}
+split(50)
+show(records[0])
+</script>
+</html>
