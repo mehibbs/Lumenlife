@@ -90,7 +90,13 @@ struct ALumeStage
     bool CanRevisit() const { return MarkedPlace && MarkedPlace->Then.Visible(Simulation); }
     LumeWatch::FRun FrondRun() const { return LumeRevisit::RunOf(Simulation); }
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
-    void Note(const char*) {}
+    std::string Flash;
+    double FlashTime = 0.;
+    void Note(const char* Value)
+    {
+        Flash = Value;
+        FlashTime = 4.;
+    }
 
     bool CanDirect() const;
     bool InterruptDirector(FKey Button);
@@ -224,6 +230,7 @@ int main()
         assert(Stage.Patient);
         Stage.Viewport.Down = Keyboard ? KeyCode : EKeys::Invalid;
         const bool Consumed = Stage.InterruptDirector(Keyboard ? FKey{} : FKey(KeyCode));
+        assert(Stage.FlashTime == 0.);
         Stage.Viewport.Down = {};
         assert(Consumed == (KeyCode == EKeys::Escape) && !Stage.Patient);
         Stage.UpdateDirector(20.);
@@ -233,7 +240,9 @@ int main()
     Stage.Viewport.Down = EKeys::LeftMouseButton;
     assert(!Stage.InterruptDirector(EKeys::Comma) && Stage.Patient);
     Stage.Viewport.Down = {};
+    Stage.Note("Newer message");
     Stage.StopDirector();
+    assert(Stage.Flash == "Newer message" && Stage.FlashTime > 0.);
     std::puts("PASS keyboard and HUD dispatch: Guide, fast-forward, orbit, photo, select, play, Escape, Still and explicit return");
 
     Stage.Viewport.ReportsAnyKey = false;

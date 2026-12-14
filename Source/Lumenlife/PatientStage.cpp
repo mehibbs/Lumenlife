@@ -2,6 +2,11 @@
 #include "PatientCamera.h"
 #include "RevisitSession.h"
 
+namespace
+{
+constexpr auto DirectorHint = TEXT("Cinematic    /    Move or Esc to stop    /    Comma to return to your view");
+}
+
 struct FPatientSession
 {
     LumeWatch::FPatientCamera Director;
@@ -65,7 +70,7 @@ void ALumeStage::ToggleDirector()
     }
     Patient = Session;
     Hits.Reset();
-    Note(TEXT("Cinematic    /    Move or Esc to stop    /    Comma to return to your view"));
+    Note(DirectorHint);
 }
 
 bool ALumeStage::InterruptDirector(FKey Button)
@@ -101,6 +106,8 @@ void ALumeStage::StopDirector(bool ReturnView)
     if (!Patient) return;
     const auto Session = MoveTemp(Patient);
     Session->Director.Stop();
+    if (Flash == DirectorHint)
+        FlashTime = 0.;
     Hits.Reset();
     if (!ReturnView || Session->Before.Run != FrondRun()) return;
 
