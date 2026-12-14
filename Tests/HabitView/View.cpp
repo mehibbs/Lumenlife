@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cwchar>
 #include <string>
+#include <algorithm>
+#include <vector>
 
 using TCHAR = wchar_t;
 using int32 = int;
@@ -31,9 +33,19 @@ struct FString
 struct FMath
 {
     static float Abs(float Value) { return std::abs(Value); }
+    static float Sin(float Value) { return std::sin(Value); }
+    static float Cos(float Value) { return std::cos(Value); }
+    static float Max(float A, float B) { return std::max(A, B); }
+    static float Min(float A, float B) { return std::min(A, B); }
 };
 
-#include "HabitView.h"
+enum class EKeys
+{
+    F1, F2, F3, F4, F5, F6, F7, Escape, BackSpace, Home, Left, Right,
+    MouseScrollUp, MouseScrollDown, R, W, C, D, Tab, AnyKey, S, N, Eight
+};
+using FKey = EKeys;
+#include "HabitControls.h"
 
 using namespace LumeHabit;
 static_assert(Count == 7 && sizeof(Turns) < 1024);
@@ -52,8 +64,11 @@ static bool Has(const FString& Line, const TCHAR* Needle)
     return Line.Text.find(Needle) != std::wstring::npos;
 }
 
+#include "Panel.inl"
+
 int main()
 {
+    CheckPanel();
     FILE* Cards = nullptr;
     assert(!fopen_s(&Cards, "Cards.txt", "wt, ccs=UTF-8"));
     FView View;

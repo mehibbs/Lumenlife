@@ -22,6 +22,7 @@
 #include "BlueprintLine.h"
 #include "TipView.h"
 #include "MealView.h"
+#include "HabitControls.h"
 #include "LumeRenewal.h"
 #include "JustNowSession.h"
 #include "FrondSession.h"
@@ -301,6 +302,15 @@ void ALandfallHUD::DrawHUD()
 #include "WithinReachPanel.inl"
         };
         DrawReach();
+        return;
+    }
+    if (A->Habit)
+    {
+        const auto DrawHabit = [&]()
+        {
+#include "HabitPanel.inl"
+        };
+        DrawHabit();
         return;
     }
     if(A->bLibrary){

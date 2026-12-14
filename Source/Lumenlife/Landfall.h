@@ -49,6 +49,7 @@ namespace LumeBlueprint { class FPanel; class FLineReplay; }
 struct FBlueprintSession;
 namespace LumeTips { class FPanel; }
 namespace LumeMeals { class FPanel; }
+namespace LumeHabit { class FView; }
 struct FTipSession;
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
@@ -100,6 +101,9 @@ public:
     void WildAdvance(float Dt);
     void WildCamera(FVector& Aim,double& Distance,double& Heading,double& Altitude,double& Fov,double& Shift);
     bool bLibrary=false,bSavedPause=false;
+    TSharedPtr<LumeHabit::FView> Habit;
+    bool bHabitProof = false;
+    void HabitTest();
     TSharedPtr<LumeReach::FPanel> Reach;
     TSharedPtr<FReedSession> ReedSession;
     void OpenReed(bool Archived,int32 Example=0,int32 Attempt=INDEX_NONE);

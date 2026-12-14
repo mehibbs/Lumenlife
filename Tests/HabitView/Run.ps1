@@ -111,6 +111,7 @@ static void heading_applied(Mote *a, int walking);
         Write-Output 'PASS recording, key, commands and delayed controls'
     }
     New-Item -ItemType File -Path CoreMinimal.h | Out-Null
+    New-Item -ItemType File -Path InputCoreTypes.h | Out-Null
     & $compiler @flags /TP /std:c++20 /EHsc /W4 "/I$out" "/I$root/Source/Lumenlife" /FeView.exe "$PSScriptRoot/View.cpp"
     if ($LASTEXITCODE) { throw 'Card compilation failed' }
     & ./View.exe | Tee-Object -FilePath View.log
