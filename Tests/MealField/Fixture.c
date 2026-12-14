@@ -9,8 +9,44 @@
 #define REQUIRE assert
 #include "Ledger.h"
 #include "Intake.h"
+#include "Exposure.h"
 
 static Record trial;
+static void sample_range(void){
+    MealTick *frame=&trial.tick;
+    frame->tick=4;
+    MealExposure *e=&frame->exposure[0];
+    e->id=2;
+    e->tick=4;
+    e->birth=1;
+    e->era=1;
+    e->x=150;
+    e->vision=180;
+    e->mouth=15;
+    e->nearest=trial.items[1].identity;
+    int k=trial.items[1].kind;
+    e->available[k]=e->entered[k]=e->outside[k]=1;
+    read_event(&trial,frame,MEAL_EXPOSURE_EVENT,0);
+    // The same position on the next decision is not a new encounter.
+    e->entered[k]=0;
+    e->remains=13;
+    e->tick=10;
+    read_exposure(&trial,e,10);
+    e->x=180;
+    e->remains=0;
+    e->nearest=(LLFoodItem){0};
+    e->available[k]=e->outside[k]=0;
+    e->tick=16;
+    read_exposure(&trial,e,16);
+    e->x=14;
+    e->nearest=trial.items[1].identity;
+    e->entered[k]=e->available[k]=1;
+    e->tick=22;
+    read_exposure(&trial,e,22);
+    REQUIRE(trial.contacts[k].entered==2&&trial.contacts[k].outside==2);
+    REQUIRE(trial.contacts[k].sensed==2&&trial.contacts[k].overridden==1);
+    REQUIRE(trial.totals.absent==1&&trial.totals.both==0);
+}
 static MealSupply arrival(int born,int generation,int type){
     MealSupply test={0};
     test.kind=MEAL_ARRIVED;
@@ -48,12 +84,13 @@ int main(void){
     read_admission(&trial,&bud,1);
     MealSupply test=arrival(1,1,1);
     read_supply(&trial,&test,1);
+    sample_range();
     MealPush push={0};
-    push.tick=10;
+    push.tick=25;
     push.item=test.light.item;
     push.effect.light=(LLShoreLight){2,1,1};
     push.effect.toX=1;
-    read_push(&trial,&push,10);
+    read_push(&trial,&push,25);
     test.light.x=1;
     test.light.pushes=1;
     test.kind=MEAL_EXPIRED;
