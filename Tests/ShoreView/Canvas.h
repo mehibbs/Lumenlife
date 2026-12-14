@@ -16,7 +16,7 @@ using TCHAR=wchar_t;
 using FLinearColor=int;
 constexpr int Mint=1,White=2,Gray=3,Navy=4,Petrol=5,Gold=6,Panel=7;
 constexpr double UE_TWO_PI=6.283185307179586;
-namespace EKeys {enum Key { Invalid,AnyKey,Left,Right,SpaceBar,One,Two,B,V,Tab,F5,F7,Escape };}
+namespace EKeys {enum Key { Invalid,AnyKey,Left,Right,SpaceBar,One,Two,B,V,Tab,F5,F7,Escape,PageUp,PageDown };}
 namespace FMath {
     using std::max;
     float Max(float A,float B){return max(A,B);}

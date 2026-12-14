@@ -17,16 +17,20 @@ if(A->Reach){
         return;
     }
     const auto Facts=View.Facts();
-    const auto& Who=Facts.Subject;
+    const bool Study=View.IsAttempt();
+    const auto& Trial=Reach.Attempt;
+    const auto Progress=Reach.Progress();
+    const auto& Who=Study?Trial.Subject:Facts.Subject;
     const auto Name=[&](int32 Id){
         return FString::Printf(TEXT("%s #%d"),*LumeName(Id,View.Sea().Seed),Id);
     };
     const bool AtPass=Facts.HasOutline()&&Facts.Tick==View.Tick();
     const bool Inspect=View.Current()==FReachPage::Reed;
-    const bool Trace=AtPass&&View.Outline()&&Reach.HasScene();
+    const bool Trace=AtPass&&View.Outline()&&Reach.HasScene()&&Reach.CanTrace();
     const float Small=17*Size,Large=23*Size;
-    EdgeWash(false,144*Size);
+    EdgeWash(false,(Study?178:144)*Size);
     Fit(FString::Printf(TEXT("%s    /    WORKING SHORE    /    SEA %u"),
+        Study?(Reach.Archived?TEXT("STUDY"):TEXT("ATTEMPTS")):
         Reach.Archived?TEXT("ARCHIVE"):TEXT("RECORDED"),View.Sea().Seed),
         30*K,18*K,Small,W*.56f/K-40,Mint);
     Fit(FString::Printf(TEXT("Tick %d    ·    %s    ·    %s"),View.Tick(),
@@ -43,7 +47,46 @@ if(A->Reach){
     default:break;
     }
     const float RowY=(22+Small*1.3f)*K;
-    Fit(Title,30*K,RowY,Large,Fixed?W*.65f/K-40:W/K-60,White);
+    if(Study){
+        using EGripState=LumeReach::EPossession;
+        const auto Possession=[&](EGripState State){
+            switch(State){
+            case EGripState::Unavailable:return FString(TEXT("No reed in reach"));
+            case EGripState::Held:return FString::Printf(TEXT("Holding reed #%d"),Who.Piece);
+            case EGripState::Loose:return FString::Printf(TEXT("Reed #%d loose"),Who.Piece);
+            case EGripState::Other:return FString(TEXT("Held by another Lume"));
+            default:return FString(TEXT("Grip unrecorded"));
+            }
+        };
+        const float Side=144*Size,Middle=139*Size,Tall=FMath::Max(40.f,31*Size);
+        const float Left=W-(30+Side*2+Middle)*K;
+        const auto Change=[&](bool Next){
+            const bool Enabled=Reach.Enabled(Next?FReachKey::PageDown:FReachKey::PageUp);
+            const float X=Left+(Next?(Side+Middle)*K:0);
+            const bool Hot=Enabled&&Target(X,RowY,Side,Tall,Next?EKeys::PageDown:EKeys::PageUp);
+            Box(X,RowY,Side,Tall,Hot?Petrol:Navy);
+            Fit(Next?TEXT("PgDn  Next"):TEXT("PgUp  Previous"),X+Side*K*.5f,RowY+(Tall-Small*1.22f)*K*.5f,
+                Small,Side-10,Enabled?Mint:Gray,.5f);
+        };
+        Change(false);Change(true);
+        Fit(FString::Printf(TEXT("Attempt %d / %d"),Trial.Index+1,Trial.Count),Left+(Side+Middle*.5f)*K,
+            RowY+(Tall-Small*1.22f)*K*.5f,Small,Middle-8,White,.5f);
+        Fit(FString::Printf(TEXT("%s    ·    Light #%d"),*Name(Who.Holder.Id),Who.Light),
+            30*K,RowY,Large,Left/K-50,White);
+        const TCHAR* Medium=TEXT("Habitat unrecorded");
+        switch(Trial.Medium){
+        case LumeReach::EMedium::Deep:Medium=TEXT("Deep water");break;
+        case LumeReach::EMedium::Shallows:Medium=TEXT("Shallows");break;
+        case LumeReach::EMedium::Coast:Medium=TEXT("Green coast");break;
+        case LumeReach::EMedium::Upland:Medium=TEXT("Dry uplands");break;
+        default:break;
+        }
+        const FString Gap=!Trial.HasGap?FString(TEXT("Gap unrecorded")):Trial.Gap==0?
+            FString(TEXT("At the feeding boundary")):FString::Printf(TEXT("%.2f units %s reach"),
+                std::abs(Trial.Gap),Trial.Gap<0?TEXT("inside"):TEXT("outside"));
+        Fit(FString::Printf(TEXT("Start    %s    ·    %s    ·    %s"),*Gap,Medium,*Possession(Trial.Start)),
+            30*K,RowY+(Tall+4)*K,Small,W/K-60,Gold);
+    }else Fit(Title,30*K,RowY,Large,Fixed?W*.65f/K-40:W/K-60,White);
     if(Fixed)Fit(Fixed,W-30*K,RowY+4*K,Small,W*.35f/K-40,Gold,1);
 
     // Both strokes are projected by the actual camera. Never substitute the
@@ -57,12 +100,23 @@ if(A->Reach){
             DrawLine(float(U.X),float(U.Y),float(V.X),float(V.Y),Ink,FMath::Max(1.f,Width*K));
         };
         const auto Outline=[&](const LumeReach::FPose& Pose,const LumeReach::FHeights& Z,bool Earlier){
-            FVector2D Start,Finish,Light;
-            if(!Project(Pose.A,Z.A,Start)||!Project(Pose.B,Z.B,Finish)||!Project(Pose.Light,Z.Light,Light))return;
+            FVector2D Light;
+            if(!Project(Pose.Light,Z.Light,Light))return;
+            const FLinearColor Ink=Earlier?Gold:Mint;
+            const double Radius=(Earlier?18.:12.)*K;
+            const auto Rim=[&](int32 I){
+                const double Angle=UE_TWO_PI*I/24.;
+                return Light+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*Radius;
+            };
+            for(int32 I=0;I<24;I+=Earlier?2:1){
+                Line(Rim(I),Rim(I+1),Navy,4);Line(Rim(I),Rim(I+1),Ink,2);
+            }
+            if(Study&&!Who.Piece)return;
+            FVector2D Start,Finish;
+            if(!Project(Pose.A,Z.A,Start)||!Project(Pose.B,Z.B,Finish))return;
             const FVector2D Delta=Finish-Start;
             const double Length=Delta.Size();
             if(Length<1.)return;
-            const FLinearColor Ink=Earlier?Gold:Mint;
             const FVector2D Cross=FVector2D(-Delta.Y,Delta.X)*(6.*K/Length);
             for(const auto& Tip:{Start,Finish})Line(Tip-Cross,Tip+Cross,Ink,2);
             if(Trace){
@@ -72,14 +126,6 @@ if(A->Reach){
                     Line(U,V,Navy,4);Line(U,V,Ink,1.8f);
                 }
             }
-            const double Radius=(Earlier?18.:12.)*K;
-            const auto Rim=[&](int32 I){
-                const double Angle=UE_TWO_PI*I/24.;
-                return Light+FVector2D(FMath::Cos(Angle),FMath::Sin(Angle))*Radius;
-            };
-            for(int32 I=0;I<24;I+=Earlier?2:1){
-                Line(Rim(I),Rim(I+1),Navy,4);Line(Rim(I),Rim(I+1),Ink,2);
-            }
             if(Earlier)return;
             FVector2D Grip;
             if(!Scene.LeadIn&&Project(Pose.Grip,Z.Grip,Grip)){
@@ -88,7 +134,7 @@ if(A->Reach){
                     Line(U,V,Navy,4);Line(U,V,White,2);
                 }
             }
-            if(!AtPass)return;
+            if(!AtPass||!Reach.CanTrace())return;
             // Pick a narrow strip along the actual reed, even on a diagonal.
             const int32 Steps=FMath::Clamp(FMath::CeilToInt(Length/(14.*K)),1,100);
             for(int32 I=0;I<=Steps;I++){
@@ -109,12 +155,18 @@ if(A->Reach){
             Fit(Text,Left+20*K,Top+(12+I*35)*K*Size,Small,Span-40,Ink);
         };
         if(Family){
-            Row(0,TEXT("FAMILY    /    HOLDER"),Mint);
+            Row(0,Study?TEXT("FAMILY    /    SELECTED LUME"):TEXT("FAMILY    /    HOLDER"),Mint);
             Row(1,Name(Who.Holder.Id),White);
             Row(2,Reach.Generation>0?FString::Printf(TEXT("Generation %d"),Reach.Generation):
                 FString(TEXT("Generation unavailable")),Gray);
             Row(3,Reach.Parent>0?FString::Printf(TEXT("Parent    %s"),*Name(Reach.Parent)):
                 FString(TEXT("No recorded parent")),White);
+        }else if(Study){
+            Row(0,TEXT("PLACES    /    START"),Mint);
+            Row(1,FString::Printf(TEXT("Light #%d    ·    Tick %d"),Who.Light,Trial.First-1),White);
+            Row(2,TEXT("Starting position of the light"),Gray);
+            Row(3,Trial.HasStartLight?FString::Printf(TEXT("X   %.2f      Y   %.2f"),Trial.StartLight.X,Trial.StartLight.Y):
+                FString(TEXT("Position unavailable")),White);
         }else{
             const bool Marked=Reach.HasContact&&Reach.Contact.Finite()&&Facts.Pass==LumeReach::EPass::Displaced;
             const auto Spot=Marked?Reach.Contact:Facts.Before.Light;
@@ -135,7 +187,42 @@ if(A->Reach){
     EdgeWash(true,H/K-Dock+140*Size);
     FString Main=TEXT("Watch the reed and the light.");
     FString Detail=TEXT("Step one tick or press Space to play.");
-    if(Facts.HasOutline()){
+    if(Study){
+        if(View.Tick()<Trial.First){
+            Main=TEXT("Watch what happens to this light.");
+            Detail=TEXT("Step one tick or press Space to play.");
+        }else{
+            using EGripState=LumeReach::EPossession;
+            switch(Progress.Possession){
+            case EGripState::Held:Main=Who.Piece?FString::Printf(TEXT("%s holds reed #%d."),*Name(Who.Holder.Id),Who.Piece):
+                FString(TEXT("The Lume is carrying a reed."));break;
+            case EGripState::Loose:Main=Who.Piece?FString::Printf(TEXT("Reed #%d is loose."),Who.Piece):
+                FString(TEXT("A free reed is in reach."));break;
+            case EGripState::Other:Main=TEXT("Possession has changed.");break;
+            case EGripState::Unavailable:Main=FString::Printf(TEXT("%s has no reed in reach."),*Name(Who.Holder.Id));break;
+            default:Main=TEXT("The grip was not recorded.");break;
+            }
+            if(Trace)Main=TEXT("Dashed marks show the start of this pass.");
+            if(View.AtEnd())Main=TEXT("The recording ends here. The outcome is unknown.");
+            switch(Facts.End){
+            case LumeReach::EEnd::Eaten:
+                Main=FString::Printf(TEXT("%s%s ate the light at tick %d and absorbed %.2f energy."),
+                    Facts.HolderAte()&&Progress.ReleaseTick&&Progress.ReleaseTick<Facts.EndTick?TEXT("After release, "):TEXT(""),
+                    *Name(Facts.Eater.Id),Facts.EndTick,Facts.Absorbed);break;
+            case LumeReach::EEnd::Expired:Main=TEXT("The light expired before anyone ate it.");break;
+            case LumeReach::EEnd::Uneaten:Main=TEXT("No one ate this light in six seconds.");break;
+            case LumeReach::EEnd::Ambiguous:Main=TEXT("The trace was interrupted. The outcome is uncertain.");break;
+            default:break;
+            }
+            const FString Motion=!Progress.HasMotion?FString(TEXT("Motion unrecorded")):
+                !Progress.Pushes?FString(TEXT("No push")):FString::Printf(TEXT("%d %s   ·   %.2f units total"),
+                    Progress.Pushes,Progress.Pushes==1?TEXT("push"):TEXT("pushes"),Progress.Moved);
+            const FString Effort=Progress.HasEffort?
+                FString::Printf(TEXT("Grip %.4f   ·   Carry %.4f energy"),Progress.Grip,Progress.Carry):
+                FString(TEXT("Effort unrecorded"));
+            Detail=FString::Printf(TEXT("%s      /      %s"),*Motion,*Effort);
+        }
+    }else if(Facts.HasOutline()){
         const double DX=Facts.After.Light.X-double(Facts.Before.Light.X);
         const double DY=Facts.After.Light.Y-double(Facts.Before.Light.Y);
         if(Facts.Pass==LumeReach::EPass::NearMiss)Main=TEXT("The reed passed close. The light stayed in place.");
