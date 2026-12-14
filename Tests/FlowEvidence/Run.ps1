@@ -45,6 +45,8 @@ try {
     if($LASTEXITCODE){throw 'Flow audit failed'}
     & node "$PSScriptRoot/Score.cjs"
     if($LASTEXITCODE){throw 'Paired outcome fixtures failed'}
+    & node "$PSScriptRoot/Budget.cjs"
+    if($LASTEXITCODE){throw 'Allocation and ecology fixtures failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
