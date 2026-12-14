@@ -1,0 +1,7 @@
+seed,social,epoch,source,target,start,through,history,enoughTime,services,distinct,trips,travellers,returns,independent,twoWay,successive,bothCredits,entire,independentGuests,twoWayUse,successiveUse,usedRenewal,longestVacancy,downstream,vacancy30,settlement30,connected30,vacancy60,settlement60,connected60,vacancy120,settlement120,connected120
+71002,1,1,4,3,18813,28800,1,1,1,0,12,11,1,1,1,1,0,0,0,0,0,1,510,unknown,0,0,0,1,0,0,1,0,0
+71009,0,1,4,3,23687,28800,1,1,1,0,7,6,1,0,1,1,1,0,0,0,0,1,307,unknown,1,0,0,1,0,0,1,0,0
+71009,0,1,5,3,28632,28800,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,131,unknown,1,0,0,1,0,0,1,0,0
+71009,0,1,5,4,28632,28800,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,131,unknown,1,0,0,1,0,0,1,0,0
+71010,1,1,5,3,17010,28800,1,1,1,0,1,1,0,0,0,0,0,0,0,0,0,0,907,unknown,0,0,0,1,0,0,1,0,0
+71014,0,2,4,3,20445,28800,1,1,1,0,25,16,9,1,1,1,4,2,1,1,1,1,464,unknown,1,0,0,1,0,0,1,0,0
