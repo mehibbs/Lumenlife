@@ -4,6 +4,7 @@
 #include "LifeLedger.cpp"
 #include "LessonMemory.cpp"
 #include "SiteMemory.cpp"
+#include "BlueprintRecord.cpp"
 
 #ifdef NDEBUG
 #error These checks require assertions
@@ -16,6 +17,8 @@ struct FDistrictSession
 {
     static const TArray<uint8>& Source(const FLumeClock& C){return C.Source();}
     static const TArray<uint8>& Active(const FLumeClock& C){return C.Active;}
+    static const LLHistory& LiveRecord(const FLumeClock& C){return *C.LiveNotes;}
+    static void InterruptFixture(FLumeClock& C){assert(ll_nudge(C.Active.GetData(),1,326,514));}
     static size_t Stamps(const FLumeClock& C)
     {
         size_t Bytes=0;
@@ -30,6 +33,25 @@ struct FDistrictSession
 
 namespace
 {
+using LumeBlueprint::ECoverage;
+using LumeBlueprint::FMember;
+using LumeBlueprint::FReceipt;
+using LumeBlueprint::FRecord;
+using LumeBlueprint::FView;
+
+void Finish(FRecord& R,const FLumeClock* C=nullptr)
+{
+    FView Hidden;
+    TArray<uint8> Copy;
+    int Slices=0;
+    while(!R.Ready()){
+        const auto Before=R.ScannedTick();
+        assert(!R.ReadAt(Before,Hidden,C)&&!Hidden.Count&&!R.CopyAt(Before,Copy,C)&&Copy.IsEmpty());
+        assert(R.Advance(C)&&R.ScannedTick()>=Before&&R.ScannedTick()<=Before+FRecord::SliceTicks);
+        assert(++Slices<100);
+    }
+}
+
 void Visit(FLumeClock& C,double Cursor)
 {
     C.Seek(Cursor);
@@ -44,15 +66,19 @@ struct FSnapshot
 {
     FGuid Run;
     double Cursor;
-    int Focus,Present;
+    int Focus,Present,TotalRows;
     TArray<uint8> Data,Live;
     LLHistory Notes;
+    TUniquePtr<LLHistory> LiveNotes;
     TArray<FLifeRow> Rows;
 
     explicit FSnapshot(const FLumeClock& C):Run(C.Ledger.RunId()),Cursor(C.Cursor()),Focus(C.Frame.Focus),
-        Present(C.Present()),Data(FDistrictSession::Source(C)),Notes(C.Record())
+        Present(C.Present()),TotalRows(C.Ledger.Num()),Data(FDistrictSession::Source(C)),Notes(C.Record())
     {
-        if(C.InPast())Live=FDistrictSession::Active(C);
+        if(C.InPast()){
+            Live=FDistrictSession::Active(C);
+            LiveNotes=MakeUnique<LLHistory>(FDistrictSession::LiveRecord(C));
+        }
         C.Ledger.ReadAt(C.Frame.Tick,Rows);
         assert(Rows.Num()==Notes.serial);
     }
@@ -62,8 +88,12 @@ struct FSnapshot
         assert(C.Ledger.RunId()!=FGuid{}&&(C.Ledger.RunId()!=Run)==Restored);
         assert(C.Present()==(Restored?Notes.tick:Present)&&C.Cursor()==(Restored?Notes.tick:Cursor));
         assert(FDistrictSession::Source(C)==Data&&!std::memcmp(&C.Record(),&Notes,sizeof Notes));
-        if(!Restored&&!Live.IsEmpty())assert(FDistrictSession::Active(C)==Live);
-        if(Restored)assert(C.Ledger.Num()==Rows.Num()&&!C.InPast());
+        assert(C.Ledger.Num()==(Restored?Rows.Num():TotalRows));
+        if(!Restored&&LiveNotes){
+            assert(FDistrictSession::Active(C)==Live);
+            assert(!std::memcmp(&FDistrictSession::LiveRecord(C),LiveNotes.Get(),sizeof(LLHistory)));
+        }
+        if(Restored)assert(!C.InPast());
         // The only padding in the released rows follows bHasBias.
         static_assert(offsetof(FLifeRow,bHasBias)==109);
         for(const auto& Original:Rows){
@@ -114,6 +144,19 @@ void RoundTrip(uint32 Rule,int Tick,const FCheckpoint* Expected=nullptr)
     Visit(C,Tick);
     C.Frame.Focus=C.Frame.Bodies[0].Id;
     const FSnapshot Original(C);
+    if(!C.IsWorkingShore()){
+        FRecord Reader;
+        FView View;
+        TArray<uint8> Copy;
+        assert(Reader.Begin(C,C.Frame.Focus)&&Reader.Ready()&&Reader.FirstCopyTick()==INDEX_NONE);
+        assert(Reader.ReadAt(Tick,View,&C)&&View.Members[0].Life.Id==C.Frame.Focus&&View.Rules==Rule);
+        assert(!Reader.CopyAt(Tick,Copy,&C)&&Copy.IsEmpty());
+        for(int I=0;I<View.Count;++I){
+            const auto& M=View.Members[I];
+            assert(M.Coverage==ECoverage::RecordOnly&&!M.Juvenile.Tick&&!M.Adult.Tick);
+        }
+        Original.Check(C);
+    }
     const FManual First(C);
     const auto Rng=review_rng(Original.Data.GetData());
     const auto History=review_hash(&C.Record(),sizeof(LLHistory));
@@ -168,6 +211,7 @@ void StudyBoundary()
 {
     FCommandLine::Flags="-LumeProof";
     FLumeClock Player,Study;
+    FRecord Reader;
     assert(Player.ResetRules(709,LL_RULE_WILD));
     Visit(Player,160);
     Player.Frame.Focus=Player.Frame.Bodies[0].Id;
@@ -184,6 +228,7 @@ void StudyBoundary()
     for(uint32 R:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1,LL_RULE_FLOW,LL_RULE_FLOW_CURRENT,
                   LL_RULE_FLOW_UNTOUCHED,LL_RULE_FOOTING,LL_RULE_FOOTING_FLOW}){
         assert(Study.ResetStudy(709,R)&&!Study.Ledger.Complete()&&!Study.CanResume()&&Study.Library().IsEmpty());
+        assert(!Reader.Begin(Study,1)&&!Reader.Ready());
         assert(!Study.Restore(Save.Item)&&!Study.ResumeLatest()&&Study.Export().IsEmpty()&&Study.Export(true).IsEmpty());
         Study.Seek(160);
         assert(Study.Present()==0&&!Study.ResetRules(709,LL_RULE_WILD));
@@ -271,13 +316,22 @@ struct FSubject
 
 void Captures()
 {
+    FRecord Home;
+    assert(Home.BeginRecording()&&Home.Advance()&&!Home.Ready());
+    Home.Cancel();
+    assert(!Home.Ready()&&!Home.Advance()&&Home.FirstCopyTick()==INDEX_NONE);
+    assert(Home.BeginRecording());
+    Finish(Home);
+    assert(Home.FirstCopyTick()==3853&&Home.ScannedTick()==5507);
+    TArray<uint8> Copy;
+    assert(!Home.CopyAt(3852,Copy)&&!Home.CopyAt(5508,Copy)&&Copy.IsEmpty());
     TArray<uint8> Data;
     Data.SetNumZeroed(ll_size());
     auto Step=MakeUnique<LLShoreTick>();
     for(uint32 Seed:{71038u,71013u}){
         FSubject Family[]={{46,2263,2782,0,3854},{51,3978,4495,3992,4665},{56,4978,5496,5303,5505}};
         assert(ll_init_rules(Data.GetData(),Seed,LL_RULE_WORKING_SHORE_V1));
-        for(int Tick=1;Tick<=(Seed==71038?5505:7864);++Tick){
+        for(int Tick=1;Tick<=(Seed==71038?5507:7864);++Tick){
             assert(ll_shore_step(Data.GetData(),Step.Get())&&Step->scope.complete&&Step->scope.tick==Tick);
             assert(Step->scope.rules==LL_RULE_WORKING_SHORE_V1&&Step->scope.seed==Seed&&Step->scope.version==LL_SHORE_ABI);
             if(Seed==71038)for(auto& S:Family){
@@ -300,9 +354,14 @@ void Captures()
                 S.Held=Held;
             }
             if(Seed==71013&&Tick==7863)assert(Step->scope.epoch==1&&!Step->mouths);
+            if(Seed==71038&&(Tick==3932||Tick==4017||Tick==4743||Tick==5351||Tick==5507)){
+                assert(Home.CopyAt(Tick,Copy)&&Copy==Data);
+                continue;
+            }
             if(Seed==71038?(Tick!=3853&&Tick!=3854&&Tick!=3991&&Tick!=3992&&Tick!=4664&&Tick!=4665&&
                             Tick!=5302&&Tick!=5303&&Tick!=5504&&Tick!=5505):Tick!=7864)continue;
             const int Id=Seed==71013?67:Tick<3991?46:Tick<5302?51:56;
+            if(Seed==71038)assert(Home.CopyAt(Tick,Copy)&&Copy==Data);
             LLShoreBody B{};
             LLShoreHashes H{};
             assert(ll_shore_body(Data.GetData(),Id,&B)&&ll_shore_hashes(Data.GetData(),&H));
@@ -323,6 +382,224 @@ void Captures()
         }
         if(Seed==71038)for(const auto& S:Family)assert(S.FirstYoung==S.Young&&S.FirstAdult==S.Adult);
     }
+    FView View;
+    assert(!Home.ReadAt(2262,View)&&!View.Count&&Home.ReadAt(2263,View)&&View.Count==1);
+    assert(View.Members[0].Life.Id==46&&!View.Members[0].Life.Death);
+    assert(Home.ReadAt(3977,View)&&View.Count==1&&Home.ReadAt(3978,View)&&View.Count==2);
+    assert(Home.ReadAt(4977,View)&&View.Count==2&&Home.ReadAt(4978,View)&&View.Count==3);
+    assert(View.Members[0].Life.Parent==51&&View.Members[1].Life.Parent==46);
+    assert(Home.ReadAt(5507,View)&&View.Count==3&&!View.Members[2].Juvenile.Tick);
+    struct FEvent {int Id,Birth,Tick,Piece,Released;bool Adult;};
+    const FEvent Events[]={{46,2263,3854,76,3932,true},{51,3978,3992,81,4017,false},{51,3978,4665,87,4743,true},
+                           {56,4978,5303,68,5351,false},{56,4978,5505,55,5507,true}};
+    for(const auto& Event:Events){
+        const auto Read=[&](int Tick){
+            assert(Home.ReadAt(Tick,View)&&View.Members[0].Life.Id==Event.Id);
+            const auto& M=View.Members[0];
+            assert(M.Coverage==ECoverage::Complete&&M.From==M.Life.Entered&&M.Through==Tick);
+            return Event.Adult?M.Adult:M.Juvenile;
+        };
+        assert(!Read(Event.Tick-1).Tick);
+        const FReceipt Start=Read(Event.Tick);
+        assert(Start.Run==View.Run&&Start.Id==Event.Id&&Start.Birth==Event.Birth&&Start.Piece==Event.Piece);
+        assert(Start.Tick==Event.Tick&&Start.GrabTick==Event.Tick&&Start.Pair==1&&Start.Tip==1);
+        assert(Start.Born==3852&&!Start.Revision&&Start.Seed==71038&&Start.Rules==100&&Start.Era==1);
+        assert(!Start.Released&&!Start.Cause&&Home.Resolve(Start,Event.Tick)&&!Home.Resolve(Start,Event.Tick-1));
+        assert(!Read(Event.Released-1).Released);
+        const FReceipt Released=Read(Event.Released);
+        assert(Released.Released==Event.Released&&Released.Cause==LL_SHORE_RELEASE_GRIP);
+        assert(Home.Resolve(Released,Event.Released)&&!Home.Resolve(Released,Event.Released-1));
+        for(auto Field:{&FReceipt::Era,&FReceipt::Id,&FReceipt::Birth,&FReceipt::Tick,&FReceipt::Piece,&FReceipt::Born,
+                        &FReceipt::Revision,&FReceipt::GrabTick,&FReceipt::Pair,&FReceipt::Tip,&FReceipt::Released,&FReceipt::Cause}){
+            auto Bad=Released;
+            ++(Bad.*Field);
+            assert(!Home.Resolve(Bad,Event.Released));
+        }
+        auto Bad=Released;Bad.Seed=709;assert(!Home.Resolve(Bad,Event.Released));
+        Bad=Released;Bad.Rules=101;assert(!Home.Resolve(Bad,Event.Released));
+        Bad=Released;Bad.Run=FGuid::NewGuid();assert(!Home.Resolve(Bad,Event.Released));
+        std::printf("PASS #%d pickup %d reed %d release %d cause %d\n",Event.Id,Event.Tick,Event.Piece,Event.Released,Released.Cause);
+    }
+    const FReceipt Last=View.Members[0].Adult;
+    assert(!Home.ReadAt(5508,View)&&!View.Count&&View.Run==FGuid{});
+    assert(Home.CopyAt(5302,Copy)&&ll_nudge(Copy.GetData(),1,326,514));
+    assert(Home.CopyAt(5302,Copy)&&ll_hash(Copy.GetData())==1977446537u);
+    assert(Home.BeginRecording());
+    Finish(Home);
+    assert(!Home.Resolve(Last,5507));
+    Home.Cancel();
+    assert(!Home.ReadAt(5505,View)&&!Home.CopyAt(5505,Copy)&&!View.Count&&Copy.IsEmpty());
+    std::printf("PASS 71038 first pickups, 15 byte comparisons, five stamps %zu, two scan worlds %zu, "
+                "haul %zu, adapter receipt %zu view %zu\n",
+                size_t(5)*ll_size(),size_t(2)*ll_size(),sizeof(LLShoreTick),sizeof(FReceipt),sizeof(FView));
+}
+
+void LiveFamily()
+{
+    FCommandLine::Flags="-LumeProof";
+    FLumeClock C;
+    assert(C.ResetRules(71038,LL_RULE_WORKING_SHORE_V1));
+    Visit(C,5507);
+    C.Frame.Focus=56;
+    const FSnapshot Original(C);
+    FRecord R;
+    FView V;
+    TArray<uint8> Copy;
+    assert(!R.Begin(C,0)&&!R.Begin(C,C.Record().serial+1));
+    assert(R.Begin(C,56)&&R.Advance(&C));
+    R.Cancel();
+    assert(!R.Ready()&&!R.ReadAt(5507,V,&C)&&!R.CopyAt(5507,Copy,&C));
+    Original.Check(C);
+    assert(R.Begin(C,56)&&R.Advance(&C));
+    C.Seek(5506);
+    assert(!R.Advance(&C)&&!R.Ready()&&!R.Begin(C,56));
+    Visit(C,5507);
+    assert(R.Begin(C,56));
+    Finish(R,&C);
+    assert(R.FirstCopyTick()==707&&!R.CopyAt(706,Copy,&C)&&R.CopyAt(707,Copy,&C));
+    assert(!R.ReadAt(5507,V)&&!R.CopyAt(5302,Copy)&&Copy.IsEmpty());
+    assert(R.ReadAt(5302,V,&C)&&V.Count==3&&!V.Members[0].Juvenile.Tick&&!V.Members[0].Adult.Tick);
+    assert(R.ReadAt(5303,V,&C)&&V.Members[0].Juvenile.Tick==5303&&!V.Members[0].Juvenile.Released);
+    assert(R.ReadAt(5504,V,&C)&&!V.Members[0].Adult.Tick&&V.Members[0].Juvenile.Released==5351);
+    assert(R.ReadAt(5507,V,&C)&&V.Members[0].Adult.Tick==5505&&V.Members[0].Adult.Released==5507);
+    const FReceipt Key=V.Members[0].Adult;
+    assert(R.Resolve(Key,5507,&C)&&R.CopyAt(Key.Tick-1,Copy,&C));
+    LLShoreBody Body{};
+    assert(ll_shore_body(Copy.GetData(),56,&Body)&&!Body.grip.activePair);
+    assert(ll_nudge(Copy.GetData(),1,326,514));
+    assert(R.CopyAt(5504,Copy,&C)&&ll_hash(Copy.GetData())==3714509751u);
+    Original.Check(C);
+
+    // Save while still holding the first reed, then play through the second release.
+    Visit(C,5312.75);
+    assert(!R.ReadAt(5303,V,&C)&&!R.CopyAt(5303,Copy,&C)&&Copy.IsEmpty());
+    assert(C.Frame.Get(56)->Holding==68&&C.Frame.Get(56)->ShoreBody.growth<1);
+    const FSnapshot Held(C);
+    const FManual Past(C);
+    assert(R.Begin(C,56));
+    Finish(R,&C);
+    assert(R.ReadAt(5312,V,&C)&&V.Members[0].Juvenile.Tick==5303&&!V.Members[0].Juvenile.Released);
+    assert(!R.ReadAt(5351,V,&C)&&!R.CopyAt(5351,Copy,&C));
+    Held.Check(C);
+    assert(C.Restore(Past.Item));
+    Held.Check(C,true);
+    assert(!R.ReadAt(5312,V,&C)&&!R.Advance(&C));
+    Visit(C,5350);
+    assert(C.Frame.Get(56)->Holding==68&&C.Frame.Get(56)->ShoreBody.growth>.7f);
+    Visit(C,5351);
+    assert(!C.Frame.Get(56)->Holding);
+    Visit(C,5507);
+    Original.Check(C,true);
+    assert(R.Begin(C,56));
+    Finish(R,&C);
+    assert(!R.Resolve(Key,5507,&C)&&R.ReadAt(5507,V,&C));
+    assert(V.Members[0].Adult.Tick==Key.Tick&&V.Members[0].Adult.Released==Key.Released);
+    assert(V.Members[0].Adult.Run!=Key.Run&&R.Resolve(V.Members[0].Adult,5507,&C));
+
+    // A start on the first retained tick is dated, but lacks a preceding copy.
+    Visit(C,10103);
+    assert(C.Oldest()==5303&&R.Begin(C,56));
+    Finish(R,&C);
+    assert(!R.CopyAt(5302,Copy,&C)&&R.CopyAt(5303,Copy,&C));
+    assert(R.ReadAt(5302,V,&C)&&V.Members[0].Coverage==ECoverage::RecordOnly);
+    assert(R.ReadAt(5303,V,&C)&&V.Members[0].Coverage==ECoverage::Clipped);
+    assert(V.Members[0].Juvenile.Tick==5303&&!V.Members[0].Juvenile.Released);
+    assert(R.ReadAt(5351,V,&C)&&V.Members[0].Juvenile.Released==5351);
+    Visit(C,10104);
+    assert(C.Oldest()==5304&&R.Begin(C,56));
+    Finish(R,&C);
+    assert(R.ReadAt(5351,V,&C)&&V.Members[0].From==5304&&!V.Members[0].Juvenile.Tick);
+    assert(R.ReadAt(5507,V,&C)&&V.Members[0].Adult.Tick==5505);
+    const FReceipt Older=V.Members[0].Adult;
+    assert(C.ResetRules(71038,LL_RULE_WORKING_SHORE_V1));
+    assert(!R.Resolve(Older,5507,&C)&&!R.ReadAt(5507,V,&C)&&!V.Count);
+    // An unlogged intervention on a disposable clock changes its bytes but
+    // keeps the same seed, run and tick. Never publish the diverging scan.
+    Visit(C,320);
+    assert(R.Begin(C,1)&&R.Advance(&C)&&!R.Ready());
+    FDistrictSession::InterruptFixture(C);
+    while(R.Advance(&C))assert(!R.Ready());
+    assert(!R.Ready()&&!R.ReadAt(320,V,&C)&&!R.CopyAt(320,Copy,&C));
+    std::puts("PASS live selection, interrupted work, young hold restore at 5312, release at 5351, oldest 5303 and 5304");
+}
+
+void EraChange()
+{
+    FLumeClock C;
+    assert(C.ResetRules(71013,LL_RULE_WORKING_SHORE_V1));
+    Visit(C,7864);
+    const FSnapshot Frozen(C);
+    FRecord R;
+    FView V;
+    TArray<uint8> Before;
+    assert(R.Begin(C,67));
+    Finish(R,&C);
+    assert(!R.ReadAt(7863,V,&C)&&!V.Count&&R.CopyAt(7863,Before,&C));
+    LLShoreBody Missing{};
+    assert(!ll_shore_body(Before.GetData(),67,&Missing));
+    assert(R.ReadAt(7864,V,&C)&&V.Count==1);
+    const auto& M=V.Members[0];
+    assert(M.Life.Era==2&&M.Life.Birth==7745&&M.Life.Entered==7864&&!M.Life.Parent&&M.Life.Root==67);
+    assert(M.Coverage==ECoverage::Complete&&M.From==7864&&M.Through==7864&&M.Living==1);
+    assert(M.Juvenile.Tick==7864&&M.Juvenile.Piece==136&&M.Juvenile.Born==3937&&M.Juvenile.Era==2);
+    assert(R.Resolve(M.Juvenile,7864,&C)&&!M.Juvenile.Released&&!M.Adult.Tick);
+    auto Step=MakeUnique<LLShoreTick>();
+    assert(ll_shore_step(Before.GetData(),Step.Get())&&Step->scope.complete&&Before==Frozen.Data);
+
+    // Follow the last surviving original line through extinction. Recount
+    // directly by founder in the full ledger, including the empty interval.
+    int Last=0,Root=0,Old=0;
+    for(const auto& Life:Frozen.Rows){
+        if(Life.Era!=1)continue;
+        assert(Life.Death&&Life.Death<7864);
+        if(Life.Death>Last){Last=Life.Death;Root=Life.Root;}
+        if(!Life.Parent&&Life.Death<C.Oldest())Old=Life.Id;
+    }
+    assert(Last>C.Oldest()&&Root&&Old&&R.Begin(C,Root));
+    Finish(R,&C);
+    for(int Tick:{Last-1,Last,7863,7864}){
+        int Living=0,Children=0;
+        for(const auto& Life:Frozen.Rows)if(Life.Root==Root&&Life.Entered<=Tick){
+            Living+=Life.Death>Tick;
+            Children+=Life.Parent==Root;
+        }
+        assert(R.ReadAt(Tick,V,&C)&&V.Count==1&&M.Life.Era==1&&M.Children==Children);
+        assert(M.Living==Living&&M.LostAt==(Tick<Last?0:Last));
+    }
+    assert(R.Begin(C,Old));
+    Finish(R,&C);
+    assert(R.ReadAt(7864,V,&C)&&M.Life.Id==Old&&M.Life.Death&&M.Coverage==ECoverage::RecordOnly);
+    assert(!M.Juvenile.Tick&&!M.Adult.Tick&&!R.CopyAt(M.Life.Death-1,Before,&C));
+    Frozen.Check(C);
+    Visit(C,7863);
+    assert(C.Frame.Bodies.IsEmpty()&&!R.Begin(C,67)&&!R.ReadAt(7863,V,&C));
+    std::printf("PASS 71013 line #%d ended %d, #%d ledger only, empty 7863, era 2 founder #67 born 7745 entered gripping 136 at 7864\n",
+                Root,Last,Old);
+}
+
+void DeathAndBirth()
+{
+    FLumeClock C;
+    assert(C.ResetRules(709,LL_RULE_WORKING_SHORE_V2));
+    Visit(C,7119);
+    const FSnapshot Frozen(C);
+    FRecord R;
+    FView V;
+    assert(!C.Frame.Get(51)&&R.Begin(C,51));
+    Finish(R,&C);
+    assert(R.ReadAt(5561,V,&C));
+    const int Earlier=V.Members[0].Children;
+    assert(R.ReadAt(5562,V,&C)&&V.Members[0].Children==Earlier+1);
+    assert(R.ReadAt(7094,V,&C)&&!V.Members[0].Life.Death);
+    assert(R.ReadAt(7095,V,&C)&&V.Members[0].Life.Death==7095&&V.Members[0].Through==7094);
+    assert(V.Members[0].Life.bHasBias);
+    assert(R.Begin(C,88));
+    Finish(R,&C);
+    assert(R.ReadAt(7118,V,&C)&&V.Members[0].Life.Id==71);
+    assert(R.ReadAt(7119,V,&C)&&V.Members[0].Life.Id==88&&V.Members[0].Life.Parent==71);
+    assert(!V.Members[0].Juvenile.Tick&&!V.Members[0].Adult.Tick);
+    Frozen.Check(C);
+    std::puts("PASS 709 rule 101 earlier family, child 66 at 5562, exclusive death 7095, later birth 88 at 7119");
 }
 }
 
@@ -340,5 +617,10 @@ int main(int argc,char** argv)
         StudyBoundary();
         Damage();
     }
-    if(Phase!="Saves")Captures();
+    if(Phase!="Saves"){
+        Captures();
+        LiveFamily();
+        EraChange();
+        DeathAndBirth();
+    }
 }
