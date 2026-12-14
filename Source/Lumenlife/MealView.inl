@@ -80,7 +80,7 @@ if(A->Meals){
     const auto Page=View.Page();
     if(Page==FMealPage::Lights){
         Header(TEXT("Pick a light"),FString::Printf(TEXT("Arrivals    ·    Page %d of %d"),
-            1+View.FirstLight()/4,(View.Count()+3)/4),TEXT("Recorded placements    ·    Flecks have a halo. Grains have a ridged rim."));
+            1+View.FirstLight()/4,(View.Count()+3)/4),TEXT("Projected profiles on recorded lights    ·    Flecks have a halo. Grains have a ridged rim."));
         const FKey Digits[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
         const float Span=(Wide-20)*.5f;
         for(int I=0;I<4;++I){

@@ -87,4 +87,18 @@ struct FMealCanvas:BlueprintCanvas::FCanvas
         PointerX=PointerY=-1;
         Render(State);
     }
+    std::vector<unsigned char> Pixels()
+    {
+        Draw.Flush(Gdiplus::FlushIntentionSync);
+        Gdiplus::Rect Area(0,0,int(W),int(H));
+        Gdiplus::BitmapData Data{};
+        assert(Image.LockBits(&Area,Gdiplus::ImageLockModeRead,PixelFormat32bppARGB,&Data)==Gdiplus::Ok);
+        std::vector<unsigned char> Output;
+        for(unsigned I=0;I<Data.Height;++I){
+            const auto* Row=static_cast<const unsigned char*>(Data.Scan0)+int(I)*Data.Stride;
+            Output.insert(Output.end(),Row,Row+4*Data.Width);
+        }
+        assert(Image.UnlockBits(&Data)==Gdiplus::Ok);
+        return Output;
+    }
 };

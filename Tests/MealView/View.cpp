@@ -4,6 +4,9 @@
 #include <limits>
 #include <type_traits>
 #include "Canvas.h"
+#ifdef MEAL_VIEW_RECORDING
+#include "MealRecord.inl"
+#endif
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -86,6 +89,8 @@ void Validation(const FClip& Clip)
     Invalid([](FMeal& M){M.Mouth.X=std::numeric_limits<float>::quiet_NaN();});
     Invalid([](FMeal& M){M.Eater.Entered=M.Tick;});
     Invalid([](FMeal& M){M.Parent.Id=M.Eater.Id;});
+    Invalid([](FMeal& M){M.Parent.Birth-=1;});
+    Invalid([](FMeal& M){M.ParentUnits=-1;});
     Invalid([](FMeal& M){M.Units=-2;});
     Invalid([](FMeal& M){M.Inherited.Absorbed=M.Inherited.Offered;});
     Invalid([](FMeal& M){M.Swapped.Offered=M.Inherited.Offered;});
@@ -165,10 +170,10 @@ void Layout(const FClip& C,int Width,int Height,float Scale)
     assert(Canvas.Has("survived from era 1 into era 2"));
     if(Capture)Canvas.Save(L"FixtureContact.png");
     Click(EKey::C);
-    assert(Canvas.Has("erased")&&Canvas.Has("10.1050")&&Canvas.Has("9.8950"));
+    assert(Canvas.Has("At the cap")&&Canvas.Has("10.1050")&&Canvas.Has("9.8950"));
     if(Capture)Canvas.Save(L"FixtureCopies.png");
     Click(EKey::D);
-    assert(Canvas.Has("P2909")&&Canvas.Has("49157")&&Canvas.Has("Pearls")&&Canvas.Has("earlier lights were removed"));
+    assert(Canvas.Has("P2909")&&Canvas.Has("49157")&&Canvas.Has("Pearls")&&Canvas.Has("earlier removals"));
     if(Capture)Canvas.Save(L"FixtureDiet.png");
     Click(EKey::F);
     assert(Canvas.Has("#42")&&Canvas.Has("#55")&&Canvas.Has("980"));
@@ -248,6 +253,144 @@ void Boundaries(FClip C)
         Canvas.Frames,100.*Canvas.MinFit);
     assert(Canvas.MinFit>.97f);
 }
+
+void NoHindsight(FClip C)
+{
+    FPanel Earlier,Later;
+    assert(Earlier.Open(C));
+    // Change the future tick, eater and position at contact without
+    // changing the first recorded push or the arrival.
+    auto& M=C.Meals[0];
+    M.Tick+=20;
+    ++M.Eater.Id;
+    M.Mouth.X+=3;
+    M.Pushes[M.PushCount++]={1005,2,46,16,920,1,{105,201},{102,190},{109,215}};
+    M.At={105,201};
+    assert(Later.Open(C));
+    FMealCanvas Canvas(1280,720);
+    for(int Step=0;Step<3;++Step){
+        Canvas.Render(Earlier);
+        const auto Pixels=Canvas.Pixels();
+        Canvas.Render(Later);
+        assert((Pixels==Canvas.Pixels())==(Step<2));
+        Earlier.Handle(EKey::Right);
+        Later.Handle(EKey::Right);
+    }
+    std::puts("PASS different later events leave arrival and first push pixel-identical");
+}
+
+#ifdef MEAL_VIEW_RECORDING
+void RecordedSizes(const FClip& C,int Width,int Height,float Size)
+{
+    FPanel P;
+    P.TextScale=Size;
+    P.Reduced=true;
+    assert(P.Open(C));
+    FMealCanvas Canvas(Width,Height);
+    for(int I=0;I<C.Count;++I){
+        assert(P.Index()==I);
+        Canvas.Render(P);
+        for(auto Key:{EKey::M,EKey::C,EKey::D,EKey::F}){
+            P.Handle(Key);
+            Canvas.Render(P);
+        }
+        if(I==3){
+            P.Handle(EKey::R);P.Handle(EKey::Left);Canvas.Render(P);
+            assert(P.Tick()==4890&&Canvas.Has("Reed 8"));
+        }
+        P.Handle(EKey::Tab);
+    }
+    P.Handle(EKey::L);Canvas.Render(P);
+    P.Handle(EKey::Tab);Canvas.Render(P);
+    std::printf("PASS %d recorded frames %dx%d at %.0f%%, fit %.2f%%\n",
+        Canvas.Frames,Width,Height,100.*Size,100.*Canvas.MinFit);
+    assert(Canvas.MinFit>.97f);
+}
+
+void Recording()
+{
+    FClip C;
+    assert(LumeMealRecord::Read(C,{1,2,3,4})&&C.Count==6);
+    unsigned char Before[sizeof C];
+    std::memcpy(Before,&C,sizeof C);
+    FPanel P;
+    FMealCanvas Canvas(1280,720);
+    P.TextScale=2;
+    assert(P.Open(C));
+    const auto Click=[&](EKey Key){Canvas.Click(P,Key);};
+    Canvas.Render(P);
+    assert(P.Tick()==872&&!P.Meal()&&!Canvas.Has("#32")&&!Canvas.Has("1002"));
+    Canvas.Save(L"Arrival162.png");
+    Click(EKey::L);
+    assert(Canvas.Has("Page 1 of 2")&&!Canvas.Has("#32")&&!Canvas.Has("1193"));
+    Canvas.Save(L"Lights.png");
+    Click(EKey::One);Click(EKey::Right);
+    assert(P.Tick()==1002&&P.Meal()->Eater.Id==32&&Canvas.Has("9.9364"));
+    Canvas.Save(L"Grain32.png");
+    Click(EKey::C);
+    assert(Canvas.Has("+0.1082")&&Canvas.Has("-0.1082")&&Canvas.Has("10.0446")&&!Canvas.Has("1193"));
+    Canvas.Save(L"Copies32.png");
+    Click(EKey::D);
+    assert(P.Meal()->Diet.Lights[0].Meals==0&&P.Meal()->Diet.Lights[1].Nearby==1);
+    Click(EKey::Tab);Click(EKey::M);Click(EKey::C);
+    assert(P.Tick()==1193&&P.Meal()->Eater.Id==32&&Canvas.Has("Fleck  -0.1082"));
+    Canvas.Save(L"Fleck32.png");
+    Click(EKey::D);
+    assert(P.Meal()->Diet.Lights[0].Meals==1&&P.Meal()->Diet.Lights[1].Nearby==4);
+    Click(EKey::F);
+    assert(P.Relative()==2&&Canvas.Has("#29")&&Canvas.Has("979"));
+    Canvas.Save(L"Family32.png");
+    Click(EKey::F);
+    assert(P.Tick()==979&&!Canvas.Has("#32")&&!Canvas.Has("1002")&&!Canvas.Has("1193"));
+    Click(EKey::D);
+    assert(Canvas.Has("7.9945")&&Canvas.Has("1.9459")&&Canvas.Has("6.2199"));
+    Canvas.Save(L"Transfers29.png");
+    Click(EKey::Tab);
+    assert(P.Tick()==4014&&!P.Pushes()&&!Canvas.Has("Reed 8")&&!Canvas.Has("4894"));
+    Click(EKey::Space);
+    for(int I=0;I<30;++I){
+        P.Advance(.25f);
+        Canvas.Render(P);
+        assert(P.Tick()==4861+I&&P.Pushes()==I+1&&P.Push(I)->Piece==8&&!P.Push(I+1));
+        assert(Canvas.Has("Reed 8")&&!Canvas.Has("4894")&&!Canvas.Has("Recorded gain"));
+        assert(!P.Meal()&&!P.RelatedMeal()&&!P.Enabled(EKey::D));
+    }
+    Canvas.Save(L"Reed8.png");
+    P.Advance(.25f);
+    Canvas.Render(P);
+    assert(!P.Running()&&P.Tick()==4894&&Canvas.Has("#50")&&Canvas.Has("10.7579"));
+    Click(EKey::C);
+    assert(Canvas.Has("At the cap")&&Canvas.Has("16.0067")&&Canvas.Has("15.9512"));
+    Canvas.Save(L"Cap50.png");
+    Click(EKey::R);Click(EKey::Left);
+    assert(P.Tick()==4890&&!P.Meal()&&!Canvas.Has("10.7579"));
+    Click(EKey::L);Click(EKey::Tab);Click(EKey::One);
+    assert(P.Tick()==5313&&!Canvas.Has("#62"));
+    Click(EKey::M);
+    assert(P.Tick()==6412&&Canvas.Has("Meal 2")&&Canvas.Has("zero energy"));
+    Canvas.Save(L"Full62.png");
+    Click(EKey::D);
+    const auto& D=P.Meal()->Diet;
+    assert(D.Lights[0].Nearby==6&&D.Lights[1].Nearby==7&&Canvas.Has("earlier removals"));
+    Canvas.Save(L"Nearby62.png");
+    Click(EKey::Tab);assert(P.Tick()==6577&&P.Light()->Era==1&&!Canvas.Has("era 2")&&!Canvas.Has("7864"));
+    Click(EKey::Right);
+    assert(P.Tick()==7864&&Canvas.Has("survived from era 1 into era 2")&&Canvas.Has("#59"));
+    Canvas.Save(L"Era59.png");
+    Click(EKey::F);
+    assert(Canvas.Has("Founder")&&Canvas.Has("7714")&&Canvas.Has("7864")&&P.Relative()==-1);
+    Click(EKey::R);Click(EKey::Left);
+    assert(!P.Meal()&&!Canvas.Has("#59")&&!Canvas.Has("7864"));
+    Click(EKey::Escape);
+    assert(P.Returning()&&!std::memcmp(Before,&C,sizeof C));
+    std::printf("PASS %d recorded HUD frames, six lights, 30 moves, earlier-era founder, family, cap and zero, fit %.2f%%\n",
+        Canvas.Frames,100.*Canvas.MinFit);
+    assert(Canvas.MinFit>.97f);
+    RecordedSizes(C,1280,720,1);
+    RecordedSizes(C,1920,1080,1);
+    RecordedSizes(C,1920,1080,2);
+}
+#endif
 }
 
 int main()
@@ -266,5 +409,9 @@ int main()
         Layout(Clip,1920,1080,Scale);
     }
     Boundaries(Clip);
+    NoHindsight(Clip);
+#ifdef MEAL_VIEW_RECORDING
+    Recording();
+#endif
     Gdiplus::GdiplusShutdown(Token);
 }
