@@ -168,7 +168,7 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 12.3 · A Bend in the Shore** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 12.4 · Look Closer** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
 Start in **Free roam**. Drag with the middle mouse button or use **Shift + arrows** to move across the sea. Choose **Look closer → Just now** to replay up to six seconds and **Return to my view** to pick up where you left off.
 
@@ -303,7 +303,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds123`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds124`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 

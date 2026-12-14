@@ -1,4 +1,4 @@
-Lumenlife 12.3   /   A Bend in the Shore
+Lumenlife 12.4   /   Look Closer
 
 Mark a place with 6 and press the period key to compare it later.
 
@@ -100,5 +100,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds123. Open older worlds in the
+This version keeps its own saves in Worlds124. Open older worlds in the
 version that saved them.

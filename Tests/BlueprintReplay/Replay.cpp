@@ -179,10 +179,10 @@ void RoundTrip(uint32 Rule,int Tick,const FCheckpoint* Expected=nullptr)
     assert(Ring==size_t(std::min(32,Tick/160+1))*(ll_size()+sizeof(LLHistory)));
     LLShoreHashes H{};
     assert(C.ShoreHashes(H));
-    assert(First.Json.StartsWith("{\"format\":\"lumen-12.3\",\"schema\":123001,"));
+    assert(First.Json.StartsWith("{\"format\":\"lumen-12.4\",\"schema\":124001,"));
     FString Historical=First.Json;
-    Historical.replace(Historical.find("lumen-12.3"),10,"lumen-10.6");
-    Historical.replace(Historical.find("123001"),6,"106001");
+    Historical.replace(Historical.find("lumen-12.4"),10,"lumen-10.6");
+    Historical.replace(Historical.find("124001"),6,"106001");
     if(Expected){
         const auto& X=*Expected;
         assert(C.Oldest()==4800&&C.Frame.Epoch==1&&C.Frame.Focus==X.Focus);
@@ -301,8 +301,8 @@ void Damage()
         Alter(Text);
     }
     FString Wrong=Save.Json;
-    Wrong.replace(Wrong.find("123001"),6,"106001");
-    Wrong.replace(Wrong.find("lumen-12.3"),10,"lumen-10.6");
+    Wrong.replace(Wrong.find("124001"),6,"106001");
+    Wrong.replace(Wrong.find("lumen-12.4"),10,"lumen-10.6");
     Alter(Wrong);
     FString Pins=Save.Json;
     Pins.insert(Pins.find("\"pins\":\"")+8,"161.1,");
