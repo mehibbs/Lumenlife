@@ -1,7 +1,7 @@
 # The default runs only constructed observations and archived controls.
 [CmdletBinding()]
-param([ValidateSet('Fixtures','Build','First','Pilot','Development','Repeat','Report')][string]$Phase='Fixtures',
-    [ValidateRange(1,3)][int]$Workers=1)
+param([ValidateSet('Fixtures','Build','First','Pilot','Development','Repeat','Report','Check')][string]$Phase='Fixtures',
+    [ValidateRange(1,3)][int]$Workers=1,[switch]$Verify)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $dir=(New-Item -ItemType Directory -Force -Path "$root/Saved/Crossing104F").FullName
@@ -9,6 +9,14 @@ $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $dir
 try {
+    if($Verify -and $Phase -ne 'Report'){throw 'Use verification with Report'}
+    if($Phase -eq 'Check'){
+        & node "$PSScriptRoot/Ecology.cjs"
+        if($LASTEXITCODE){throw 'Historical controls failed'}
+        & node "$PSScriptRoot/Archive.cjs" check
+        if($LASTEXITCODE){throw 'Published crossing checks failed'}
+        return
+    }
     if($Phase -in 'Development','Repeat'){
         $start=if($Phase -eq 'Development'){71005}else{71025}
         $last=if($Phase -eq 'Development'){71024}else{71048}
@@ -60,8 +68,11 @@ try {
                 if($LASTEXITCODE){throw "Study check failed at $seed"}
             }
         }else{
-            & node "$PSScriptRoot/Study.cjs" 71004
+            & node "$PSScriptRoot/Study.cjs" 71048
             if($LASTEXITCODE){throw 'Study check failed'}
+            $mode=if($Verify){'verify'}else{'report'}
+            & node "$PSScriptRoot/Archive.cjs" $mode
+            if($LASTEXITCODE){throw 'Compact tables failed'}
         }
         return
     }
