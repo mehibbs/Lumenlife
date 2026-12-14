@@ -26,6 +26,10 @@ try {
     if($LASTEXITCODE){throw 'Taste ABI compilation failed'}
     & $compiler @common /TC /std:c11 /c "$root/Bridge/LumenCore.c"
     if($LASTEXITCODE){throw 'Native compilation failed'}
+    & $compiler /nologo /FeContract.exe Contract.obj LumenCore.obj
+    if($LASTEXITCODE){throw 'Taste ABI link failed'}
+    & ./Contract.exe
+    if($LASTEXITCODE){throw 'Taste ABI failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
