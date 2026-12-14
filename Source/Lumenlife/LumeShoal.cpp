@@ -291,41 +291,133 @@ namespace LumeAnatomy
         }
     }
 
+    // A short wave on the existing mantle grid. U measures a half-turn
+    // from the nose along either flank. V runs from belly to crown.
+    struct FTissueWave
+    {
+        float U=0.f, V=0.f, Amount=0.f;
+        FLinearColor Colour=FLinearColor::Black;
+
+        void Offer(EBeat Kind, float Along, float Height, float Weight)
+        {
+            if(Weight<=Amount) return;
+            U=Along;
+            V=Height;
+            Amount=Weight;
+            Colour=Nectar(Kind);
+        }
+
+        void Paint(FLayer& Layer, int32 Start, int32 Sides, int32 Rows) const
+        {
+            if(Amount<=.001f) return;
+            constexpr float Width=.102f;
+            constexpr float Height=.18f;
+            const int32 Left=FMath::Max(0,int32((U-Width)*Sides));
+            const int32 Right=FMath::Min(Sides/2,int32((U+Width)*Sides));
+            const int32 Bottom=FMath::Max(1,int32((V-Height)*Rows));
+            const int32 Top=FMath::Min(Rows-1,int32((V+Height)*Rows));
+            for(int32 J=Bottom; J<=Top; ++J)
+            {
+                const int32 Row=Start+J*(Sides+1);
+                const float Latitude=FMath::Square((float(J)/Rows-V)/Height);
+                for(int32 I=Left; I<=Right; ++I)
+                {
+                    const float Distance=Latitude+FMath::Square((float(I)/Sides-U)/Width);
+                    if(Distance>=1.f) continue;
+                    const float Weight=Amount*FMath::Square(1.f-Distance);
+                    const auto Illuminate=[&](int32 Index)
+                    {
+                        FLinearColor& DyeHere=Layer.Colours[Index];
+                        DyeHere=Tint(DyeHere,Colour,.83f*Weight);
+                    };
+                    Illuminate(Row+I);
+                    if(I!=Sides-I) Illuminate(Row+Sides-I);
+                }
+            }
+        }
+    };
+
     struct FResponse
     {
         float Swallow=0.f, Digest=0.f, Recoil=0.f, Cradle=0.f;
         FLinearColor Meal=FLinearColor::Black;
-        FResponse(const FLumeFrame& Frame, int32 Id)
+        FTissueWave Departure, Arrival, Opening;
+
+        void Receive(EBeat Kind, float Age, float Credit)
         {
+            // Follow the leading point of Transfer in LumeLife. Its path
+            // ends at 92% of the full fade time, including on a reverse seek.
+            const bool Gift=Kind==EBeat::Gift;
+            const float Travel=Gift ? .97f : (IsDrain(Kind) ? .53f : .68f);
+            const float SinceContact=Age-.92f*Travel;
+            if(!Gift)
+            {
+                const float Open=Ease(SinceContact,-.29f,0.f)*(1.f-Ease(SinceContact,.04f,.24f));
+                Swallow=FMath::Max(Swallow,Open);
+            }
+            if(Credit<=0.f || SinceContact<=0.f) return;
+            const float Fill=Ease(SinceContact,0.f,.38f);
+            const float Wave=Ease(SinceContact,0.f,.065f)*(1.f-Ease(SinceContact,.29f,.49f));
+            if(Gift) Arrival.Offer(Kind,.25f,.89f-.34f*Fill,Wave);
+            else Arrival.Offer(Kind,.27f*Fill,.45f+.12f*Fill,Wave);
+            const float Bloom=Ease(SinceContact,.19f,.42f)*(1.f-Ease(SinceContact,.46f,.82f));
+            const float Stored=(.29f+.71f*Ease(Credit,0.f,10.f))*Bloom;
+            if(Stored>Digest)
+            {
+                Digest=Stored;
+                Meal=Nectar(Kind);
+            }
+        }
+
+        FResponse(const FLumeFrame& Frame, const FLumeBody& Subject)
+        {
+            const int32 Id=Subject.Id;
             for(int32 I=Frame.Beats.Num()-1;I>=0;--I)
             {
                 const FLumeBeat& Event=Frame.Beats[I];
                 if(Frame.Tick-Event.Tick>28)break;
                 if(Event.A!=Id && Event.B!=Id)continue;
+                if(Event.Tick>Frame.Tick || Event.Tick<Subject.Birth) continue;
                 const float Age=Frame.Time-Event.Tick/16.f;
                 if(Age<0.f)continue;
                 const EBeat Kind=EBeat(Event.Kind);
                 if(Kind==EBeat::Birth)
                 {
+                    if(Event.A==Id && (Event.Tick!=Subject.Birth || Event.B!=Subject.Parent)) continue;
                     Cradle=FMath::Max(Cradle,(1.f-Ease(Age,.64f,1.56f))*(.63f+.37f*FMath::Cos(2.f*Tau*Age)));
+                    // Open from the back towards the shoulders. The cord
+                    // and an independent donation can coexist on this tick.
+                    const float Spread=Ease(Age,0.f,.88f);
+                    Opening.Offer(Kind,.41f-.24f*Spread,.68f,1.f-Ease(Age,.5f,1.f));
                     continue;
                 }
-                if(IsDrain(Kind)&&Event.B==Id)
+                if((IsDrain(Kind) && Event.B==Id) || (Kind==EBeat::Gift && Event.A==Id))
                 {
-                    Recoil=FMath::Max(Recoil,(1.f-Ease(Age,.04f,.75f))*(.81f+.19f*FMath::Cos(3.f*Tau*Age)));
+                    const float Lift=Ease(Age,0.f,.26f);
+                    Departure.Offer(Kind,.25f,.56f+.33f*Lift,1.f-Ease(Age,.13f,.36f));
+                    if(IsDrain(Kind))
+                    {
+                        const float Shock=(1.f-Ease(Age,.04f,.75f))*(.81f+.19f*FMath::Cos(3.f*Tau*Age));
+                        Recoil=FMath::Max(Recoil,Shock);
+                    }
                     continue;
                 }
-                // A consumed light at the energy cap leaves no stored energy.
-                if(Kind==EBeat::Death || (Kind==EBeat::Gift?Event.B!=Id:(Kind!=EBeat::Pair && Event.A!=Id)))continue;
-                if(Kind!=EBeat::Gift)
-                    Swallow=FMath::Max(Swallow,Ease(Age,0.f,.15f)*(1.f-Ease(Age,.25f,.58f)));
-                const float Stored=(.29f+.71f*Ease(Event.Value,0.f,10.f))*Ease(Age,.18f,.42f)*(1.f-Ease(Age,.55f,1.66f));
-                if(Event.Value>0.f && Stored>Digest)
+                // Both mouths open for a pearl. The beat records only A's
+                // credit. Never copy that amount into the other stomach.
+                if(Kind==EBeat::Pair) Receive(Kind,Age,Event.A==Id ? Event.Value : 0.f);
+                else if(Kind==EBeat::Gift && Event.B==Id) Receive(Kind,Age,Event.Value);
+                else if(Event.A==Id && (Kind==EBeat::Meal || Kind==EBeat::Carrion || IsDrain(Kind)))
                 {
-                    Digest=Stored;
-                    Meal=Nectar(Kind);
+                    Receive(Kind,Age,Event.Value);
                 }
             }
+        }
+
+        void Illuminate(FLayer& Layer, int32 Start, int32 Sides, int32 Rows) const
+        {
+            Opening.Paint(Layer,Start,Sides,Rows);
+            Departure.Paint(Layer,Start,Sides,Rows);
+            Arrival.Paint(Layer,Start,Sides,Rows);
         }
     };
 
@@ -487,7 +579,7 @@ namespace LumeAnatomy
 
         FShape(const FLumeBody& B, const FLumeFrame& World, FLayer& S, FLayer& G,
                FLayer& Lum, FLayer& E, int32 Quality, float Release=0.f)
-            : Body(B), Frame(World), Skin(S), Glass(G), Glow(Lum), Eye(E), Detail(Quality), Action(World,B.Id)
+            : Body(B), Frame(World), Skin(S), Glass(G), Glow(Lum), Eye(E), Detail(Quality), Action(World,B)
         {
             // The bud is already at its real anchor. Only tissue opens out.
             if(B.Parent>0)Unfold=Ease(World.Time-B.Birth/16.f,0.f,.88f);
@@ -564,14 +656,12 @@ namespace LumeAnatomy
             Base=Tint(B.Colour,FLinearColor(.25f,.24f,.4f),.14f);
             const float Thin=1.f-Ease(B.Energy,1.f,20.f);
             Base=Tint(Base,FLinearColor(.04f,.16f,.19f),.38f*Plume+.41f*Thin);
-            Base=Tint(Base,Nectar(EBeat::Drain),.43f*Action.Recoil);
             Pale=Tint(Base,FLinearColor(1.f,.91f,.78f),.49f);
             const FLinearColor Band=B.Signal>0?FLinearColor(.17f,.88f,1.f):FLinearColor(.92f,.32f,.94f);
             Signal=Tint(Pale,Band,.82f*FMath::Abs(B.Signal));
-            Signal=Tint(Signal,Action.Meal,.81f*Action.Digest);
-            Signal=Tint(Signal,Nectar(EBeat::Birth),.72f*Action.Cradle);
-            Signal=Tint(Signal,Nectar(EBeat::Drain),.84f*Action.Recoil);
-            Strength=FMath::Clamp(.20f+.22f*B.Energy/122.f+.60f*FMath::Abs(B.Signal)+.30f*B.Flash
+            // The clock interpolates Flash towards the next sample. Keep
+            // that accent inside the completed intake's light envelope.
+            Strength=FMath::Clamp(.20f+.22f*B.Energy/122.f+.60f*FMath::Abs(B.Signal)+.30f*B.Flash*Action.Digest
                 +.22f*Action.Digest+.3f*Action.Cradle,.14f,1.f)*(1.f-.61f*Thin);
         }
         FVector At(double X, double Y, double Z) const {return Centre+Axes.Dir(X,Y,Z)*R;}
@@ -1126,7 +1216,7 @@ namespace LumeAnatomy
         void Pelagic(float Mature) const
         {
             const float Water=1.f-Mature;
-            const float Flash=FMath::Clamp(Body.Flash,0.f,1.f);
+            const float Flash=FMath::Clamp(Body.Flash,0.f,1.f)*Action.Digest;
             const float Message=FMath::Abs(Body.Signal);
             const float Charge=FMath::Sqrt(Flash);
             const float Beat=Stroke.Phase;
@@ -1219,6 +1309,7 @@ namespace LumeAnatomy
                     Glass.Tangents[K]=FProcMeshTangent(Across,false);
                 }
 
+            Action.Illuminate(Glass,Start,Sides,Rows);
             MantleMarks(Glass,Start,Sides,Rows);
 
             // The nucleus is nested inside moving, differently coloured
@@ -1449,12 +1540,13 @@ namespace LumeAnatomy
             const FVector Shell=FVector(L,W,H)*R;
             const float Health=Ease(Body.Energy,4.f,90.f);
             const FLinearColor ShellBase=Tint(Base,Signal,Strength*.28f);
-            const FLayer& Surface=Detail ? Glass : Skin;
+            FLayer& Surface=Detail ? Glass : Skin;
             const int32 First=Surface.Points.Num();
             Oval(Skin,Centre,Axes,Shell*(Detail?.842f:.94f),Dye(Base,.28f),
                  Dye(Tint(ShellBase,Pale,.36f),.68f+.19f*Health),Sides,Rows,Shoulder(),Detail?.175f:.048f,1.f);
             if (Detail)
                 Oval(Glass,Centre,Axes,Shell,Dye(Base,.58f,.62f-.29f*Plume),Dye(Pale,.83f,.76f-.32f*Plume),Sides,Rows,Shoulder(),0.f,3.f);
+            Action.Illuminate(Surface,First,Sides,Rows);
             MantleMarks(Surface,First,Sides,Rows);
             for (int32 Half=0; Half<2; ++Half)
             {

@@ -3,6 +3,7 @@
 #include "LumeFrame.h"
 #include "WithinReachGrip.h"
 #include "Contact.inl"
+#include "Tissue.h"
 #ifdef CHECK_RIB
 #include "Spine.inl"
 #endif
@@ -300,6 +301,10 @@ static void Observe(World& Data, int Tick, int Id, int Piece=0, int Pair=1)
 
 int main()
 {
+    CheckTissue();
+#ifdef RECORDED_EVENTS
+    RecordedEvents();
+#endif
     World Data(ll_size());
     assert(ll_init_rules(Data.data(),709,101));
     Observe(Data,3987,52);

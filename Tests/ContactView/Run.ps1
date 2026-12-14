@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$CheckRib)
+param([switch]$CheckRib,[switch]$RecordedEvents)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $source="$root/Source/Lumenlife"
@@ -29,8 +29,16 @@ $shoal=Get-Content -Raw "$source/LumeShoal.cpp"
     Get-Section $shoal '        template<class FDraw>' '        void Anatomy()'
     '    };'
 ) | Set-Content "$out/Contact.inl" -Encoding utf8
+$life=Get-Content -Raw "$source/LumeLife.inl"
+$start=$life.IndexOf('// A trail of particles follows',[StringComparison]::Ordinal)
+if($start -lt 0){throw 'Review the exchange adapter'}
+# Supply cardinal axes and the positive fractional part for the standalone vectors.
+$life.Substring($start).Replace('FVector::ForwardVector','FVector(1,0,0)').Replace(
+    'FVector::RightVector','FVector(0,1,0)').Replace('FMath::Frac(','Fraction(') |
+    Set-Content "$out/Travel.inl" -Encoding utf8
 New-Item -ItemType File -Path "$out/CoreMinimal.h" | Out-Null
 $flags=@()
+if($RecordedEvents){$flags+='/DRECORDED_EVENTS'}
 if($CheckRib){
     $works=Get-Content -Raw "$source/LumeWorks.cpp"
     @(
