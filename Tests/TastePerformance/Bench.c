@@ -215,6 +215,7 @@ static void emit_checks(const Window *w){
     assert(ll_shore_hashes(ctx,&hashes)&&ll_blueprint_hash(ctx,&blueprint)&&ll_taste_hash(ctx,&taste));
     assert(blueprint==(blueprint_rule(ctx->shore.rules)?checksum(&ctx->blueprint,sizeof ctx->blueprint):0));
     assert((taste!=0)==(ctx->shore.rules==LL_RULE_TASTE));
+    if(taste)assert(taste==checksum(&ctx->social.taste,sizeof(TasteState)));
     unsigned frameHash=taste?read_frame(ctx):0;
     const Counts *c=&w->counts;
     printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,",

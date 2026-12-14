@@ -104,7 +104,8 @@ function comparison(paired) {
 function report(label, paired, free = false) {
     const change = comparison(paired);
     const verdict = free ? 'free worlds' : change[1] > 20 ? 'investigate >20%' : 'within 20%';
-    console.log(label, change.map(x => x.toFixed(3)).join('/'), verdict);
+    const medians = [0, 1].map(arm => median(paired.map(pair => pair[arm])).toFixed(3));
+    console.log(label, change.map(x => x.toFixed(3)).join('/'), verdict, 'median µs', medians.join(' → '));
 }
 function selfTest() {
     const refs = reference();
@@ -119,5 +120,208 @@ function selfTest() {
     console.log('PASS 10 archived native endpoints, work counts, paired arithmetic and rejection cases');
 }
 
-if (folder === '--self-test') selfTest();
-else throw new Error('Use --self-test to verify the archived reference');
+const read = (name, header) => csv(path.join(folder, name + '.csv'), header);
+function windows(rows, smoke) {
+    const rounds = smoke ? 2 : 8;
+    const baseline = smoke ? null : reference();
+    const food = new Map();
+    assert.equal(rows.length, seeds.length * rounds * pairs.length * 2);
+    let index = 0;
+    for (const [scene, seed] of seeds.entries()) {
+        const byRule = new Map();
+        const cells = pairs.map(() => []);
+        for (let round = 1; round <= rounds; round++) for (const [cell, arms] of pairs.entries()) {
+            const pair = [];
+            for (const order of [1, 2]) {
+                const arm = (round + order + scene) % 2;
+                const rule = arms[arm];
+                const version = cell < rules.length && !arm ? 111 : 112;
+                const row = rows[index++];
+                equal(row, { seed, round, cell, order, arm, version, rule,
+                    count: smoke ? 256 : 2160, batches: smoke ? 1 : scene ? 2 : 8,
+                    historyFirst: (cell + round) % 2, tick: smoke ? 416 : 11760,
+                    worldBytes: 2607084, contextBytes: 2837384, historyBytes: 53660,
+                    stampBytes: 2891044, ringBytes: 92513408 });
+                checkRule(row);
+                checkHashes(row, checkpoints + ',taste,frame');
+                assert.equal(!!row.taste, rule === 112);
+                assert.equal(!!row.frame, rule === 112);
+                assert(row.min <= row.max && row.max <= 256);
+                assert(row.bodies <= 256 * row.count && row.holds <= row.bodies);
+                assert(row.decisions <= 256 * row.count && row.buds <= row.bodies);
+                assert(row.nonzero <= row.bodies && row.diet <= row.bodies);
+                assert(row.dietEdits <= row.buds && row.growthEdits <= row.buds);
+                assert(row.grants <= row.contacts && row.changed <= row.contacts);
+                assert(row.changedTicks <= row.mealTicks && row.changedTicks <= row.changed);
+                assert(row.mealTicks <= row.contacts && row.mealTicks <= row.count);
+                if (rule < 110) equal(row, { nonzero: 0, growthEdits: 0 });
+                if (rule !== 112) equal(row, { diet: 0, dietEdits: 0, changed: 0, changedTicks: 0 });
+                for (const key of times.split(',')) assert(smoke ? row[key] === 0 : row[key] > 0, key);
+                assert(row.p50Us <= row.p95Us && row.p95Us <= row.p99Us && row.p99Us <= row.maxUs);
+                if (!byRule.has(rule)) byRule.set(rule, row);
+                equal(row, byRule.get(rule), [counts, extra, checkpoints, state, 'taste,frame'].join(','));
+                if (!smoke && rule !== 112) equal(row, baseline.get(seed + '/' + rule), counts + ',' + state);
+                pair[arm] = row;
+            }
+            cells[cell].push(pair);
+        }
+        const active = byRule.get(112);
+        food.set(seed, active);
+        if (smoke) {
+            equal(active, byRule.get(110), counts + ',rng,world,tide,body,lights,history,contacts,grants');
+            equal(active, scene ? { world: 2264567296, contacts: 11 } : { world: 352490052, contacts: 17 });
+            continue;
+        }
+        for (const [cell, values] of cells.entries()) {
+            const label = seed + ' cell ' + cell + ' ' + pairs[cell].join('→');
+            for (const key of times.split(',')) {
+                report(label + ' ' + key, values.map(([a, b]) => [a[key], b[key]]), cell === 5);
+            }
+            for (const arm of [0, 1]) {
+                const r = values[0][arm];
+                const medians = times.split(',').map(k => k + '=' + median(values.map(p => p[arm][k])).toFixed(3));
+                console.log(label, 'arm', arm, 'pop', r.min + '–' + r.max,
+                    'bodies/holds/decisions', r.bodies, r.holds, r.decisions,
+                    'contacts/grants/changed', r.contacts, r.grants, r.changed, medians.join(' '));
+            }
+        }
+    }
+    return food;
+}
+
+function matched(rows, smoke, food) {
+    const rounds = smoke ? 2 : 8;
+    const fields = 'pop,held,rng,contacts,changed,input,taste,frame,worldA,worldB,afterA,afterB';
+    let index = 0;
+    for (const seed of smoke ? [71038] : seeds) {
+        const totals = smoke ? [1, 1, 1] : [
+            2160 - food.get(seed).mealTicks,
+            food.get(seed).mealTicks - food.get(seed).changedTicks,
+            food.get(seed).changedTicks
+        ];
+        const needed = totals.map(n => Math.min(n, 6));
+        const seen = [0, 0, 0];
+        let previous = -1;
+        for (let i = 0; i < needed[0] + needed[1] + needed[2]; i++) {
+            const input = rows[index];
+            assert(input, 'missing matched input');
+            const { tick, kind } = input;
+            assert(kind <= 2 && tick > previous);
+            previous = tick;
+            if (smoke) {
+                equal(input, { tick: [960, 973, 1001][i], kind: i, contacts: [0, 2, 1][i] });
+                if (kind === 2) equal(input, { input: 3593752462, worldA: 754891718, worldB: 1655843010 });
+            } else {
+                assert(tick >= 9600 && tick < 11760);
+                if (i === 0) assert.equal(tick, 9600);
+            }
+            const sample = ++seen[kind];
+            checkHashes(input, fields);
+            assert(input.held <= input.pop && input.pop <= 256 && input.contacts <= 320);
+            assert(input.changed <= input.contacts && input.taste && input.frame);
+            assert.equal(kind, input.changed ? 2 : input.contacts ? 1 : 0);
+            if (kind !== 2) assert.equal(input.worldA, input.worldB);
+            for (let round = 1; round <= rounds; round++) for (const cycles of [2, 4]) {
+                const r = rows[index++];
+                equal(r, { seed, tick, kind, sample, round, cycles,
+                    first: (round + cycles / 2 - 1 + tick) % 2, calls: 2 * cycles, hz: rows[0].hz });
+                equal(r, input, fields);
+                if (smoke) equal(r, { hz: 0, empty: 0, a: 0, b: 0 });
+                else assert(r.hz > 0 && r.a > 0 && r.b > 0);
+            }
+        }
+        assert.deepEqual(seen, needed);
+        if (smoke) continue;
+        for (const [kind, n] of needed.entries()) {
+            const label = seed + ' kind ' + kind;
+            console.log(label, n + '/6 inputs from', totals[kind], 'eligible ticks');
+            if (!n) continue;
+            for (const cycles of [2, 4]) {
+                const paired = [];
+                for (let round = 1; round <= rounds; round++) {
+                    const selected = rows.filter(r => r.seed === seed && r.kind === kind &&
+                        r.round === round && r.cycles === cycles);
+                    assert.equal(selected.length, n);
+                    const perCall = 1e6 / (rows[0].hz * n * 2 * cycles);
+                    paired.push(['a', 'b'].map(key => perCall * selected.reduce((sum, r) => sum + r[key] - r.empty, 0)));
+                }
+                report(label + ' cycles ' + cycles, paired);
+            }
+        }
+    }
+    assert.equal(index, rows.length);
+}
+
+function checkJobs(names, log, hashFile) {
+    const candidate = log[0]?.candidate;
+    assert(/^[0-9a-f]{40}$/.test(candidate) && candidate !== prior);
+    let i = 0;
+    for (const app of names) for (let attempt = 1; attempt <= 3; attempt++) {
+        const r = log[i++];
+        assert(r, 'missing attempt');
+        equal(r, { app, attempt, prior, candidate, powerOK: 1, exitCode: 0, accepted: +!r.overlap });
+        assert(r.polls >= 2 && r.overlap <= r.polls && r.peakWS > 0 && r.maxPrivate > 0);
+        const name = app + (r.accepted ? '' : '-' + attempt);
+        assert.equal(r.sha256, hashFile(name));
+        if (r.accepted) break;
+        assert(attempt < 3, 'three contaminated attempts');
+    }
+    assert.equal(i, log.length);
+    return candidate;
+}
+function jobs(names) {
+    const log = read('NativeJobs',
+        'app,attempt,polls,overlap,peakWS,maxPrivate,powerOK,exitCode,accepted,prior,candidate,sha256');
+    const candidate = checkJobs(names, log, name => digest(path.join(folder, name + '.csv')));
+    const seal = path.join(folder, 'Seal.json');
+    if (fs.existsSync(seal)) equal(JSON.parse(text(seal)).build, { prior, candidate });
+    console.log('PASS attempts and normalized data digests for', candidate);
+}
+
+// Only exercise the audit logic here. Do not emit synthetic job files.
+function testJobs() {
+    const names = ['Windows', 'Matched'];
+    const row = { app: 'Windows', attempt: 1, polls: 4, overlap: 0, peakWS: 1, maxPrivate: 1,
+        powerOK: 1, exitCode: 0, accepted: 1, prior, candidate: 'a'.repeat(40), sha256: 'Windows' };
+    const attempts = [
+        { ...row, overlap: 1, accepted: 0, sha256: 'Windows-1' },
+        { ...row, attempt: 2 },
+        { ...row, app: 'Matched', sha256: 'Matched' }
+    ];
+    const verify = entries => checkJobs(names, entries, name => name);
+    assert.equal(verify(attempts), row.candidate);
+    assert.throws(() => verify(attempts.slice(1)));
+    assert.throws(() => verify(attempts.slice(0, 2)));
+    for (const bad of [{ overlap: 1 }, { sha256: 'other' }, { powerOK: 0 }, { candidate: prior }, { exitCode: 1 }]) {
+        assert.throws(() => verify([attempts[0], { ...attempts[1], ...bad }, attempts[2]]));
+    }
+    console.log('PASS retained contaminated attempt and rejection of seven incomplete or invalid job records');
+}
+
+if (folder === '--self-test') {
+    selfTest();
+    testJobs();
+} else if (phase === 'Smoke') {
+    const w = read('SmokeWindows', windowsHeader);
+    const m = read('SmokeMatched', matchHeader);
+    const checkWindows = () => windows(w, true);
+    const checkMatched = () => matched(m, true);
+    checkWindows();
+    checkMatched();
+    for (const [row, key, check] of [[w[1], 'history', checkWindows], [w[3], 'stamp', checkWindows],
+        [w[4], 'rawUs', checkWindows], [w[7], 'order', checkWindows], [w[11], 'taste', checkWindows],
+        [m[2], 'calls', checkMatched], [m[4], 'input', checkMatched], [m[9], 'worldB', checkMatched]]) {
+        row[key]++;
+        assert.throws(check);
+        row[key]--;
+    }
+    assert.throws(() => windows(w, false));
+    assert.throws(() => matched(m.slice(1), true));
+    console.log('PASS', w.length, 'untimed window rows,', m.length, 'matched rows and ten rejection tests');
+} else {
+    assert(['Windows', 'Native'].includes(phase), 'Specify a directory and Smoke, Windows or Native');
+    jobs(phase === 'Windows' ? ['Windows'] : ['Windows', 'Matched']);
+    const food = windows(read('Windows', windowsHeader), false);
+    if (phase === 'Native') matched(read('Matched', matchHeader), false, food);
+    console.log('PASS', phase, 'native checks, paired changes in percent');
+}
