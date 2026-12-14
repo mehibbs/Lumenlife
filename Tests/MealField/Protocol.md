@@ -104,3 +104,32 @@ or selection of favourable controls.
   repeated unresolved adverse estimates or insufficient opportunities
   favour a study on copies. No fresh confirmation, selection, preference,
   ecological improvement or release claim.
+
+## Admission to the historical comparison
+
+The pilot used the research bridge at `9599316819df4835498236972e090ef75a2927a6`
+with MSVC 14.44.35207, SDK 10.0.26100.0, C11 strict floating point and
+active research counters. A separately compiled rule 110 copy ran
+alongside the balanced, marker and active copies for 115,200 steps in
+total. Balanced and marker reproduced native bytes, counters and receipts
+at every tick. In an initial pass the independent summary counted marker
+proposals in the fixed arm. The fixed summary now requires zero proposals.
+The three pilots were restarted, adding checks on habitat and replacement
+of the nearest light by remains. The intervention and sample stayed fixed.
+
+| Input | SHA-256 |
+| --- | --- |
+| Field executable | `be20ee7287502924a43775b6fb89d27ccfeed8d09981d306188215a4517a53e9` |
+| Native reference | `a77cc5006a6ed92d22d61d347253c82bea5f541e85d25dfa471f2e802f7ba604` |
+| Pilot transcript | `344e6cc477f3923dc8513543afc82b87d644653e75b9e081c7c4ce1f0fc38e39` |
+| Historical 10.1 field | `07657bd9157e90271805e1c9e26429e5b360640cff6eac49d2e488802bf5293a` |
+| Historical 11.0 audit | `c0fb05e5a6c0f7529621eee7688cb5c36bc17c094e7fb6e93be79080a6baa0e9` |
+
+Pilot first physical and RNG differences were 3,275 and 3,665 in 71001,
+1,002 and 1,388 in 71038 and 612 and 908 in 71013. Both matched gain
+directions occurred in all three active histories. The 13 pilot CSVs
+totalled 868,759 bytes. Hash LF text for each and then the sorted
+`filename,digest` lines joined by LF with no final separator. Require
+those same results for the pilot, then reuse its executable. Stop the
+single serial active arm at 19½ minutes, 4,095 admissions or 16,383
+allocations per sea. Keep all completed records separate from partial runs.

@@ -26,11 +26,17 @@ static void read_bite(Record *r,const MealBite *bite,int now,int ordinal){
     REQUIRE(p->x==meal->x&&p->y==meal->y&&p->pushes==bite->pushes);
     int units=r->arm==MEAL_ACTIVE?a->units:0;
     REQUIRE(bite->applied==units);
-    if(r->arm!=MEAL_BALANCED)REQUIRE(bite->units==a->units&&bite->origin==a->origin);
+    REQUIRE(bite->units==a->units&&bite->origin==a->origin);
     int kind=p->kind;
     REQUIRE(kind>=0&&kind<PROFILES);
     REQUIRE(amount->gross==10||amount->gross==13||amount->gross==15);
     REQUIRE(amount->base>0&&amount->base<=15*1.24f);
+    if(activeContext==&r->world){
+        float elevationHere=elevation(meal->x,meal->y)-coast();
+        float gross=elevationHere>0?(frontier()?15.f:13.f):10.f;
+        float factor=elevationHere< -24?1+.24f*night:elevationHere<=8?1.16f:elevationHere<=32?1.09f:.94f;
+        REQUIRE(amount->gross==gross&&amount->base==gross*factor);
+    }
     float ordinary=amount->base*(1.21f-.31f*bite->fang-.083f*bite->rot);
     float ceiling=amount->base*1.21f;
     float offered=converted(amount->base,ordinary,units,kind);

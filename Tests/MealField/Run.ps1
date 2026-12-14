@@ -1,5 +1,7 @@
 [CmdletBinding()]
 param(
+    [ValidateSet('Fixtures','Pilot','Survey')][string]$Phase='Fixtures',
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$PilotTag='Pilot',
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag=[guid]::NewGuid().ToString('N')
 )
 $ErrorActionPreference='Stop'
@@ -12,6 +14,27 @@ $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $out
 try {
+    if($Phase -eq 'Survey'){
+        $pilot=Join-Path $root "Saved/MealField/$PilotTag"
+        Push-Location -LiteralPath $pilot
+        try {
+            & node "$PSScriptRoot/Checks.cjs" Verify
+            if($LASTEXITCODE){throw 'Could not verify pilot inputs'}
+            Copy-Item -LiteralPath ./Field.exe,./Reference.dll,./Passed.txt -Destination $out
+        } finally {Pop-Location}
+        $seal=Get-Content -LiteralPath ./Passed.txt
+        if($seal[0] -ne (Get-FileHash ./Field.exe).Hash -or $seal[1] -ne (Get-FileHash ./Reference.dll).Hash){
+            throw 'Pilot binary changed'
+        }
+        $job=Start-Process -FilePath "$out/Field.exe" -ArgumentList Survey -PassThru -WindowStyle Hidden -RedirectStandardOutput "$out/Run.log" -RedirectStandardError "$out/Error.log"
+        if(!$job.WaitForExit(1170000)){
+            $job.Kill()
+            $job.WaitForExit()
+            throw 'Incomplete history at survey limit'
+        }
+        if($job.ExitCode){throw "Survey failed. See $out/Error.log"}
+        return
+    }
     $pf=[Environment]::GetFolderPath('ProgramFilesX86')
     $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if(!$vs){throw 'Install MSVC C++ tools'}
@@ -30,6 +53,17 @@ try {
     if($LASTEXITCODE){throw 'Ledger fixture build failed'}
     & ./Fixture.exe
     if($LASTEXITCODE){throw 'Constructed checks failed'}
+    if($Phase -eq 'Pilot'){
+        & "$root/Tests/MealCore/Patch.ps1" -Out $out
+        & $compiler @flags /LD /FeReference.dll "$root/Tests/MealCore/Reference.c"
+        if($LASTEXITCODE){throw 'Reference library build failed'}
+        & $compiler @flags "/I$out" "/I$root" "/I$root/Bridge" "/I$root/Bridge/Core" /FeField.exe "$PSScriptRoot/Field.c" /link Reference.lib
+        if($LASTEXITCODE){throw 'Native field reader build failed'}
+        & ./Field.exe Pilot
+        if($LASTEXITCODE){throw 'Native pilot failed'}
+        & node "$PSScriptRoot/Checks.cjs" Seal
+        if($LASTEXITCODE){throw 'Pilot analysis failed'}
+    }
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
