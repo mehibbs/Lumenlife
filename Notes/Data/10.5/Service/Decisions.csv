@@ -1,0 +1,3 @@
+seed,social,epoch,origin,oldPiece,originalMakers,lastDeath,firstBreak,worker,generation,lift,release,priorPlacement,minimumDistance,user,guestTick,commonAncestor,descendsFromMaker,addition,loss,living,later,restoration
+71003,0,1,10132,27,1,8267,0,105,5,9410,12585,5126,385.0112414808,148,13894,0,0,0,0,0,1,0
+71012,0,1,9853,130,2,10632,11995,98,9,12249,12687,12243,132.6842546405,124,13216,68,0,1,0,1,1,0
