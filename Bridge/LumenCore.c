@@ -29,6 +29,7 @@ static LLFaceHistory *watchFaces;
 static LLFootingTick *footingRecord;
 static const LLFootingOmit *footingOmit;
 static LLRenewalTick *renewalRecord;
+static int renewalBypass;
 static void ll_face_event(int kind,int actor,int peer,float one,float two);
 #include "Core/engine.c"
 _Static_assert(sizeof(World)<3000000,"5.0 replay footprint");
@@ -70,6 +71,7 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
         case LL_RULE_FOOTING_FLOW:
         case LL_RULE_FLOW_UNTOUCHED:
         case LL_RULE_FLOW_CURRENT:
+        case LL_RULE_RENEWAL:
             ll_begin(ctx,seed,1,rules);activeContext->livingShore=1;break;
         default: return 0;
     }
@@ -190,22 +192,26 @@ int ll_footing_step(void *ctx,LLFootingTick *out,LLShoreTick *shore){
 int ll_footing_masked_step(void *copy,const LLFootingOmit *omit,LLFootingTick *out,LLShoreTick *shore){
     return footing_advance(copy,omit,1,out,shore);
 }
-int ll_renewal_step(void *ctx,LLRenewalTick *out){
+static int renewal_advance(void *ctx,LLRenewalTick *out,int bypass){
     if(!out||renewalRecord||footingRecord||flowRecord||shoreRecord)return 0;
     memset(out,0,offsetof(LLRenewalTick,release));
     uint rules=ll_rules(ctx);
     if(rules!=LL_RULE_WILD&&rules!=LL_RULE_SOCIAL&&!shore_rule(rules))return 0;
+    if(bypass&&rules!=LL_RULE_RENEWAL)return 0;
     renewalRecord=out;
+    renewalBypass=bypass;
     out->scope.complete=1;
     ll_step(ctx,1);
+    renewalBypass=0;
     renewalRecord=NULL;
     out->scope=(LLShoreScope){LL_RENEWAL_ABI,rules,activeContext->seed,s.epoch,s.tick,out->scope.complete};
     return 1;
 }
+int ll_renewal_step(void *ctx,LLRenewalTick *out){
+    return renewal_advance(ctx,out,0);
+}
 int ll_renewal_bypass_step(void *copy,LLRenewalTick *out){
-    (void)copy;
-    if(out&&!renewalRecord)memset(out,0,offsetof(LLRenewalTick,release));
-    return 0;
+    return renewal_advance(copy,out,1);
 }
 // Reach and power are the child's actual, immutable palm traits. The
 // origin fields instead describe the parent and cannot stand in for them.
