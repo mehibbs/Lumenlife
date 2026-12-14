@@ -13,7 +13,7 @@ using std::max;
 #pragma warning(pop)
 #include "Contract.h"
 #ifdef TASTE_FRAME
-#include "LumeFrame.h"
+#include "Live.h"
 #endif
 
 namespace TasteFixture
@@ -211,6 +211,47 @@ void Crowd()
     std::puts("PASS 320 coincident singles, profile exchange, fixed topology and pearl bounds");
 }
 
+#ifdef TASTE_FRAME
+void Live()
+{
+    std::vector<uint8> World(ll_size());
+    assert(ll_init_rules(World.data(),71038,LL_RULE_TASTE));
+    ll_step(World.data(),1001);
+    auto Frame=ReadFrame(World);
+    LLTasteFrame Record{};
+    assert(ll_taste_frame(World.data(),&Record)&&Record.numFood==Frame.Food.Num());
+    FPatch Actual,Plain;
+    const FVector Camera(8900,6200,1300);
+    const int Count=Drift(Actual,Frame,Camera);
+    Frame.Rules=LL_RULE_BLUEPRINT;
+    assert(Drift(Plain,Frame,Camera)==Count);
+    SameShape(Actual,Plain);
+    int Start=0,Flecks=0,Grains=0,Pearls=0;
+    for(int I=0;I<Frame.Food.Num();++I){
+        const auto& Item=Frame.Food[I];
+        const auto& Reading=Record.food[I];
+        assert(Item.Profile==Reading.profile&&Item.SourceId==Reading.source&&Item.PartA==Reading.partA);
+        if(Item.Type==2){
+            ++Pearls;
+            assert(!Item.Profile&&!std::memcmp(&Actual.Colours[Start],&Plain.Colours[Start],63*sizeof(FLinearColor)));
+            Start+=63;
+        }else{
+            const auto& C=Actual.Colours[Start+1];
+            if(Item.Profile==LL_TASTE_FLECK){
+                ++Flecks;
+                assert(C.R<C.G&&C.A==Plain.Colours[Start+1].A);
+            }else{
+                ++Grains;
+                assert(Item.Profile==LL_TASTE_GRAIN&&C.R>C.G&&C.A>Plain.Colours[Start+1].A);
+            }
+            Start+=21;
+        }
+    }
+    assert(Flecks&&Grains&&Start==Count);
+    std::printf("PASS rule 112 projected mesh through tick 1001, %d flecks, %d grains, %d pearls\n",Flecks,Grains,Pearls);
+}
+#endif
+
 // Software inspection of the same triangles, facing the camera head on.
 // The lower row uses only linear luminance to expose the two rim patterns.
 FLinearColor Pixel(const FPatch& Patch,double X,double Y)
@@ -261,6 +302,9 @@ int main()
 {
     TasteFixture::Compare();
     TasteFixture::Crowd();
+#ifdef TASTE_FRAME
+    TasteFixture::Live();
+#endif
     Gdiplus::GdiplusStartupInput Setup;
     ULONG_PTR Token=0;
     assert(Gdiplus::GdiplusStartup(&Token,&Setup,nullptr)==Gdiplus::Ok);
