@@ -14,7 +14,9 @@
 __declspec(dllimport) const NativeApi *native100(void);
 __declspec(dllimport) int __stdcall QueryPerformanceCounter(long long *);
 __declspec(dllimport) int __stdcall QueryPerformanceFrequency(long long *);
-enum { LOAD_RULE=101, POSES=6, ROUNDS=4 };
+enum { LOAD_RULE=LL_RULE_WORKING_SHORE_V2, POSES=6, ROUNDS=4 };
+_Static_assert(LOAD_RULE==101&&offsetof(LLContext,shore)+offsetof(ShoreState,bias)==2832256,
+               "Check the released context prefix and rule number");
 static const NativeApi *old;
 static LLContext from[2],expected[2],work;
 static LLHistory logbook;
@@ -151,6 +153,14 @@ static void run(int rule,int fixture,long long frequency){
         }else ll_step(&sea,1);
     }
 }
+static int active_load(void){
+    begin_pair(LOAD_RULE,1);
+    LLShoreBody body;
+    assert(ll_shore_body(&sea,sea.state.life[0].id,&body));
+    assert(body.scope.complete&&body.scope.version==LL_SHORE_BODY_ABI&&body.scope.rules==LOAD_RULE);
+    assert(body.birth.hasBias&&body.grip.activePair&&body.grip.reed.slot==1);
+    return body.poseValid;
+}
 
 static void tavi(void){
     assert(ll_init_rules(&sea,71028,LL_RULE_WORKING_SHORE_V1));
@@ -168,6 +178,17 @@ static void tavi(void){
             LLShoreEffect *e=observation.effect+j;
             if(memcmp(&key,&e->light,sizeof key))continue;
             assert(e->holder==302&&e->reed.slot==51&&e->reed.born==3895);
+            if(tick==23838){
+                // Suppress only the final push, not the three prior ones.
+                from[0]=sea;
+                assert(ll_shore_undo(&from[0],e,tick));
+                for(int dt=1;dt<=LL_SHORE_OUTCOME_TICKS;dt++){
+                    LLShoreLight id;float x,y;
+                    ll_step(&from[0],1);
+                    assert(ll_shore_light(&from[0],key.slot,&id,&x,&y)&&!memcmp(&key,&id,sizeof key));
+                    assert(x==e->fromX&&y==e->fromY);
+                }
+            }
             found++;
         }else for(int j=0;j<observation.meals;j++){
             LLShoreMeal *m=observation.meal+j;
@@ -194,13 +215,23 @@ int main(int argc,char **argv){
     if(load&&!ll_init_rules(&sea,709,LOAD_RULE)){
         fputs("Rule 101 unavailable. Use the original plan only.\n",stderr);return 3;
     }
+    int fixture=!strcmp(argv[1],"check");
+    if(load&&!active_load()){
+        if(!fixture){fputs("Rule 101 has no physical pose. Withhold load measurements.\n",stderr);return 4;}
+        puts("INERT rule 101 API only. No load measurements enabled.");
+    }
+    if(!strcmp(argv[1],"ready"))return 0;
+    if(!strcmp(argv[1],"scene")){
+        tavi();
+        puts("PASS rule 100 Sea 71028, four pushes, meal, held-back copy at +96 and archived tick 26445");
+        return 0;
+    }
     if(!strcmp(argv[1],"endpoints")){
         tavi();
         if(frame_endpoints_100())return 1;
         if(load&&(!endpoints(91932,LOAD_RULE,"Load")||!endpoints(91638,LOAD_RULE,"Load")))return 1;
         return ferror(stdout)!=0;
     }
-    int fixture=!strcmp(argv[1],"check");
     long long frequency=0;
     if(!fixture){
         if(strcmp(argv[1],"measure"))return 2;
