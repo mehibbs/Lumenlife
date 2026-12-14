@@ -170,7 +170,7 @@ try{
         }
     }
     Write-Output "Root, staged and archived Shipping executables match SHA-256 $rootHash"
-    foreach($shortcut in 'Start Second Nature.cmd','Meet Brin.cmd','Meet Otis.cmd','Meet Pippa.cmd','Meet Gale.cmd','Sound guide.txt','Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
+    foreach($shortcut in 'Start Second Nature.cmd','Meet Brin.cmd','Meet Otis.cmd','Meet Pippa.cmd','Meet Gale.cmd','Meet Yael.cmd','Sound guide.txt','Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
     }
     if($Phase -eq 'Release'){

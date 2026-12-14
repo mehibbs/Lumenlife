@@ -16,9 +16,7 @@ using namespace LumeBlueprint;
 void Ready(FBlueprintSession& S,FPanel& P,const FLumeClock* Live)
 {
     int Calls=0;
-    while(!P.Active()){
-        assert(++Calls<110&&S.Advance(P,Live));
-    }
+    while(!P.Active())assert(++Calls<110&&S.Advance(P,Live));
     assert(S.Project(P,Live));
 }
 
@@ -90,10 +88,53 @@ void LiveCut()
     assert(Sea.ResetRules(71038,100)&&!S.Record.CopyAt(5505,After,&Sea));
     puts("PASS player cursor, empty history, hidden future, same-seed restart and host bytes");
 }
+
+void Inherited()
+{
+    FLumeClock Sea;
+    assert(Sea.ResetRules(71038,LL_RULE_BLUEPRINT)&&Sea.IsBlueprint());
+    Sea.Seek(4699);Sea.Render();Sea.Frame.Focus=52;
+    uint32 Digest=0;
+    assert(Sea.BlueprintHash(Digest)&&Digest==1068889018u);
+    FBlueprintSession S;
+    FPanel P;
+    assert(S.Begin(&Sea,52,4699));
+    Ready(S,P,&Sea);
+    assert(P.Endless()&&P.Family().Count==3&&P.Instruction(2).id==39);
+    for(int I=0;I<3;++I){
+        const auto B=P.Instruction(I);
+        assert(B.origin==39&&B.applied==2&&B.operation==(I==2?LL_BLUEPRINT_CHANGE:LL_BLUEPRINT_COPY));
+    }
+    P.Handle(EKey::Two);
+    assert(S.Project(P,&Sea)&&P.Id()==47&&P.Tick()==3857&&P.Family().Count==2);
+    assert(P.Grip().Piece==157&&P.Grip().Growth.From==.0625f&&P.Grip().Growth.To==0);
+    assert(P.Grip().Growth.Copy.Result==EResult::Miss&&!P.Grip().Released);
+    P.Handle(EKey::G);
+    assert(P.Growing()&&P.Piece()==157);
+    P.Handle(EKey::R);
+    assert(S.Project(P,&Sea)&&P.Tick()==3894&&!P.Piece());
+    P.Handle(EKey::Tab);
+    assert(S.Project(P,&Sea)&&P.Tick()==4699&&P.Id()==52);
+    assert(Sea.Frame.Focus==52&&Sea.Cursor()==4699&&Sea.StateHash()==4223637421u);
+    assert(Sea.BlueprintHash(Digest)&&Digest==1068889018u);
+    Sea.Seek(3857.5);Sea.Render();
+    FBlueprintSession Earlier;
+    assert(!Earlier.Begin(&Sea,52,4699));
+    FPanel Held;
+    assert(Earlier.Begin(&Sea,47,3857));
+    Ready(Earlier,Held,&Sea);
+    Held.Handle(EKey::A);
+    assert(Earlier.Project(Held,&Sea)&&Held.Grip().Tick==3857&&!Held.Grip().Released);
+    assert(Held.Instruction(0).units==2&&Held.Instruction(1).origin==39);
+    assert(Sea.BlueprintHash(Digest)&&Digest==3923767216u);
+    assert(Sea.Present()==4699&&Sea.Cursor()==3857.5);
+    puts("PASS live inherited hand, neutral omission, parent release and earlier cursor");
+}
 }
 
 int main()
 {
     Recording();
     LiveCut();
+    Inherited();
 }

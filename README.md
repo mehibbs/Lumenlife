@@ -188,6 +188,8 @@ Fenn is nine ticks past maturity when the hand closes around reed 55. On the pre
 
 From the recorded family, press **I** for a separate experiment with inherited growth. Yael inherited a longer, narrower hand from Bria and passed the same growth instruction to Silva. Press **1** for the reed Yael caught and **2** for the one Silva missed. Removing the change on copies reversed both outcomes. This tests two grips. It leaves open whether the change helped the family survive.
 
+**Home → E** starts an optional Endless Forms sea. Try **F5 → B → U** to inspect a family’s growth. In [48 paired seas](Notes/BlueprintField.md#what-happened-when-growth-was-inherited), inherited changes gained 2,385 grips and lost 2,747 on otherwise identical attempts. The study found no clear reproductive advantage for longer hands.
+
 ### Cities of the Tide
 
 ![Grace’s path between two shade visits on the left and the same animal under frond 176 at tick 22,270 on the right.](Notes/Images/Lumenlife-106-Grace.png)
@@ -249,6 +251,7 @@ For a guided example, open **Meet Otis.cmd** and select Bela. She has given Otis
 
 | Open | What to look for |
 | --- | --- |
+| **Meet Yael.cmd** | Open a playable Endless Forms sea with reed 157 in Yael's grip. Use **F5 → B → U** to follow the growth instruction. |
 | **Meet Brin.cmd** | Descend from orbit into Sea 709. Pause as the lights trace a decision through Brin’s network. |
 | **Explore the Tide.cmd** | Find Mara’s birth in the highlights. A meal and a birth can happen on the same tick. |
 | **Listen to the sea.cmd** | Follow Brin underwater. Open the mix with **F9** and press **Enter** during live play to request another piece. |

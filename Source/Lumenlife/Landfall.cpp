@@ -121,6 +121,7 @@ uint32 ALumeStage::LaunchShore(bool WildStart,bool Social) const
     if(!WildStart||Social||bAudioProof||FParse::Param(Args,TEXT("LumeReference")))return 0;
     if(FParse::Param(Args,TEXT("LumeWorkingShore")))return LL_RULE_WORKING_SHORE_V1;
     if(FParse::Param(Args,TEXT("LumeLoad")))return LL_RULE_WORKING_SHORE_V2;
+    if(FParse::Param(Args,TEXT("LumeEndlessForms")))return LL_RULE_BLUEPRINT;
     return 0;
 }
 
@@ -140,6 +141,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bRenewalProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeRenewalProof"));
     bDistrictProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDistrictProof"));
     bBlueprintProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeBlueprintProof"));
+    bFormsProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFormsProof"));
     bDisplayProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDisplayProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
@@ -187,13 +189,18 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof){
+    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||bFormsProof){
         BeginWild(709u);bFreeze=true;
     }else if(bPlaceProof){
         Visit(71028,9720,false,true,true);Shot=0;Rate=10.;
     }else if(bSocialProof||bOpenMemory){
         // Only the viewpoint is selected. The two animals meet on their own.
         Visit(709,1744,false,true,true);Choose(1);Shot=0;
+    }else if(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof&&!Social&&
+             !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&FParse::Param(FCommandLine::Get(),TEXT("LumeYael"))){
+        if(!VisitYael()){
+            BeginWild(709u);Note(TEXT("Could not verify Yael’s grip. Opened the ordinary sea."));
+        }
     }else if(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof&&!Social&&
              !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&
              (FParse::Param(FCommandLine::Get(),TEXT("LumePippa"))||FParse::Param(FCommandLine::Get(),TEXT("LumeGale")))){
@@ -321,6 +328,20 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
     if(!Pick)OrbitPoint=FVector(9000.,5850.,0.);
     Shot=1;Hints=10.;
 }
+bool ALumeStage::VisitYael()
+{
+    Visit(71038u,3857,false,true,false,LL_RULE_BLUEPRINT);
+    const auto* Body=Simulation.Frame.Get(47);
+    uint32 Digest=0;
+    if(!Body||!Body->bHasShoreGrip||Body->Holding!=157||Simulation.StateHash()!=980691589u||
+       Simulation.TideHash()!=2441513576u||!Simulation.BlueprintHash(Digest)||Digest!=3923767216u)return false;
+    Choose(47);Shot=0;Pitch=30.;Zoom=9.;Rate=.25;bFreeze=true;bAutoCamera=false;
+    Yaw=FMath::RadiansToDegrees(Body->Angle)-105.;
+    Sound();
+    Note(TEXT("Yael   /   F5 then B and U to compare grips   /   Space to continue"));
+    return true;
+}
+
 // Two naturally occurring carries, selected with Tests/Carry101.c. The
 // player can rewind through pickup and continue beyond release normally.
 bool ALumeStage::VisitCarrier(bool MiddlePair)
@@ -1077,6 +1098,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if(bRenewalProof){RenewalTest();return;}
     if(bDistrictProof){DistrictTest();return;}
     if(bBlueprintProof){BlueprintTest();return;}
+    if(bFormsProof){FormsTest();return;}
     if(bSocialProof){SocialTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}
@@ -1118,10 +1140,13 @@ void ALumeStage::TestFrame(float DeltaSeconds)
             Result+=FString::Printf(TEXT(" | quality %d%% tier %d"),RenderScale,QualityTier);
             Result+=FString::Printf(TEXT(" | tide %u profile %s"),Simulation.TideHash(),bShowcase?TEXT("showcase"):TEXT("auto"));
             if(Simulation.HasSocialMemory())Result+=FString::Printf(TEXT(" | memory %u"),Simulation.SocialHash());
-            if(Simulation.IsWorkingShore()){
+            if(Simulation.IsWorkingShore()||Simulation.IsBlueprint()){
                 LLShoreHashes Shore{};
                 if(Simulation.ShoreHashes(Shore))Result+=FString::Printf(
                     TEXT(" | shore %u rules %u body %u lights %u"),Simulation.Frame.Rules,Shore.rules,Shore.body,Shore.lights);
+                uint32 InstructionHash=0;
+                if(Simulation.IsBlueprint()&&Simulation.BlueprintHash(InstructionHash))
+                    Result+=FString::Printf(TEXT(" | blueprint %u"),InstructionHash);
             }
             UE_LOG(LogTemp,Display,TEXT("%s"),*Result);
             FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.csv")));

@@ -140,6 +140,9 @@ public:
     void CloseBlueprint();
     void ReturnToBodies();
     void BlueprintTest();
+    bool bFormsProof=false;
+    void FormsTest();
+    bool VisitYael();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;

@@ -95,7 +95,7 @@ void ALumeStage::OpenExplorer(int32 SubjectId,bool Population)
     FLifeExplorer& M=*S.Model;
     M.Seed=Frame.Seed;M.bWild=Frame.bWild;M.bSocial=Simulation.HasSocialMemory();M.Tracked=TrackedLives;
     M.bShowBodies=Simulation.Ledger.Complete();
-    M.bShowGrips=M.bShowBodies&&Frame.Rules==LL_RULE_WORKING_SHORE_V1;
+    M.bShowGrips=M.bShowBodies&&(Frame.Rules==LL_RULE_WORKING_SHORE_V1||Simulation.IsBlueprint());
     M.bComplete=Simulation.Ledger.Complete();M.Entry=M.State.Tick=Frame.Tick;
     M.Oldest=Simulation.Oldest();M.State.Selected=SubjectId;
     M.State.Page=-1;

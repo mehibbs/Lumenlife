@@ -8,7 +8,8 @@ void ALumeStage::OpenBlueprint(int32 SubjectId,int32 Through)
     Blueprint=MakeShared<LumeBlueprint::FPanel>();
     Blueprint->Reduced=bReducedMotion;
     Blueprint->TextScale=1.f+.5f*ExplorerZoom;
-    if(bBlueprintProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeBlueprintLarge")))Blueprint->TextScale=2;
+    if((bBlueprintProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeBlueprintLarge")))||
+       (bFormsProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFormsLarge"))))Blueprint->TextScale=2;
     BlueprintStudy=MakeShared<FBlueprintSession>();
     BlueprintStudy->Failed=!BlueprintStudy->Begin(Explorer?&Simulation:nullptr,SubjectId,Through);
     Hits.Reset();

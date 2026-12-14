@@ -26,7 +26,8 @@ struct FBlueprintSession
     {
         using namespace LumeBlueprint;
         if(!Record.ReadAt(Through,View,Live)||View.Tick!=Through||View.Count<1||View.Count>3||
-           View.Members[0].Life.Id!=Subject||View.Rules!=LL_RULE_WORKING_SHORE_V1)return false;
+           View.Members[0].Life.Id!=Subject||
+           (View.Rules!=LL_RULE_WORKING_SHORE_V1&&View.Rules!=LL_RULE_BLUEPRINT))return false;
         const auto& Head=View.Members[0];
         Clip.Sea={{View.Run.A,View.Run.B,View.Run.C,View.Run.D},View.Seed,View.Rules,Head.Life.Era};
         Clip.Archived=!Live;
@@ -41,6 +42,8 @@ struct FBlueprintSession
         for(int I=0;I<View.Count;++I){
             const auto& R=View.Members[I].Life;
             if(R.Era!=Line.Era)return false;
+            Clip.Instructions[I]=View.Members[I].Instruction;
+            Clip.Pace[I]=R.Gene[0];
             auto& M=Line.Members[I];
             M.Id=R.Id;M.Parent=R.Parent;M.Gen=R.Gen;M.Birth=R.Birth;
             M.Entered=R.Entered;M.Death=R.Death;M.Pairs=R.Pairs;
@@ -117,7 +120,8 @@ struct FBlueprintSession
         if(!Record.CopyAt(R.Tick-1,Before,Live))return false;
         auto Costs=MakeUnique<LLShoreTick>();
         TArray<uint8> Growth=Before;
-        if(!Compare(Growth,R,{LL_BLUEPRINT_GROWTH,.125f},0,G.Growth,Costs.Get(),G.Pressure,Attempt)||
+        const float Swap=Clip.Instructions[I].applied?0.f:.125f;
+        if(!Compare(Growth,R,{LL_BLUEPRINT_GROWTH,Swap},0,G.Growth,Costs.Get(),G.Pressure,Attempt)||
            !Costs->scope.complete||Costs->scope.tick!=R.Tick)return false;
         int Payments=0;
         for(int J=0;J<Costs->efforts;++J){

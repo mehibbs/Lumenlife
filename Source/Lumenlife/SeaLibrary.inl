@@ -6,7 +6,8 @@ if(A->bLibrary){
     Box(X,Y,808,630,Panel);Box(X,Y,808,2,Mint);
     if(A->ReplaceAction.IsValid()){
         const FKey Action=A->ReplaceAction;
-        const TCHAR* Goal=Action==EKeys::P?TEXT("start an experimental body study"):
+        const TCHAR* Goal=Action==EKeys::E?TEXT("start an experimental Endless Forms sea"):
+            Action==EKeys::P?TEXT("start an experimental body study"):
             Action==EKeys::W?TEXT("start a new Working Shore sea"):
             Action==EKeys::B?TEXT("start a new Second Nature sea"):
             Action==EKeys::Enter?TEXT("load the selected world"):Action==EKeys::N?TEXT("start a new sea"):
@@ -27,7 +28,7 @@ if(A->bLibrary){
         return;
     }
     Fit(TEXT("Your worlds"),X+32*K,Y+14*K,33,165,White);
-    Fit(F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
+    Fit(F.Rules==LL_RULE_BLUEPRINT?TEXT("Endless Forms"):F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
         F.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Working Shore"):Sim.HasSocialMemory()?TEXT("Second Nature"):
         F.bWild?TEXT("Wild"):TEXT("Classic"),X+32*K,Y+51*K,16,165,Gray);
     Button(TEXT("G   Drift study"),X+209*K,Y+26*K,145,EKeys::G,true);
@@ -42,8 +43,9 @@ if(A->bLibrary){
     Button(TEXT("D   Civilisation"),X+406*K,Y+122*K,181,EKeys::D);
     Button(TEXT("P   Body study"),X+593*K,Y+122*K,183,EKeys::P);
     Button(TEXT("U   Living Blueprint"),X+32*K,Y+169*K,181,EKeys::U,true);
-    Fit(TEXT("Watch Fenn grip a reed before and after growing up."),X+227*K,Y+167*K,17,548,Mint);
-    Fit(TEXT("W lets reeds push food. In P, Lumes shared less shade."),X+227*K,Y+189*K,16,548,Gold);
+    Button(TEXT("E   Endless Forms"),X+219*K,Y+169*K,181,EKeys::E);
+    Fit(TEXT("U follows Fenn. E starts a growth experiment."),X+411*K,Y+167*K,17,365,Mint);
+    Fit(TEXT("W moves food. In P, Lumes shared less shade."),X+411*K,Y+189*K,16,365,Gold);
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
     Label(TEXT("SAVED WORLDS"),X+32*K,Y+221*K,15,Gold);
     if(!Count){
@@ -62,7 +64,8 @@ if(A->bLibrary){
         const bool Active=FirstRow+I==A->SeaIndex;
         Box(X+32*K,RowY,744,48,Active||Hover?Petrol:Navy);
         Label(FString::FromInt(I+1),X+45*K,RowY+12*K,18,Mint);
-        const TCHAR* Rules=Sea.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
+        const TCHAR* Rules=Sea.Rules==LL_RULE_BLUEPRINT?TEXT("Forms"):
+            Sea.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
             Sea.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Shore"):
             Sea.bSocial?TEXT("Social"):Sea.bWild?TEXT("Wild"):TEXT("Classic");
         Fit(FString::Printf(TEXT("%s   %u"),Rules,Sea.Seed),X+82*K,RowY+12*K,18,163,White);

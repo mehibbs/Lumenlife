@@ -169,9 +169,12 @@ The first command alternates which build goes first across three pairs per speed
 
 Run the native and standalone checks before packaging. The [family recording](BlueprintField.md) is Working Shore rule 100. The separate inheritance replay uses native rule 110. The two neutral arms, 11001 and 11002, respectively fix the instruction at zero and suppress the effects of inherited changes. The [catalogue fixtures](../Tests/FoodCatalogue/README.md) label existing lights on test copies.
 
+Use **Meet Yael.cmd** or `-LumeYael` to start on the measured grip. For a new rule 110 sea, choose **Home → E** or launch with `-LumeEndlessForms`. Each life adds a 16-byte birth record in this rule. The save adds a checksum of the growth instructions. Both neutral arms stay outside the player save format.
+
 ```powershell
 ./Tests/BlueprintCore/Run.ps1
 ./Tests/Growth/Run.ps1
+./Tests/GrowthView/Run.ps1
 ./Tests/FoodCatalogue/Run.ps1
 ./Tests/BlueprintField/Run.ps1
 ./Tests/BlueprintReplay/Run.ps1
@@ -179,9 +182,14 @@ Run the native and standalone checks before packaging. The [family recording](Bl
 ./Tests/ShoreReplay/Run.ps1 -Blueprint
 ./Scripts/VerifyStudy.ps1 -Study Blueprint -Windows $Windows -Tag Blueprint
 ./Scripts/VerifyStudy.ps1 -Study Blueprint -Windows $Windows -Tag BlueprintLarge -Width 1280 -Height 720 -Large
+./Scripts/VerifyStudy.ps1 -Study Forms -Windows $Windows -Tag Forms
 ```
 
 Set `$Windows` to the packaged Windows folder or replace `-Windows $Windows` with `-Editor` after compilation. The proof uses isolated files. It cancels a reconstruction, reopens the family, checks the pre-movement pose, changes the comparison and returns to the same fractional cursor. The live view must hide the later release that the independent recording can show.
+
+The Forms check enters the experiment, opens a family on rewind, checks the growth comparison, saves Yael with a loaded hand and restarts. Loading the save must reproduce the release and Silva's birth. The [paired field study](BlueprintField.md#what-happened-when-growth-was-inherited) reports the gain and loss counts and the unresolved ecological checks.
+
+Run `./Tests/BlueprintReplay/Run.ps1 -Phase Long` separately for the standalone two-hour test. At ticks 9,600 and 115,200 it checks a manual save against its re-export from a fresh clock. The restored clock revisits ticks 115,199 and 110,400, returns to the present and continues to 116,080. The independent path checks every admission and death.
 
 ## The Weight of a Reed verification
 

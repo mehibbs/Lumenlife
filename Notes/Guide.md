@@ -13,7 +13,11 @@ Press **A** for the first adult grip, then **←** to see the miss at 5,504. The
 * **J** returns to the juvenile grip. Press **B**, then **M**, to compare Fenn, Kit and Uma at Fenn's stage of growth. The ages and pickup dates still belong to the recording. Select a relative with **1**, **2** or **3**. **Tab** returns to the original family.
 * From the recording's Bodies page, **I** opens a different history with inherited growth. Press **1** and **2** to see the same instruction help a parent and cost its child a grip. Both comparisons keep the reed and the movement command fixed. **Esc** closes this study.
 
-In your own **Working Shore** sea, choose a life with **F5**, open **B** for Bodies and press **U**. The search stops at the selected date. An earlier grip may lie outside the five-minute rewind window. A dash means no matching record in the available interval. **Esc** returns to the sheet.
+For a new **Endless Forms** sea choose **Home → E**. Founders start with the ordinary front hand. At a birth the way it grows can change. A longer tip has a smaller pickup radius. The same instruction can help at one reed and hinder at another. Ordinary wild remains the default.
+
+**Meet Yael.cmd** opens the experiment at tick 3,857 in Sea 71038. Open **F5 → B → U**, then press **A** and **G**. The comparison removes Yael's inherited growth change for one grip. Return to the sea and press **Space**. Yael drops reed 157 at tick 3,894 and has a child at 4,133. Save with **S** if you want to return to this line.
+
+In your own **Endless Forms** or **Working Shore** sea, choose a life with **F5**, open **B** for Bodies and press **U**. The search stops at the selected date. An earlier grip may lie outside the five-minute rewind window. A dash means no matching record in the available interval. **Esc** returns to the sheet.
 
 [How the comparisons work](BlueprintField.md) · [Geometry and effort checks](../Tests/Growth/README.md)
 
@@ -375,6 +379,7 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | F5, F6 | Explore the family tree, open population history |
 | Home, S, L | Browse worlds, save this moment, load the latest compatible 11.0 save on pause |
 | Home → U | Compare three generations on Working Shore |
+| Home → E | Start an experimental sea with inherited growth |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |

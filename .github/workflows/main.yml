@@ -62,6 +62,7 @@ jobs:
           ./Tests/BlueprintCore/Run.ps1
           ./Tests/BlueprintField/Run.ps1
           ./Tests/Growth/Run.ps1
+          ./Tests/GrowthView/Run.ps1
           ./Tests/FoodCatalogue/Run.ps1
           ./Tests/BlueprintReplay/Run.ps1
           ./Tests/BlueprintView/Run.ps1
@@ -169,6 +170,7 @@ jobs:
           ./Scripts/VerifyStudy.ps1 -Study Renewal -Tag Shelter
           ./Scripts/VerifyStudy.ps1 -Study District -Tag Journeys
           ./Scripts/VerifyStudy.ps1 -Study Blueprint -Tag Blueprint
+          ./Scripts/VerifyStudy.ps1 -Study Forms -Tag Forms
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light

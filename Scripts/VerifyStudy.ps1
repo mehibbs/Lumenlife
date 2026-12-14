@@ -1,7 +1,7 @@
-# Real Home entry, identical cursor on both copies, and return without writing a save.
+# Exercise the real controls in an isolated profile. Only Forms saves a player world.
 [CmdletBinding(DefaultParameterSetName='Shipping')]
 param(
-    [Parameter(Mandatory)][ValidateSet('Flow','Footing','Renewal','District','Blueprint')][string]$Study,
+    [Parameter(Mandatory)][ValidateSet('Flow','Footing','Renewal','District','Blueprint','Forms')][string]$Study,
     [Parameter(ParameterSetName='Shipping')][string]$Windows,
     [Parameter(Mandatory,ParameterSetName='Editor')][switch]$Editor,
     [Parameter(ParameterSetName='Editor')][string]$Engine='C:\Program Files\Epic Games\UE_5.8',
@@ -23,6 +23,11 @@ if($Editor){
 $run=$Study+'-'+[guid]::NewGuid().ToString('N').Substring(0,10)
 $dest=(New-Item -ItemType Directory -Path "$root\Saved\Checks\$Tag\$run").FullName
 switch($Study){
+    'Forms' {
+        $report=Join-Path $dest 'Saved\FormsStudy'
+        $expected='PASS FORMS'
+        $names='Child','Held','Confirm','Bodies','Inherited','Neutral','Save','Released','Line'
+    }
     'Blueprint' {
         $report=Join-Path $dest 'Saved\BlueprintStudy'
         $expected='PASS BLUEPRINT'
@@ -64,9 +69,14 @@ if($record.LastWriteTimeUtc -lt $start -or (Get-Content -Raw $record.FullName) -
     throw "Incomplete $Study proof"
 }
 $saves=@(Get-ChildItem -LiteralPath $dest -Filter '*.lumen' -File -Recurse)
-if($saves.Count -or @(Get-ChildItem -LiteralPath $dest -Filter '*.lumen.part' -File -Recurse).Count){
-    throw "Unexpected save in $Study proof"
-}
+if(@(Get-ChildItem -LiteralPath $dest -Filter '*.lumen.part' -File -Recurse).Count){throw "Partial save in $Study proof"}
+if($Study -eq 'Forms'){
+    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds110' -or
+       $saves[0].Name -notlike 'Lumenlife-110Forms-71038-3857-47-*'){throw 'Wrong Forms save'}
+    $json=Get-Content -Raw -LiteralPath $saves[0].FullName | ConvertFrom-Json
+    if($json.schema -ne 110001 -or $json.rules -ne 110 -or $json.checksum -ne 980691589 -or
+       $json.tide -ne 2441513576 -or $json.blueprintHash -ne 3923767216){throw 'Incorrect growth checkpoint'}
+}elseif($saves.Count){throw "Unexpected save in $Study proof"}
 Add-Type -AssemblyName System.Drawing
 if(@(Get-ChildItem -LiteralPath $report -Filter '*.png' -File).Count -ne $names.Count){throw 'Unexpected view count'}
 $seen=@{}

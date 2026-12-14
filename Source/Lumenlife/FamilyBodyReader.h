@@ -12,7 +12,7 @@ inline bool ReadFamily(const FLumeClock& Clock,const TArray<FLifeRow>& Rows,int 
     if(Tick>Clock.Frame.Tick||!Clock.Ledger.Complete()||
        !Record.Build(Rows.GetData(),Rows.Num(),Id,Tick,Clock.Frame.Seed,Clock.Frame.Rules))return false;
     if(Tick==Clock.Frame.Tick)Record.Observe(Clock.Sample(),Clock.Frame.Rules);
-    else if(!Record.Members[0].Death&&Clock.IsWorkingShore()){
+    else if(!Record.Members[0].Death&&(Clock.IsWorkingShore()||Clock.IsBlueprint())){
         TArray<uint8> Copy;
         if(Clock.CopyShoreAt(Tick,Copy)){
             auto Picture=MakeUnique<LLPicture>();
