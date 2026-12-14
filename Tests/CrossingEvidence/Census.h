@@ -33,7 +33,8 @@ static int observe(Traveller *who,Census *v,const BankMap *current,const BankMap
                    const LLFootingTick *tick,const LLFootingActor *a,const Departure *release,int finalTick){
     const LLShoreScope *scope=&tick->scope;
     assert(a&&scope->complete&&scope->version==LL_FOOTING_ABI&&current->level==tick->level);
-    assert(scope->rules==LL_RULE_FOOTING||scope->rules==LL_RULE_FOOTING_FLOW);
+    assert(scope->rules==LL_RULE_FOOTING||scope->rules==LL_RULE_FOOTING_FLOW||
+           scope->rules==LL_RULE_WORKING_SHORE_V1||scope->rules==LL_RULE_FLOW);
     assert(a->id>0&&a->dry>=0&&a->dry<=1&&a->radius>0&&a->cost>=0&&a->wear>=0);
     assert(a->relief>=0&&a->relief<=.5f&&a->speed>=a->baseSpeed&&a->baseSpeed>=0);
     if(!who->id){
@@ -119,8 +120,11 @@ static int audit_use(const LLFootingTick *tick,int omitted,double *wear){
         if(b->reed.slot!=i+1||!(b->half>0&&b->width>0&&b->wear0>=0&&b->wear0<=1))return 0;
         if(!(fabs(b->demand-weight[i])<=2e-5*(1+weight[i])&&
              fabs(b->wearDemand-paying[i])<=2e-5*(1+paying[i])))return 0;
-        double expected=fmin(1.-b->wear0,.000018*paying[i]/(2.*b->half*b->width));
-        if(!(b->wear>=0&&b->wear<=1.-b->wear0&&fabs(expected-b->wear)<=1e-10+2e-5*expected))return 0;
+        // The reported debit is the change after float storage. A tiny
+        // demand can round away completely on an already worn shaft.
+        float target=.000018f*(b->wearDemand/(2.f*b->half*b->width));
+        float stored=b->wear0+fminf(1.f-b->wear0,target);
+        if(!(b->wear>=0&&b->wear<=1.-b->wear0&&b->wear==stored-b->wear0))return 0;
         actual+=b->wear;
     }
     if(!(fabs(assigned-actual)<=1e-9+2e-5*actual))return 0;
