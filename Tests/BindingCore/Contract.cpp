@@ -31,7 +31,8 @@ int main(){
         assert(!out->links&&!out->shades&&!out->releases);
         assert(!std::memcmp(ctx.get(),control.get(),ll_size()));
     }
-    assert(!ll_init_rules(ctx.get(),709,LL_RULE_RENEWAL));
+    assert(ll_init_rules(ctx.get(),709,LL_RULE_RENEWAL)&&ll_rules(ctx.get())==LL_RULE_RENEWAL);
+    assert(ll_renewal_bypass_step(ctx.get(),out.get())&&out->scope.rules==LL_RULE_RENEWAL);
     std::printf("PASS C++17 renewal ABI, legacy controls and reset, tick %zu bytes, context %u\n",
                 sizeof(LLRenewalTick),ll_size());
 }

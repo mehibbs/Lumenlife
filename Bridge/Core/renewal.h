@@ -11,6 +11,16 @@ static float mat_tip2(const LLFrond *p){
     if(turn>PI*.5f)turn=PI-turn;
     return sq(2*p->half*sinf(.5f*turn));
 }
+static int mat_fresh_contact(const LLFrond *p,const LLFrond *q){
+    // Without a history buffer the other shaft must be known stationary
+    // since pickup. Exclude replacement, later handling, or a short grab
+    // with no dated placement establishing its release before this lift.
+    if(p->broken||q->broken||p->wear>=1||q->wear>=1||q->born>p->grabTick||
+       q->grabTick>q->placed||(q->placed&&q->placed>=p->grabTick))return 0;
+    LLFrond lift=*p;
+    lift.x=p->liftX;lift.y=p->liftY;lift.angle=p->liftAngle;
+    return !mat_touch(&lift,q,.5f*(p->width+q->width)+2.f);
+}
 static LLRelease *renewal_release(const Mote *a,const LLFrond *p,float strain,float limit2){
     LLRenewalTick *t=renewalRecord;
     if(t->releases>=MAT_MAX){t->scope.complete=0;return NULL;}
