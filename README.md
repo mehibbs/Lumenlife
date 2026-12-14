@@ -439,5 +439,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v11.2` | [A Taste for Light](Notes/Guide.md#a-taste-for-light) | Watch inherited digestion in Two Lights, then compare a grain and a fleck on copies of the same meal. |
 | `v12.0` | [A Face in the Shoal](Notes/Guide.md#a-face-in-the-shoal) | Roam the bay, recognise a familiar swimmer and revisit the last few seconds. |
 | `v12.1` | [When the Hand Opens](Notes/Guide.md#when-the-hand-opens) | Follow a frond after release or press 8 to advance a live sea. |
+| `v12.2` | [A Ripple in the Light](Notes/Guide.md#a-ripple-in-the-light) | Watch movement, light and contact unfold on the water and beneath overlapping leaves. |
 
 </details>

@@ -1,5 +1,9 @@
 # Build, test and capture Lumenlife 12.2
 
+## A Ripple in the Light verification
+
+Run `./Tests/CoastView/Run.ps1`, `./Tests/ContactView/Run.ps1` and `./Tests/CoverView/Run.ps1`. Compare struck and missed lights and both movement directions. Use `./Scripts/VerifyReach.ps1 -Windows $Windows` for the packaged recording and `./Scripts/VerifyObservation.ps1 -Windows $Windows -Route Frond` for visible support. Run `./Tests/ReedClean/Run.ps1` to verify the switch between viewing and evidence.
+
 ## When the Hand Opens verification
 
 Run `./Tests/ContactView/Run.ps1`, `./Tests/CoverView/Run.ps1`, `./Tests/FrondFollow/Run.ps1` and `./Tests/FastForward/Session.ps1`. Use `./Scripts/VerifyObservation.ps1 -Editor -Route Frond` for the join in Sea 71003 or replace `-Editor` with `-Windows $Windows` to check a package. Use `-Route Camera` for the opening and replay.

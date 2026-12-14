@@ -1,5 +1,13 @@
 # Lumenlife 12.2 · A Ripple in the Light
 
+## A Ripple in the Light
+
+Watch the pulse travel from a giver to its neighbour. The shell responds to the transfer in stages. A nearby swimmer can pass a light without eating it. Use **Look closer → Just now** to check the participants and the order of events.
+
+At the shore, lower the camera until you can see between the ribs of two leaves. Watch the gaps change as the sun moves. The visible shadow depends on the light and camera. The energy saved by a visitor depends on actual cover recorded by the simulation.
+
+In **Worlds → Follow a reed**, press **Space** to watch without the diagram. Choose **Show evidence** or press **H** to pause on the displayed tick and see the contact information. A missed sweep is worth checking too.
+
 ## When the Hand Opens
 
 Click a frond or press **9** to find one. Select the piece, then choose **Follow** or press **5**. When a hand opens, the camera stays with the piece. **Backspace** returns to the previous view. Look for the vein along the rib and the tie between two connected leaves. A useful shelter can form even when the mover dies.
