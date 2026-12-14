@@ -66,7 +66,7 @@ struct FMeal
     FPush Pushes[MaxPushes]{};
     int Tick=0,Ordinal=1;
     FPoint At,Mouth;
-    float Radius=0;
+    float Radius=0; // contact radius, including the native seven-unit margin
     FLife Eater,Parent;
     int Units=0,ParentUnits=0; // projected digestive allocation in eighths
     float Before=0,Gross=0,Base=0,Debit=0;
@@ -116,5 +116,6 @@ public:
     FPoint Position() const;
     const FMeal* Meal() const; // hidden until the contact
     int Relative() const; // earlier parent, sibling or child contact, -1 if absent
+    const FMeal* RelatedMeal() const;
 };
 }

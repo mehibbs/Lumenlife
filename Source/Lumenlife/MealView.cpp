@@ -188,6 +188,12 @@ int FPanel::Relative() const
     return Best;
 }
 
+const FMeal* FPanel::RelatedMeal() const
+{
+    const int Match=Relative();
+    return Match<0?nullptr:&Clip.Meals[Match];
+}
+
 bool FPanel::Enabled(EKey Key) const
 {
     if(Leaving)return false;
