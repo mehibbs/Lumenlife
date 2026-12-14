@@ -14,7 +14,7 @@ enum {
     // Native research controls only. Neither is a player-facing rule.
     LL_RULE_SHORE_FIXED=10101, LL_RULE_SHORE_MARKER=10102
 };
-enum { LL_SHORE_ABI=100001, LL_SHORE_HZ=16, LL_SHORE_OUTCOME_TICKS=96 };
+enum { LL_SHORE_ABI=102001, LL_SHORE_HZ=16, LL_SHORE_OUTCOME_TICKS=96 };
 
 // As for ll_init, supply ll_size() bytes. Unsupported rules return zero
 // and leave the destination intact.
@@ -127,6 +127,10 @@ typedef struct {
     int eater;
     float x,y,absorbed;
 } LLShoreMeal;
+// Energy charged during movement, before feeding, haul and possible release.
+// Both terms are already in the energy balance. A free hand can pay grip
+// effort. A single haul can push several lights and pays only once.
+typedef struct { int id,piece,pair; float grip,carry; } LLShoreEffort;
 typedef struct {
     LLShoreScope scope;
     int mouths,meals,hauls,effects,blocked,unresolved;
@@ -134,6 +138,8 @@ typedef struct {
     LLShoreMeal meal[320];
     LLShoreHaul haul[192];
     LLShoreEffect effect[320];
+    int efforts;
+    LLShoreEffort effort[256];
 } LLShoreTick;
 
 // Advance a Working Shore copy by exactly one tick. Only entries below
