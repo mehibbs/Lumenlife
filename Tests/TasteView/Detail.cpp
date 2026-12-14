@@ -32,6 +32,9 @@ struct FDetailCanvas:BlueprintCanvas::FCanvas
         Card={X,Y,Span*K,High*K};
         Inside(Card);
         assert(Card.GetRight()<W-402*K&&Card.Y>=105*K&&Card.GetBottom()<H-130*K);
+        // The nearest visible edge of the selected swimmer in the 720p
+        // inspection is around x=458. Keep a gap at either resolution.
+        assert(Span<=480&&High<=540&&Card.GetRight()<=.345f*W);
         ++Shields;
         return false;
     }
@@ -51,6 +54,19 @@ struct FDetailCanvas:BlueprintCanvas::FCanvas
 #include "TasteDetail.inl"
 #undef FLinearColor
         for(const auto& Label:Labels)assert(Card.Contains(Label));
+        if(Shields){
+            assert(std::abs(Card.X-28*K)<.01f&&std::abs(Card.Y-113*K)<.01f);
+            const bool Stacked=TasteScale>1;
+            const int EnergyLabels=int(std::count(Captions.begin(),Captions.end(),FString("Energy kept")));
+            assert(EnergyLabels==(Stacked?2:1));
+            if(Stacked){
+                assert(Has("Flecks (A)")&&Has("Grains (B)")&&Has("Light intake since entry"));
+                assert(std::abs(Labels.front().Height-21*TasteScale*K)<.01f);
+            }else{
+                assert(Has("Since entry")&&Has("Contacts")&&Has("Flecks are rich in A."));
+                assert(std::abs(Card.Width-420*K)<.01f&&std::abs(Card.Height-220*K)<.01f);
+            }
+        }
     }
 };
 
@@ -78,6 +94,8 @@ void Detail(int Width,int Height,float Scale)
     assert(Canvas.Shields==1&&Canvas.Segments==84&&Canvas.Has("Mel #50")&&Canvas.Has("Tick 4894"));
     assert(Canvas.Has("0.000")&&Canvas.Has("147.625")&&Canvas.Has("-1/8 toward B"));
     assert(Canvas.Has("Parent    +0/8")&&Canvas.Has("No signal for food type"));
+    if(Scale>1)assert(Canvas.Has("1 contact")&&!Canvas.Has("1 contacts")&&Canvas.Has("12 contacts"));
+    if(Width==1280&&Scale==1)Canvas.Save(L"FixtureDefault.png");
     if(Width==1280&&Scale==2)Canvas.Save(L"FixtureDetail.png");
     F.Tick=1900;
     B.Id=29;B.Parent=0;
@@ -88,7 +106,7 @@ void Detail(int Width,int Height,float Scale)
     B.Flecks=5000;B.FleckEnergy=61432.125f;
     Canvas.Render(&B,F,Scale);
     assert(Canvas.Has("+8/8 toward A")&&Canvas.Has("61432.125")&&Canvas.Has("5000"));
-    assert(Canvas.MinFit>.97f);
+    assert(Canvas.MinFit==1);
     std::printf("PASS selected diet %dx%d at %.0f%%, minimum fit %.1f%%\n",Width,Height,100.*Scale,100.*Canvas.MinFit);
 }
 
@@ -110,10 +128,17 @@ void Live()
     assert(B->GrainEnergy==Old->GrainEnergy+Credit.absorbed&&B->FleckEnergy==Old->FleckEnergy);
     FDetailCanvas Canvas(1280,720);
     Canvas.Render(B,Now,2);
-    assert(Canvas.Has("Bram #32")&&Canvas.Has("Tick 1002")&&Canvas.Has("10.045"));
+    assert(Canvas.Has("Bram #32")&&Canvas.Has("Tick 1002")&&Canvas.Has("10.045")&&Canvas.Has("1 contact"));
     Canvas.Save(L"Live32.png");
+    ll_step(World.data(),1193-Now.Tick);
+    auto Both=ReadFrame(World);
+    Canvas.Render(Both.Get(32),Both,2);
+    assert(Canvas.Has("Tick 1193")&&Canvas.Has("1 contact")&&Canvas.Has("2 contacts"));
+    assert(Canvas.Has("9.828")&&Canvas.Has("20.089"));
+    Canvas.Save(L"Both.png");
     Canvas.Render(Old,Before,2);
-    assert(Canvas.Has("Tick 1001")&&!Canvas.Has("10.045")&&Canvas.MinFit>.97f);
+    assert(Canvas.Has("Tick 1001")&&!Canvas.Has("10.045")&&!Canvas.Has("20.089")&&Canvas.MinFit==1);
+    Canvas.Save(L"Bram.png");
     std::printf("PASS Bram #32 tick 1002 grain credit %.7f, earlier frame masks later intake\n",Credit.absorbed);
 }
 #endif
@@ -124,7 +149,7 @@ int main()
     Gdiplus::GdiplusStartupInput Setup;
     ULONG_PTR Token=0;
     assert(Gdiplus::GdiplusStartup(&Token,&Setup,nullptr)==Gdiplus::Ok);
-    for(float Scale:{1.f,2.f}){
+    for(float Scale:{1.f,1.5f,2.f}){
         Detail(1280,720,Scale);
         Detail(1920,1080,Scale);
     }
