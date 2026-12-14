@@ -163,9 +163,11 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ### The Weight of a Reed
 
+![Pippa Bloom stands on one pair and holds a reed in the other beside the water in Sea 709.](Notes/Images/Lumenlife-101-Pippa.png)
+
 Open **Meet Pippa.cmd** in the Windows package. Pippa is leaning back over one supporting pair, carrying a reed with the other. Press **Space** to see the posture change on release. **Meet Gale.cmd** opens a different carry in the same sea. Gale grips with the middle of three pairs and stays level.
 
-Press **F5 → B** to [compare three generations](Notes/Guide.md#the-weight-of-a-reed). **M** lets you compare them at the same stage of growth. The [body experiment](Notes/BodyMechanics.md) stays separate under **Home → P**. The animals shared less shade in the field comparison. Neither carry establishes that an upright gait evolved.
+Press **F5 → B** to [compare three generations](Notes/Guide.md#the-weight-of-a-reed). **M** lets you compare them at the same stage of growth. The [body experiment](Notes/BodyMechanics.md) stays separate under **Home → P**. In [48 paired seas](Notes/BodySelection.md) the animals earned 37% fewer shared shade credits than in Working Shore. Neither carry establishes that an upright gait evolved.
 
 ### Within Reach
 

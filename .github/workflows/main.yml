@@ -53,6 +53,8 @@ jobs:
           ./Tests/Body101/Run.ps1
           ./Tests/Family101/Run.ps1
           ./Tests/ShoreReplay/Run.ps1 -Birth
+          ./Tests/BodySelection/Run.ps1 -Verify
+          ./Tests/BodySelection/Run.ps1 -Phase Check
           ./Tests/Body/Run.ps1
           ./Tests/Tools/Run.ps1 -At 709,10869,27,270,71002,13315,63,281,71028,23838,51,172
           ./Tests/ShoreReplay/Run.ps1

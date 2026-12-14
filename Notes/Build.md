@@ -172,11 +172,12 @@ Run `./Scripts/BuildCore.ps1 -Carry` to locate the two recorded carries. Use `-L
 ./Tests/Body101/Run.ps1
 ./Tests/Family101/Run.ps1
 ./Tests/ShoreReplay/Run.ps1 -Birth
-./Tests/BodySelection/Run.ps1
+./Tests/BodySelection/Run.ps1 -Verify
+./Tests/BodySelection/Run.ps1 -Phase Check
 ./Scripts/VerifySiblings.ps1 -Bodies -Windows $Windows
 ```
 
-The last check needs the packaged Windows folder. It visits the family of Penn under the original rules and both recorded carriers in the body study. The proof uses a fresh profile, saves Gale during a carry, checks an actual later birth, restarts the study and restores the earlier state.
+The last check needs the packaged Windows folder. It visits the family of Penn under the original rules and both recorded carriers in the body study. The proof uses a fresh profile, saves Gale during a carry, checks an actual later birth, restarts the study and restores the earlier state. The [field report](BodySelection.md) explains the loss of shared shade and the decision to keep these rules in the separate study.
 
 ## Within Reach verification
 
