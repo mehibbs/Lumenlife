@@ -6,6 +6,7 @@
 #include "../../Source/Lumenlife/BlueprintView.cpp"
 #define UE_ARRAY_COUNT(A) std::size(A)
 #include "../../Source/Lumenlife/LumeNames.h"
+#include "Canvas.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -340,6 +341,74 @@ void Boundaries(const FClip& Clip,const TArray<FLifeRow>& Rows)
     std::printf("PASS missing records, quiet cut, lost #%d at %d, cancellation and invalid comparisons\n",
                 Before.Id,Before.Death);
 }
+
+void Layout(FLumeClock& Clock,const FClip& Clip,const TArray<FLifeRow>& Rows,int Width,int Height,float Scale)
+{
+    BlueprintCanvas::FCanvas Canvas(Width,Height);
+    const bool Capture=Width==1280&&Scale==2;
+    FPanel P;
+    P.TextScale=Scale;
+    Canvas.Render(P);assert(Canvas.Has("Cancel"));
+    assert(P.Open(Clip));
+    const auto Show=[&](){
+        if(P.NeedsFrame())Project(Clock,P);
+        Canvas.Render(P);
+        assert(Canvas.Has("Esc"));
+    };
+    const auto Click=[&](EKey Key){Canvas.Click(P,Key);Show();};
+    Show();
+    assert(Canvas.Has("Fenn #56")&&Canvas.Has("too low")&&!Canvas.Has("5303")&&!Canvas.Has("5505"));
+    assert(!Canvas.Has("Inheritance")&&!P.Enabled(EKey::I));
+    if(Capture)Canvas.Save(L"Young.png");
+    Click(EKey::C);assert(Canvas.Has("too low")&&!Canvas.Has("5303"));
+    Click(EKey::G);assert(Canvas.Has("too low")&&!Canvas.Has("5303"));
+    Click(EKey::Right);
+    assert(Canvas.Has("Held since tick 5303")&&Canvas.Has("Pickup cost")&&!Canvas.Has("5351"));
+    if(Capture)Canvas.Save(L"Grip.png");
+    Click(EKey::B);
+    assert(Canvas.Has("Actual ages")&&Canvas.Has("Uma #46")&&Canvas.Has("Kit #51")&&!Canvas.Has("5505"));
+    assert(Canvas.Has("I  Inheritance")&&P.Enabled(EKey::I));
+    Click(EKey::I);assert(P.Tick()==5303&&P.Bodies()&&!P.Matched());
+    if(Capture)Canvas.Save(L"Ages.png");
+    Click(EKey::M);
+    assert(Canvas.Has("Modelled")&&P.Matched());
+    if(Capture)Canvas.Save(L"Matched.png");
+    Click(EKey::A);assert(P.Tick()==5505);
+    Click(EKey::Left);
+    assert(Canvas.Has("outside")&&!Canvas.Has("5505")&&!Canvas.Has("5507"));
+    if(Capture)Canvas.Save(L"Miss.png");
+    Click(EKey::C);
+    assert(Canvas.Has("Kit")&&Canvas.Has("Only the copy")&&!Canvas.Has("cost")&&!Canvas.Has("5505"));
+    if(Capture)Canvas.Save(L"Reach.png");
+    Click(EKey::G);
+    assert(Canvas.Has("CONSTRUCTED")&&Canvas.Has("Only the copy")&&!Canvas.Has("cost"));
+    if(Capture)Canvas.Save(L"Growth.png");
+    Click(EKey::Right);Click(EKey::C);
+    assert(Canvas.Has("Both reach")&&!Canvas.Has("5507"));
+    Click(EKey::V);assert(P.Overhead());
+    Click(EKey::R);assert(P.Tick()==5507&&Canvas.Has("Released reed 55"));
+    if(Capture)Canvas.Save(L"Release.png");
+    Click(EKey::B);Click(EKey::Three);assert(P.Id()==46&&P.Tick()==3854);
+    Click(EKey::J);assert(Canvas.Has("No young grip"));
+    if(Capture)Canvas.Save(L"NoMatch.png");
+    Click(EKey::Tab);assert(P.Id()==56&&P.Bodies());
+    Canvas.Click(P,EKey::Escape);assert(P.Returning());
+    FPanel Gone,Missing;
+    Gone.TextScale=Missing.TextScale=Scale;
+    assert(Gone.Open(Lost(Clip,Rows)));
+    Canvas.Render(Gone);assert(Canvas.Has("line ended")&&!Canvas.Has("Inheritance")&&!Gone.Enabled(EKey::I));
+    if(Capture)Canvas.Save(L"Lost.png");
+    Canvas.Click(Gone,EKey::Escape);assert(Gone.Returning());
+    FClip Empty;
+    Empty.Sea=Clip.Sea;Empty.Verified=true;Empty.Through=5302;
+    assert(Missing.Open(Empty));
+    Canvas.Render(Missing);assert(Canvas.Has("No verified life"));
+    if(Capture)Canvas.Save(L"Missing.png");
+    Canvas.Click(Missing,EKey::Escape);assert(Missing.Returning());
+    assert(Canvas.MinFit>.97f);
+    std::printf("PASS %dx%d at %.0f%% software HUD, labelled controls and hit rectangles, minimum text fit %.1f%%\n",
+        Width,Height,100.*Scale,100.*Canvas.MinFit);
+}
 }
 
 int main()
@@ -349,5 +418,13 @@ int main()
     const auto C=Recording(Clock,Rows);
     Watch(Clock,C);
     Boundaries(C,Rows);
+    Gdiplus::GdiplusStartupInput Setup;
+    ULONG_PTR Token=0;
+    assert(Gdiplus::GdiplusStartup(&Token,&Setup,nullptr)==Gdiplus::Ok);
+    for(float Size:{1.f,2.f}){
+        Layout(Clock,C,Rows,1280,720,Size);
+        Layout(Clock,C,Rows,1920,1080,Size);
+    }
+    Gdiplus::GdiplusShutdown(Token);
     std::printf("PASS panel %zu bytes\n",sizeof(LumeBlueprint::FPanel));
 }

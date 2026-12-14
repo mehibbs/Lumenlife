@@ -23,7 +23,7 @@ try {
     }
     & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoCore.obj "$root/Bridge/LumenCore.c"
     if($LASTEXITCODE){throw 'Native core compilation failed'}
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" /FeView.exe "$PSScriptRoot/View.cpp" Core.obj Crypt32.lib
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" /FeView.exe "$PSScriptRoot/View.cpp" Core.obj Crypt32.lib Gdiplus.lib
     if($LASTEXITCODE){throw 'Blueprint view compilation failed'}
     & ./View.exe
     if($LASTEXITCODE){throw 'Blueprint view regression'}

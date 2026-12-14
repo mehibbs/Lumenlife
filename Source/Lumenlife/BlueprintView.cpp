@@ -189,6 +189,7 @@ bool FPanel::Enabled(EKey Key) const
 {
     if(Leaving)return false;
     if(Key==EKey::Escape||Key==EKey::End)return true;
+    if(Key==EKey::I)return Active()&&FamilyPage&&Archived();
     if(!Active()||!Id())return false;
     const bool Replay=!Clip.RecordOnly&&Start()<=Last();
     switch(Key){
@@ -211,7 +212,7 @@ bool FPanel::Enabled(EKey Key) const
 
 void FPanel::Handle(EKey Key)
 {
-    if(!Enabled(Key))return;
+    if(!Enabled(Key)||Key==EKey::I)return; // the host owns the separate inheritance recording
     Unavailable=EKey::None;
     if(Key!=EKey::Space&&Key!=EKey::V)Playing=false;
     Fraction=0;
