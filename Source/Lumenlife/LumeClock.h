@@ -197,7 +197,7 @@ public:
     bool Mind(int32 Id,LLMind& Out) const{return ll_mind(Source().GetData(),Id,&Out)!=0;}
     bool HasSocialMemory() const{return ll_is_social(Source().GetData())!=0;}
     bool IsWorkingShore() const{return Frame.Rules==LL_RULE_WORKING_SHORE_V1||Frame.Rules==LL_RULE_WORKING_SHORE_V2;}
-    bool IsBlueprint() const{return Frame.Rules==LL_RULE_BLUEPRINT;}
+    bool IsBlueprint() const{return Frame.Rules==LL_RULE_BLUEPRINT||Frame.Rules==LL_RULE_TASTE;}
     // Completed samples of a visible life in this run. The comparison
     // returns the tick immediately before its most recent load transition.
     bool ReadBodyAt(int32 Id,int32 Tick,LLShoreBody& Out) const;
@@ -211,6 +211,7 @@ public:
     bool ShoreHashes(LLShoreHashes& Out) const;
     // Like the native query, a disabled extension returns true with hash zero.
     bool BlueprintHash(uint32& Out) const;
+    bool TasteHash(uint32& Out) const;
     bool Remember(int32 Id,int32 Tick,LLSocialView& View) const;
     bool Encounters(const LLSocialView& View,LLFaceHistory& Out) const;
     uint32 StateHash() const{return ll_hash(Source().GetData());}

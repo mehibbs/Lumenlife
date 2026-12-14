@@ -19,8 +19,8 @@ struct FLifeRow
 class FLifeLedger
 {
     TChunkedArray<FLifeRow,1024*sizeof(FLifeRow)> Rows;
-    // Allocated only for the player growth rule. Identity and admission
-    // dates already live in Rows. Applied always equals Units in this rule.
+    // Allocated only for playable growth rules. Store the rule once per
+    // run. Identity and admission dates already live in Rows.
     struct FInstruction
     {
         int32 Origin,ParentOrigin;
@@ -31,7 +31,7 @@ class FLifeLedger
     static_assert(sizeof(FInstruction)==16);
     using FInstructions=TChunkedArray<FInstruction,1024*sizeof(FInstruction)>;
     TUniquePtr<FInstructions> Instructions;
-    uint32 InstructionSeed=0;
+    uint32 InstructionSeed=0,InstructionRules=LL_RULE_UNKNOWN;
     LLLifeWatch Watch{};
     FGuid Run;
     bool bComplete=false;
