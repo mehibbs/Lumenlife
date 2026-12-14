@@ -114,7 +114,10 @@ static void Evidence()
 static void Lens()
 {
     FPanel P;
-    assert(P.Open(Example())&&!P.Camera(0).Valid());
+    // Use a runtime input like the viewport. MSVC 14.52 diagnoses the
+    // constant zero inside the inlined projection past its early return.
+    volatile double zeroAspect=0.;
+    assert(P.Open(Example())&&!P.Camera(zeroAspect).Valid());
     P.Input(EKey::Space);P.Advance(1);P.Input(EKey::Space);
     auto F=Sample(P);
     F.Free.Position={174,128,9};F.Free.Trail[0].Position={40,191,3};

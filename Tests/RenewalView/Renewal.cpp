@@ -218,7 +218,8 @@ static void Focus()
     C.Events[1].Actor.Died=0;
     C.Events[1].Causes=Motor;
     C.Events[1].Kind=EKind::Join;
-    assert(P.Open(C)&&!P.Camera(0).Valid());
+    volatile double zeroAspect=0.;
+    assert(P.Open(C)&&!P.Camera(zeroAspect).Valid());
     auto F=Sample(P);
     F.Position={140,22,21};
     F.Pieces[0].A={42,102,5};

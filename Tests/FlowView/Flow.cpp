@@ -126,7 +126,8 @@ static void Evidence()
 static void Camera()
 {
     FPanel P;
-    assert(P.Open(Example())&&!P.Camera(0).Valid());
+    volatile double zeroAspect=0.;
+    assert(P.Open(Example())&&!P.Camera(zeroAspect).Valid());
     for(double Aspect:{16./9.,3440./1440.})for(float Scale:{1.f,2.f}){
         P.TextScale=Scale;
         auto F=Sample(P);F.Free.Position={181,113,9};F.Pieces[0].A.Z=14;
