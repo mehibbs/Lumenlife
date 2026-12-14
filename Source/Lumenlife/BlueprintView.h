@@ -1,6 +1,7 @@
 #pragma once
 #include "FamilyBodies.h"
 #include "FlowPanel.h"
+#include "LumeBlueprint.h"
 #include "LumeFrame.h"
 #include "WithinReach.h"
 
@@ -48,7 +49,18 @@ struct FClip
     bool Archived=false,Verified=false,RecordOnly=false,Interrupted=false;
     FGrip Grips[3][2]{}; // first verified fresh grip in the window, young then mature
     FGrip Attempts[2]{}; // independent free-hand readings for the selected life
+    LLBlueprintBirth Instructions[3]{}; // rule 110 only, in Family order
+    float Pace[3]{-1,-1,-1}; // gene[0] positions the front attachment
     bool Valid() const;
+};
+
+// Unloaded lengths in native units, facing right from the body centre.
+// A pickup radius is independent of both tissue width and reed width.
+struct FHandShape
+{
+    float Stage=0,Radius=0,Shoulder=0,Target=0,Extension=0,PickupRadius=0;
+    int Units=0;
+    float Width() const {return 2*PickupRadius;}
 };
 
 struct FPose
@@ -102,12 +114,15 @@ public:
     float Scale() const {return std::isfinite(TextScale)?std::clamp(TextScale,1.f,2.f):1.f;}
     float Split() const {return .43f+.05f*(Scale()-1.f);}
     bool Archived() const {return Clip.Archived;}
+    bool Endless() const {return Clip.Sea.Rules==LL_RULE_BLUEPRINT;}
     bool RecordOnly() const {return Clip.RecordOnly;}
     bool Interrupted() const {return Clip.Interrupted;}
     int LostAt() const {return !Selected&&Clip.LostAt<=At?Clip.LostAt:0;}
     int First() const {return Clip.First;}
     EKey Missing() const {return Unavailable;}
     LumeBodies::FLine Family() const;
+    LLBlueprintBirth Instruction(int Member) const;
+    FHandShape Shape(int Member,bool Matched,EKey Swap=EKey::None) const;
     int Observed(int Member,bool Adult) const;
     FGrip Grip() const;
     FGrip Attempt() const;
