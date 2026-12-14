@@ -52,10 +52,15 @@ function checkRoutes() {
         stays: [stay(3, 26, 28), ...data.stays.toReversed(), stay(1, 12, 17), stay(2, 35, 39)],
         uses: [shade(3, 27), ...data.uses.toReversed(), shade(1, 16)]});
     assert.deepEqual(observe(repeat), {...result, overlaps: [{site: 3, earlier: 1}]});
+    assert.throws(() => observe(fixture({uses: [...data.uses, {...shade(1, 16), frond: 18}]})),
+        /conflicting shade credits/);
     const chain = fixture({sites: [...before.sites, disk(3, 430)],
         stays: [...before.stays, stay(3, 50, 55), stay(2, 70, 80)]});
     assert.deepEqual(observe(chain).legs.map(l => [l.from, l.to, l.back]),
         [[1, 2, false], [2, 3, false], [3, 2, true]]);
+    // A third location known only much later must not erase a completed leg.
+    const late = fixture({sites: [...data.sites, disk(3, 430, 60)], stays: [...data.stays, stay(3, 21, 24)]});
+    assert.deepEqual(observe(late, 59).legs, observe(late).legs);
     assert.throws(() => observe(fixture({stays: [stay(1, 12, 18), stay(2, 18, 40)]})), /simultaneous/);
     const partial = fixture({missing: [{...world, from: 20, to: 21}]});
     const cut = observe(partial);

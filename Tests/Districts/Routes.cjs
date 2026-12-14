@@ -68,7 +68,6 @@ function visits(rows, through, missing) {
 // Only the archived, clean 9.6 guest threshold is recognised. A piece
 // inside the disk is insufficient when its beneficiary is outside.
 function attachShade(tracks, uses) {
-    const seen = new Set();
     for (const u of uses.sort((a, b) => a.tick - b.tick || a.frond - b.frond)) {
         if (u.kind !== 'guestShade' || !u.inside || !u.maker || u.maker === u.id) continue;
         const stay = tracks.get(life(u))?.find(v =>
@@ -77,10 +76,10 @@ function attachShade(tracks, uses) {
         const {start, tick, episode, frond, born, revision, maker} = u;
         assert(start <= tick && episode > 0 && frond > 0 && born <= start && revision >= 0);
         // The shade accumulator has a single winner for this guest and tick.
-        const key = [life(u), tick].join('/');
-        if (seen.has(key)) continue;
-        seen.add(key);
-        stay.credits.push({start, tick, episode, frond, born, revision, maker});
+        const credit = {start, tick, episode, frond, born, revision, maker};
+        if (stay.credits.at(-1)?.tick === tick) assert.deepEqual(stay.credits.at(-1), credit,
+            'conflicting shade credits');
+        else stay.credits.push(credit);
     }
 }
 
@@ -103,17 +102,22 @@ function observe(data, through = data.end) {
         const here = stays.filter(r => r.site === site);
         const credits = here.flatMap(r => r.credits);
         const empty = vacancies(here, through, missing);
+        const longestEmpty = empty.reduce((best, g) =>
+            !best || g.to - g.from > best.to - best.from ? g : best, null);
         const occupants = missing.some(g => g.to === through) ? null : here.filter(v => v.to === through).length;
         return {site, x, y, start, enrol, service: credits.some(c => c.tick <= enrol) ? 'shade' : null,
-            shade: credits.length, occupants, empty, complete: !missing.some(g => g.to >= start)};
+            shade: credits.length, occupants, empty, longestEmpty, complete: !missing.some(g => g.to >= start)};
     });
-    for (const track of tracks.values()) {
+    for (const history of tracks.values()) {
+        // Prior occupancy establishes the site's history, but adding a new
+        // disk must never split a journey already completed before enrolment.
+        const track = history.filter(v => v.to > sites.get(v.site).enrol);
         let previous = null;
         for (let i = 0; i < track.length; i++) {
             const a = track[i], b = track[i + 1], {who} = a;
             const depart = a.to + 1; // first tick out
-            if (a.to <= sites.get(a.site).enrol || depart > through || (who.death && depart >= who.death)) continue;
-            const stop = b?.from ?? (who.death || through);
+            if (depart > through || (who.death && depart >= who.death)) continue;
+            const stop = b ? Math.max(b.from, sites.get(b.site).enrol + 1) : (who.death || through);
             const gap = missing.find(g => g.from <= stop && g.to >= depart);
             if (gap || !b || a.site === b.site || a.to <= sites.get(b.site).enrol) {
                 const reason = gap ? 'missing' : !b ? (who.death ? 'death' : 'cutoff') :
@@ -128,11 +132,13 @@ function observe(data, through = data.end) {
             const since = Math.max(sites.get(a.site).enrol, sites.get(b.site).enrol);
             const origin = a.credits.findLast(c => c.tick > since) ?? null;
             const destination = b.credits[0] ?? null;
+            const fullExposures = a.credits.some(c => c.start > since && c.start >= a.from) &&
+                b.credits.some(c => c.start >= b.from);
             const held = holds.find(h => life(h) === life(who) && h.frond > 0 &&
                 h.born <= h.from && h.from <= a.to && h.to >= b.from);
             const {id, entry, birth, root, gen, parent} = who;
             const leg = {id, entry, birth, root, gen, parent, from: a.site, to: b.site,
-                lastInside: a.to, depart, arrive: b.from, origin, destination,
+                lastInside: a.to, depart, arrive: b.from, origin, destination, fullExposures,
                 carried: held ? {frond: held.frond, born: held.born} : null,
                 back: previous?.from === b.site && previous.to === a.site};
             legs.push(leg);
