@@ -31,7 +31,7 @@ function fixture(){
     const proof={
         coverage:{...scope,complete:true,ranges:[[15,54],[55,80]]},
         release:{...scope,tick:70,actor:5,frond:1,born:10,revision:3,causes:['grip']},
-        loss:{...scope,episode:2,original:1,frond:1,born:10,revision:2,start:60,tick:69,
+        loss:{...scope,episode:2,original:1,frond:1,born:10,revision:2,user:3,start:55,tick:57,
             opportunities:1,matched:true,intact:.06,observed:0},
         passive:{...control,kind:'no work'},disabled:{...control,kind:'effect off'}
     };
@@ -56,6 +56,7 @@ reject('unqualified original use',t=>t.prior.saved=.05599);
 reject('no death for original mover',t=>t.life[1].death=0);
 reject('link attributed after death',t=>{t.life[2].death=14;t.site.allDead=42;});
 reject('link maker still alive',t=>{t.life[2].death=70;t.site.allDead=70;});
+reject('original maker died during pull',t=>{t.life[2].death=61;t.site.allDead=61;});
 reject('guess at generation',t=>delete t.life[4]);
 reject('different era',t=>t.life[4].epoch++);
 reject('inflated generation',t=>t.life[5].gen++);
@@ -83,6 +84,9 @@ reject('history overflow',(_,p)=>p.coverage.complete=false);
 reject('unknown release',(_,p)=>p.release.causes=[]);
 reject('simultaneous age limit',(_,p)=>p.release.causes.push('age'));
 reject('no opportunity',(_,p)=>p.loss.opportunities=0);
+reject('missing witness',(_,p)=>delete p.loss.user);
+reject('worker created the gap',(_,p)=>p.loss.user=5);
+reject('gap during final pull',(_,p)=>p.loss.tick=58);
 reject('another original placement',(_,p)=>p.loss.revision++);
 reject('no earlier function',(_,p)=>p.loss.intact=0);
 reject('surviving service',(_,p)=>p.loss.observed=.06);

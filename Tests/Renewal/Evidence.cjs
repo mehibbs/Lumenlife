@@ -43,7 +43,7 @@ function structural(t){
     if(original.some(o=>o.piecesAtStart.some(p=>p.maker&&(p.placed<life[p.maker].entry||p.placed>life[p.maker].death))))return false;
     if(joins.some(j=>j.epoch===site.epoch&&j.tick<=site.start&&ids.includes(j.maker)&&
         (j.tick<life[j.maker].entry||j.tick>life[j.maker].death)))return false;
-    if(Math.max(...ids.map(id=>life[id].death))!==site.allDead||worker.entry>work.grab||
+    if(Math.max(...ids.map(id=>life[id].death))!==site.allDead||site.allDead>=work.grab||worker.entry>work.grab||
        worker.death&&worker.death<=work.tick)return false;
     if(!(site.start<=site.enrol&&site.enrol<work.tick&&work.grab>0&&work.grab<=work.tick&&work.distance>=10&&work.effort>0&&
          work.repair===1&&work.restored===1&&near(site,work)&&near(site,{x:work.qx,y:work.qy})))return false;
@@ -79,9 +79,14 @@ function missing(t,proof={}){
     if(!scoped(release)||release.tick!==work.tick||release.actor!==work.maker||release.frond!==work.p||
        release.born!==work.bp||release.revision!==work.rp||!Array.isArray(release.causes)||!release.causes.length||
        !release.causes.every(x=>x==='grip'||x==='strain'))holes.push('living release cause');
+    // A worker lifting the piece can create the very gap under test.
+    // Require an earlier opportunity for somebody else.
+    const witness=t.life[loss?.user];
     if(!scoped(loss)||loss.episode!==absent.episode||loss.original!==prior.episode||loss.matched!==true||
+       witness?.epoch!==site.epoch||witness.id!==loss.user||loss.user===work.maker||
+       !(witness.entry<=loss.start&&(witness.death===0||witness.death>loss.tick))||
        loss.frond!==prior.frond||loss.born!==prior.born||loss.revision!==prior.revision||
-       !(loss.start>=absent.begin&&loss.start<=loss.tick&&loss.tick===work.tick-1&&loss.opportunities>0&&
+       !(loss.start>=absent.begin&&loss.start<=loss.tick&&loss.tick<work.grab&&loss.opportunities>0&&
          Number.isFinite(loss.intact)&&loss.intact>=threshold&&loss.observed===0))holes.push('observed loss');
     function control(r,kind){
         return scoped(r)&&r.kind===kind&&r.matched===true&&r.episode===use.episode&&r.user===use.user&&
