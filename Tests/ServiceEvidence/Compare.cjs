@@ -3,6 +3,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const path=require('node:path');
+const fs=require('node:fs');
 const {rows}=require('../WorkingShore/Tables.cjs');
 const root=path.resolve(__dirname,'../../Notes/Data/10.5');
 const folder=process.argv[2]||path.join(root,'Renewal');
@@ -52,3 +53,23 @@ for(const r of time){
 }
 assert(shade.length===22&&checked===16&&common>0);
 console.log('PASS independent comparison of',shade.length,'shade observations,',checked,'changes and',common,'common timeline rows');
+if(fs.existsSync(path.join(folder,'Placement.csv'))){
+    const table=read(folder,'Placement',['motion','side','arm']);
+    assert.deepEqual([...rows('Placement.csv',['motion','side','arm'])],table);
+    assert.equal(table.length,18);
+    for(const group of Map.groupBy(table,r=>[r.motion,r.side].join('/')).values()){
+        const [old,off,on]=group;
+        assert(old.arm==='100'&&off.arm==='bypass'&&on.arm==='105');
+        assert(group.every(r=>r.contacts===1&&r.priorCost===old.priorCost&&r.firstPaid===old.firstPaid));
+        assert(old.world===off.world&&old.tide===off.tide&&old.cost===off.cost);
+        for(const r of group){
+            near(r.priorCost-r.cost,r.overPrior);
+            near(off.cost-r.cost,r.overBypass);
+        }
+        if(on.motion==='arc'){
+            assert(on.center<10&&on.tip>=10&&on.eligible===off.eligible&&on.bound===1&&!off.bound);
+            assert(on.side==='near'?on.overBypass>0&&on.overBypass<.056:!on.overBypass);
+        }else assert(!on.eligible&&!on.bound&&old.world===on.world);
+    }
+    console.log('PASS all 18 independent native placement rows, arm arithmetic, contact counts and histories');
+}
