@@ -93,6 +93,12 @@ void Base64(const FBytes& Input, FBytes& Output)
 }
 }
 
+bool Storage::VerifiedPhoto(const FPath& Root, const FPicture& Image)
+{
+    FBytes Bytes;
+    return Photo(Root, Image, Bytes) == EResult::Ok;
+}
+
 void FGuide::Cancel()
 {
     Pending = {};

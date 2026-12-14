@@ -182,6 +182,126 @@ void Events()
 }
 
 
+void Reclaim()
+{
+    const auto Fixture = Saved / "Reclaim";
+    const auto Root = Fixture / "ProofFieldGuide1";
+    constexpr unsigned OnePhoto = 54 + 8;
+    FGuide Book(Fixture, true, Schema, OnePhoto);
+    assert(Book.Prepare() == EResult::Ok);
+    FLumeClock Clock;
+    assert(Clock.Reset(709, true));
+    Book.Begin(Clock);
+    const auto Here = At(Clock, Book, 277.25);
+    const FBytes First{13, 51, 72, 255, 88, 144, 177, 255};
+    const FBytes Second{1, 2, 3, 255, 4, 5, 6, 255};
+    const auto Capture = [&](FId& Page, FId& Entry, const FBytes& Colors)
+    {
+        if (Page == FId{})
+        {
+            FEdit Draft;
+            Draft.Title = "Sea 709";
+            assert(Book.Create(Here, Draft, Page) == EResult::Ok);
+            assert(Book.Keep(Clock, Here, {ESubject::Life, 7}, {}, Page, Entry) == EResult::Ok);
+        }
+        FTicket Ticket;
+        assert(Book.Pin(Page, Entry, Here, {}, Ticket) == EResult::Ok);
+        return Book.Finish(Ticket, Here, {}, 2, 1, Colors.data(), Colors.size());
+    };
+    FId Page{};
+    FId Entry{};
+    FId Shared{};
+    FId Other{};
+    assert(Capture(Page, Entry, First) == EResult::Ok);
+    assert(Capture(Shared, Other, First) == EResult::Ok);
+    FPage Read;
+    assert(Book.Read(Page, nullptr, Read) == EResult::Ok);
+    const auto Photo = Root / (Storage::Hex(Read.Find(Entry)->Picture.Digest) + ".bmp");
+    assert(FS::file_size(Photo) == OnePhoto);
+    FPath Story;
+    assert(Book.Export(Page, &Here, {Entry}, Story) == EResult::Ok);
+    assert(Book.Detach(Shared, &Here, Other) == EResult::Ok);
+    // The only remaining reference after removal is in the alternate slot.
+    assert(Book.Remove(Page, true) == EResult::Ok && FS::exists(Photo));
+    const auto Current = Root / (Storage::Hex(Shared) + ".page");
+    FBytes Manifest;
+    assert(Storage::ReadFileBytes(Current, Storage::MaxManifest, Manifest) == EResult::Ok);
+    assert(Storage::Commit(Current, {1, 2, 3}, true) == EResult::Ok);
+    FBytes Pixels;
+    assert(Book.Pixels(Shared, Other, nullptr, Pixels) == EResult::Ok && Pixels == First);
+    assert(Book.Remove(Shared, true) == EResult::Corrupt && FS::exists(Photo));
+    assert(Storage::Commit(Current, Manifest, true) == EResult::Ok);
+    Page = {};
+    assert(Capture(Page, Entry, Second) == EResult::Full);
+    assert(Book.Remove(Shared, false) == EResult::Cancelled && FS::exists(Photo));
+    assert(Book.Remove(Shared, true) == EResult::Ok && !FS::exists(Photo));
+    assert(Capture(Page, Entry, Second) == EResult::Ok);
+    assert(Book.Pixels(Page, Entry, nullptr, Pixels) == EResult::Ok && Pixels == Second);
+    assert(Book.Read(Page, nullptr, Read) == EResult::Ok);
+    const auto Last = Root / (Storage::Hex(Read.Find(Entry)->Picture.Digest) + ".bmp");
+    assert(Book.Remove(Page, false) == EResult::Cancelled && FS::exists(Last));
+    assert(Book.Remove(Page, true) == EResult::Ok && !FS::exists(Last));
+    assert(FS::exists(Story));
+    std::puts("PASS shared recovery slot, corrupt target, cancellation, last current and fallback photo removal, quota reuse and export isolation");
+
+    const auto Foreign = Root / (Storage::Hex(Storage::NewId()) + ".prior");
+    const auto Ambiguous = [&](const FBytes& Untrusted)
+    {
+        Page = {};
+        assert(Capture(Page, Entry, First) == EResult::Ok);
+        assert(Storage::Commit(Foreign, Untrusted) == EResult::Ok);
+        assert(Book.Remove(Page, true) == EResult::Ok && FS::exists(Photo));
+        assert(FS::remove(Foreign));
+    };
+    Ambiguous({0, 1, 2});
+    auto Unsupported = Manifest;
+    Unsupported[4] = 2;
+    Ambiguous(Unsupported);
+    Ambiguous(Manifest); // wrong ID and parity
+    std::puts("PASS conservative retention for unreadable, unsupported and misplaced slots");
+
+    Page = {};
+    assert(Capture(Page, Entry, First) == EResult::Ok);
+    const auto Alias = Fixture / "Alias.bmp";
+    std::error_code Error;
+    FS::create_hard_link(Photo, Alias, Error);
+    if (!Error)
+    {
+        assert(Book.Remove(Page, true) == EResult::Ok && FS::equivalent(Photo, Alias));
+        assert(FS::remove(Alias));
+        Page = {};
+        assert(Capture(Page, Entry, First) == EResult::Ok);
+        std::puts("PASS hard-linked photo retained");
+    }
+    else
+        std::printf("SKIP hard link creation unavailable, error %d\n", Error.value());
+    FS::copy_file(Photo, Alias);
+    const auto Separate = Fixture / "Independent.bmp";
+    FS::rename(Photo, Separate);
+    FS::create_symlink(Alias, Photo, Error);
+    if (!Error)
+    {
+        assert(Book.Remove(Page, true) == EResult::Ok);
+        assert(FS::is_symlink(Photo) && FS::exists(Alias));
+        assert(FS::remove(Photo));
+        Page = {};
+        std::puts("PASS symbolic link retained without touching its target");
+    }
+    else
+        std::printf("SKIP symbolic link creation unavailable, error %d\n", Error.value());
+    FS::rename(Separate, Photo);
+    if (Page == FId{})
+        assert(Capture(Page, Entry, First) == EResult::Ok);
+    FBytes Changed;
+    assert(Storage::ReadFileBytes(Photo, OnePhoto, Changed) == EResult::Ok);
+    Changed[Changed.size() - 2] ^= 1;
+    assert(Storage::Commit(Photo, Changed, true) == EResult::Ok);
+    assert(Book.Remove(Page, true) == EResult::Ok && FS::exists(Photo));
+    assert(FS::exists(Alias) && FS::exists(Story));
+    std::puts("PASS same-size pixel corruption retained, independent copy and export intact");
+}
+
+
 void Pictures()
 {
     FGuide Book(Saved, true, Schema);
@@ -450,5 +570,6 @@ int main()
     Questions();
     Events();
     Pictures();
+    Reclaim();
     Saves();
 }
