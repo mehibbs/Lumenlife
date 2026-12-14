@@ -211,6 +211,8 @@ Use **Home → H** to [follow a traveller](Guide.md#the-short-crossing). The [co
 
 Use `-Windows $Windows` in place of `-Editor` for Shipping. Check 1920 × 1080, 1280 × 720 with `-Large` and 2560 × 1080. The proof switches copies, checks each traveller, moves back before the first bearing and returns to the player’s fractional cursor without saving. Rules 104 and 10401 have no player save format. The caller’s native record uses 96,552 bytes. Temporary sampling takes 45,828 bytes plus scratch space when removing a traveller’s wear. The checkpoint size is unchanged.
 
+The [full comparison against 10.3](Data/10.4/Performance/Summary.csv) matched the expected endpoints on all 32 accepted launches. Changes in p95 frame time ranged from −2.76% to +1.19%. The [raw runs](Data/10.4/Performance/Frames.csv) include the two launches repeated after overlap. These scenes measure the four playable modes. The experimental study uses a separate projector.
+
 ## Where Food Gathers verification
 
 Use [Home → G](Guide.md#where-food-gathers) to check the six archived sites. `./Scripts/VerifyFlow.ps1 -Editor` runs the study after compilation. Use `-Windows $Windows` for Shipping. Check 1920 × 1080, 1280 × 720 with `-Large` and 2560 × 1080. The proof verifies the study clock, copy switch, feeding times, wet opening, downstream loss, rewind, menu and exact return to a fractional cursor. No world files should appear.
