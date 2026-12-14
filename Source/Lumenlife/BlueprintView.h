@@ -12,7 +12,7 @@ using LumeFlow::FShot;
 
 // The host verifies the run and supplies a bounded cut. No actor slots,
 // borrowed samples, clocks or pointers into the ledger survive a frame.
-enum class EKey { None, Left, Right, Space, J, A, R, B, M, C, G, V, One, Two, Three, Tab, Escape, End };
+enum class EKey { None, Left, Right, Space, J, A, R, B, M, C, G, V, One, Two, Three, Tab, Escape, End, I };
 enum class EResult { Unknown, SameReed, Miss, Blocked, OtherReed };
 enum class EChange { Reach, Growth };
 
@@ -114,3 +114,5 @@ public:
     FGrip Measurement() const; // only at the exact test tick
 };
 }
+
+#include "BlueprintViewArt.inl"
