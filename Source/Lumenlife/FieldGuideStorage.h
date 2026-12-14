@@ -23,6 +23,7 @@ bool ValidLens(const FLens& Lens);
 bool SameLens(const FLens& A, const FLens& B);
 bool SameFrame(const FView& A, const FView& B);
 bool ValidImage(int Width, int Height);
+bool VerifiedPhoto(const FPath& Root, const FPicture& Image);
 bool ValidPage(const FPage& Page);
 FBytes EncodePage(FPage& Page);
 EResult DecodePage(FBytes& Bytes, FPage& Out);
