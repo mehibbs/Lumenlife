@@ -1,5 +1,6 @@
 #include "ExplorerHost.h"
 #include "SiblingComparison.h"
+#include "FamilyPosture.h"
 #include "Landfall.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -37,7 +38,7 @@ namespace
             // replacing the previous cut. No future row enters a new widget.
             while(const FLifeRow* Row=M.Find(P.Selected)){
                 if(Row->Entered<=P.Tick)break;
-                P.bSiblings=false;
+                P.bSiblings=P.bBodies=false;
                 P.Selected=Row->Parent;
             }
             Clock.Ledger.ReadAt(P.Tick,M.Rows);
@@ -53,7 +54,17 @@ namespace
             if(!M.Find(P.Filter.DescendantOf))P.Filter.DescendantOf=0;
             Session.Snapshot=P.Tick;
         }
-        if(!M.Find(P.Selected)){P.Selected=0;P.bSiblings=false;}
+        if(!M.Find(P.Selected)){P.Selected=0;P.bSiblings=P.bBodies=false;}
+        if(!P.bBodies||P.bPopulation||P.bSiblings)M.Bodies.Reset();
+        else if(!M.Bodies||M.Bodies->Tick!=P.Tick||M.Bodies->Members[0].Id!=P.Selected){
+            M.Bodies.Reset();
+            auto Record=MakeShared<LumeBodies::FRecord>();
+            if(M.bComplete&&P.Tick<=M.Entry&&Record->Build(M.Rows.GetData(),M.Rows.Num(),
+                P.Selected,P.Tick,M.Seed,Clock.Frame.Rules)){
+                if(P.Tick==Clock.Frame.Tick)Record->Observe(Clock.Sample(),Clock.Frame.Rules);
+                M.Bodies=Record;
+            }
+        }
         if(!P.bSiblings||P.bPopulation){M.Siblings.Reset();return;}
         // The host has already checked the run token. Page and type-size
         // changes can reuse the same group without reading the clock again.
@@ -86,6 +97,7 @@ void ALumeStage::OpenExplorer(int32 SubjectId,bool Population)
     S.ReturnFocus=FSlateApplication::Get().GetKeyboardFocusedWidget();
     FLifeExplorer& M=*S.Model;
     M.Seed=Frame.Seed;M.bWild=Frame.bWild;M.bSocial=Simulation.HasSocialMemory();M.Tracked=TrackedLives;
+    M.bShowBodies=Frame.bWild;
     M.bComplete=Simulation.Ledger.Complete();M.Entry=M.State.Tick=Frame.Tick;
     M.Oldest=Simulation.Oldest();M.State.Selected=SubjectId;
     M.State.Page=-1;

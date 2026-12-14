@@ -18,9 +18,13 @@ Push-Location -LiteralPath $out.FullName
 try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
+    # The same standalone adapters used by the clock and ledger tests.
+    foreach($name in 'CoreMinimal','Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager'){
+        New-Item -ItemType File -Force -Path "include/$name.h" | Out-Null
+    }
     & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoCore.obj "$root/Bridge/LumenCore.c"
     if($LASTEXITCODE){throw 'Native core compilation failed'}
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FeFamily.exe "$PSScriptRoot/Family.cpp" Core.obj
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" /FeFamily.exe "$PSScriptRoot/Family.cpp" Core.obj Crypt32.lib
     if($LASTEXITCODE){throw 'Family fixture compilation failed'}
     & ./Family.exe
     if($LASTEXITCODE){throw 'Family comparison regression'}
