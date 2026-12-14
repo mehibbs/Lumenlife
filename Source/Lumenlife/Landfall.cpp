@@ -140,6 +140,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
     bFrondProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeFrondProof"));
     bObservationProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeObservationProof"));
+    bRevisitProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeRevisitProof"));
     bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
     bReedProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeReachProof"));
     bFlowProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFlowProof"));
@@ -207,6 +208,12 @@ void ALumeStage::Enter(ALandfallController* Controller)
     else if (bObservationProof)
     {
         Visit(71003,13894,false,true);
+        Shot = 0;
+        bFreeze = true;
+    }
+    else if (bRevisitProof)
+    {
+        Visit(71003, 12584, false, true);
         Shot = 0;
         bFreeze = true;
     }
@@ -358,6 +365,8 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
         return;
     }
     Simulation.Seek(AtTick);Simulation.Render();
+    MarkedPlace.Reset();
+    Revisit.Reset();
     bReturnFromCrossing = false;
     PlayerView = {};
     WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
@@ -457,7 +466,7 @@ void ALumeStage::LeaveFilm(bool bFinish)
 }
 void ALumeStage::Advance(float DeltaSeconds)
 {
-    if (JustNow || FrondPicker || FastTravel.Active())
+    if (JustNow || FrondPicker || Revisit || FastTravel.Active())
         return;
     if(Simulation.Review)return;
     if(Wild.Open){WildAdvance(DeltaSeconds);return;}
@@ -614,6 +623,14 @@ void ALumeStage::Inputs(float DeltaSeconds)
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
     const bool Fullscreen = !Button.IsValid() && Key(EKeys::Enter)
         && (PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt));
+    if (Revisit)
+    {
+        if (Key(EKeys::F8))
+            Photograph();
+        else if (!Fullscreen)
+            RevisitInput(Button);
+        return;
+    }
     if (JustNow)
     {
         if (Key(EKeys::F8))
@@ -771,6 +788,11 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::K)){Visit(101,8480,false);return;}
     if(Key(EKeys::N)){BeginWild(FGuid::NewGuid().A);return;}
     if(Film>=0.)return;
+    if (Key(EKeys::Period))
+    {
+        OpenRevisit();
+        return;
+    }
     if (Key(EKeys::Nine))
     {
         BrowseFronds();
@@ -836,7 +858,11 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if (Action == EKeys::Five && Key(Action) && FrondSelected() && WatchMode() != LumeWatch::EMode::Follow)
             FollowFrond();
         else if (Key(Action))
+        {
             WatchAction(Action);
+            if (Action == EKeys::Six && WatchMode() == LumeWatch::EMode::StayHere)
+                MarkPlace();
+        }
     }
     if (Key(EKeys::V))
         WatchPreset(false);
@@ -1120,7 +1146,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     const bool ShoreFrame=Studying();
     const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame;
     if(SettingsMenu)UpdateSettings();
-    if(!Reading && !JustNow && !FrondPicker){
+    if(!Reading && !JustNow && !FrondPicker && !Revisit){
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     }
     const bool MenuFrame=Exploring();
@@ -1180,8 +1206,8 @@ void ALumeStage::Tick(float DeltaSeconds)
         return;
     }
     const bool ReturnedView = BorrowedView && !Wild.Open && !Simulation.Review && AgeFilm < 0. && Film < 0.;
-    const bool QuietReturn = TravelFrame || MenuFrame || bRefreshSea || ReturnedView || JustNow.IsValid() || FrondPicker.IsValid()
-        || (Investigation && !BorrowedView);
+    const bool QuietReturn = TravelFrame || MenuFrame || bRefreshSea || ReturnedView
+        || JustNow.IsValid() || FrondPicker.IsValid() || Revisit.IsValid() || (Investigation && !BorrowedView);
     bRefreshSea=false;
     Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
@@ -1191,12 +1217,13 @@ void ALumeStage::Tick(float DeltaSeconds)
         --PrimeLeft;
     }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(SeaStep);
     ApplyQuality();
-    if(!Exploring() && !JustNow && !FrondPicker)Camera(QuietReturn||bDawnProof?0.f:Dt);
+    ObservePlace();
+    if(!Exploring() && !JustNow && !FrondPicker && !Revisit)Camera(QuietReturn||bDawnProof?0.f:Dt);
     if (BeforeFrond && !FrondSelected())
         BeforeFrond.Reset();
     const FVector Eye=Lens->GetComponentLocation();
     if(!bProof&&!bWalkthrough&&(!bBench||bLiveTrial)&&!QuietReturn)HearContact(Dt);
-    if (!JustNow)
+    if (!JustNow && !Revisit)
         UpdateSeaSound(Dt);
     if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn){
         if(Genesis<0.&&Film<0.&&AgeFilm<0.)Idle+=Dt;
@@ -1211,7 +1238,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     }
     Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
     Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads());
-    const auto* Piece = FrondSelected() && !Wild.Playback && !Simulation.Review && Film < 0. && AgeFilm < 0.
+    const auto* Piece = FrondSelected() && !Revisit && !Wild.Playback && !Simulation.Review && Film < 0. && AgeFilm < 0.
         ? SelectedFrond() : nullptr;
     if (Piece)
         Works.Draw(Simulation.Frame, Eye, QualityTier, Piece->Id);
@@ -1304,6 +1331,11 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if (bObservationProof)
     {
         ObservationTest();
+        return;
+    }
+    if (bRevisitProof)
+    {
+        RevisitTest();
         return;
     }
     if (bFrondProof)

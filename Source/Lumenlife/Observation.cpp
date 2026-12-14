@@ -180,6 +180,7 @@ void ALumeStage::ObservationInput(FKey Button)
         else if (Action == EKeys::Six)
         {
             if (WatchMode() != LumeWatch::EMode::StayHere) WatchAction(EKeys::Six);
+            MarkPlace();
         }
         else if (Target.Piece)
         {
