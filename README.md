@@ -151,7 +151,7 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 10.3 · Where Food Gathers** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 10.4 · The Short Crossing** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
 1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
 2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
@@ -160,6 +160,10 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 ![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
 *Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### The Short Crossing
+
+Choose **Home → H · Crossing study**. Watch Opal use two linked reeds, swim the gap and reach the far bank. Press **V** to follow the route from above. Press **C** to compare a copy with Opal’s footing assistance removed. The [five routes](Notes/Guide.md#the-short-crossing) include a retreat and a trip that costs more with support.
 
 ### Where Food Gathers
 
@@ -233,7 +237,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds103`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds104`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -356,5 +360,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v10.1` | [The Weight of a Reed](Notes/BodyMechanics.md) | Inspect birth traits, growth and a change of posture under load. |
 | `v10.2` | [A Second Try](Notes/Practice.md) | Follow repeated attempts and compare them with practice and teaching controls. |
 | `v10.3` | [Where Food Gathers](Notes/Guide.md#where-food-gathers) | Follow drifting food after a reed changes hands or comes to rest. |
+| `v10.4` | [The Short Crossing](Notes/Guide.md#the-short-crossing) | Compare travel, footing, wear and shade across the same channel. |
 
 </details>

@@ -72,6 +72,12 @@ jobs:
           ./Tests/ShoreReplay/Run.ps1 -Flow
           ./Tests/FlowView/Run.ps1
           ./Tests/DriftStudy/Run.ps1
+          ./Tests/FootingCore/Run.ps1
+          ./Tests/Crossings/Run.ps1
+          ./Tests/CrossingEvidence/Run.ps1
+          ./Tests/ShoreReplay/Run.ps1 -Footing
+          ./Tests/CrossingView/Run.ps1
+          ./Tests/FootingStudy/Run.ps1
           ./Tests/WorkingShore/Run.ps1 -Phase Check
           node Tests/ReedOutcomes/Check.cjs
           node Tests/Performance100/NativeCheck.cjs --archive
@@ -116,6 +122,8 @@ jobs:
           ./Scripts/VerifySiblings.ps1 -Tag Siblings
           ./Scripts/VerifySiblings.ps1 -Bodies -Tag Bodies
           ./Scripts/VerifyReach.ps1 -Tag WithinReach
+          ./Scripts/VerifyFlow.ps1 -Tag Drift
+          ./Scripts/VerifyStudy.ps1 -Study Footing -Tag Crossing
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light

@@ -1,6 +1,24 @@
-# Lumenlife 10.3 · Where Food Gathers
+# Lumenlife 10.4 · The Short Crossing
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## The short crossing
+
+Open **Home → H · Crossing study**. In Sea 709, follow #259 down to the shallows. Press **Space** to see the first foot contacts, then **V** to look down on the route. Use **1** for quarter speed, **2** for normal speed and the arrow keys to step. **C** switches to the copy at the same moment. **Tab** visits the next route. **Esc** or **End** returns to the world menu.
+
+In this experiment a wet reed needs a touching, linked neighbour to bear weight. A loose joint may still cast shade. The contact marks show where the feet landed at the start of the step. **Relief** is the fraction of the usual movement penalty at the water’s edge that the traveller recovered. **Slip** describes the loss of grip under load. An empty reading means there was no measured value.
+
+The solid trail follows the selected world. The dashed trail shows the other one. The copy removes this traveller’s relief and share of wear from the marked step onward. It keeps the other travellers’ loads and the shade calculation. Both paths can change afterwards. **Spent** totals movement costs in the clip, including grip and carrying. Shade savings are already included. An arrival tick refers to the first firm footing back on land.
+
+| Route | What to look for |
+| --- | --- |
+| 709 · #259 | One of the makers crosses between distinct banks. The trips end at ticks 23,781 and 23,783. Only 18 of 91 wet samples have support on the recorded path. |
+| 71002 · #114 | The traveller holds reed #173 throughout. Both paths reach the same bank at 10,414. The recorded journey costs more. |
+| 71002 · #56 | Follow a retreat with reed #93. Watch for a break in the shade starting at 7,168. |
+| 71001 · #242 | The two routes reach the far bank at 26,570 despite a difference in footing. |
+| 71004 · #164 | The recorded crossing finishes one tick earlier. One of 20 wet samples lacks support. |
+
+The clips use the whole height map to tell banks apart. Two sides of a bay can still belong to the same land mass. Crossing the water does not by itself show that a connected span supported the journey. These trial rules apply only in the study.
 
 ## Where food gathers
 
@@ -311,12 +329,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.3 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.4 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds103`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.2 keeps its saves in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds104`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.3 keeps its saves in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

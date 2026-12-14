@@ -32,7 +32,9 @@ struct FLifeSession;
 struct FReedSession;
 namespace LumeReach { struct FPanel; }
 struct FShoreStudySession;
-namespace LumeFlow { class FPanel; }
+namespace LumeFlow { class FPanel; struct FShot; }
+namespace LumeCrossing { class FPanel; }
+struct FCrossingSession;
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
 
@@ -97,6 +99,14 @@ public:
     void UpdateFlow(float Dt);
     void CloseFlow();
     void FlowTest();
+    TSharedPtr<LumeCrossing::FPanel> Passage;
+    TSharedPtr<FCrossingSession> CrossingStudy;
+    bool bCrossingProof=false;
+    void OpenCrossing(int32 Example=0);
+    void CrossingInput(FKey Button);
+    void UpdateCrossing(float Dt);
+    void CloseCrossing();
+    void CrossingTest();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;
@@ -175,6 +185,12 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    FTransform PriorStudyLens;
+    float PriorStudyFov=0,PriorStudyAperture=0,PriorStudyBias=0,PriorStudyGain=1;
+    bool bPriorStudyPause=false;
+    void EnterStudy();
+    void LeaveStudy();
+    void DrawStudy(const FLumeFrame& Frame,const LumeFlow::FShot& View,int32 Piece,bool Cut);
     void OpenSettings();
     void SettingsInput(FKey Button);
     void UpdateSettings();

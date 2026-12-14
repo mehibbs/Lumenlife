@@ -155,7 +155,7 @@ if(A->Passage){
     int32 Used[2]={};
     const float TagHeight=1.53f*Small,TagWidth=std::min(Width*.24f,Small*10.3f);
     for(const auto& Piece:Sample.Pieces)if(Piece.Verified){
-        FVector2D Anchor;
+        FVector2D Anchor(0.,0.);
         bool Found=false;
         for(const auto& Contact:Sample.Contacts)if(Contact.Verified&&Contact.Slot==Piece.Slot){
             FVector2D Here;
@@ -224,7 +224,8 @@ if(A->Passage){
         case FResult::Dead:Status=TEXT("Traveller died");break;
         default:break;
         }
-        Fit(FString::Printf(TEXT("%s    /    %s"),Matched?TEXT("Copy"):TEXT("Recorded"),Status),
+        const FString Caption=Path.OutcomeTick?FString::Printf(TEXT("%s   ·   %d"),Status,Path.OutcomeTick):FString(Status);
+        Fit(FString::Printf(TEXT("%s    /    %s"),Matched?TEXT("Copy"):TEXT("Recorded"),*Caption),
             Margin*K,Y*K,Small,Width*.49f-Margin,Colour);
         const auto Amount=[](float Value){return Value>=0?FString::Printf(TEXT("%.4f"),Value):FString(TEXT("—"));};
         if(Path.Verified)Fit(FString::Printf(TEXT("Spent %s    ·    Shade saved %s"),*Amount(Path.Energy),*Amount(Path.Shade)),

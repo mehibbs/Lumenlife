@@ -1,4 +1,7 @@
-Lumenlife 10.3   /   Where Food Gathers
+Lumenlife 10.4   /   The Short Crossing
+
+Use Home and H to follow a traveller across the water. V shows the path
+from above. C switches copies at the same tick. Tab visits another route.
 
 Use Home and G to follow a drifting light. C switches between two copies
 at the same tick. Tab visits the next site. Esc returns to your own sea.
@@ -60,5 +63,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds103. Open older worlds in the
+This version keeps its own saves in Worlds104. Open older worlds in the
 version that saved them.

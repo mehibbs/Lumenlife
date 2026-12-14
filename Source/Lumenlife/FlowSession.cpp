@@ -1,8 +1,6 @@
 #include "Landfall.h"
 #include "FlowPanel.h"
 #include "LumeFlow.h"
-#include "Camera/CameraComponent.h"
-#include "Camera/PlayerCameraManager.h"
 
 // The animal and its surroundings run on each copy. Only one light's
 // interaction with the selected reed is omitted on the comparison copy.
@@ -131,9 +129,7 @@ struct FShoreStudySession
     LLFlowOmit Mask{};
     LLShorePose ReleasedPose{};
     LumeFlow::FClip Clip;
-    FTransform Lens;
-    float Fov=0,Aperture=0,Bias=0,Gain=1;
-    bool Paused=false,Failed=false;
+    bool Failed=false;
     int32 Example=0,Rendered=-1,Showing=-1;
     const DriftArchive::FCase& Selected() const {return DriftArchive::Examples[Example];}
 
@@ -302,13 +298,7 @@ void ALumeStage::OpenFlow(int32 Example)
 {
     if(!ShoreStudy){
         ShoreStudy=MakeShared<FShoreStudySession>();
-        ShoreStudy->Lens=Lens->GetComponentTransform();
-        ShoreStudy->Fov=Lens->FieldOfView;
-        ShoreStudy->Aperture=Lens->PostProcessSettings.DepthOfFieldFstop;
-        ShoreStudy->Bias=Lens->PostProcessSettings.AutoExposureBias;
-        ShoreStudy->Gain=DisplayGain;
-        ShoreStudy->Paused=bFreeze;
-        bFreeze=true;DisplayGain=1;Sound();
+        EnterStudy();
     }
     Flow=MakeShared<LumeFlow::FPanel>();
     Flow->Reduced=bReducedMotion;
@@ -336,18 +326,7 @@ void ALumeStage::FlowInput(FKey Button)
 
 void ALumeStage::CloseFlow()
 {
-    Lens->SetWorldTransform(ShoreStudy->Lens);
-    Lens->SetFieldOfView(ShoreStudy->Fov);
-    Lens->PostProcessSettings.DepthOfFieldFstop=ShoreStudy->Aperture;
-    Lens->PostProcessSettings.AutoExposureBias=ShoreStudy->Bias;
-    bFreeze=ShoreStudy->Paused;DisplayGain=ShoreStudy->Gain;
-    ShoreStudy.Reset();Flow.Reset();Hits.Reset();
-    Sound();
-    if(Observer->PlayerCameraManager)Observer->PlayerCameraManager->SetGameCameraCutThisFrame();
-    const FVector Eye=Lens->GetComponentLocation();
-    Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
-    Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads());
-    Works.Draw(Simulation.Frame,Eye,QualityTier,Featured);
+    ShoreStudy.Reset();Flow.Reset();LeaveStudy();
 }
 
 void ALumeStage::UpdateFlow(float Dt)
@@ -367,22 +346,5 @@ void ALumeStage::UpdateFlow(float Dt)
     Observer->GetViewportSize(W,H);
     const auto ShotData=Flow->Camera(H>0?double(W)/H:16./9.);
     if(!ShotData.Valid())return Fail();
-    const FVector Aim=FVector(ShotData.X,ShotData.Y,ShotData.Z)*10.;
-    const double P=ShotData.Altitude,Y=ShotData.Heading;
-    FVector Eye=Aim-FVector(FMath::Cos(Y)*FMath::Cos(P),FMath::Sin(Y)*FMath::Cos(P),-FMath::Sin(P))
-        *(10.*ShotData.Distance);
-    for(int32 I=2;I<=36;I++){
-        const double U=I/36.;
-        const FVector Point=FMath::Lerp(Aim,Eye,U);
-        const double Floor=Frame.Surface(Point.X,Point.Y)+22.;
-        if(Point.Z<Floor)Eye.Z+=(Floor-Point.Z)/U;
-    }
-    Lens->SetWorldLocationAndRotation(Eye,(Aim-Eye).Rotation());
-    Lens->SetFieldOfView(float(FMath::RadiansToDegrees(ShotData.Fov)));
-    Lens->PostProcessSettings.DepthOfFieldFstop=8.f;
-    Lens->PostProcessSettings.AutoExposureBias=-.72f+.61f*(1.f-Frame.Daylight);
-    if(Cut&&Observer->PlayerCameraManager)Observer->PlayerCameraManager->SetGameCameraCutThisFrame();
-    Shoal.Draw(Frame,Eye,Lens->GetForwardVector(),QualityTier);
-    Habitat.Draw(Frame,Eye,Lens->GetForwardVector(),-1.,bCalm,Shoal.WetPads());
-    Works.Draw(Frame,Eye,QualityTier,ShoreStudy->Selected().Piece);
+    DrawStudy(Frame,ShotData,ShoreStudy->Selected().Piece,Cut);
 }
