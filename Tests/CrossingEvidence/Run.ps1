@@ -1,6 +1,7 @@
 # The default runs only constructed observations and archived controls.
 [CmdletBinding()]
-param([ValidateSet('Fixtures','Build','First','Pilot','Report')][string]$Phase='Fixtures')
+param([ValidateSet('Fixtures','Build','First','Pilot','Development','Repeat','Report')][string]$Phase='Fixtures',
+    [ValidateRange(1,3)][int]$Workers=1)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $dir=(New-Item -ItemType Directory -Force -Path "$root/Saved/Crossing104F").FullName
@@ -8,6 +9,34 @@ $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $dir
 try {
+    if($Phase -in 'Development','Repeat'){
+        $start=if($Phase -eq 'Development'){71005}else{71025}
+        $last=if($Phase -eq 'Development'){71024}else{71048}
+        $digest=Get-Content Binary.txt
+        if($digest -cne (Get-FileHash Survey.exe).Hash){throw 'Survey executable changed after pilot'}
+        & node "$PSScriptRoot/Study.cjs" ($start-1)
+        if($LASTEXITCODE){throw 'Preceding block failed'}
+        $done=@($start..$last | ForEach-Object -Parallel {
+            $ErrorActionPreference='Stop'
+            $seed=$_
+            $out=$using:dir
+            Push-Location -LiteralPath $out
+            try {
+                foreach($rule in 100,104,103,10401){
+                    $rows=@(& "$out/Survey.exe" $seed $rule)
+                    if($LASTEXITCODE -or $rows.Count -ne 5){throw "Survey failed $seed $rule"}
+                    [IO.File]::WriteAllLines("$out/$seed-$rule-Field.csv",[string[]]$rows,[Text.Encoding]::ASCII)
+                }
+                Write-Host "PASS four arms $seed"
+                $seed
+            } finally {Pop-Location}
+        } -ThrottleLimit $Workers)
+        if($done.Count -ne $last-$start+1){throw 'Incomplete block'}
+        if($digest -cne (Get-FileHash Survey.exe).Hash){throw 'Changed executable during trial'}
+        & node "$PSScriptRoot/Study.cjs" $last
+        if($LASTEXITCODE){throw 'Block validation failed'}
+        return
+    }
     if($Phase -in 'First','Pilot','Report'){
         if($Phase -ne 'Report'){
             $binary=(Get-FileHash Survey.exe).Hash
