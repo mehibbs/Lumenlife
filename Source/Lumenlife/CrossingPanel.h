@@ -255,12 +255,17 @@ public:
         S.Altitude=WideView?1.44:.32;S.Fov=WideView?1.04:.93;
         const double C=std::cos(S.Heading),D=std::sin(S.Heading);
         const double Along=std::cos(S.Altitude),Rise=std::sin(S.Altitude);
-        const double Wide=.88*std::tan(S.Fov*.5),Tall=Wide*(.72-.25*(Scale()-1.))/Aspect;
+        const double Slope=std::tan(S.Fov*.5),Wide=.88*Slope;
+        const double Tall=Wide*(.72-.25*(Scale()-1.))/Aspect;
+        // The transport wraps below two outcome lines. Leave extra room
+        // on that side for real trajectory points and pre-move markers.
+        const double Below=Slope*(.53-.33*(Scale()-1.))/Aspect;
         const auto Fit=[&](FPoint P,double Radius=0){
             const double X=P.X-S.X,Y=P.Y-S.Y,H=P.Z-S.Z;
             const double Forward=X*C+Y*D,Depth=Forward*Along-H*Rise;
-            const double Need=std::max((std::abs(Y*C-X*D)+Radius)/Wide,
-                (std::abs(Forward*Rise+H*Along)+Radius)/Tall);
+            const double Vertical=Forward*Rise+H*Along;
+            double Need=std::max((std::abs(Y*C-X*D)+Radius)/Wide,(std::abs(Vertical)+Radius)/Tall);
+            if(WideView||!Radius)Need=std::max(Need,(Radius-Vertical)/Below);
             S.Distance=std::max(S.Distance,Need+Radius-Depth);
         };
         if(WideView){
