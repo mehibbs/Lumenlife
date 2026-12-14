@@ -92,7 +92,8 @@ void ALandfallHUD::DrawHUD()
                 || (Key == EKeys::Three && Hint == TEXT("3"))
                 || (Key == EKeys::Five && Hint == TEXT("5"))
                 || (Key == EKeys::Six && Hint == TEXT("6"))
-                || (Key == EKeys::Seven && Hint == TEXT("7"));
+                || (Key == EKeys::Seven && Hint == TEXT("7"))
+                || (Key == EKeys::Eight && Hint == TEXT("8"));
             if(Matches){
                 const FString Action = Caption.Mid(Separator).TrimStart();
                 const float HintWidth = FMath::Max(23.f, TextWidth(Hint, 14.f) + 12.f);
@@ -116,6 +117,7 @@ void ALandfallHUD::DrawHUD()
         if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
         ActionLabel(Caption, X, Y, Span, Key, Hot || Active ? Mint : White);
     };
+#include "FastForwardPanel.inl"
 #include "SettingsSheet.inl"
 #include "PlaceSheet.inl"
 #include "LearnSheet.inl"
@@ -344,6 +346,12 @@ void ALandfallHUD::DrawHUD()
                 Mid + 414 * K, CameraY, 156, EKeys::Seven, Still);
             if (Past)
                 Button(TEXT("End   Live"), Mid + 575 * K, CameraY, 104, EKeys::End, true);
+            else if (A->CanFastTravel())
+            {
+                const float FastX = Mid + 575 * K;
+                const float Span = A->bPanel ? FMath::Min(153.f, (W - FastX) / K - 406.f) : 153.f;
+                Button(TEXT("8   Fast-forward"), FastX, CameraY, Span, EKeys::Eight);
+            }
             const float Menu=W-470*K;
             Bar(Menu,At,442);
             RailButton(TEXT("A   Atlas"),Menu,At,102,EKeys::A);
@@ -677,7 +685,7 @@ void ALandfallHUD::DrawHUD()
             {F.bWild ? TEXT("V   /   C   /   Y   /   F7") : TEXT("V   /   C   /   Y"),
                 F.bWild ? TEXT("Cycle views, orbit, visit the first shore or open Places") :
                     TEXT("Cycle views, orbit or revisit the first shore")},
-            {TEXT("Space   /   1 2 3 4"),TEXT("Pause or play at ¼x, 1x, 3x or 10x")},
+            {TEXT("Space   /   1 2 3 4   /   8"),TEXT("Pause, set ¼×, 1×, 3× or 10×, or open Fast-forward")},
             {TEXT("Left   /   Right   /   End"),TEXT("Back or forward 10 seconds, or return to live")},
             {TEXT("R   /   U   /   Enter"),TEXT("Replay Landfall or Civilisation here, or skip a film")},
             {TEXT("Home   /   S   /   L"),TEXT("Browse worlds, save now or load the latest save")},

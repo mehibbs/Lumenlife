@@ -63,6 +63,8 @@ public:
     bool Active() const { return View.Page != EPage::Closed; }
     bool Running() const { return View.Page == EPage::Running; }
     int32 SelectedId() const { return Selected.Id; }
+    int64 StartedAtUs() const { return StartedUs; }
+    int64 ThroughUs() const { return AccountedUs; }
     const FReport& Report() const { return View; }
     int32 SampleCount() const { return Count; }
     int32 Sample(int32 Index) const { return Population[(First + Index) % Capacity]; }
@@ -332,7 +334,10 @@ private:
     {
         Advance.Cancel();
         if (NowUs >= AccountedUs)
+        {
+            AccountedUs = NowUs;
             View.ActiveSeconds = (NowUs - StartedUs) * SecondsPerUs;
+        }
         Clock.Render();
         View.Page = EPage::Summary;
         View.Reason = Reason;

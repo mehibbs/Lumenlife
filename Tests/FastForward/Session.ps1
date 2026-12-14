@@ -1,6 +1,9 @@
 # Standalone CPU checks only. Never reuse timed binaries or player profiles.
 [CmdletBinding()]
-param()
+param(
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag = "Session-$([guid]::NewGuid().ToString('N').Substring(0,10))",
+    [switch]$Hour
+)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
 $pf = [Environment]::GetFolderPath('ProgramFilesX86')
@@ -12,7 +15,7 @@ $kits = "$pf/Windows Kits/10"
 $sdk = Get-ChildItem "$kits/Include" -Directory | Where-Object { Test-Path "$($_.FullName)/ucrt/stdio.h" } |
     Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1 -ExpandProperty Name
 if (!$sdk) { throw 'Install a Windows SDK' }
-$run = New-Item -ItemType Directory -Path "$root/Saved/FastForward/Session-$([guid]::NewGuid().ToString('N').Substring(0,10))"
+$run = New-Item -ItemType Directory -Path "$root/Saved/FastForward/$Tag"
 $oldInclude = $env:INCLUDE
 $oldLib = $env:LIB
 Push-Location -LiteralPath $run.FullName
@@ -27,9 +30,15 @@ try {
     }
     & $compiler @common /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Native core compilation failed' }
+    & $compiler @common /std:c11 "/I$root/Source/ThirdParty/Lumen" /FeReference.exe "$PSScriptRoot/Reference.c" Core.obj
+    if ($LASTEXITCODE) { throw 'Independent reference compilation failed' }
+    # Use the real stage adapter with standalone focus, viewport and lens substitutes.
+    Get-Content -LiteralPath "$root/Source/Lumenlife/FastForwardStage.cpp" |
+        Where-Object { $_ -notmatch '^#include ' } | Set-Content -LiteralPath include/TravelStage.inl -Encoding utf8
     & $compiler @common /std:c++17 /EHsc /W4 /Iinclude "/I$root/Source/ThirdParty/Lumen" "/I$root/Source/Lumenlife" /FeSession.exe "$PSScriptRoot/Session.cpp" Core.obj Crypt32.lib Gdiplus.lib
     if ($LASTEXITCODE) { throw 'Session compilation failed' }
-    & ./Session.exe | Tee-Object -FilePath Session.log
+    $mode = if ($Hour) { 'Hour' } else { 'Short' }
+    & ./Session.exe $mode | Tee-Object -FilePath Session.log
     if ($LASTEXITCODE) { throw 'Session regression' }
 } finally {
     $env:INCLUDE = $oldInclude

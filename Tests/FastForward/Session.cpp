@@ -10,6 +10,9 @@ enum class EKeys
 };
 using FKey = EKeys;
 #include "FastForwardSession.h"
+#include "FastClock.h"
+#include "WatchView.h"
+#include <functional>
 #define UE_ARRAY_COUNT(A) std::size(A)
 #include "LumeNames.h"
 #include "BlueprintView.h"
@@ -63,16 +66,17 @@ struct FDriver
     }
 };
 
-void CheckRun(unsigned Seed, unsigned Rule, int Speed)
+void CheckRun(unsigned Seed, unsigned Rule, int Speed, bool Hour = false)
 {
+    const int End = Hour ? 57600 : 9600;
     FLumeClock Reference;
     assert(Reference.ResetRules(Seed, Rule));
-    Reference.Seek(9600);
+    Reference.Seek(End);
     int Subject = 0;
     FLifeRow Selected;
     for (int Id = 1; Id <= Reference.Ledger.Num(); ++Id)
     {
-        assert(Reference.Ledger.ReadOne(Id, 9600, Selected));
+        assert(Reference.Ledger.ReadOne(Id, End, Selected));
         if (Selected.Entered == 0 && Selected.Death)
         {
             Subject = Id;
@@ -89,6 +93,8 @@ void CheckRun(unsigned Seed, unsigned Rule, int Speed)
     Session.Open(Test.Clock, Subject);
     assert(Test.Key(EKeys::S) == EAction::Saved && Test.Clock.Cursor() == .75);
     assert(Test.Key(Speed == 100 ? EKeys::Left : EKeys::Right) == EAction::None);
+    if (Hour)
+        Test.Key(EKeys::H);
     assert(Test.Key(EKeys::Enter) == EAction::Started && Test.Clock.Cursor() == 0.);
     assert(Session.Running() && View.Speed == Speed);
     Test.Elapsed = 119.75f;
@@ -98,10 +104,10 @@ void CheckRun(unsigned Seed, unsigned Rule, int Speed)
     {
         const auto Action = Test.Step(10000);
         assert(Action == (Session.Running() ? EAction::None : EAction::Stopped));
-        assert(Test.Now <= 6000000);
+        assert(Test.Now <= End * 1000000LL / (Speed * 16));
     }
     assert(Test.Saves == 1 && View.Reason == EReason::Finished);
-    assert(View.Current.Tick == 9600 && Test.Clock.Frame.Tick == 9600);
+    assert(View.Current.Tick == End && Test.Clock.Frame.Tick == End);
     assert(View.Current.RewindTicks == 4800);
     assert(View.Current.DeathTick == Selected.Death && Session.SelectedId() == Subject);
     assert(View.Current.Alive == Reference.Record().count);
@@ -110,14 +116,16 @@ void CheckRun(unsigned Seed, unsigned Rule, int Speed)
     for (int Id = 1; Id <= Reference.Ledger.Num(); ++Id)
     {
         FLifeRow Row;
-        assert(Reference.Ledger.ReadOne(Id, 9600, Row));
+        assert(Reference.Ledger.ReadOne(Id, End, Row));
         if (Row.Root == Selected.Root && !Row.Death)
             ++InLine;
     }
     assert(InLine == View.Current.InLine && std::abs(View.ActualSpeed() - Speed) < .0001);
-    assert(Session.SampleCount() == (Speed == 100 ? FSession::Capacity : 20));
+    assert(Session.SampleCount() == (Hour || Speed == 100 ? FSession::Capacity : 20));
+    if (Hour && Seed == 91932)
+        assert(View.Current.Era == 2 && View.Current.Births == 705 && Test.Clock.Ledger.Num() == 765);
     FDistrictSession::Equal(Test.Clock, Reference);
-    assert(Test.Step(10000) == EAction::None && Test.Clock.Present() == 9600);
+    assert(Test.Step(10000) == EAction::None && Test.Clock.Present() == End);
     assert(Test.Key(EKeys::F5) == EAction::Family && Session.SelectedId() == Subject && !Session.Active());
     const auto Library = Test.Clock.Library();
     const auto* Save = Library.FindByPredicate([&](const FSeaSave& Item)
@@ -125,10 +133,10 @@ void CheckRun(unsigned Seed, unsigned Rule, int Speed)
         return Item.bAuto && Item.Seed == Seed && Item.Tick == 4 * Speed;
     });
     assert(Save && Test.Clock.Restore(*Save));
-    Test.Clock.Seek(9600);
+    Test.Clock.Seek(End);
     FDistrictSession::Equal(Test.Clock, Reference);
-    std::printf("PASS %u %dx through 9600, %d alive, %d births, %d deaths, site %d, #%d lost, line %d, autosave continuation\n",
-                Seed, Speed, View.Current.Alive, View.Current.Births, View.Current.Deaths,
+    std::printf("PASS %u %dx through %d, %d alive, %d births, %d deaths, site %d, #%d lost, line %d, autosave continuation\n",
+                Seed, Speed, End, View.Current.Alive, View.Current.Births, View.Current.Deaths,
                 Test.Clock.Site.Tick, Subject, InLine);
 }
 
@@ -234,16 +242,23 @@ void CheckSaves()
 }
 
 #include "Panel.inl"
+#include "Stage.inl"
 }
 
-int main()
+int main(int argc, char** argv)
 {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     assert(!FS::exists(*FPaths::ProjectSavedDir()));
     FCommandLine::Flags = "-LumeProof";
+    CheckStage();
     CheckStops();
     CheckSaves();
     CheckRun(91932, LL_RULE_WILD, 100);
     CheckRun(91638, LL_RULE_TASTE, 300);
+    if (argc == 2 && std::string(argv[1]) == "Hour")
+    {
+        CheckRun(91932, LL_RULE_WILD, 300, true);
+        CheckRun(91638, LL_RULE_WILD, 100, true);
+    }
     CheckPanel();
 }

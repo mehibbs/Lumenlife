@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "LumeClock.h"
 #include "FastClock.h"
+#include "FastForwardSession.h"
 #include "LumeHabitat.h"
 #include "LumeShoal.h"
 #include "LumeWorks.h"
@@ -23,6 +24,8 @@ struct FObserverHit
 };
 
 class UCameraComponent;
+class UGameViewportClient;
+struct FLumeFastForwardProof;
 class UAudioComponent;
 class USoundWave;
 struct FLumeAudioProof;
@@ -87,6 +90,8 @@ public:
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
     FLumeFastClock FastClock;
+    FLumeFastForwardSession FastTravel;
+    bool CanFastTravel() const;
     FWildlife Wild;
     bool WildInput(FKey Button);
     void StartClip(int32 Index);
@@ -312,6 +317,28 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     LumeWatch::TCamera<FTransform> PlayerView;
+    LumeWatch::TCamera<FTransform>::FSnapshot TravelView;
+    TWeakObjectPtr<UGameViewportClient> TravelViewport;
+    FDelegateHandle TravelActivation;
+    FDelegateHandle TravelBackground;
+    TSharedPtr<FLumeFastForwardProof> TravelProof;
+    double TravelRate = 1.;
+    int64 TravelInterruptedUs = 0;
+    int64 TravelStoppedUs = 0;
+    bool bTravelPaused = false;
+    bool bTravelHidden = false;
+    bool bTravelWorldDisabled = false;
+    static int64 TravelNowUs();
+    void OpenFastTravel();
+    void HandleFastTravel(FLumeFastForwardSession::EAction Action);
+    void UpdateFastTravel();
+    void RestoreTravelViewport();
+    void InterruptFastTravel();
+    bool TravelLostFocus() const;
+    UFUNCTION()
+    void EndFastTravel(AActor* Actor, EEndPlayReason::Type Reason);
+    void BeginFastForwardProof(uint32 Seed);
+    void FastForwardTest();
     LumeWatch::FView CloseView;
     bool bFrameChoice=false;
     bool bOrbiting=false;
