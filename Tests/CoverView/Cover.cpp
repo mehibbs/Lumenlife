@@ -52,9 +52,11 @@ void Shaft(const FReed& Reed,int Detail,FVector Target,bool Held)
     assert(Glass.P.Num()>=Rows*(Cuts+1));
     double Error=1.e6;
     double Radius=0;
+    double CentreError=1.e6;
     for(int I=0;I<Rows;++I){
         const int Start=I*(Sides+1);
         const FVector Axis=Ring(Wood,Start,Sides);
+        CentreError=std::min(CentreError,(Axis-Reed.Spine(.5f)).Size());
         const FVector Centre=Glass.P[I*(Cuts+1)+Cuts/2];
         assert((Axis-Centre).Size()<.01);
         const double Pixels=ScreenError(Axis,Target);
@@ -66,6 +68,7 @@ void Shaft(const FReed& Reed,int Detail,FVector Target,bool Held)
     std::printf("  #%d detail %d max projection error %.4f px radius %.2f cm\n",
         Reed.Piece.Id,Detail,Error,Radius);
     assert(Error<.85);
+    assert(CentreError<.001);
     if(Held)assert(Radius>.05*Reed.Breadth);
 }
 
@@ -143,15 +146,32 @@ void Assembly()
     const FReed Arch(Joined,Placed,Leaf);
     assert(Arch.Grip<0&&Arch.Settle==0&&Carry.Fork==Arch.Fork);
     assert((Carry.Spine(.5f)-Arch.Spine(.5f)).Size()<.001);
+    const auto Support=[](const FLumeFrame& F){
+        return FLumeWorks::SpinePoint(F,F.Fronds[Peer-1],.5f);
+    };
+    assert((Support(Joined)-Support(Before)).Size()<2.);
     Junction(Joined);
     const auto Later=Sea.At(12589);
     const FReed Settled(Later,Later.Fronds[Leaf-1],Leaf);
     assert(Settled.Settle==1&&Settled.Spine(.5f).Z>Arch.Spine(.5f).Z+50);
     assert((Settled.Spine(.5f)-Arch.Spine(.5f)).SizeSquared2D()==0);
+    assert(Support(Later).Z>Support(Joined).Z+50.);
     std::puts("PASS sparse water, ordinary release, death, reciprocal tie and fixed centre");
+    Visitor(Sea.At(12916),0,false);
+    Visitor(Sea.At(13855),148,false);
+    Visitor(Sea.At(13881),148,true);
     const auto Visit=Sea.At(13887);
     assert(Sea.World==1710992687u&&Sea.Tide==241831406u);
     Canopy(Visit);
+    Silhouette(Visit);
+    Visitor(Visit,148,true);
+    const auto Qualified=Sea.At(13894);
+    assert(Qualified.Fronds[Leaf-1].User==148);
+    Visitor(Qualified,148,true);
+    Visitor(Sea.At(13925),148,false);
+    Visitor(Sea.At(15481),178,true);
+    Visitor(Sea.At(15609),178,true);
+    Rehandling(Sea,Visit);
 }
 
 void Body()
@@ -181,6 +201,22 @@ void GrowingHand()
     assert(FReed(Miss,Miss.Fronds[156],157).Grip<0);
     std::puts("PASS growing hand before and after pickup, missing reciprocal hold");
 }
+
+void Miss()
+{
+    constexpr int Fenn=56;
+    constexpr int Slot=55;
+    FSea Sea(71038,LL_RULE_WORKING_SHORE_V1);
+    Sea.At(5503);
+    const auto Short=Sea.Attempt(Fenn,Slot);
+    assert(Short.grip>.15f&&Short.actual.gap>.0025f&&Short.actual.gap<.0027f&&!Short.picked);
+    const auto Free=Sea.At(5504);
+    assert(!Free.Get(Fenn)->Holding&&FReed(Free,Free.Fronds[Slot-1],Slot).Grip<0);
+    assert(Sea.Attempt(Fenn,Slot).picked==Slot);
+    Grip(Sea.At(5505),Fenn,Slot,1);
+    assert(!Sea.At(5507).Fronds[Slot-1].Owner);
+    std::puts("PASS Fenn missed at 5504, caught at 5505, released at 5507");
+}
 }
 
 int main()
@@ -188,5 +224,6 @@ int main()
     std::setvbuf(stdout,nullptr,_IONBF,0);
     Body();
     GrowingHand();
+    Miss();
     Assembly();
 }

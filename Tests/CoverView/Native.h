@@ -1,5 +1,6 @@
 #pragma once
 #include "LumenCore.h"
+#include "LumeBlueprint.h"
 #include "LumeFrame.h"
 template<class T> class TSharedPtr {};
 #include "LumeWorks.h"
@@ -22,6 +23,15 @@ public:
     FSea(unsigned Seed,unsigned Rules):Data(ll_size())
     {
         assert(ll_init_rules(Data.data(),Seed,Rules));
+    }
+
+    LLBlueprintPickup Attempt(int Id,int Slot) const
+    {
+        auto Copy=Data;
+        LLBlueprintPickup Action{};
+        assert(ll_blueprint_step(Copy.data(),Id,Slot,nullptr,&Action,nullptr));
+        assert(Action.scope.complete&&Action.observed&&Action.scope.tick==ll_tick(Data.data())+1);
+        return Action;
     }
 
     FLumeFrame At(int Tick)

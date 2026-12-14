@@ -16,6 +16,8 @@ function Get-CoverSection([string]$Text,[string]$Start,[string]$Stop){
 # sweep, vertex colours, normals and triangle indices from the renderer.
 $primitives=Get-Content -Raw "$root/Tests/GrowthView/Primitives.h"
 $math=Get-CoverSection $primitives '#pragma once' 'struct FLayer'
+$math=$math.Replace('template<class T> struct TArray','template<int> struct TInlineAllocator {};
+template<class T,class Allocator=void> struct TArray')
 $math=$math.Replace('    int Num()', '    int Add(T Value){
         this->push_back(Value);
         return Num()-1;
