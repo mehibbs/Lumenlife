@@ -66,7 +66,7 @@ if(A->Reach){
             const float X=Left+(Next?(Side+Middle)*K:0);
             const bool Hot=Enabled&&Target(X,RowY,Side,Tall,Next?EKeys::PageDown:EKeys::PageUp);
             Box(X,RowY,Side,Tall,Hot?Petrol:Navy);
-            Fit(Next?TEXT("PgDn  Next"):TEXT("PgUp  Previous"),X+Side*K*.5f,RowY+(Tall-Small*1.22f)*K*.5f,
+            Fit(Next?TEXT("Next"):TEXT("Previous"),X+Side*K*.5f,RowY+(Tall-Small*1.22f)*K*.5f,
                 Small,Side-10,Enabled?Mint:Gray,.5f);
         };
         Change(false);Change(true);
@@ -264,6 +264,14 @@ if(A->Reach){
         default:return EKeys::Invalid;
         }
     };
+    // The preview supplies a key followed by the action. Keep its measured
+    // hit rectangles while displaying only the action in the study.
+    const auto ActionText=[](const TCHAR* KeyAndAction){
+        const TCHAR* Word=KeyAndAction;
+        while(*Word&&*Word!=' ')++Word;
+        while(*Word==' ')++Word;
+        return *Word?Word:KeyAndAction;
+    };
     for(const auto& Cell:Controls.Buttons){
         if(!Cell.Label)continue;
         const auto Key=Cell.Key;
@@ -276,8 +284,9 @@ if(A->Reach){
         const bool Hot=Enabled&&Target(X,Y,Span,Tall,Bind(Key));
         Box(X,Y,Span,Tall,Hot||On?Petrol:Alpha(Navy,.85f));
         if(On||Hot)Box(X,Y+(Tall-2)*K,Span,2,Mint);
-        const TCHAR* Caption=Study&&View.AtEnd()&&Key==FReachKey::Space?TEXT("Space Replay"):
-            On&&Cell.Alternate?Cell.Alternate:Cell.Label;
+        const TCHAR* Caption=Study&&View.AtEnd()&&Key==FReachKey::Space?TEXT("Replay"):
+            Key==FReachKey::Left?TEXT("−1 tick"):Key==FReachKey::Right?TEXT("+1 tick"):
+            ActionText(On&&Cell.Alternate?Cell.Alternate:Cell.Label);
         Fit(Caption,X+Span*K*.5f,Y+(Tall-Small*1.22f)*K*.5f,
             Small,Span-8,Hot||On?Mint:Enabled?White:Gray,.5f);
     }

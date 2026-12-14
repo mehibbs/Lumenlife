@@ -213,7 +213,8 @@ static void Canvas()
     assert(P.Present(End)&&P.Frame().Actual.TrailCount==12&&!P.Frame().Free.TrailCount);
     Screen.Paint(P);
     assert(Screen.Says(L"Uneaten through tick 195")&&Screen.Says(L"Expired at tick 187"));
-    assert(!Screen.Has(Keys::Right)&&Screen.Has(Keys::Left)&&Screen.Says(L"Space Replay"));
+    assert(!Screen.Has(Keys::Right)&&Screen.Has(Keys::Left));
+    assert(Screen.Has(Keys::SpaceBar)&&Screen.Says(L"\nReplay\n"));
     P.Input(EKey::Space);
     assert(P.Tick()==96&&!P.HasFrame());
     Screen.Paint(P);

@@ -29,7 +29,7 @@ if(A->Blueprint){
         Write(TEXT("Reading the family…"),X,Y-82,Large,724,White,.5f);
         const bool Hot=Target((X-145)*K,(Y+12)*K,290,68,EKeys::Escape);
         Rect(X-145,Y+12,290,68,Hot?Petrol:Navy);
-        Write(TEXT("Esc   Cancel"),X,Y+46-Line*.5f,Small,266,Mint,.5f);
+        Write(TEXT("Cancel"),X,Y+46-Line*.5f,Small,266,Mint,.5f);
         return;
     }
     const auto Family=View.Family();
@@ -41,7 +41,7 @@ if(A->Blueprint){
     const bool Forms=View.Endless(),Neutral=Forms&&View.Instruction(0).units!=0;
     const auto GrowthTitle=View.Sea().Rules==LL_RULE_TASTE?
         TEXT("Two lights   /   Experiment"):TEXT("Endless Forms   /   Experiment");
-    const auto GrowthKey=Growth?TEXT("G  Original"):Neutral?TEXT("G  Neutral"):TEXT("G  Growth");
+    const auto GrowthKey=Growth?TEXT("Original"):Neutral?TEXT("Neutral"):TEXT("Growth");
     struct FBlueButton {FBlueKey Key;FKey Code;FString Caption;float Span=0;bool On=false;};
     FBlueButton Keys[12]{};
     int Count=0;
@@ -53,30 +53,30 @@ if(A->Blueprint){
             const FKey Pick[]={EKeys::One,EKeys::Two,EKeys::Three};
             for(int I=0;I<Family.Count;I++){
                 Add(FBlueKey(int(FBlueKey::One)+I),Pick[I],
-                    FString::Printf(TEXT("%d  %s"),I+1,*Name(Family.Members[I].Id)));
+                    Name(Family.Members[I].Id));
             }
-            Add(FBlueKey::M,EKeys::M,View.Matched()?TEXT("M  Actual ages"):TEXT("M  Match stage"),View.Matched());
+            Add(FBlueKey::M,EKeys::M,View.Matched()?TEXT("Actual ages"):TEXT("Match stage"),View.Matched());
             if(Forms)Add(FBlueKey::G,EKeys::G,GrowthKey,Growth);
         }else{
-            Add(FBlueKey::Left,EKeys::Left,TEXT("←  Tick"));
-            Add(FBlueKey::Right,EKeys::Right,TEXT("→  Tick"));
-            Add(FBlueKey::Space,EKeys::SpaceBar,View.Running()?TEXT("Space  Pause"):TEXT("Space  Play"),View.Running());
+            Add(FBlueKey::Left,EKeys::Left,TEXT("−1 tick"));
+            Add(FBlueKey::Right,EKeys::Right,TEXT("+1 tick"));
+            Add(FBlueKey::Space,EKeys::SpaceBar,View.Running()?TEXT("Pause"):TEXT("Play"),View.Running());
         }
         if(!View.RecordOnly()){
-            Add(FBlueKey::J,EKeys::J,TEXT("J  Young"));
-            Add(FBlueKey::A,EKeys::A,TEXT("A  Adult"));
+            Add(FBlueKey::J,EKeys::J,TEXT("Young"));
+            Add(FBlueKey::A,EKeys::A,TEXT("Adult"));
             if(!Bodies){
-                Add(FBlueKey::R,EKeys::R,TEXT("R  Release"));
-                Add(FBlueKey::C,EKeys::C,Copy&&!Growth?TEXT("C  Original"):TEXT("C  Reach"),Copy&&!Growth);
+                Add(FBlueKey::R,EKeys::R,TEXT("Release"));
+                Add(FBlueKey::C,EKeys::C,Copy&&!Growth?TEXT("Original"):TEXT("Reach"),Copy&&!Growth);
                 Add(FBlueKey::G,EKeys::G,GrowthKey,Growth);
-                Add(FBlueKey::V,EKeys::V,View.Overhead()?TEXT("V  Close"):TEXT("V  Above"),View.Overhead());
+                Add(FBlueKey::V,EKeys::V,View.Overhead()?TEXT("Close"):TEXT("Above"),View.Overhead());
             }
-            Add(FBlueKey::B,EKeys::B,Bodies?TEXT("B  Replay"):TEXT("B  Bodies"));
+            Add(FBlueKey::B,EKeys::B,Bodies?TEXT("Replay"):TEXT("Bodies"));
         }
-        if(View.Enabled(FBlueKey::Tab))Add(FBlueKey::Tab,EKeys::Tab,TEXT("Tab  Family"));
+        if(View.Enabled(FBlueKey::Tab))Add(FBlueKey::Tab,EKeys::Tab,TEXT("Family"));
     }
-    if(View.Enabled(FBlueKey::I))Add(FBlueKey::I,EKeys::I,TEXT("I  Inheritance"));
-    Add(FBlueKey::Escape,EKeys::Escape,TEXT("Esc  Return"));
+    if(View.Enabled(FBlueKey::I))Add(FBlueKey::I,EKeys::I,TEXT("Inheritance"));
+    Add(FBlueKey::Escape,EKeys::Escape,TEXT("Return"));
     const float Gap=5,High=std::max(45.f,1.64f*Small);
     float Total=0;
     for(int I=0;I<Count;I++)Total+=Keys[I].Span+Gap;

@@ -46,7 +46,7 @@ if(A->Meals){
         Write(Loading?TEXT("Checking light arrivals and meals…"):
             View.Interrupted()?TEXT("Recording interrupted. No complete meal to show."):
             TEXT("No verified contact in this recording."),Wide*.5f,352,Small,Wide,Gold,.5f);
-        Control(Wide*.5f-160,696,320,FMealKey::Escape,EKeys::Escape,Loading?TEXT("Esc   Cancel"):TEXT("Esc   Return"));
+        Control(Wide*.5f-160,696,320,FMealKey::Escape,EKeys::Escape,Loading?TEXT("Cancel"):TEXT("Return"));
         return;
     }
 
@@ -94,7 +94,7 @@ if(A->Meals){
             Rect(X,Y,Span,3,Current||Hot?Mint:Gray);
             Symbol({X+90,Y+112},55,Item->Food);
             const float Room=Span-188;
-            Write(FString::Printf(TEXT("%d    %s    ·    Light %d"),I+1,*Kind(Item->Food),Item->Slot),
+            Write(FString::Printf(TEXT("%s    ·    Light %d"),*Kind(Item->Food),Item->Slot),
                 X+166,Y+22,Small*1.22f,Room,White);
             Write(FString::Printf(TEXT("Sea %u    ·    Tick %d"),Item->Seed,Item->Born),
                 X+166,Y+93,Small,Room,Mint);
@@ -102,9 +102,9 @@ if(A->Meals){
                 X+166,Y+151,Small,Room,Gray);
         }
         const float Third=(Wide-16)/3;
-        Control(0,710,Third,FMealKey::R,EKeys::R,TEXT("R   Return to route"));
-        Control(Third+8,710,Third,FMealKey::Tab,EKeys::Tab,TEXT("Tab   Next page"));
-        Control(2*(Third+8),710,Third,FMealKey::Escape,EKeys::Escape,TEXT("Esc   Return"));
+        Control(0,710,Third,FMealKey::R,EKeys::R,TEXT("Return to route"));
+        Control(Third+8,710,Third,FMealKey::Tab,EKeys::Tab,TEXT("Next page"));
+        Control(2*(Third+8),710,Third,FMealKey::Escape,EKeys::Escape,TEXT("Return"));
         return;
     }
     if(Page==FMealPage::Route){
@@ -114,28 +114,28 @@ if(A->Meals){
     }
     const float Unit=(Wide-32)/5;
     const bool Family=Page==FMealPage::Family;
-    Control(0,619,Unit,FMealKey::L,EKeys::L,TEXT("L   Lights"));
-    Control(Unit+8,619,Unit,FMealKey::R,EKeys::R,TEXT("R   Route"),Page==FMealPage::Route);
-    Control(2*(Unit+8),619,Unit,FMealKey::C,EKeys::C,TEXT("C   Compare"),Page==FMealPage::Copies);
-    Control(3*(Unit+8),619,Unit,FMealKey::D,EKeys::D,TEXT("D   Diet"),Page==FMealPage::Diet);
+    Control(0,619,Unit,FMealKey::L,EKeys::L,TEXT("Lights"));
+    Control(Unit+8,619,Unit,FMealKey::R,EKeys::R,TEXT("Route"),Page==FMealPage::Route);
+    Control(2*(Unit+8),619,Unit,FMealKey::C,EKeys::C,TEXT("Compare"),Page==FMealPage::Copies);
+    Control(3*(Unit+8),619,Unit,FMealKey::D,EKeys::D,TEXT("Diet"),Page==FMealPage::Diet);
     Control(4*(Unit+8),619,Unit,FMealKey::F,EKeys::F,
-        Family&&View.Relative()>=0?TEXT("F   Earlier meal"):TEXT("F   Family"),Family);
+        Family&&View.Relative()>=0?TEXT("Earlier meal"):TEXT("Family"),Family);
     Rect(0,699,Wide,2,Petrol);
     if(Page==FMealPage::Route){
         const float Span=(Wide-48)/7;
-        Control(0,722,Span*.68f,FMealKey::Left,EKeys::Left,TEXT("←   Back"));
-        Control(.68f*Span+8,722,Span*.68f,FMealKey::Right,EKeys::Right,TEXT("→   Next"));
+        Control(0,722,Span*.68f,FMealKey::Left,EKeys::Left,TEXT("Back"));
+        Control(.68f*Span+8,722,Span*.68f,FMealKey::Right,EKeys::Right,TEXT("Next"));
         Control(1.36f*Span+16,722,Span*1.29f,FMealKey::Space,EKeys::SpaceBar,
-            View.Running()?TEXT("Space   Pause"):Meal?TEXT("Space   Replay"):TEXT("Space   Play"));
-        Control(2.65f*Span+24,722,Span*1.08f,FMealKey::A,EKeys::A,TEXT("A   Arrival"));
-        Control(3.73f*Span+32,722,Span*1.08f,FMealKey::M,EKeys::M,TEXT("M   Meal"));
-        Control(4.81f*Span+40,722,Span*1.12f,FMealKey::Tab,EKeys::Tab,TEXT("Tab   Light"));
-        Control(5.93f*Span+48,722,Span*1.07f,FMealKey::Escape,EKeys::Escape,TEXT("Esc   Return"));
+            View.Running()?TEXT("Pause"):Meal?TEXT("Replay"):TEXT("Play"));
+        Control(2.65f*Span+24,722,Span*1.08f,FMealKey::A,EKeys::A,TEXT("Arrival"));
+        Control(3.73f*Span+32,722,Span*1.08f,FMealKey::M,EKeys::M,TEXT("Meal"));
+        Control(4.81f*Span+40,722,Span*1.12f,FMealKey::Tab,EKeys::Tab,TEXT("Next light"));
+        Control(5.93f*Span+48,722,Span*1.07f,FMealKey::Escape,EKeys::Escape,TEXT("Return"));
     }else{
         Write(View.Interrupted()?TEXT("A gap limits this recording."):TEXT("Automatic feeding gives no evidence of preference."),
             0,749-Small*.6f,Small,Wide-578,Gray);
-        Control(Wide-552,722,283,FMealKey::Tab,EKeys::Tab,TEXT("Tab   Next light"));
-        Control(Wide-261,722,261,FMealKey::Escape,EKeys::Escape,TEXT("Esc   Return"));
+        Control(Wide-552,722,283,FMealKey::Tab,EKeys::Tab,TEXT("Next light"));
+        Control(Wide-261,722,261,FMealKey::Escape,EKeys::Escape,TEXT("Return"));
     }
     return;
 }

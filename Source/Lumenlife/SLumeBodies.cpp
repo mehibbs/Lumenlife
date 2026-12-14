@@ -207,12 +207,12 @@ public:
         const auto Header=SNew(SHorizontalBox)
             +SHorizontalBox::Slot().VAlign(VAlign_Center)[Text(TEXT("Bodies"),Compact?18:24,White,true)]
             +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Actual ages"),[this]{SetMatched(false);},!Match,13,TEXT("BodyActual"))]
-            +SHorizontalBox::Slot().AutoWidth().Padding(6,0)[Button(TEXT("Match stage   M"),[this]{SetMatched(true);},Match,13,TEXT("BodyMatch"))]
-            +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Back   Esc"),[this]{Model->Send(ELifeAction::Back);},false,13,TEXT("BodyBack"))];
+            +SHorizontalBox::Slot().AutoWidth().Padding(6,0)[Button(TEXT("Match stage"),[this]{SetMatched(true);},Match,13,TEXT("BodyMatch"))]
+            +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Back"),[this]{Model->Send(ELifeAction::Back);},false,13,TEXT("BodyBack"))];
         const auto Content=SNew(SVerticalBox);
         if(Model->bShowGrips){
             Content->AddSlot().AutoHeight().Padding(0,0,0,6)
-                [Button(TEXT("U   Compare this family’s grips"),[this]{
+                [Button(TEXT("Compare this family’s grips"),[this]{
                     Model->Send(ELifeAction::Blueprint,Model->State.Selected);
                 },false,13,TEXT("BodyGrips"))];
         }

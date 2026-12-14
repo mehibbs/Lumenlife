@@ -192,7 +192,8 @@ static void Check()
         assert(!Screen.Says(L"Without this push")&&!Screen.Says(L"Fixed reach"));
         assert(Screen.Says(*ShoreCanvas::FString::Printf(L"Grip %.4f",Panel.Progress().Grip)));
         assert(Screen.Says(*ShoreCanvas::FString::Printf(L"Carry %.4f",Panel.Progress().Carry)));
-        assert(Screen.Says(*ShoreCanvas::FString::Printf(L"through %d",Follow.EndTick))&&Screen.Says(L"Space Replay"));
+        assert(Screen.Says(*ShoreCanvas::FString::Printf(L"through %d",Follow.EndTick)));
+        assert(Screen.Offers(ShoreCanvas::EKeys::SpaceBar)&&Screen.Says(L"\nReplay\n"));
         if(I<2)assert(Screen.Says(L"No one ate")&&Follow.End==EEnd::Uneaten);
         if(I==2)assert(Follow.EndTick==10095&&V.Facts().HolderAte()&&Screen.Says(L"26 pushes")&&Screen.Says(L"After release"));
         while(V.Tick()>=Follow.EndTick)V.Input(EKey::Left);

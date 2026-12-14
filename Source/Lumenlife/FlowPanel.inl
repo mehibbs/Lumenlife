@@ -14,7 +14,7 @@ if(A->Flow){
         Fit(TEXT("Checking the recorded drift…"),W*.5f,Y+23*K,Large,654,White,.5f);
         const bool Hot=Target(W*.5f-152*K,Y+102*K,304,70,EKeys::Escape);
         Box(W*.5f-152*K,Y+102*K,304,70,Hot?Petrol:Navy);
-        Fit(TEXT("Esc    Cancel"),W*.5f,Y+(137-.6f*Small)*K,Small,282,Mint,.5f);
+        Fit(TEXT("Cancel"),W*.5f,Y+(137-.6f*Small)*K,Small,282,Mint,.5f);
         return;
     }
     const auto& Clip=View.Location();
@@ -31,15 +31,15 @@ if(A->Flow){
         float X=0,Y=0,Span=0;
     };
     FControl Keys[]={
-        {FFlowKey::Left,EKeys::Left,TEXT("← Step")},
-        {FFlowKey::Right,EKeys::Right,TEXT("→ Step")},
-        {FFlowKey::Space,EKeys::SpaceBar,View.AtEnd()?TEXT("Space Replay"):View.Running()?TEXT("Space Pause"):TEXT("Space Play"),View.Running()},
-        {FFlowKey::One,EKeys::One,TEXT("1   ¼×"),View.QuarterSpeed()},
-        {FFlowKey::Two,EKeys::Two,TEXT("2   1×"),!View.QuarterSpeed()},
-        {FFlowKey::V,EKeys::V,View.Overhead()?TEXT("V   Bank"):TEXT("V   Above"),View.Overhead()},
-        {FFlowKey::C,EKeys::C,Copy?TEXT("C   Recorded"):TEXT("C   Compare"),Copy},
-        {FFlowKey::Tab,EKeys::Tab,TEXT("Tab   Next")},
-        {FFlowKey::Escape,EKeys::Escape,TEXT("Esc   Return")}
+        {FFlowKey::Left,EKeys::Left,TEXT("−1 tick")},
+        {FFlowKey::Right,EKeys::Right,TEXT("+1 tick")},
+        {FFlowKey::Space,EKeys::SpaceBar,View.AtEnd()?TEXT("Replay"):View.Running()?TEXT("Pause"):TEXT("Play"),View.Running()},
+        {FFlowKey::One,EKeys::One,TEXT("¼×"),View.QuarterSpeed()},
+        {FFlowKey::Two,EKeys::Two,TEXT("1×"),!View.QuarterSpeed()},
+        {FFlowKey::V,EKeys::V,View.Overhead()?TEXT("Bank"):TEXT("Above"),View.Overhead()},
+        {FFlowKey::C,EKeys::C,Copy?TEXT("Recorded"):TEXT("Compare"),Copy},
+        {FFlowKey::Tab,EKeys::Tab,TEXT("Next example")},
+        {FFlowKey::Escape,EKeys::Escape,TEXT("Return")}
     };
     // Measure with the active font. Reserve both states' widths so the
     // pointer still meets Play after a pause or a change of copy.
@@ -47,8 +47,8 @@ if(A->Flow){
     float RowWidth=0,RowY=0;
     for(auto& Item:Keys){
         if((Item.Command==FFlowKey::Tab&&!View.CanSwitch)||(Item.Command==FFlowKey::C&&!Clip.Matched))continue;
-        const TCHAR* Longest=Item.Command==FFlowKey::Space?TEXT("Space Replay"):
-            Item.Command==FFlowKey::V?TEXT("V   Above"):Item.Command==FFlowKey::C?TEXT("C   Recorded"):Item.Caption;
+        const TCHAR* Longest=Item.Command==FFlowKey::Space?TEXT("Replay"):
+            Item.Command==FFlowKey::V?TEXT("Above"):Item.Command==FFlowKey::C?TEXT("Recorded"):Item.Caption;
         Item.Span=FMath::Max(TextWidth(Longest,Small),TextWidth(Item.Caption,Small))+Small*1.12f;
         if(RowWidth+Item.Span>Width-2*Margin){RowWidth=0;RowY+=Tall+Gap;}
         Item.X=RowWidth;Item.Y=RowY;RowWidth+=Item.Span+Gap;

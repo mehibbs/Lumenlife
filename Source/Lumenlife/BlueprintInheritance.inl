@@ -18,7 +18,7 @@ if(A->BlueprintLine){
         Box(X+Left*K,Y+638*K,Span,56,Active||Hot?Petrol:Navy);
         Fit(Text,X+(Left+Span*.5f)*K,Y+(666-.6f*Small)*K,Small,Span-16,Active||Hot?Mint:White,.5f);
     };
-    Control(TEXT("Esc   Back to Fenn’s family"),892,370,EKeys::Escape,false);
+    Control(TEXT("Back to Fenn’s family"),892,370,EKeys::Escape,false);
     if(!Read.Ready()){
         Print(TEXT("Replaying births and checking each grip…"),34,297,1170,Small,White);
         Print(FString::Printf(TEXT("Tick %d of %d"),Read.ScannedTick(),Read.Through),34,358,1024,Small,Mint);
@@ -64,7 +64,7 @@ if(A->BlueprintLine){
     Print(Outcome,34,516,1228,Small,White);
     Print(FString::Printf(TEXT("Recorded cost   %.6f grip  +  %.6f carry. The copy tests pickup only."),
           Result.GripTotal,Result.CarryTotal),34,566,1228,Small,Gray);
-    Control(TEXT("1   Parent’s grip"),34,264,EKeys::One,Choice==0);
-    Control(TEXT("2   Child’s miss"),310,288,EKeys::Two,Choice==1);
+    Control(TEXT("Parent’s grip"),34,264,EKeys::One,Choice==0);
+    Control(TEXT("Child’s miss"),310,288,EKeys::Two,Choice==1);
     return;
 }

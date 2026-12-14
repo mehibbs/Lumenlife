@@ -234,11 +234,11 @@ namespace LumeFamily
                     + SHorizontalBox::Slot().AutoWidth().Padding(5,0,0,0)
                     [SNew(SBox).Visibility(Pane==0&&Model->Find(State.Selected)?EVisibility::Visible:EVisibility::Collapsed)
                         .IsEnabled_Lambda([this]{return !Editing&&!ShowingPath;})
-                        [Key(TEXT("Siblings   S"),[this]{CompareSiblings();},false,TEXT("LifeBranchSiblings"))]]
+                        [Key(TEXT("Siblings"),[this]{CompareSiblings();},false,TEXT("LifeBranchSiblings"))]]
                     + SHorizontalBox::Slot().AutoWidth()
                     [SNew(SBox).Visibility(Model->bShowBodies&&Pane==0&&Model->Find(State.Selected)?EVisibility::Visible:EVisibility::Collapsed)
                         .IsEnabled_Lambda([this]{return !Editing&&!ShowingPath;})
-                        [Key(TEXT("Bodies   B"),[this]{CompareBodies();},false,TEXT("LifeBranchBodies"))]]
+                        [Key(TEXT("Bodies"),[this]{CompareBodies();},false,TEXT("LifeBranchBodies"))]]
                     + SHorizontalBox::Slot().HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(0,0,8,0)
                     [Text(Model->Find(State.Selected)?Model->Label(State.Selected):TEXT("All Lumes"),14,Mint,true)]
                 ]
@@ -844,7 +844,7 @@ namespace LumeFamily
                 Model->Refresh();
             },Tracked,TEXT("LifeTrack"));
             const FString Title=Model->Label(Id);
-            SiblingButton=Key(TEXT("Siblings   S"),[this]{CompareSiblings();},false,TEXT("LifeSiblings"));
+            SiblingButton=Key(TEXT("Siblings"),[this]{CompareSiblings();},false,TEXT("LifeSiblings"));
             List->AddSlot().AutoHeight()
             [SNew(SHorizontalBox)
                 + SHorizontalBox::Slot().VAlign(VAlign_Center)[Text(Title,Title.Len()>13?15:19,White,true)]
@@ -881,11 +881,11 @@ namespace LumeFamily
             }
             List->AddSlot().AutoHeight().Padding(0,9,0,Model->bSocial?5:13)[Actions];
             if(Model->bSocial){
-                SocialButton=Key(TEXT("Social memory     M"),[this]{SocialMemory();},false,TEXT("LifeSocial"));
+                SocialButton=Key(TEXT("Social memory"),[this]{SocialMemory();},false,TEXT("LifeSocial"));
                 List->AddSlot().AutoHeight().Padding(0,0,0,10)[SocialButton.ToSharedRef()];
             }
             if(Model->bShowBodies){
-                BodiesButton=Key(TEXT("Bodies     B"),[this]{CompareBodies();},false,TEXT("LifeBodies"));
+                BodiesButton=Key(TEXT("Bodies"),[this]{CompareBodies();},false,TEXT("LifeBodies"));
                 List->AddSlot().AutoHeight().Padding(0,0,0,10)
                     [SNew(SBox).IsEnabled_Lambda([this]{return !Editing&&!ShowingPath;})[BodiesButton.ToSharedRef()]];
             }

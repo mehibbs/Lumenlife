@@ -86,7 +86,7 @@ const auto Columns=[&](float Y,const FString& Name,const FString& Held,const FSt
     Write(Cost,Wide-18,Y,Small,Room*.25f,Ink,1);
 };
 Columns(169,TEXT("Hand"),TEXT("Held"),TEXT("Moved (R)"),TEXT("Effort cost"),Gray);
-const TCHAR* Names[]={TEXT("1   Split"),TEXT("2   Single"),TEXT("3   Muted"),TEXT("4   Half force")};
+const TCHAR* Names[]={TEXT("Split"),TEXT("Single"),TEXT("Muted"),TEXT("Half force")};
 const FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
 for(int Arm=0;Arm<Turn.Arms();++Arm){
     const auto Choice=FTipArm(Arm);
@@ -136,10 +136,10 @@ const double SplitMove=View.Moved(FTipArm::Split);
 Write(FString::Printf(TEXT("Split movement    ·    vs single  %+.5f R    ·    vs muted  %+.5f R"),
     SplitMove-View.Moved(FTipArm::Single),SplitMove-View.Moved(FTipArm::Muted)),0,652,Small,Wide,Mint);
 const float Unit=(Wide-40)/6;
-Control(0,Unit,FTipKey::Left,EKeys::Left,TEXT("←   Step"));
-Control(Unit+8,Unit,FTipKey::Right,EKeys::Right,TEXT("→   Step"));
+Control(0,Unit,FTipKey::Left,EKeys::Left,TEXT("Step back"));
+Control(Unit+8,Unit,FTipKey::Right,EKeys::Right,TEXT("Step forward"));
 Control(2*(Unit+8),Unit,FTipKey::Space,EKeys::SpaceBar,
-    View.Running()?TEXT("Space   Pause"):Last?TEXT("Space   Replay"):TEXT("Space   Play"));
-Control(3*(Unit+8),Unit,FTipKey::Tab,EKeys::Tab,TEXT("Tab   Next test"));
-Control(4*(Unit+8),Unit,FTipKey::B,EKeys::B,TEXT("B   Births"));
-Control(5*(Unit+8),Unit,FTipKey::Escape,EKeys::Escape,TEXT("Esc   Return"));
+    View.Running()?TEXT("Pause"):Last?TEXT("Replay"):TEXT("Play"));
+Control(3*(Unit+8),Unit,FTipKey::Tab,EKeys::Tab,TEXT("Next test"));
+Control(4*(Unit+8),Unit,FTipKey::B,EKeys::B,TEXT("Births"));
+Control(5*(Unit+8),Unit,FTipKey::Escape,EKeys::Escape,TEXT("Return"));

@@ -236,7 +236,7 @@ private:
         if(Model->Social){
             auto Body=Help?Instructions(InModel):BuildLumeSocial(InModel);
             if(Zoom>0)Body=SNew(SDPIScaler).DPIScale(1.f+.5f*Zoom)[Body];
-            const auto Back=ExplorerButton(Help?TEXT("Back"):TEXT("Family   Esc"),[InModel]{InModel->Send(ELifeAction::Back);},false,14,TEXT("SocialBack"));
+            const auto Back=ExplorerButton(Help?TEXT("Back"):TEXT("Family"),[InModel]{InModel->Send(ELifeAction::Back);},false,14,TEXT("SocialBack"));
             if(!Model->PreferredFocus.IsValid())Model->PreferredFocus=Back;
             const auto* Subject=Model->Find(Page.Selected);
             const FString Record=FString::Printf(TEXT("%s    /    Era %d    /    Tick %d"),*Sea,Subject?Subject->Era:0,Page.Tick);
@@ -246,12 +246,12 @@ private:
                 +SHorizontalBox::Slot().VAlign(VAlign_Center).HAlign(HAlign_Center)[Text(Record,13,Muted)]
                 +SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)
                     [SNew(SBox).Visibility(!Help&&Model->Social->count?EVisibility::Visible:EVisibility::Collapsed)
-                        [ExplorerButton(Model->bHistory?TEXT("Memory   H"):TEXT("History   H"),
+                        [ExplorerButton(Model->bHistory?TEXT("Memory"):TEXT("History"),
                             [InModel]{InModel->Send(ELifeAction::History);},true,14,TEXT("SocialHistory"))]]
                 +SHorizontalBox::Slot().AutoWidth()[Back]
                 +SHorizontalBox::Slot().AutoWidth().Padding(8,0)
                     [ExplorerButton(FString::Printf(TEXT("Size  %d%%"),100+50*Zoom),[InModel]{InModel->Send(ELifeAction::Zoom);},false,14,TEXT("LifeSize"))]
-                +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("F1   Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help,14,TEXT("LifeHelp"))]
+                +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help,14,TEXT("LifeHelp"))]
                 +SHorizontalBox::Slot().AutoWidth().Padding(8,0,0,0)
                     [ExplorerButton(TEXT("Close"),[InModel]{InModel->Send(ELifeAction::Close);},false,14,TEXT("LifeClose"))],Panel,FMargin(14,12));
             Frame->SetContent(SNew(SVerticalBox)
@@ -278,7 +278,7 @@ private:
             +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Back"),[InModel]{InModel->Send(ELifeAction::Back);},false,14,TEXT("LifeBack"))]
             +SHorizontalBox::Slot().AutoWidth().Padding(8,0)
             [ExplorerButton(FString::Printf(TEXT("Size  %d%%"),100+50*Zoom),[InModel]{InModel->Send(ELifeAction::Zoom);},false,14,TEXT("LifeSize"))]
-            +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("F1   Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help)]
+            +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help)]
             +SHorizontalBox::Slot().AutoWidth().Padding(8,0,0,0)
             [ExplorerButton(TEXT("Close"),[InModel]{InModel->Send(ELifeAction::Close);},false,14,TEXT("LifeClose"))],Panel,FMargin(14,12));
 

@@ -58,8 +58,18 @@ if(A->Learning()){
         Canvas->DrawItem(Disc);
     };
 
+    // The keycap is part of the same hit target as the lesson or example.
+    const auto TopicLabel=[&](const FString& Caption,int32 Number,float U,float Span,FLinearColor Colour){
+        Fit(Caption,XAt(U+12),YAt(76),21,Span-54,Colour);
+        Box(XAt(U+Span-34),YAt(77),24,22,Alpha(Gray,.17f));
+        Fit(FString::FromInt(Number),XAt(U+Span-22),YAt(79),14,20,Gray,.5f);
+    };
+    const auto TryLabel=[&](const FString& Caption){
+        Fit(Caption,XAt(505),YAt(664),23,304,Ink,.5f);
+        Box(XAt(666),YAt(665),62,26,Ink);
+        Fit(TEXT("Space"),XAt(697),YAt(668),16,54,White,.5f);
+    };
 #include "LightHistory.inl"
-    // Topic numbers are shortcuts, never progress gates.
     const TCHAR* Tabs[]={TEXT("Neural nets"),TEXT("Memory"),TEXT("Reward"),TEXT("Credit"),TEXT("Imitation"),TEXT("Evidence")};
     static_assert(UE_ARRAY_COUNT(Tabs)==int32(ELearnTopic::None));
     Label(TEXT("HOW LUMES LEARN"),XAt(38),YAt(22),21,Mint);
@@ -71,7 +81,7 @@ if(A->Learning()){
         const bool Hot=Target(XAt(U),YAt(66),172,44,A->LearnKey(J));
         Box(XAt(U),YAt(66),172,44,Selected||Hot?Petrol:Ink);
         if(Selected)Box(XAt(U+10),YAt(108),152,2,Mint);
-        Fit(FString::Printf(TEXT("%d    %s"),J+1,Tabs[J]),XAt(U+86),YAt(76),21,156,Selected||Hot?Mint:White,.5f);
+        TopicLabel(Tabs[J],J+1,U,172,Selected||Hot?Mint:White);
     }
     const auto Card=[&](const FString& Question,const FString& Intro,const FString& Source,const FString& Action,
                         const FString& Finding,const FString& Detail){
@@ -86,7 +96,7 @@ if(A->Learning()){
         Button(TEXT("Right    Next"),XAt(866),YAt(660),178,EKeys::Right);
         const bool Hot=Target(XAt(339),YAt(651),402,55,EKeys::SpaceBar);
         Box(XAt(339),YAt(651),402,55,Hot?White:Mint);
-        Fit(TEXT("Space     ")+Action,XAt(540),YAt(664),23,380,Ink,.5f);
+        TryLabel(Action);
     };
 
     // Never combine the lesson film's displayed body with the live world's

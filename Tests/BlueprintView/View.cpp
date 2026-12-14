@@ -350,10 +350,19 @@ void Layout(FLumeClock& Clock,const FClip& Clip,const TArray<FLifeRow>& Rows,int
     P.TextScale=Scale;
     Canvas.Render(P);assert(Canvas.Has("Cancel"));
     assert(P.Open(Clip));
+    const auto HasButton=[&](EKey Key,const char* Caption){
+        for(const auto& Hit:Canvas.Hits){
+            if(Hit.Key!=Key)continue;
+            for(size_t Index=0;Index<Canvas.Captions.size();++Index){
+                if(Canvas.Captions[Index]==Caption&&Hit.Area.Contains(Canvas.Labels.at(Index)))return true;
+            }
+        }
+        return false;
+    };
     const auto Show=[&](){
         if(P.NeedsFrame())Project(Clock,P);
         Canvas.Render(P);
-        assert(Canvas.Has("Esc"));
+        assert(HasButton(EKey::Escape,"Return"));
     };
     const auto Click=[&](EKey Key){Canvas.Click(P,Key);Show();};
     Show();
@@ -367,7 +376,7 @@ void Layout(FLumeClock& Clock,const FClip& Clip,const TArray<FLifeRow>& Rows,int
     if(Capture)Canvas.Save(L"Grip.png");
     Click(EKey::B);
     assert(Canvas.Has("Actual ages")&&Canvas.Has("Uma #46")&&Canvas.Has("Kit #51")&&!Canvas.Has("5505"));
-    assert(Canvas.Has("I  Inheritance")&&P.Enabled(EKey::I));
+    assert(HasButton(EKey::I,"Inheritance")&&P.Enabled(EKey::I));
     Click(EKey::I);assert(P.Tick()==5303&&P.Bodies()&&!P.Matched());
     if(Capture)Canvas.Save(L"Ages.png");
     Click(EKey::M);
