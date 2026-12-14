@@ -1,4 +1,13 @@
-Lumenlife 12.0   / A Face in the Shoal
+Lumenlife 12.0   /   A Face in the Shoal
+
+After the opening you can roam freely. Drag with the middle mouse button
+or hold Shift and use the arrows to pan. Right-drag to turn and use the
+wheel to zoom. Click a Lume to inspect it. Choose Follow or press 5 to
+travel with it. Move the camera to take back control.
+
+Press 6 to stay by a place or 7 to lock the camera. Repeat to release.
+H hides the controls. Home opens Worlds. Experiments start a new sea.
+Recordings let you explore a story while your own sea stays paused.
 
 Meet Bram opens a paused sea one tick before a grain reaches his mouth.
 Press Space to continue. I shows how much energy he kept from each kind.
