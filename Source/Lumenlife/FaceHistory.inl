@@ -123,12 +123,12 @@ static FControl FaceHistory(FModel M)
         Actions->AddSlot().AutoWidth()[Button(TEXT("Previous"),[M]{M->SocialKey(EKeys::Left);},false,13,TEXT("FacePrevious"))];
         Actions->AddSlot().AutoWidth().Padding(6,0)[Button(TEXT("Next"),[M]{M->SocialKey(EKeys::Right);},false,13,TEXT("FaceNext"))];
     }
-    const auto Filter=Button(TEXT("Seen again   R"),[M]{M->SocialKey(EKeys::R);},M->bRepeated,13,TEXT("FaceFilter"));
+    const auto Filter=Button(TEXT("Seen again"),[M]{M->SocialKey(EKeys::R);},M->bRepeated,13,TEXT("FaceFilter"));
     Actions->AddSlot().AutoWidth()[Filter];
     if(M->Zoom||!Pair)M->PreferredFocus=Filter;
     if(Pair&&Pair->reverse.id){
         Actions->AddSlot().AutoWidth().Padding(6,0,0,0)
-            [Button(M->bReverse?FString(TEXT("History   V")):M->Name(Pair->id)+TEXT("’s memory   V"),
+            [Button(M->bReverse?FString(TEXT("History")):M->Name(Pair->id)+TEXT("’s memory"),
                 [M]{M->SocialKey(EKeys::V);},M->bReverse,13,TEXT("FaceReverse"))];
     }
     const FString Title=M->bReverse&&Pair?M->Label(Pair->id)+TEXT("    /    Memory"):TEXT("Encounter history");
