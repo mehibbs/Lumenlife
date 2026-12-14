@@ -3,6 +3,9 @@
 #include <cstdio>
 #include <limits>
 #include "Canvas.h"
+#ifdef TIP_VIEW_RECORDING
+#include "TipTrials.inl"
+#endif
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -149,21 +152,24 @@ void Navigate(FClip C)
     std::puts("PASS births, 16 steps, threshold, release, equal, interrupted, dead, replay and cancellation");
 }
 
-// The length of a ten-birth recording. Dates and keys are test inputs.
+// Sea 71013 era 2. Pin the ten links from Tests/TipLine/Transcript.csv,
+// masking every death and later event at the child's own admission.
 FClip Chain()
 {
     FClip C;
     C.Verified=true;
-    FMember Parent{100,10,0,{23},0};
+    const FMember Line[]={
+        {146,11984,0,{79},0},{154,12465,0,{79,154},0},{171,13434,0,{79,154},0},
+        {180,13997,0,{79,154},0},{186,14475,0,{79,154},0},{203,15622,0,{79,154},0},
+        {224,16841,0,{79,154},0},{252,18653,0,{79,154},0},{282,20684,0,{79,154},0},
+        {292,21506,0,{79,154},-1},{308,22497,0,{154},0}
+    };
     for(int I=0;I<10;++I){
-        auto Child=Parent;
-        Child.Id+=10;Child.Birth+=800;
         EEdit Edit=EEdit::Copy;
-        if(I==0){Child.Key[1]=Child.Id;Edit=EEdit::Split;}
-        if(I==8){Child.Spread=-1;Edit=EEdit::Spread;}
-        if(I==9){Child.Spread=Child.Key[1]=0;Edit=EEdit::Loss;}
-        C.Births[C.BirthCount++]={{{1,2,3,4},71013,LL_RULE_BLUEPRINT,2},Child.Birth,Parent,Child,Edit};
-        Parent=Child;
+        if(I==0)Edit=EEdit::Split;
+        if(I==8)Edit=EEdit::Spread;
+        if(I==9)Edit=EEdit::Loss;
+        C.Births[C.BirthCount++]={{{1,2,3,4},71013,LL_RULE_BLUEPRINT,2},Line[I+1].Birth,Line[I],Line[I+1],Edit};
     }
     return C;
 }
@@ -174,7 +180,7 @@ void Follow()
     FPanel P;
     assert(P.Open(C)&&P.NextEdit()==8&&!P.Enabled(EKey::C));
     P.Handle(EKey::Tab);assert(P.Index()==8&&P.Birth()->Child.Spread==-1);
-    P.Handle(EKey::Tab);assert(P.Index()==9&&P.Birth()->Lost()==110);
+    P.Handle(EKey::Tab);assert(P.Index()==9&&P.Birth()->Lost()==79&&P.Birth()->Child.Key[0]==154);
     P.Handle(EKey::Tab);assert(P.Index()==0);
     for(int I=0;I<10;++I){
         assert(P.Index()==I&&P.Birth()->Through==P.Birth()->Child.Birth);
@@ -261,8 +267,11 @@ void Limits(const FClip& C)
     assert(P.Open(Chain()));
     for(int I=0;I<10;++I){
         Canvas.Render(P);
-        assert(P.Index()==I&&Canvas.Has("Family record only"));
+        assert(P.Index()==I&&Canvas.Has("Family record only")&&!Canvas.Has("Died"));
         if(I<8)assert(!Canvas.Has("spacing changes")&&!Canvas.Has("lost."));
+        if(I==0)assert(Canvas.Has("12465")&&Canvas.Has("Tip 79 was copied as tip 154"));
+        if(I==8)assert(Canvas.Has("21506")&&Canvas.Has("-1/8")&&!Canvas.Has("22497"));
+        if(I==9)assert(Canvas.Has("22497")&&Canvas.Has("Tip 79 was lost")&&!Canvas.Has("26121"));
         if(I<9)Canvas.Click(P,EKey::Right);
     }
     Canvas.Click(P,EKey::Tab);assert(P.Index()==0);
@@ -325,6 +334,48 @@ void Limits(const FClip& C)
         Canvas.Frames,100.*Canvas.MinFit);
     assert(Canvas.MinFit>.97f);
 }
+
+#ifdef TIP_VIEW_RECORDING
+// In the combined tree exercise the recorded poses directly. The tests
+// generating these turn frames independently check the native solver.
+void Recording()
+{
+    auto C=Chain();
+    assert(LumeTipTrials::Read(C,{5,6,7,8})&&C.TurnCount==2);
+    FPanel P;
+    P.TextScale=2;
+    assert(P.Open(C));
+    FTipCanvas Canvas(1280,720);
+    Canvas.Render(P);Canvas.Save(L"Split154.png");
+    Canvas.Click(P,EKey::Tab);Canvas.Save(L"Spread292.png");
+    Canvas.Click(P,EKey::Tab);Canvas.Save(L"Loss308.png");
+    Canvas.Click(P,EKey::C);
+    for(int Test=0;Test<2;++Test){
+        assert(P.Trials()&&P.Index()==Test&&P.Step()==0&&P.Turn()->Actor.Id==(Test?49:46));
+        assert(Canvas.Has("Recorded start")&&Canvas.Has(Test?"Reed 54":"Reed 76")&&!Canvas.Has("71013"));
+        for(int I=0;I<=TurnTicks;++I){
+            if(I)P.Handle(EKey::Right);
+            for(int Arm=0;Arm<4;Arm++){
+                P.Handle(EKey(int(EKey::One)+Arm));Canvas.Render(P);
+                assert(Canvas.Has("Both bear")==(!Arm&&I&&(!Test||I<=12)));
+                assert(Canvas.Has("Released at step 13")==bool(Test&&I>=13));
+                assert(Canvas.Has("No extra success")==bool(!Test&&I==16));
+                assert(Canvas.Has("No benefit")==bool(Test&&I==16));
+                assert(P.Step()==I&&P.Arm()==EArm(Arm));
+                if(!Arm&&I==1&&!Test)Canvas.Save(L"Grip46.png");
+                if(!Arm&&I==13&&Test)Canvas.Save(L"Release49.png");
+                if(!Arm&&I==16)Canvas.Save(Test?L"Result49.png":L"Result46.png");
+            }
+        }
+        Canvas.Click(P,EKey::Tab);
+    }
+    Canvas.Click(P,EKey::B);
+    assert(P.Birth()->Child.Id==308&&Canvas.Has("71013")&&!Canvas.Has("71038"));
+    std::printf("PASS 136 recorded poses across two turns and four arms, release at 13, minimum fit %.2f%%\n",
+        100.*Canvas.MinFit);
+    assert(Canvas.MinFit>.97f);
+}
+#endif
 }
 
 int main()
@@ -341,6 +392,9 @@ int main()
         Layout(C,1920,1080,Size);
     }
     Limits(C);
+#ifdef TIP_VIEW_RECORDING
+    Recording();
+#endif
     Gdiplus::GdiplusShutdown(Token);
     std::printf("PASS panel %zu bytes\n",sizeof(LumeTips::FPanel));
 }
