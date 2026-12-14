@@ -157,22 +157,46 @@ static int flow_rule(uint rules){
   return rules==LL_RULE_FLOW||rules==LL_RULE_FLOW_CURRENT||rules==LL_RULE_FLOW_UNTOUCHED||
          rules==LL_RULE_FOOTING_FLOW;
 }
+static int blueprint_rule(uint rules){
+  return rules==LL_RULE_BLUEPRINT||rules==LL_RULE_BLUEPRINT_FIXED||rules==LL_RULE_BLUEPRINT_MARKER;
+}
 static int shore_rule(uint rules){
   return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules)||flow_rule(rules)||
-         rules==LL_RULE_FOOTING||rules==LL_RULE_RENEWAL;
+         rules==LL_RULE_FOOTING||rules==LL_RULE_RENEWAL||blueprint_rule(rules);
 }
 static int shore_disabled(const ShoreState *state){
   static const ShoreState empty={0};
   return !memcmp(state,&empty,sizeof empty);
 }
+// One immutable instruction per occupied slot. The era is shared by all
+// living actors. Pair, terminal and operation ordinal are fixed at 1, 1, 0.
+typedef struct {
+  int id,origin,parentOrigin;
+  signed char inherited,delta,units;
+  byte reserved;
+} BlueprintGene;
+typedef struct {
+  uint version,rules;
+  BlueprintGene gene[MAX];
+} BlueprintState;
+_Static_assert(sizeof(BlueprintGene)==16&&sizeof(BlueprintState)==8+16*MAX,"Canonical blueprint bytes");
 typedef struct {
   World state; byte terrain[GW*GH]; uint seed; int pioneer; int livingShore;
   Tide tide; SocialState social; ShoreState shore;
+  BlueprintState blueprint;
 } LLContext;
 static LLContext *activeContext;
 static LLShoreTick *shoreRecord;
 static LLFlowTick *flowRecord;
 static const LLFlowOmit *flowOmit;
+// Observation on one disposable step. Never retained by the checkpoint.
+typedef struct {
+  LLBlueprintPickup *out;
+  int reed;
+  const LLBlueprintSwap *swap;
+} BlueprintProbe;
+static BlueprintProbe *blueprintProbe;
+static void blueprint_measure(const Mote *a);
 #define s (activeContext->state)
 #define topo (activeContext->terrain)
 #else
@@ -239,12 +263,72 @@ static float shore_mutation(uint key,int parent){
   float draw=((int)(key>>8)*2-16777215)*(1.f/16777216.f);
   return parent?.125f*draw:draw;
 }
+// Shared anatomy stream GRW/1. Neither the selected arm nor the ordinary
+// generator enters the key. The last mix is operation ordinal zero.
+static uint blueprint_key(const LLContext *ctx,const Mote *a){
+  if(!a->parent||ctx->shore.rules==LL_RULE_BLUEPRINT_FIXED)return 0;
+  uint key=hash(ctx->seed^0x47525701u);
+  key=hash(key^(uint)ctx->state.epoch);
+  key=hash(key^(uint)a->parent);
+  return hash(hash(key^(uint)a->id));
+}
+static BlueprintGene blueprint_gene(const LLContext *ctx,const Mote *a,int origin,int inherited){
+  int delta=0;
+  if(a->parent&&ctx->shore.rules!=LL_RULE_BLUEPRINT_FIXED){
+    uint draw=blueprint_key(ctx,a)&15u;
+    delta=draw==0?-1:draw==1?1:0;
+  }
+  int next=inherited+delta;
+  if(next>LL_BLUEPRINT_LIMIT||next< -LL_BLUEPRINT_LIMIT)next=inherited-delta;
+  return (BlueprintGene){a->id,(!a->parent||delta)?a->id:origin,origin,
+      (signed char)inherited,(signed char)delta,(signed char)next,0};
+}
+static int blueprint_applied(const LLContext *ctx,int i){
+  return ctx->shore.rules==LL_RULE_BLUEPRINT?ctx->blueprint.gene[i].units:0;
+}
+static int blueprint_valid(const LLContext *ctx){
+  static const BlueprintState empty={0};
+  const BlueprintState *b=&ctx->blueprint;
+  uint rules=ctx->shore.rules;
+  if(!blueprint_rule(rules))return !memcmp(b,&empty,sizeof empty);
+  const World *w=&ctx->state;
+  if(b->version!=LL_BLUEPRINT_ABI||b->rules!=rules||w->n<0||w->n>MAX||
+     w->tick<0||w->tick>2000000000||w->epoch<1||w->epoch>w->tick+1||w->serial<w->n||
+     w->deaths!=w->serial-w->n||ctx->livingShore!=1||ctx->tide.wild!=1||ctx->social.enabled)return 0;
+  if(memcmp(b->gene+w->n,empty.gene,(MAX-w->n)*sizeof(BlueprintGene)))return 0;
+  for(int i=0;i<w->n;i++){
+    const Mote *a=w->life+i;
+    const BlueprintGene *g=b->gene+i;
+    if(a->id<1||a->id>w->serial||a->parent<0||a->parent>=a->id||a->birth< -24*HZ||a->birth>w->tick||
+       ctx->shore.pair[i]!=1||g->inherited< -LL_BLUEPRINT_LIMIT||g->inherited>LL_BLUEPRINT_LIMIT||
+       (rules==LL_RULE_BLUEPRINT_FIXED&&g->inherited))return 0;
+    if(!a->parent){
+      if(g->parentOrigin||g->inherited)return 0;
+    }else{
+      if(g->parentOrigin<1||g->parentOrigin>a->parent)return 0;
+      // A dead parent's record lives in the ledger. While it is present,
+      // also check the actual source of this transmission after compaction.
+      for(int j=0;j<w->n;j++)if(b->gene[j].id==a->parent){
+        if(g->parentOrigin!=b->gene[j].origin||g->inherited!=b->gene[j].units)return 0;
+        break;
+      }
+    }
+    BlueprintGene expected=blueprint_gene(ctx,a,g->parentOrigin,g->inherited);
+    if(memcmp(g,&expected,sizeof expected))return 0;
+  }
+  return 1;
+}
 static void shore_birth(Mote *a,Mote *parent){
   ShoreState *state=&activeContext->shore;
   int i=slot(a);
   // V1 binds the front pair for life. V2 starts with no sensor reading.
   state->pair[i]=shore_v2(state->rules)?0:1;
   state->bias[i]=0;
+  if(blueprint_rule(state->rules)){
+    BlueprintGene *gene=activeContext->blueprint.gene;
+    const BlueprintGene *source=parent?gene+slot(parent):NULL;
+    gene[i]=blueprint_gene(activeContext,a,source?source->origin:0,source?source->units:0);
+  }
   if(!shore_v2(state->rules)||state->rules==LL_RULE_SHORE_FIXED)return;
   float inherited=parent?state->bias[slot(parent)]:0;
   float value=inherited+shore_mutation(shore_birth_key(activeContext,a),a->parent);
@@ -254,6 +338,10 @@ static void shore_remove(int i,int last){
   ShoreState *state=&activeContext->shore;
   state->pair[i]=state->pair[last];state->pair[last]=0;
   state->bias[i]=state->bias[last];state->bias[last]=0;
+  if(blueprint_rule(state->rules)){
+    BlueprintGene *gene=activeContext->blueprint.gene;
+    gene[i]=gene[last];gene[last]=(BlueprintGene){0};
+  }
 }
 #endif
 #ifdef LL_LAB
@@ -838,7 +926,7 @@ API(valid) int valid(void){
   for(int i=0;i<MAX_ZONES;i++){Zone *z=s.zones+i;if(z->type<0||z->type>3||!(z->x>=0&&z->x<=W&&z->y>=0&&z->y<=H))return 0;}
   if(s.n<0||s.n>MAX||s.tick<0||s.tick>2000000000||s.logN<0||!(s.rain>=0 && s.rain<2))return 0;
 #ifdef LL_DESKTOP
-  if(!tide_valid()||!social_valid()||!shore_valid())return 0;
+  if(!tide_valid()||!social_valid()||!blueprint_valid(activeContext)||!shore_valid())return 0;
 #endif
   for(int i=0;i<s.n;i++){
     Mote *a=&s.life[i];

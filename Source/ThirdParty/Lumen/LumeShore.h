@@ -14,7 +14,9 @@ enum {
     // Native research controls only. Neither is a player-facing rule.
     LL_RULE_SHORE_FIXED=10101, LL_RULE_SHORE_MARKER=10102,
     LL_RULE_FLOW_CURRENT=10301, LL_RULE_FLOW_UNTOUCHED=10302, LL_RULE_FOOTING_FLOW=10401,
-    LL_RULE_RENEWAL=105
+    LL_RULE_RENEWAL=105,
+    // Native one-tip experiment and its controls, all based on rule 100.
+    LL_RULE_BLUEPRINT=110, LL_RULE_BLUEPRINT_FIXED=11001, LL_RULE_BLUEPRINT_MARKER=11002
 };
 enum { LL_SHORE_ABI=102001, LL_SHORE_HZ=16, LL_SHORE_OUTCOME_TICKS=96 };
 

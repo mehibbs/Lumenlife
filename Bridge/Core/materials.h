@@ -147,8 +147,9 @@ static void mat_hand(const Mote *a,float *hx,float *hy){
     float arm=rBody((Mote*)a)*(1.06f+.52f*a->reach);
     *hx=a->x+arm*cs(a->angle);*hy=a->y+arm*sn(a->angle);
 }
-static int mat_nearest(Mote *a,float radius,float *dx,float *dy){
-    float x,y;mat_hand(a,&x,&y);
+// The comparison reader must visit exactly these cells, in this order,
+// including the strict boundary and the first candidate on a distance tie.
+static int mat_nearest_at(const Mote *a,float x,float y,float radius,float *dx,float *dy){
     int z=grid(x,y),which=-1;
     float best=sq(radius);
     for(int cy=(int)mx(0,z/15-1);cy<=mn(9,z/15+1);cy++)
@@ -166,11 +167,24 @@ static int mat_nearest(Mote *a,float radius,float *dx,float *dy){
     }
     return which;
 }
+static int mat_nearest(Mote *a,float radius,float *dx,float *dy){
+    float x,y;mat_hand(a,&x,&y);
+    return mat_nearest_at(a,x,y,radius,dx,dy);
+}
+static float mat_pickup_radius(const Mote *a){
+#ifdef LL_DESKTOP
+    if(blueprint_d(a)!=0){
+        ShoreBodyMap map;
+        return shore_body_map(a,SHORE_FRONT_PAIR,&map)?map.pickupRadius:0;
+    }
+#endif
+    return 6.f+9.f*a->reach;
+}
 
 static void materials_sense(Mote *a,float *f){
     for(int j=0;j<8;j++)f[j]=0;
     if(!s.materials.count)return;
-    float dx=0,dy=0,pickup=6+9*a->reach;
+    float dx=0,dy=0,pickup=mat_pickup_radius(a);
     int i;
 #ifdef LL_DESKTOP
     if(shore_v2(activeContext->shore.rules)){
@@ -186,6 +200,12 @@ static void materials_sense(Mote *a,float *f){
     }else
 #endif
     i=mat_nearest(a,92.f,&dx,&dy);
+#ifdef LL_DESKTOP
+    if(blueprintProbe&&blueprintProbe->out->id==a->id){
+        blueprintProbe->out->sensedThisTick=1;
+        blueprintProbe->out->sensed=i+1;
+    }
+#endif
     if(i>=0){
         LLFrond *p=s.materials.pieces+i;
         float d=root(dx*dx+dy*dy)+.0001f;
@@ -206,12 +226,18 @@ static void mat_grab(Mote *a,int piece,float offset){
     LLFrond *p=m->pieces+piece-1;
     p->grabOffset=offset;
     a->holding=piece;p->owner=a->id;p->grabTick=s.tick;
+#ifdef LL_DESKTOP
+    if(blueprintProbe&&blueprintProbe->out->id==a->id)blueprintProbe->out->picked=piece;
+#endif
     p->liftX=p->x;p->liftY=p->y;p->liftAngle=p->angle;
     p->moving=0;
     ++m->grips;if(!m->firstCarry)m->firstCarry=s.tick;
 }
 static float materials_drag(Mote *a){
     LLMaterials *m=&s.materials;
+#ifdef LL_DESKTOP
+    if(blueprintProbe&&blueprintProbe->out->id==a->id)blueprint_measure(a);
+#endif
     if(!m->count||m->controls&MAT_NO_GRIP)return 1;
 #ifdef LL_DESKTOP
     if(shore_v2(activeContext->shore.rules)){
@@ -232,7 +258,7 @@ static float materials_drag(Mote *a){
 #endif
     if(!a->holding&&a->grip>.15f){
         float dx=0,dy=0;
-        int i=mat_nearest(a,6.f+9.f*a->reach,&dx,&dy);
+        int i=mat_nearest(a,mat_pickup_radius(a),&dx,&dy);
         if(i>=0){
             LLFrond *p=m->pieces+i;
             float x,y;mat_hand(a,&x,&y);
