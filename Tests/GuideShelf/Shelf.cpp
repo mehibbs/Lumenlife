@@ -7,10 +7,17 @@
 
 enum class EKeys
 {
-    AnyKey, One, Two, Three, Four, Up, Down, Right, Left, Enter, Escape, Delete,
+    Invalid, AnyKey, Zero, One, Two, Three, Four, Up, Down, Right, Left, Enter, Escape, Delete, F8,
     A, B, D, F, K, L, M, N, O, P, Q, R, S, T, V, X
 };
-using FKey = EKeys;
+struct FKey
+{
+    EKeys Code;
+    FKey(EKeys In = EKeys::Invalid) : Code(In) {}
+    bool IsValid() const { return Code != EKeys::Invalid; }
+    bool operator==(FKey Other) const { return Code == Other.Code; }
+    bool operator!=(FKey Other) const { return Code != Other.Code; }
+};
 #include "GuideShelfActions.h"
 #define UE_ARRAY_COUNT(A) std::size(A)
 #include "LumeNames.h"
@@ -27,6 +34,7 @@ using namespace LumeGuide;
 #include "Canvas.inl"
 constexpr auto Ok = EResult::Ok;
 constexpr unsigned Schema = 120001;
+#include "Stage.inl"
 
 FView Visit(FLumeClock& Clock, FGuide& Book, double Cursor)
 {
@@ -85,6 +93,7 @@ void CheckShelf()
     const auto Saved = FS::absolute(*FPaths::ProjectSavedDir());
     assert(!FS::exists(Saved));
     FCommandLine::Flags = "-LumeProof";
+    CheckDispatch(Saved);
     FLumeClock Clock;
     assert(Clock.ResetRules(709, LL_RULE_WILD));
     FGuide Book(Saved, true, Schema);

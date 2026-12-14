@@ -29,6 +29,10 @@ try {
     }
     Get-ChildItem -File -Path "$guide/FieldGuide*" | Get-FileHash |
         Select-Object @{Name='file';Expression={Split-Path -Leaf $_.Path}},Hash | Export-Csv -LiteralPath Backend.csv
+    $hostCode = Get-Content -LiteralPath "$source/GuideHost.cpp" -Raw
+    $start = $hostCode.IndexOf('void ALumeStage::GuideInput(FKey Button)', [StringComparison]::Ordinal)
+    if ($start -lt 0) { throw 'Missing GuideInput adapter' }
+    $hostCode.Substring($start) | Set-Content -LiteralPath include/GuideDispatch.inl -Encoding utf8
     & $compiler @common /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Core compilation failed' }
     # The external backend may reside in another checkout. Keep its clock
