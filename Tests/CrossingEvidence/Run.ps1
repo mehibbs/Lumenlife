@@ -19,10 +19,16 @@ try {
     if(!$sdk){throw 'Install Windows SDK'}
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /W4 /WX /MD /utf-8 /FoFixture.obj /FeFixture.exe "$PSScriptRoot/Fixture.c"
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /W4 /WX /MD /utf-8 /FoFixture.obj /FeFixture.exe "$PSScriptRoot/Fixture.c"
     if($LASTEXITCODE){throw 'Crossing evidence compilation failed'}
     & ./Fixture.exe
     if($LASTEXITCODE){throw 'Crossing evidence fixtures failed'}
+    # Exercise the separate, constructed movement courses against the same
+    # engine. Keep the compiler products in this reader's scratch directory.
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /FoCourses.obj /FeCourses.exe "$root/Tests/Crossings/Crossings.c"
+    if($LASTEXITCODE){throw 'Fixed-input course compilation failed'}
+    & ./Courses.exe
+    if($LASTEXITCODE){throw 'Fixed-input courses failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
