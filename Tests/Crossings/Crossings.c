@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include "../../Bridge/LumenCore.c"
 #include "../../Bridge/Core/shore_footing.h"
+#include "../../Source/Lumenlife/CrossingBanks.h"
 #ifdef NDEBUG
 #error Enable assertions for the crossing fixtures
 #endif
@@ -248,6 +249,24 @@ static void stress101(void){
 
 #include "Passage.inc"
 
+static void native_banks(void){
+    static CrossingBanks banks;
+    Mote *a=setup(LL_RULE_WORKING_SHORE_V1);
+    channel(ACROSS);
+    assert(crossing_banks(&banks,topo,sizeof topo,coast(),a->x,a->y));
+    for(int i=0;i<161;i++){
+        a->x=860+.5f*i;a->y=539.24f+.371f*i;
+        a->gene[2]=.01f*(i%100);
+        CrossingPoint point={s.tick,s.epoch,a->id,a->birth,a->x,a->y,rBody(a),a->angle};
+        float dry,above;
+        int key=crossing_ground(&banks,&point,&dry);
+        assert(key==crossing_bank_at(&banks,a->x,a->y,&above));
+        assert((key>0)==land(a->x,a->y)&&above==elevation(a->x,a->y)-coast());
+        assert(dry==dryArea(a));
+    }
+    puts("PASS frozen map agrees with native elevation and dry area at 161 terrain samples");
+}
+
 int main(void){
     setvbuf(stdout,NULL,_IONBF,0);
     unsigned int saved=ll_fp_begin();
@@ -256,6 +275,7 @@ int main(void){
     geometry();
     crowd();
     invalid_inputs();
+    native_banks();
     passage(0);
     passage(1);
     directions();
