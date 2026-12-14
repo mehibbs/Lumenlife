@@ -51,3 +51,21 @@ with pilots counted once. Stop on the first missing or different record,
 changed physical hash, stale identity, unexplained metadata, invalid
 state or missing coverage. Keep failed checks. No interpretation of
 ecological benefit follows from reproducing a trajectory.
+
+## Pilot admission
+
+Native source `168d35f98ff9ed5dee8d8574f70e7e4c87c4c25b`. Strict C11
+float build with active research counters, MSVC 14.44.35207 and SDK
+10.0.26100.0. The three pilot seas matched all six stops, 318 lives,
+4,579 allocations and 2,654 ordered meals. Use the successful executable
+unchanged for one serial pass. Stop at 19½ minutes, 4,095 admissions,
+16,384 allocations or 16,384 meals in one sea. The physical source
+and all expected records remain unchanged.
+
+| Input | SHA-256 |
+| --- | --- |
+| Frozen reference | `1fef02f87de09078335ebe9fc5e9e3f8fb8994693e276c10f54e76ba7269dec6` |
+| Executable | `32ca95ba6b375920e77fde4ec9b4c88018f24ffd72bb2f0d4ce871450a9488b0` |
+| Pilot stops | `dcc74e1980603d8bc5902ae74ce3077aa332ab85215740ea86edc98b2b37f013` |
+| Family | `03f36255b4702611b26de46b49cb51198cab0fce51e7450edb11156477d355f0` |
+| Meals | `861dae83fc9b2a39671fe93764545cf2c89c2d4e8beeb1e2dcf7d403b14e1d28` |
