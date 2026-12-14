@@ -60,6 +60,8 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
         case LL_RULE_WORKING_SHORE_V2:
         case LL_RULE_SHORE_FIXED:
         case LL_RULE_SHORE_MARKER:
+        case LL_RULE_FLOW:
+        case LL_RULE_FLOW_UNTOUCHED:
         case LL_RULE_FLOW_CURRENT:
             ll_begin(ctx,seed,1,rules);activeContext->livingShore=1;break;
         default: return 0;
@@ -124,19 +126,31 @@ static int flow_begin(void *ctx,LLFlowTick *out,LLShoreTick *shore){
     memset(out,0,offsetof(LLFlowTick,move));
     return flow_rule(ll_rules(ctx));
 }
-int ll_flow_step(void *ctx,LLFlowTick *out,LLShoreTick *shore){
-    if(!flow_begin(ctx,out,shore))return 0;
+static int flow_advance(void *ctx,const LLFlowOmit *omit,LLFlowTick *out,LLShoreTick *shore){
     flowRecord=out;
+    flowOmit=omit;
     if(shore)ll_shore_step(ctx,shore);
     else ll_step(ctx,1);
+    flowOmit=NULL;
     flowRecord=NULL;
     return 1;
 }
+int ll_flow_step(void *ctx,LLFlowTick *out,LLShoreTick *shore){
+    if(!flow_begin(ctx,out,shore))return 0;
+    return flow_advance(ctx,NULL,out,shore);
+}
 int ll_flow_masked_step(void *copy,const LLFlowOmit *omit,LLFlowTick *out,LLShoreTick *shore){
-    // Current alone has no obstruction to omit.
-    (void)omit;
-    flow_begin(copy,out,shore);
-    return 0;
+    if(!flow_begin(copy,out,shore)||!omit)return 0;
+    const LLContext *c=copy;
+    const LLShoreScope *scope=&omit->scope;
+    if(c->shore.rules!=LL_RULE_FLOW||scope->rules!=LL_RULE_FLOW||scope->version!=LL_FLOW_ABI||
+       scope->complete!=1||scope->seed!=c->seed||scope->epoch!=c->state.epoch||
+       scope->tick<1||scope->tick>2000000000||scope->tick-1>c->state.tick||
+       omit->light.slot<1||omit->light.slot>FOOD||!omit->light.generation||
+       omit->light.born<0||omit->light.born>scope->tick||omit->reed.slot<1||omit->reed.slot>MAT_MAX||
+       omit->reed.born<0||omit->reed.born>scope->tick||omit->revision<0||omit->grabTick<0||
+       omit->grabTick>scope->tick)return 0;
+    return flow_advance(copy,omit,out,shore);
 }
 // Reach and power are the child's actual, immutable palm traits. The
 // origin fields instead describe the parent and cannot stand in for them.
