@@ -28,8 +28,8 @@ namespace
     {
         for(const TCHAR* Param:{TEXT("LumeProof"),TEXT("LumeAudioProof"),TEXT("LumeDawnProof"),TEXT("LumeLearnProof"),
             TEXT("LumeWatch"),TEXT("LumeCapture"),TEXT("LumeBench"),TEXT("LumeTour")})
-            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds121"));
-        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds121"));
+            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds122"));
+        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds122"));
     }
     struct FSaveFormat
     {
@@ -40,14 +40,14 @@ namespace
         bool Shore() const{return Rules!=LL_RULE_REFERENCE;}
     };
     constexpr FSaveFormat SaveFormats[]={
-        {LL_RULE_REFERENCE,       TEXT("Lumenlife-121R-"),    nullptr,                        false,false},
-        {LL_RULE_SHORE,           TEXT("Lumenlife-121S-"),    nullptr,                        false,false},
-        {LL_RULE_WILD,            TEXT("Lumenlife-121V-"),    TEXT("Lumenlife-121H-"),        true,false},
-        {LL_RULE_SOCIAL,          TEXT("Lumenlife-121W-"),    TEXT("Lumenlife-121A-"),        true,true},
-        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-121Reach-"),TEXT("Lumenlife-121ReachAuto-"),true,false},
-        {LL_RULE_WORKING_SHORE_V2,TEXT("Lumenlife-121Weight-"),TEXT("Lumenlife-121WeightAuto-"),true,false},
-        {LL_RULE_BLUEPRINT,       TEXT("Lumenlife-121Forms-"), TEXT("Lumenlife-121FormsAuto-"), true,false},
-        {LL_RULE_TASTE,           TEXT("Lumenlife-121Taste-"), TEXT("Lumenlife-121TasteAuto-"), true,false}
+        {LL_RULE_REFERENCE,       TEXT("Lumenlife-122R-"),    nullptr,                        false,false},
+        {LL_RULE_SHORE,           TEXT("Lumenlife-122S-"),    nullptr,                        false,false},
+        {LL_RULE_WILD,            TEXT("Lumenlife-122V-"),    TEXT("Lumenlife-122H-"),        true,false},
+        {LL_RULE_SOCIAL,          TEXT("Lumenlife-122W-"),    TEXT("Lumenlife-122A-"),        true,true},
+        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-122Reach-"),TEXT("Lumenlife-122ReachAuto-"),true,false},
+        {LL_RULE_WORKING_SHORE_V2,TEXT("Lumenlife-122Weight-"),TEXT("Lumenlife-122WeightAuto-"),true,false},
+        {LL_RULE_BLUEPRINT,       TEXT("Lumenlife-122Forms-"), TEXT("Lumenlife-122FormsAuto-"), true,false},
+        {LL_RULE_TASTE,           TEXT("Lumenlife-122Taste-"), TEXT("Lumenlife-122TasteAuto-"), true,false}
     };
     const FSaveFormat* SaveFormat(uint32 Rules)
     {
@@ -88,7 +88,7 @@ namespace
     FString SaveHeader(const FSaveFormat& Format,uint32 Seed,int32 Tick,int32 Focus)
     {
         const FString Name=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
-        return FString::Printf(TEXT("{\"format\":\"lumen-12.1\",\"schema\":121001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
+        return FString::Printf(TEXT("{\"format\":\"lumen-12.2\",\"schema\":122001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
             Format.Rules,int32(Format.Shore()),int32(Format.Wild),Format.Social?TEXT("second-nature-9"):TEXT("civilisation-5"),
             Seed,*Name,Tick,Focus);
     }
@@ -1024,7 +1024,7 @@ FString FLumeClock::Export(bool Auto) const
     Files.MakeDirectory(*Dir,true);
     const FString Nonce=FGuid::NewGuid().ToString().Left(8);
     const FString Leaf=CanResume()?SaveLeaf(Auto?Format->Automatic:Format->Manual,Frame.Seed,Frame.Tick,Focus,Nonce,Json):
-        FString::Printf(TEXT("Lumenlife-121Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
+        FString::Printf(TEXT("Lumenlife-122Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
     const FString File=FPaths::Combine(Dir,Leaf);
     // Only a complete write can become the latest save.
     const FString Temp=File+TEXT(".part");
@@ -1044,7 +1044,7 @@ TArray<FSeaSave> FLumeClock::Library() const
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
-    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-121*.lumen")),true,false);
+    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-122*.lumen")),true,false);
     TArray<FSeaSave> Result;
     for(const FString& Item:Leaves)
     {
