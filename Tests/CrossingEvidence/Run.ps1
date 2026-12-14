@@ -29,6 +29,8 @@ try {
     if($LASTEXITCODE){throw 'Fixed-input course compilation failed'}
     & ./Courses.exe
     if($LASTEXITCODE){throw 'Fixed-input courses failed'}
+    & node "$PSScriptRoot/Ecology.cjs"
+    if($LASTEXITCODE){throw 'Historical control checks failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
