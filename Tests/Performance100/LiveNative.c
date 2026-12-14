@@ -44,7 +44,8 @@ int main(int argc,char **argv){
     // Re-run the same Working Shore interval on an observation copy to
     // witness the actual workload, including the archived 71028 contact.
     static LLContext observed;
-    if(rule==LL_RULE_WORKING_SHORE_V1)observed=sea;
+    const int working=rule==LL_RULE_WORKING_SHORE_V1||rule==LL_RULE_WORKING_SHORE_V2;
+    if(working)observed=sea;
     for(int tick=first+1;tick<=last;tick++){
         // An era beginning inside a live window would create new actors
         // before move(). Refuse to infer their first decisions from a gap.
@@ -55,7 +56,7 @@ int main(int argc,char **argv){
         }
         ll_history_step(&sea,&journal,1);
         int hauls=0,effects=0,example=0;
-        if(rule==LL_RULE_WORKING_SHORE_V1){
+        if(working){
             if(!ll_shore_step(&observed,&work)||!work.scope.complete||work.scope.tick!=tick)return 5;
             hauls=work.hauls;effects=work.effects;
             if(seed==71028&&tick==23838)for(int i=0;i<effects;i++){
@@ -66,5 +67,5 @@ int main(int argc,char **argv){
         }
         if(!row(tick==last,hauls,effects,example))return 3;
     }
-    return ferror(stdout)||(rule==LL_RULE_WORKING_SHORE_V1&&memcmp(&observed,&sea,sizeof sea));
+    return ferror(stdout)||(working&&memcmp(&observed,&sea,sizeof sea));
 }

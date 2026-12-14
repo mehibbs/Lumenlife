@@ -97,7 +97,7 @@ try {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
 }
-foreach($rule in 3,4,100){
+foreach($rule in 3,4,100,101){
     $seen=@(& "$src/LiveSmoke.exe" $rule)
     if($LASTEXITCODE){throw "Counter failure $rule"}
     $expected=@(& "$src/LiveNative.exe" 709 $rule 0 40)
@@ -106,7 +106,7 @@ foreach($rule in 3,4,100){
         throw "Counter mismatch $rule"
     }
 }
-Write-Host "PASS three 40-tick controls with discarded render copies in $src"
+Write-Host "PASS four 40-tick controls with discarded render copies in $src"
 if(!$Build){return}
 
 $vars='DOTNET_CLI_TELEMETRY_OPTOUT','DOTNET_NOLOGO','DOTNET_CLI_HOME','TEMP','TMP'

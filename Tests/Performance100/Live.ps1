@@ -6,7 +6,7 @@ param(
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag='Live',
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$BuildTag='LiveProbe100',
     [ValidateRange(1,4)][int]$Rounds=1,
-    [switch]$Readback,
+    [switch]$Readback,[switch]$Body,
     [Parameter(Mandatory,ParameterSetName='Plan')][switch]$PlanOnly,
     [Parameter(Mandatory,ParameterSetName='Report')][switch]$ReportOnly
 )
@@ -19,6 +19,7 @@ function New-LiveWindow([int]$Round,[int]$Seed,[int]$Rule){
     $options="-LumeBench -LumeLive -LumePace10 -LumeLiveCheck -LumeSeed=$Seed"
     if($Rule -eq 4){$options+=' -LumeSocial'}
     if($Rule -eq 100){$options+=' -LumeWorkingShore'}
+    if($Rule -eq 101){$options+=' -LumeLoad'}
     if($Seed -eq 709){$options+=' -LumeReadback100'}
     [pscustomobject][ordered]@{
         name="$Round-$Seed-$Rule";seed=$Seed;rule=$Rule
@@ -26,16 +27,17 @@ function New-LiveWindow([int]$Round,[int]$Seed,[int]$Rule){
         build='Live100';options=$options
     }
 }
+$rules=if($Body){3,4,100,101}else{3,4,100}
 $plan=@(
     foreach($round in 1..$Rounds){
         $windows=@(
-            foreach($rule in 3,4,100){New-LiveWindow $round 91638 $rule}
+            foreach($rule in $rules){New-LiveWindow $round 91638 $rule}
             New-LiveWindow $round 71028 100
         )
         if(!($round%2)){[array]::Reverse($windows)}
         $windows
     }
-    if($Readback){foreach($rule in 3,4,100){New-LiveWindow 0 709 $rule}}
+    if($Readback){foreach($rule in $rules){New-LiveWindow 0 709 $rule}}
 )
 if($PlanOnly){return $plan}
 if(!$ReportOnly){
@@ -83,7 +85,7 @@ if(!$ReportOnly){
         $job.native=(Get-FileHash -LiteralPath "$dir/Native.csv").Hash
     }
     Confirm-LiveBuild
-    [ordered]@{build=$build;rounds=$Rounds;readback=[bool]$Readback;plan=$plan;jobs=$jobs} |
+    [ordered]@{build=$build;rounds=$Rounds;readback=[bool]$Readback;body=[bool]$Body;plan=$plan;jobs=$jobs} |
         ConvertTo-Json -Depth 6 | Set-Content -LiteralPath "$out/LiveSession.json" -Encoding utf8
 }
 & node "$PSScriptRoot/LiveCheck.cjs" $out

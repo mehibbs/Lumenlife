@@ -31,21 +31,23 @@ function write(file,rows){
     const keys=Object.keys(rows[0]);
     fs.writeFileSync(file,[keys.join(','),...rows.map(r=>keys.map(k=>r[k]).join(','))].join('\n')+'\n');
 }
-function expected(rounds,readback){
+function expected(rounds,readback,body=false){
+    assert.equal(typeof body,'boolean');
+    const rules=body?[3,4,100,101]:[3,4,100];
     assert(Number.isInteger(rounds)&&rounds>=1&&rounds<=4&&typeof readback==='boolean');
     const all=[];
     function window(round,seed,rule){
-        const mode=rule===4?' -LumeSocial':rule===100?' -LumeWorkingShore':'';
+        const mode=rule===4?' -LumeSocial':rule===100?' -LumeWorkingShore':rule===101?' -LumeLoad':'';
         return {name:[round,seed,rule].join('-'),seed,rule,first:seed===71028?21438:9600,build:'Live100',
             options:'-LumeBench -LumeLive -LumePace10 -LumeLiveCheck -LumeSeed='+seed+mode+
                 (seed===709?' -LumeReadback100':'')};
     }
     for(let i=1;i<=rounds;i++){
-        const list=[3,4,100].map(r=>window(i,91638,r));
+        const list=rules.map(r=>window(i,91638,r));
         list.push(window(i,71028,100));
         all.push(...(i%2?list:list.reverse()));
     }
-    if(readback)for(const r of [3,4,100])all.push(window(0,709,r));
+    if(readback)for(const r of rules)all.push(window(0,709,r));
     return all;
 }
 function checkState(job,states,native){
@@ -57,7 +59,7 @@ function checkState(job,states,native){
     if(readback){
         events.push(['save',9600],['restore',9600],['seek',115200],['save',115200],['restore',115200]);
         for(let i=0;i<9;i++)events.push([i?'rewind':'firstRewind',115199],['return',115200]);
-        if(job.rule===100)events.push(['copy159',115200]);
+        if(job.rule===100||job.rule===101)events.push(['copy159',115200]);
         events.push(['continue',116080]);
         assert.deepEqual(native.map(n=>n.tick),[9600,115199,115200,116080]);
     }else events.push(['finish',end]);
@@ -68,7 +70,7 @@ function checkState(job,states,native){
         same(s,n,['pop','lives','rng',...hashFields]);
         for(const k of ['rng',...hashFields])assert(Number.isInteger(s[k])&&s[k]>=0&&s[k]<=4294967295,k);
         assert.equal(s.memory!==0,job.rule===4);
-        for(const k of ['rules','body','lights'])assert.equal(s[k]!==0,job.rule===100,k);
+        for(const k of ['rules','body','lights'])assert.equal(s[k]!==0,[100,101].includes(job.rule),k);
         assert(s.pop<=256&&s.lives>=s.pop&&s.contextBytes>0&&s.rowBytes>0&&s.workingSet>0&&s.privateBytes>0);
         assert(s.ringBytes>=32*(s.contextBytes+53660)&&s.ledgerBytes>=s.lives*s.rowBytes&&s.portraitBytes>=0,'allocation');
         assert(Number.isFinite(s.ms)&&s.ms>=0);
@@ -139,7 +141,7 @@ function report(out){
     const {build,plan,jobs}=session;
     for(const k of ['probe','reader','original'])validHash(build[k]);
     assert.notEqual(build.probe,build.original);
-    assert.deepEqual(plan,expected(session.rounds,session.readback),'window plan');
+    assert.deepEqual(plan,expected(session.rounds,session.readback,session.body),'window plan');
     const summary=[],operations=[];
     let index=0;
     for(const window of plan){
@@ -176,6 +178,10 @@ function report(out){
 function selfTest(){
     const plan=expected(2,true);
     assert.equal(plan.length,11);
+    const expanded=expected(2,true,true);
+    assert.equal(expanded.length,14);
+    assert.deepEqual(expanded.filter(w=>w.rule===101).map(w=>w.name),['1-91638-101','2-91638-101','0-709-101']);
+    assert(expanded.filter(w=>w.rule===101).every(w=>w.options.endsWith('-LumeLoad')||w.options.endsWith('-LumeLoad -LumeReadback100')));
     const job=plan[3],first=job.first;
     const native=Array.from({length:4801},(_,i)=>({tick:first+i,pop:40,lives:50,rng:42,held:5,
         hauls:4,effects:1,example:+(i===2400),decisions:7*i,sequence:i,
