@@ -153,9 +153,11 @@ static const LLShoreEffort *checked_effort(const LLShoreTick *record,Mote *a,int
 
 #include "Matched.inc"
 #include "Family.inc"
+#include "Controls.inc"
 
 int main(void){
     family();
+    controls();
     printf("PASS %d exhaustive shaft queries and %d hand projections\n",queries,projections);
     return 0;
 }
