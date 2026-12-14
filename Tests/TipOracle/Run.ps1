@@ -82,6 +82,10 @@ static float materials_drag(Mote *a){
     if($LASTEXITCODE){throw 'Native comparison failed'}
     & node "$PSScriptRoot/Check.cjs" $Phase
     if($LASTEXITCODE){throw 'Historical check failed'}
+    if($Phase -eq 'Fixtures'){
+        & node "$PSScriptRoot/Check.cjs" Archive
+        if($LASTEXITCODE){throw 'Stored history failed verification'}
+    }
     if($Phase -eq 'Pilot'){Set-Content -LiteralPath ./Passed.txt -Value $hash}
 } finally {
     $env:INCLUDE=$oldInc
