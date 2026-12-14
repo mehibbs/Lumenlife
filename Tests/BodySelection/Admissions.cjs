@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const {rows,archive,write}=require('../WorkingShore/Tables.cjs');
 const {pedigree,transmission}=require('./Pedigree.cjs');
+const {at}=require('./Selection.cjs');
 const old=archive('10.0/Field/Field.csv');
 const states=[...rows('States.csv')],admissions=[...rows('Admissions.csv')];
 const results=[];
@@ -15,6 +16,12 @@ for(const [i,r] of states.entries()){
         if(tick!==9600)continue;
     }
     const group=admissions.filter(a=>a.rules===rules);
+    const early=at(group,1920);
+    const known=states.find(v=>v.rules===rules&&v.tick===1920);
+    assert.equal(early.births,known.births);
+    assert.equal(early.deaths,known.deaths);
+    assert.equal(early.eligible120,0);
+    if([101,10102].includes(rules))assert.equal(early.shift,null);
     const family=pedigree(group,tick),{lives,summary:s}=family;
     const evidence=transmission(family);
     assert.equal(lives.size,r.population+r.deaths);
@@ -46,3 +53,12 @@ const physical=rules=>admissions.filter(r=>r.rules===rules)
 assert.deepEqual(physical(10101),physical(10102));
 assert.equal(admissions.length,results.reduce((n,r)=>n+r.births+r.founders,0));
 write('Legacy.csv',results);
+
+// The first generation-three admission in this short control. Its founder
+// need not have entered as a newborn. No selection by reproductive success.
+const births=admissions.filter(r=>r.rules===101);
+const youngest=births.find(r=>r.gen===3);
+const parent=births.find(r=>r.id===youngest.parent);
+const founder=births.find(r=>r.id===parent.parent);
+assert.equal(founder.gen,1);
+write('Family.csv',[founder,parent,youngest]);
