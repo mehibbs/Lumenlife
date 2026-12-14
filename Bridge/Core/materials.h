@@ -84,12 +84,59 @@ static void materials_begin(void){
 
 #ifdef LL_DESKTOP
 #include "shore_body.h"
+#include "shore_load.h"
+_Static_assert(SHORE_BODY_PAIRS==4&&LL_SHORE_PAIRS==4,"Pair projection capacity");
+static float mat_bias(const Mote *a){
+    const ShoreState *state=&activeContext->shore;
+    return state->rules==LL_RULE_WORKING_SHORE_V2?state->bias[a-s.life]:0.f;
+}
+static int mat_body(Mote *a,ShoreLoadBody *out){
+    ShoreBodyMap front;
+    return shore_body_map(a,SHORE_FRONT_PAIR,&front)&&
+           shore_load_build(a,&front,mat_bias(a),tide_juvenile(a),out);
+}
+// Use the same fourteen-unit baseline as locomotion. Both signed grades
+// rise uphill, along the heading and along its positive perpendicular.
+static int mat_balance(Mote *a,const ShoreLoadBody *body,ShoreLoadPose *out){
+    int key=a->holding?activeContext->shore.pair[slot(a)]:0;
+    const LLFrond *reed=a->holding?s.materials.pieces+a->holding-1:NULL;
+    float dry=dryArea(a),rise=0,cross=0;
+    if(dry>0){
+        float dx=7*body->fx,dy=7*body->fy;
+        rise=(elevation(a->x+dx,a->y+dy)-elevation(a->x-dx,a->y-dy))/14;
+        cross=(elevation(a->x-dy,a->y+dx)-elevation(a->x+dy,a->y-dx))/14;
+    }
+    return shore_load_pose(body,key,reed,dry,rise,cross,out);
+}
+// All pairs compete at their actual hand targets. A reed centre can lie
+// up to a half length beyond the visible or reachable part of the shaft.
+static ShoreLoadContact mat_contact(const ShoreLoadBody *body,int sensing){
+    ShoreLoadContact best={0};
+    for(int i=0;i<body->pairs;i++){
+        const ShoreLoadPair *hand=body->pair+i;
+        float range=28.f+(sensing?92.f:hand->pickupRadius); // 27 plus rounding margin
+        int lo=grid(hand->targetX-range,hand->targetY-range);
+        int hi=grid(hand->targetX+range,hand->targetY+range);
+        for(int cy=lo/15;cy<=hi/15;cy++)for(int cx=lo%15;cx<=hi%15;cx++)
+            for(int j=matHead[cy*15+cx];j>=0;j=matNext[j])
+                shore_load_contact(body,i+1,s.materials.pieces+j,j+1,&best);
+    }
+    return best;
+}
 #endif
 static void mat_hand(const Mote *a,float *hx,float *hy){
 #ifdef LL_DESKTOP
     if(activeContext->shore.rules){
+        int key=activeContext->shore.pair[a-s.life];
+        if(shore_v2(activeContext->shore.rules)){
+            ShoreLoadBody loaded;
+            if(mat_body((Mote*)a,&loaded)&&key>=1&&key<=loaded.pairs){
+                *hx=loaded.pair[key-1].targetX;*hy=loaded.pair[key-1].targetY;
+            }else *hx=*hy=0;
+            return;
+        }
         ShoreBodyMap body;
-        if(shore_body_map(a,activeContext->shore.pair[a-s.life],&body)){
+        if(shore_body_map(a,key,&body)){
             *hx=body.targetX;*hy=body.targetY;return;
         }
     }
@@ -120,8 +167,22 @@ static int mat_nearest(Mote *a,float radius,float *dx,float *dy){
 static void materials_sense(Mote *a,float *f){
     for(int j=0;j<8;j++)f[j]=0;
     if(!s.materials.count)return;
-    float dx=0,dy=0;
-    int i=mat_nearest(a,92.f,&dx,&dy);
+    float dx=0,dy=0,pickup=6+9*a->reach;
+    int i;
+#ifdef LL_DESKTOP
+    if(shore_v2(activeContext->shore.rules)){
+        ShoreLoadBody body;
+        if(!mat_body(a,&body))return;
+        byte *key=activeContext->shore.pair+slot(a);
+        ShoreLoadContact best={0};
+        if(a->holding)shore_load_contact(&body,*key,s.materials.pieces+a->holding-1,a->holding,&best);
+        else best=mat_contact(&body,1);
+        *key=(byte)shore_load_binding(&body,a->holding?*key:0,&best);
+        i=best.piece-1;
+        if(i>=0){dx=best.dx;dy=best.dy;pickup=body.pair[best.pair-1].pickupRadius;}
+    }else
+#endif
+    i=mat_nearest(a,92.f,&dx,&dy);
     if(i>=0){
         LLFrond *p=s.materials.pieces+i;
         float d=root(dx*dx+dy*dy)+.0001f;
@@ -129,7 +190,7 @@ static void materials_sense(Mote *a,float *f){
         f[1]=f[0]*mat_axis(dx,dy,a->angle)/d;
         f[2]=f[0]*mat_axis(dy,-dx,a->angle)/d;
         f[3]=p->wet*f[0];f[4]=mat_degree(p)/3.f;
-        f[6]=mat_unit(1-d/(6+9*a->reach));
+        f[6]=mat_unit(1-d/pickup);
     }
     if(a->holding>0&&a->holding<=s.materials.count){
         LLFrond *p=s.materials.pieces+a->holding-1;
@@ -137,20 +198,42 @@ static void materials_sense(Mote *a,float *f){
         f[7]=mat_unit(.1f*root(sq(p->slipX)+sq(p->slipY))+.23f*mat_degree(p));
     }
 }
+static void mat_grab(Mote *a,int piece,float offset){
+    LLMaterials *m=&s.materials;
+    LLFrond *p=m->pieces+piece-1;
+    p->grabOffset=offset;
+    a->holding=piece;p->owner=a->id;p->grabTick=s.tick;
+    p->liftX=p->x;p->liftY=p->y;p->liftAngle=p->angle;
+    p->moving=0;
+    ++m->grips;if(!m->firstCarry)m->firstCarry=s.tick;
+}
 static float materials_drag(Mote *a){
     LLMaterials *m=&s.materials;
     if(!m->count||m->controls&MAT_NO_GRIP)return 1;
+#ifdef LL_DESKTOP
+    if(shore_v2(activeContext->shore.rules)){
+        if(!a->holding&&a->grip<=.15f)return 1.f;
+        ShoreLoadBody body;
+        if(!mat_body(a,&body))return 1.f;
+        if(!a->holding){
+            // The turn since sensing can change the closest reachable pair.
+            ShoreLoadContact best=mat_contact(&body,0);
+            if(!best.reachable)return 1.f;
+            activeContext->shore.pair[slot(a)]=(byte)shore_load_binding(&body,0,&best);
+            mat_grab(a,best.piece,best.offset);
+        }
+        // Includes native material drag once. Keep the existing cost ledger.
+        ShoreLoadPose pose;
+        return mat_balance(a,&body,&pose)?pose.propulsion:1.f;
+    }
+#endif
     if(!a->holding&&a->grip>.15f){
         float dx=0,dy=0;
         int i=mat_nearest(a,6.f+9.f*a->reach,&dx,&dy);
         if(i>=0){
             LLFrond *p=m->pieces+i;
             float x,y;mat_hand(a,&x,&y);
-            p->grabOffset=limit(mat_axis(x-p->x,y-p->y,p->angle),-p->half,p->half);
-            a->holding=i+1;p->owner=a->id;p->grabTick=s.tick;
-            p->liftX=p->x;p->liftY=p->y;p->liftAngle=p->angle;
-            p->moving=0;
-            ++m->grips;if(!m->firstCarry)m->firstCarry=s.tick;
+            mat_grab(a,i+1,limit(mat_axis(x-p->x,y-p->y,p->angle),-p->half,p->half));
         }
     }
     if(!a->holding)return 1.f;
@@ -293,6 +376,9 @@ static void mat_release(Mote *a,LLFrond *p){
     LLMaterials *m=&s.materials;
     int i=a->holding-1;
     p->owner=0;a->holding=0;p->torque=p->slipX=p->slipY=0;
+#ifdef LL_DESKTOP
+    if(shore_v2(activeContext->shore.rules))activeContext->shore.pair[slot(a)]=0;
+#endif
     if(d2(p->liftX,p->liftY,p->x,p->y)<sq(10.f))return;
     p->previousWorker=p->maker;p->maker=a->id;p->gen=a->gen;
     p->priorX=p->liftX;p->priorY=p->liftY;p->priorAngle=p->liftAngle;
