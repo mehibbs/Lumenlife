@@ -136,11 +136,11 @@ void ALumeStage::RevisitDate(bool Earlier)
 {
     if (Earlier == Revisit->Earlier || (Earlier && !Revisit->Available))
         return;
-    const auto& Observation = Earlier ? Revisit->Site->Then : Revisit->Pair.Now;
-    if (Observation.Cursor > Revisit->Pair.Now.Cursor || Observation.Tick < Simulation.Oldest())
+    const auto& SelectedDate = Earlier ? Revisit->Site->Then : Revisit->Pair.Now;
+    if (SelectedDate.Cursor > Revisit->Pair.Now.Cursor || SelectedDate.Tick < Simulation.Oldest())
         return;
     // The original current date is a hard upper bound, including in rewind.
-    Simulation.Seek(Observation.Cursor);
+    Simulation.Seek(SelectedDate.Cursor);
     Simulation.Render();
     Revisit->Earlier = Earlier;
     Simulation.Frame.Focus = 0;
