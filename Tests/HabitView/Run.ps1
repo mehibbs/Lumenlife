@@ -112,6 +112,26 @@ static void heading_applied(Mote *a, int walking);
     }
     New-Item -ItemType File -Path CoreMinimal.h | Out-Null
     New-Item -ItemType File -Path InputCoreTypes.h | Out-Null
+    # Use the actual input branches in their merged order. Other foreground
+    # panels are closed for this test, as required to see the Worlds menu.
+    $source = "$root/Source/Lumenlife"
+    $stage = Get-Content -Raw -LiteralPath "$source/Landfall.cpp"
+    $wild = Get-Content -Raw -LiteralPath "$source/WildSeas.cpp"
+    function Get-HabitFragment([string]$Text, [string]$First, [string]$After) {
+        $start = $Text.IndexOf($First, [StringComparison]::Ordinal)
+        if ($start -lt 0) { throw "Missing Habit adapter start $First" }
+        $end = $Text.IndexOf($After, $start, [StringComparison]::Ordinal)
+        if ($end -le $start) { throw "Missing Habit adapter end $After" }
+        $Text.Substring($start, $end - $start)
+    }
+    $inputCode = Get-HabitFragment $stage 'void ALumeStage::Inputs(' 'if(bExplorerClip&&'
+    @(
+        Get-HabitFragment $inputCode 'if (GuideOpen())' 'if (JustNow)'
+        Get-HabitFragment $inputCode 'if (bLibrary && !Wild.Open' 'if(!Wild.Open&&LibraryInput(Button))'
+        'if(!Wild.Open&&LibraryInput(Button))return;'
+    ) | Set-Content -LiteralPath MenuInput.inl -Encoding utf8
+    Get-HabitFragment $wild 'bool ALumeStage::LibraryInput(' '    if(Next==EKeys::Enter){' |
+        Set-Content -LiteralPath LibraryInput.inl -Encoding utf8
     & $compiler @flags /TP /std:c++20 /EHsc /W4 "/I$out" "/I$root/Source/Lumenlife" /FeView.exe "$PSScriptRoot/View.cpp"
     if ($LASTEXITCODE) { throw 'Card compilation failed' }
     & ./View.exe | Tee-Object -FilePath View.log

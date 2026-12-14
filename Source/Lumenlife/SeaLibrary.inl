@@ -54,7 +54,9 @@ if(A->bLibrary){
     };
     const TCHAR* CurrentRules = RuleName(F.Rules, Sim.HasSocialMemory(), F.bWild);
     Label(TEXT("Worlds"), NewX, AtY(19), 35, White);
-    Fit(A->WorldLabel + TEXT("    /    ") + CurrentRules + TEXT("    /    ") + Clock(F.Tick / 16), NewX + 164 * K, AtY(31), 19, 710, Gray);
+    Fit(A->WorldLabel + TEXT("    /    ") + CurrentRules + TEXT("    /    ") + Clock(F.Tick / 16), NewX + 164 * K, AtY(31), 19, 610, Gray);
+    if (A->CanOpenGuide())
+        Button(TEXT("0   My field guide"), SaveX, AtY(22), 200, EKeys::Zero);
     Button(TEXT("Home   Continue this sea"), SaveX + (SaveWidth - 204) * K, AtY(22), 204, EKeys::Home, true);
     Box(NewX, AtY(80), Width - 2 * Margin, 1, Alpha(Gray, .25f));
 
@@ -89,7 +91,7 @@ if(A->bLibrary){
     Choice(RecordX, 407, EKeys::K, TEXT("Happy Accidents"), TEXT("Try a split fingertip on a family copy."));
     Choice(RecordX, 469, EKeys::F, TEXT("A Taste for Light"), TEXT("Replay six meals and compare their yields."));
     Choice(RecordX, 531, EKeys::A, TEXT("A Habit of Its Own?"), TEXT("Compare Nico’s turns with and without light."));
-    Fit(TEXT("Start a classic world with a film"), RecordX, AtY(591), 17, ColumnWidth, Mint);
+    Fit(TEXT("Classic openings   /   Start a world with a film"), RecordX, AtY(591), 17, ColumnWidth, Mint);
     Button(TEXT("T   First Tide"), RecordX, AtY(615), 179, EKeys::T);
     Button(TEXT("D   Civilisation"), RecordX + 187 * K, AtY(615), 186, EKeys::D);
 
@@ -107,7 +109,7 @@ if(A->bLibrary){
     }
     for(int32 Row = 0; Row < A->SeaRows && FirstRow + Row < Count; ++Row){
         const FSeaSave& Sea = A->Seas[FirstRow + Row];
-        const float Top = AtY(159 + 73 * Row);
+        const float Top = AtY(159.f + 73.f * Row);
         const bool Hover = Target(SaveX, Top, SaveWidth, 68, FWildlife::RowKey(Row));
         const bool Selected = FirstRow + Row == A->SeaIndex;
         Box(SaveX, Top, SaveWidth, 68, Selected || Hover ? Petrol : Navy);

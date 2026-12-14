@@ -25,7 +25,12 @@
 #include "HabitControls.h"
 #include "LumeRenewal.h"
 #include "JustNowSession.h"
+#include "GuideHost.h"
+#include "Engine/Texture2D.h"
+#include "ObservationSession.h"
+#include "Wildlife.h"
 #include "FrondSession.h"
+#include "RevisitSession.h"
 
 void ALandfallHUD::DrawHUD()
 {
@@ -34,6 +39,8 @@ void ALandfallHUD::DrawHUD()
     ALumeStage* A=PC?PC->Stage.Get():nullptr;
     if(!A||!Canvas||!GEngine)return;
     A->Hits.Reset();
+    if (A->GuideOpen())
+        A->GuidePresented(Canvas->SizeX, Canvas->SizeY);
     if((A->bHiddenUI&&!A->bMixOpen)||A->bPhoto||A->bGallery||A->Exploring())return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
     const float K=FMath::Max(.20f,FMath::Min(W/1440.f,H/810.f));
@@ -41,7 +48,7 @@ void ALandfallHUD::DrawHUD()
     auto Alpha=[](FLinearColor C,float V){C.A*=V;return C;};
     const auto Metrics=FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
     auto Label=[&](const FString& Text,float X,float Y,float Px,FLinearColor Colour,float Align=0.f){
-        if(A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen&&!A->Learning()&&!A->Mapping())Colour.A*=A->DisplayGain;
+        if(!A->GuideOpen()&&A->Genesis<0.&&A->Film<0.&&A->AgeFilm<0.&&!A->bHelp&&!A->bMixOpen&&!A->Learning()&&!A->Mapping())Colour.A*=A->DisplayGain;
         if(Colour.A<.004f)return;
         const FSlateFontInfo Font(GEngine->GetLargeFont(),FMath::Max(6.f,K*Px*.645f),
             Px>39.f ? FName(TEXT("Light")) : FName(TEXT("Regular")));
@@ -63,7 +70,7 @@ void ALandfallHUD::DrawHUD()
     const FLumeBody* Hero=F.Get(F.Focus);
     float MouseX=-1.f,MouseY=-1.f;
     PC->GetMousePosition(MouseX,MouseY);
-    const float FadeUI=A->bHelp||A->bMixOpen||A->Learning()||A->Mapping()?1.f:A->DisplayGain;
+    const float FadeUI=A->GuideOpen()||A->bHelp||A->bMixOpen||A->Learning()||A->Mapping()?1.f:A->DisplayGain;
     const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
         DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
     };
@@ -97,7 +104,8 @@ void ALandfallHUD::DrawHUD()
                 || (Key == EKeys::Six && Hint == TEXT("6"))
                 || (Key == EKeys::Seven && Hint == TEXT("7"))
                 || (Key == EKeys::Eight && Hint == TEXT("8"))
-                || (Key == EKeys::Nine && Hint == TEXT("9"));
+                || (Key == EKeys::Nine && Hint == TEXT("9"))
+                || (Key == EKeys::Zero && Hint == TEXT("0"));
             if(Matches){
                 const FString Action = Caption.Mid(Separator).TrimStart();
                 const float HintWidth = FMath::Max(23.f, TextWidth(Hint, 14.f) + 12.f);
@@ -121,6 +129,29 @@ void ALandfallHUD::DrawHUD()
         if(Active||Hot)Box(X,Y+36*K,Span,2,Mint);
         ActionLabel(Caption, X, Y, Span, Key, Hot || Active ? Mint : White);
     };
+    if (A->GuideOpen())
+    {
+        const auto DrawGuideShelf = [&]()
+        {
+            const auto Picture = [&](float X, float Y, float Width, float Height)
+            {
+                if (!A->GuidePhoto)
+                    return;
+                const float Aspect = float(A->GuidePhoto->GetSizeX()) / A->GuidePhoto->GetSizeY();
+                const float Span = FMath::Min(Width, Height * Aspect);
+                const float Tall = Span / Aspect;
+                DrawTexture(A->GuidePhoto.Get(), X + .5f * (Width - Span), Y + .5f * (Height - Tall),
+                    Span, Tall, 0, 0, 1, 1);
+            };
+            const auto SavedDate = [](uint64 Saved)
+            {
+                return FDateTime::FromUnixTimestamp(int64(Saved / 1000000)).ToString(TEXT("%Y-%m-%d"));
+            };
+#include "GuideShelf.inl"
+        };
+        DrawGuideShelf();
+        return;
+    }
 #include "FastForwardPanel.inl"
     if (A->FrondPicker)
     {
@@ -230,9 +261,14 @@ void ALandfallHUD::DrawHUD()
         return FString::Printf(TEXT("%02d:%02d"),Seconds/60,Seconds%60);
     };
 #include "SoundPanel.inl"
+    if (A->Revisit)
+    {
+#include "RevisitPanel.inl"
+        return;
+    }
     if (A->JustNow)
     {
-        if (const auto* Piece = A->SelectedFrond(); Piece && !Hero)
+        if (const auto* Piece = A->SelectedFrond(); Piece && !Hero && !A->Investigation)
         {
             Box(24 * K, 24 * K, 392, 44, Panel);
             Fit(FString::Printf(TEXT("Frond #%d    /    %s"), Piece->Id, *A->FrondStatus(*Piece)),
@@ -340,8 +376,12 @@ void ALandfallHUD::DrawHUD()
         Fit(FString::Printf(TEXT("%d alive   /   Gen %d   /   Explore"),F.Bodies.Num(),Sim.Sample().generation),X0,Top+31*K,17,300,OverLives?White:Mint);
         const LLMaterials& Reeds=Sim.Sample().materials;
         const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
+        const bool ReadingCard=A->Investigation && A->Investigation->Side;
         const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!SidePanel&&!A->bHelp;
-        if(!Quiet){
+        if(ReadingCard){
+            Button(TEXT("Back to observation"),W*.5f-205*K,Top,196,EKeys::Escape);
+            Button(TEXT("Return to my view"),W*.5f,Top,205,EKeys::BackSpace);
+        }else if(!Quiet){
             if (!F.Fronds.IsEmpty())
                 Button(TEXT("9   Fronds"), 208 * K, 74 * K, 137, EKeys::Nine, Frond != nullptr);
             const float Mid=W*.5f-365*K,At=Top+5*K;
@@ -365,8 +405,20 @@ void ALandfallHUD::DrawHUD()
             const TCHAR* Status = A->Orbiting() ? TEXT("Orbiting") : Following ? TEXT("Following")
                 : Staying ? TEXT("Staying here") : Still ? TEXT("Still camera") : TEXT("Free roam");
             Bar(Mid, CameraY, 570);
-            Label(Status, Mid + 12 * K, CameraY + 1 * K, 17, Mint);
-            Label(TEXT("Middle drag to pan"), Mid + 12 * K, CameraY + 20 * K, 14, Gray);
+            if (A->CanRevisit())
+            {
+                const bool Hot = Target(Mid, CameraY, 146, 38, EKeys::Period);
+                Box(Mid, CameraY, 146, 38, Hot ? Petrol : Navy);
+                Fit(Status, Mid + 10 * K, CameraY + K, 15, 95, Mint);
+                Label(TEXT("Revisit"), Mid + 10 * K, CameraY + 17 * K, 18, Hot ? Mint : White);
+                Box(Mid + 111 * K, CameraY + 7 * K, 24, 24, Alpha(Gray, .22f));
+                Label(TEXT("."), Mid + 123 * K, CameraY + K, 24, White, .5f);
+            }
+            else
+            {
+                Label(Status, Mid + 12 * K, CameraY + K, 17, Mint);
+                Label(TEXT("Middle drag to pan"), Mid + 12 * K, CameraY + 20 * K, 14, Gray);
+            }
             if (Hero || Frond)
                 RailButton(Following ? TEXT("5   Release") : Frond ? TEXT("5   Follow frond") : TEXT("5   Follow"),
                     Mid + 150 * K, CameraY, 120, EKeys::Five, Following);
@@ -658,12 +710,14 @@ void ALandfallHUD::DrawHUD()
                 X0, Dock + 17 * K, 18, 235, Mint);
         }
         else Label(F.Bodies.IsEmpty() ? TEXT("Waiting for life") : TEXT("Select a Lume"), X0, Dock, 22, Gray);
-        if(!Quiet){
+        if(!Quiet&&!ReadingCard){
             const float Left = 275 * K;
             const float ActionsWidth = 168.f + (Hero ? 108.f : 0.f) + (Kin ? 155.f : 0.f)
                 + (A->FrondSelected() ? 170.f : 0.f);
             Bar(Left, Dock, ActionsWidth);
             RailButton(TEXT("Enter   Look closer"), Left, Dock, 168, EKeys::Enter);
+            if (A->CanOpenGuide() && A->FlashTime <= 0.f)
+                Button(TEXT("0   Field guide"), Left, Dock - 45 * K, 168, EKeys::Zero);
             if (A->FrondSelected())
                 RailButton(TEXT("Return to view"), Left + 168 * K, Dock, 170, EKeys::BackSpace);
             if(Hero){
@@ -724,7 +778,7 @@ void ALandfallHUD::DrawHUD()
         const FGuideRow Guide[]={
             {TEXT("Enter   /   Enter"),TEXT("Look closer, then replay up to six seconds with Just now")},
             {TEXT("Click   /   Tab   /   J"),TEXT("Select, cycle the selection or follow a relative")},
-            {TEXT("5   /   6   /   7"),TEXT("Follow, stay here or lock the lens. Repeat to release.")},
+            {TEXT("5   /   6   /   7   /   Period"),TEXT("Follow, mark this view with Stay here, lock or revisit")},
             {TEXT("Click rib   /   9   /   Backspace"),TEXT("Select a frond, browse fronds or return to your view")},
             {TEXT("Middle drag   /   Shift + arrows"),TEXT("Pan across the sea. Any camera movement takes over.")},
             {Sim.HasSocialMemory()?TEXT("I   /   F10   /   G   /   F   /   H"):TEXT("I   /   G   /   F   /   H"),
@@ -738,7 +792,7 @@ void ALandfallHUD::DrawHUD()
             {TEXT("Space   /   1 2 3 4   /   8"),TEXT("Pause, set ¼×, 1×, 3× or 10×, or open Fast-forward")},
             {TEXT("Left   /   Right   /   End"),TEXT("Back or forward 10 seconds, or return to live")},
             {TEXT("R   /   U   /   Enter"),TEXT("Replay Landfall or Civilisation here, or skip a film")},
-            {TEXT("Home   /   S   /   L"),TEXT("Browse worlds, save now or load the latest save")},
+            {TEXT("0   /   Home   /   S   /   L"),TEXT("Field guide, Worlds, save or load the latest save")},
             {TEXT("T   /   O   /   K   /   N"),TEXT("First Tide, Landfall, Sapphire or a fresh sea")},
             {TEXT("A   /   F2   /   F3   /   F4"),TEXT("Atlas, captions, highlights or pursuit log")},
             {TEXT("Esc"),TEXT("Close a panel, skip a film or open settings and quit options")}

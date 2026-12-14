@@ -125,7 +125,10 @@ void ALumeStage::HabitTest()
         Act(EKeys::S);
         Act(EKeys::N);
         Act(EKeys::Eight);
-        if (!Habit || FastTravel.Active() || ReplaceAction.IsValid()) return Fail(TEXT("input leaked"));
+        Act(EKeys::Zero);
+        Act(EKeys::Period);
+        if (!Habit || GuideOpen() || Revisit || FastTravel.Active() || ReplaceAction.IsValid())
+            return Fail(TEXT("input leaked"));
         ShotOf(TEXT("Delay.png"));
         break;
     case 7:

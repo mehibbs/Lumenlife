@@ -4,6 +4,7 @@
 #line 5 "SLumeFamily.cpp"
 #endif
 #include "LifeExplorer.h"
+#include "FamilyBranch.h"
 #include "LifeQuery.h"
 #include "LifeStyle.h"
 #include "SLumeFamilyArt.h"
@@ -19,6 +20,7 @@
 #include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SCompoundWidget.h"
+#include "Widgets/SNullWidget.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
 
@@ -203,9 +205,10 @@ namespace LumeFamily
         }
         void ShowCompact(TSharedRef<SWidget> Content,bool CentreSelection)
         {
+            const bool CentreTree=CentreSelection&&!Model->State.bLinear;
             const auto ScrollArea=SNew(SFamilyScroll)
                 .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
-                .NavigationDestination(CentreSelection?EDescendantScrollDestination::Center:EDescendantScrollDestination::IntoView)
+                .NavigationDestination(CentreTree?EDescendantScrollDestination::Center:EDescendantScrollDestination::IntoView)
                 .ScrollBarThickness(FVector2f(9,9)).ScrollBarAlwaysVisible(true)
                 .AnimateWheelScrolling(!Model->bReduced)
                 + SScrollBox::Slot().Padding(0,0,7,0)[Content];
@@ -213,7 +216,7 @@ namespace LumeFamily
             if(CentreSelection)Model->BranchScroll=ScrollArea;
             else if(Model->State.Pane==2)Model->CardScroll=ScrollArea;
             else if(!Editing)Model->DirectoryScroll=ScrollArea;
-            if(CentreSelection&&Centre)ScrollArea->ScrollDescendantIntoView(Centre,false,EDescendantScrollDestination::Center);
+            if(CentreTree&&Centre)ScrollArea->ScrollDescendantIntoView(Centre,false,EDescendantScrollDestination::Center);
         }
         void CompactLayout(TSharedRef<SWidget> DirectoryPane)
         {
@@ -231,6 +234,9 @@ namespace LumeFamily
                     [Key(TEXT("Branch"),[this]{SwitchPane(0);},Pane==0,TEXT("LifeBranchTab"))]
                     + SHorizontalBox::Slot().AutoWidth()
                     [Key(TEXT("Life card"),[this]{SwitchPane(2);},Pane==2,TEXT("LifeCardTab"))]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(5,0,0,0)
+                    [SNew(SBox).Visibility(Pane==0&&Model->Find(State.Selected)?EVisibility::Visible:EVisibility::Collapsed)
+                        .IsEnabled_Lambda([this]{return !Editing&&!ShowingPath;})[OutlineSwitch()]]
                     + SHorizontalBox::Slot().AutoWidth().Padding(5,0,0,0)
                     [SNew(SBox).Visibility(Pane==0&&Model->Find(State.Selected)?EVisibility::Visible:EVisibility::Collapsed)
                         .IsEnabled_Lambda([this]{return !Editing&&!ShowingPath;})
@@ -266,6 +272,10 @@ namespace LumeFamily
         FReply OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Event) override
         {
             const FKey Code=Event.GetKey();
+            if(Code==EKeys::O&&!Editing&&!ShowingPath&&HasFocus(Branch)&&Model->Find(Model->State.Selected)){
+                if(!Event.IsRepeat())ToggleOutline();
+                return FReply::Handled();
+            }
             if(Code!=EKeys::Escape&&Handle(Code))return FReply::Handled();
             return FReply::Unhandled();
         }
@@ -316,7 +326,7 @@ namespace LumeFamily
         void Rebuild()
         {
             Query.Rebuild(*Model);
-            if(!Model->Find(Model->State.Selected)&&!Model->Rows.IsEmpty())
+            if(!Model->State.bBeforeEntry&&!Model->Find(Model->State.Selected)&&!Model->Rows.IsEmpty())
                 Model->State.Selected=Query.Results.IsEmpty()?Model->Rows.Last().Id:Query.Results[0];
             DrawDirectory();
             DrawBranch();
@@ -610,9 +620,8 @@ namespace LumeFamily
         {
             const bool Selected=Row.Id==Model->State.Selected;
             const bool Match=Query.Matches[Row.Id]!=0;
-            const bool Compact=Model->State.bLinear;
             const auto List=SNew(SVerticalBox);
-            if(!Compact)List->AddSlot().AutoHeight().HAlign(HAlign_Center)[SNew(SLifePortrait).Life(Row).Size(Selected?68.f:58.f)];
+            List->AddSlot().AutoHeight().HAlign(HAlign_Center)[SNew(SLifePortrait).Life(Row).Size(Selected?68.f:58.f)];
             List->AddSlot().AutoHeight().HAlign(HAlign_Center)
                 [Text(Model->Label(Row.Id),14,Match||Selected?White:Muted,true)];
             List->AddSlot().AutoHeight().HAlign(HAlign_Center).Padding(0,2,0,0)
@@ -666,12 +675,159 @@ namespace LumeFamily
                 P=(P+1)%(Last+1);DrawBranch();
             },false,Pinned?TEXT("LifeMorePeers"):TEXT("LifeMoreChildren"));
         }
+        using ERelatives=FLifePage::ERelatives;
+
+        void ToggleOutline()
+        {
+            auto& State=Model->State;
+            Model->Push();
+            State.bLinear=!State.bLinear;
+            State.Pane=0;
+            State.FocusRegion=0;
+            Model->Refresh();
+        }
+
+        TSharedRef<SWidget> OutlineSwitch()
+        {
+            return SNew(SBox).WidthOverride(96)
+                [Key(Model->State.bLinear?TEXT("Tree"):TEXT("Outline"),[this]{ToggleOutline();},false,TEXT("LifeLinear"))];
+        }
+
+        TSharedRef<SWidget> OutlineRow(const FLifeRow& Row,const TCHAR* Role)
+        {
+            const bool Selected=Row.Id==Model->State.Selected;
+            const bool Match=Query.Matches[Row.Id]!=0;
+            const auto StatusText=Row.Death?FString::Printf(TEXT("Died %d"),Row.Death):
+                FString(Model->bComplete?TEXT("Alive"):TEXT("Unknown"));
+            const auto Dates=FString::Printf(TEXT("%s %d   ·   %s"),Row.Parent?TEXT("Born"):TEXT("Joined"),
+                Row.Parent?Row.Birth:Row.Entered,*StatusText);
+            FString Identity=FString::Printf(TEXT("%s   ·   G%d"),*Model->Label(Row.Id),Row.Gen);
+            if(!Match)Identity+=TEXT("  *");
+            const auto Control=SNew(SButton).Tag(TagId(TEXT("LifeNode"),Row.Id))
+                .ButtonStyle(&ExplorerButtonStyle(Selected)).ContentPadding(FMargin(10,8)).HAlign(HAlign_Fill)
+                .ToolTipText(FText::FromString(Selected?TEXT("Go to the life card"):TEXT("Explore this branch")))
+                .OnClicked_Lambda([this,Id=Row.Id,Selected]{
+                    if(!Selected)Pick(Id);
+                    else if(CompactBody)SwitchPane(2);
+                    else FSlateApplication::Get().SetKeyboardFocus(TrackButton,EFocusCause::Navigation);
+                    return FReply::Handled();
+                })
+                [
+                    SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth()[SNew(SBox).WidthOverride(120)[Text(Role,13,Selected?Mint:Muted)]]
+                    +SHorizontalBox::Slot()[Text(Identity,13,Match||Selected?White:Muted,true)]
+                    +SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)[TrackFlag(Model->Tracked.Contains(Row.Id))]
+                    +SHorizontalBox::Slot().AutoWidth()
+                        [SNew(STextBlock).Tag(TagId(TEXT("LifeDates"),Row.Id)).Font(Font(13))
+                            .Text(FText::FromString(Dates)).ColorAndOpacity(Row.Death?Muted:White)]
+                ];
+            Nodes.Add(Row.Id,Control);
+            if(Selected)Centre=Control;
+            return Control;
+        }
+
+        TSharedRef<SWidget> RelativeTab(ERelatives Group,const TCHAR* Caption,int32 Count,FName Tag)
+        {
+            const auto Title=FString::Printf(TEXT("%s   %d"),Caption,Count);
+            return Key(Title,[this,Group]{
+                auto& State=Model->State;
+                if(State.Relatives==Group)return;
+                State.Relatives=Group;
+                State.RelativePage=0;
+                Model->Refresh();
+            },Model->State.Relatives==Group,Tag);
+        }
+
+        void DrawOutline(const TSharedRef<SVerticalBox>& List,const FLifeRow& Subject)
+        {
+            auto& State=Model->State;
+            const FBranch Family(Model->Rows,Subject,State.Tick);
+            const int32 Living=Query.LivingBelow[Subject.Id];
+            const auto Condition=BranchState(Subject,State.Tick,Living,Model->bComplete&&!Family.bMissingParent);
+            const FString Heading=FString::Printf(TEXT("Era %d   ·   Dates in ticks through %d"),Subject.Era,State.Tick);
+            List->AddSlot().AutoHeight().Padding(0,6)[Text(Heading,13,Muted)];
+            List->AddSlot().AutoHeight()[OutlineRow(Subject,TEXT("Selected"))];
+            if(Condition==EBranchState::Ended){
+                List->AddSlot().AutoHeight().Padding(0,5)
+                    [SNew(SBox).Tag(TEXT("LifeBranchEnded"))[Note(TEXT("This branch ended. No descendants are alive at this date."),Gold)]];
+            }else if(Condition==EBranchState::Descendants){
+                List->AddSlot().AutoHeight().Padding(0,5)
+                    [Note(FString::Printf(TEXT("Living descendants at this date    %d"),Living),Mint)];
+            }
+            if(State.bBeforeEntry)List->AddSlot().AutoHeight().Padding(0,4)
+                [SNew(SBox).Tag(TEXT("LifeBeforeEntry"))
+                    [Note(TEXT("The chosen life had not joined yet. Showing its nearest recorded ancestor."),Gold)]];
+            if(Condition==EBranchState::Unknown)List->AddSlot().AutoHeight().Padding(0,4)
+                [Note(TEXT("Part of this family record is missing. Only known links are shown."),Gold)];
+            if(!Subject.Parent)List->AddSlot().AutoHeight().Padding(0,4)
+                [Note(TEXT("Founder. The record starts on arrival. Earlier family is unknown."))];
+            List->AddSlot().AutoHeight().Padding(0,8)
+            [
+                SNew(SHorizontalBox)
+                +SHorizontalBox::Slot()[RelativeTab(ERelatives::Ancestors,TEXT("Ancestors"),Family.Ancestors.Num(),TEXT("LifeAncestors"))]
+                +SHorizontalBox::Slot().Padding(5,0)[RelativeTab(ERelatives::Siblings,TEXT("Siblings"),Family.Siblings.Num(),TEXT("LifePeers"))]
+                +SHorizontalBox::Slot()[RelativeTab(ERelatives::Children,TEXT("Children"),Family.Children.Num(),TEXT("LifeChildren"))]
+            ];
+            DrawRelatives(List,Family);
+            if(State.Tick<Model->Oldest)List->AddSlot().AutoHeight().Padding(0,5)
+                [SNew(SBox).Tag(TEXT("LifeRecordOnly"))[Note(TEXT("This date is outside the replay window. Only records are available."),Gold)]];
+            if(Query.Results.Num()!=Model->Rows.Num())List->AddSlot().AutoHeight().Padding(0,5)
+                [Note(TEXT("* Outside the directory filters."))];
+            List->AddSlot().AutoHeight().Padding(0,6)
+                [Note(TEXT("Choose a relative to open their branch. Back returns to the same row."))];
+        }
+
+        void DrawRelatives(const TSharedRef<SVerticalBox>& List,const FBranch& Family)
+        {
+            auto& State=Model->State;
+            const bool Ancestors=State.Relatives==ERelatives::Ancestors;
+            const bool Siblings=State.Relatives==ERelatives::Siblings;
+            const auto& Group=Ancestors?Family.Ancestors:Siblings?Family.Siblings:Family.Children;
+            const int32 Last=FBranch::LastPage(Group.Num());
+            State.RelativePage=FMath::Clamp(State.RelativePage,0,Last);
+            if(Last){
+                const auto Change=[this,Last](int32 Delta){
+                    auto& Page=Model->State.RelativePage;
+                    Page=(Page+Delta+Last+1)%(Last+1);
+                    Model->Refresh();
+                };
+                List->AddSlot().AutoHeight().Padding(0,0,0,4)
+                [
+                    SNew(SHorizontalBox)
+                    +SHorizontalBox::Slot().AutoWidth()[Key(TEXT("Previous"),[Change]{Change(-1);},false,TEXT("LifeBranchPrev"))]
+                    +SHorizontalBox::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center)
+                        [Text(FString::Printf(TEXT("Page %d of %d"),State.RelativePage+1,Last+1),13,Muted)]
+                    +SHorizontalBox::Slot().AutoWidth()[Key(TEXT("Next"),[Change]{Change(1);},false,TEXT("LifeBranchNext"))]
+                ];
+            }
+            if(Group.IsEmpty()){
+                const TCHAR* Empty=Ancestors?TEXT("No parent on record."):Siblings?
+                    TEXT("No siblings recorded by this date."):TEXT("No children recorded by this date.");
+                List->AddSlot().AutoHeight().Padding(0,6)[SNew(SBox).Tag(TEXT("LifeBranchEmpty"))[Note(Empty)]];
+            }
+            const int32 First=State.RelativePage*FBranch::PageSize;
+            for(int32 Index=First;Index<Group.Num()&&Index<First+FBranch::PageSize;++Index){
+                const auto& Relative=*Model->Find(Group[Index]);
+                const TCHAR* Role=Siblings?TEXT("Sibling"):TEXT("Child");
+                if(Ancestors){
+                    const int32 Generations=Index+1;
+                    Role=Generations==1?TEXT("Parent"):Generations==2?TEXT("Grandparent"):TEXT("Ancestor");
+                }
+                List->AddSlot().AutoHeight().Padding(0,2)[OutlineRow(Relative,Role)];
+            }
+        }
+
         void DrawBranch()
         {
             Nodes.Reset();
+            Centre.Reset();
             FLifePage& State=Model->State;
             const FLifeRow* R=Model->Find(State.Selected);
-            if(!R){Branch->SetContent(Note(TEXT("Select a Lume to explore its family.")));return;}
+            if(!R){
+                Branch->SetContent(Note(State.bBeforeEntry?TEXT("No record of this branch yet. Go Back or choose another life."):
+                    TEXT("No life selected at this date. Choose a Lume in the directory.")));
+                return;
+            }
             const auto* Parent=Model->Find(R->Parent);
             const auto* Root=Model->Find(R->Root);
             const auto List=SNew(SVerticalBox);
@@ -680,16 +836,26 @@ namespace LumeFamily
                 const int32 Living=Query.LivingBelow[Root->Id]+int32(Root->Death==0);
                 int32 Total=0;
                 for(const auto& Row:Model->Rows)Total+=int32(Row.Root==Root->Id);
+                const FString Title=Model->bComplete?
+                    FString::Printf(TEXT("%s’s line    ·    %d alive of %d"),*Model->Name(Root->Id),Living,Total):
+                    FString::Printf(TEXT("%s’s line    ·    Incomplete record"),*Model->Name(Root->Id));
                 List->AddSlot().AutoHeight()
                 [SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().VAlign(VAlign_Center)
-                    [Text(FString::Printf(TEXT("%s’s line    ·    %d alive of %d"),*Model->Name(Root->Id),Living,Total),16,White,true)]
+                    [Text(Title,16,White,true)]
                     + SHorizontalBox::Slot().AutoWidth().Padding(0,0,6,0)
                     [Key(TEXT("Filter to line"),[this,RootId=R->Root]{
                         auto Next=Model->State.Filter;Next.Root=RootId;FilterBy(Next);
                     },State.Filter.Root==Root->Id,TEXT("LifeLine"))]
                     + SHorizontalBox::Slot().AutoWidth()
-                    [Key(State.bLinear?TEXT("Tree"):TEXT("List"),[this]{Model->State.bLinear=!Model->State.bLinear;DrawBranch();},false,TEXT("LifeLinear"))]];
+                    [Model->Zoom?SNullWidget::NullWidget:OutlineSwitch()]];
+            }
+            if(State.bLinear){
+                DrawOutline(List,*R);
+                Branch->SetContent(List);
+                return;
+            }
+            if(Root){
                 const auto Path=SNew(SHorizontalBox);
                 Path->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(0,0,9,0)[Text(TEXT("Founder"),13,Muted)];
                 Path->AddSlot().AutoWidth()[Key(Model->Label(Root->Id),[this,RootId=R->Root]{Pick(RootId);},false,TEXT("LifeRoot"))];
@@ -706,20 +872,14 @@ namespace LumeFamily
             State.ChildPage=FMath::Clamp(State.ChildPage,0,MaxPage(Buds.Num(),TierSize));
             const auto Middle=TierPage(Peers,true),Bottom=TierPage(Buds,false);
             const int32 CentreAt=Middle.IndexOfByKey(Id);
-            auto Heading=[&](const TCHAR* Label){
-                if(State.bLinear)List->AddSlot().AutoHeight().Padding(0,8,0,5)[Text(Label,14,Mint,true)];
-            };
-            Heading(TEXT("Parent"));
             if(Parent){
                 List->AddSlot().AutoHeight()[Tier({Parent->Id})];
-                if(!State.bLinear)List->AddSlot().AutoHeight()[SNew(SLifeLinks).Count(Middle.Num()).Lit(CentreAt)];
+                List->AddSlot().AutoHeight()[SNew(SLifeLinks).Count(Middle.Num()).Lit(CentreAt)];
             }else List->AddSlot().AutoHeight().Padding(0,17).HAlign(HAlign_Center)
                 [Text(R->Parent?TEXT("Parent unavailable"):TEXT("Founder   /   No parent"),14,Muted)];
-            Heading(TEXT("Selected Lume and siblings"));
             List->AddSlot().AutoHeight()[Tier(Middle)];
-            Heading(TEXT("Children"));
             if(!Bottom.IsEmpty()){
-                if(!State.bLinear)List->AddSlot().AutoHeight()
+                List->AddSlot().AutoHeight()
                     [SNew(SLifeLinks).Stem((CentreAt+.5f)/Middle.Num()).Count(Bottom.Num())];
                 List->AddSlot().AutoHeight()[Tier(Bottom)];
             }else List->AddSlot().AutoHeight().Padding(0,19).HAlign(HAlign_Center)
@@ -835,7 +995,10 @@ namespace LumeFamily
         {
             const int32 Id=Model->State.Selected;
             const FLifeRow* R=Model->Find(Id);
-            if(!R){Card->SetContent(Note(TEXT("No Lumes in this record.")));return;}
+            if(!R){
+                Card->SetContent(Note(Model->State.bBeforeEntry?TEXT("No record of this branch at this date."):TEXT("No Lumes in this record.")));
+                return;
+            }
             const auto List=SNew(SVerticalBox);
             const bool Tracked=Model->Tracked.Contains(Id);
             TrackButton=Key(Tracked?TEXT("Tracked"):TEXT("+ Track"),[this,Id]{

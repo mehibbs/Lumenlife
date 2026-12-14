@@ -59,11 +59,14 @@ bool ALumeStage::LibraryInput(FKey Button)
         }
         if(!Key(EKeys::S)&&!Key(EKeys::Enter))return true;
         if(Key(EKeys::S)){
-            if(Simulation.Export().IsEmpty()){
+            const FString File = Simulation.Export();
+            if(File.IsEmpty()){
                 SaveError=TEXT("Save failed. Your current sea is still open.");
                 return true;
             }
             if(Simulation.CanResume()&&!Simulation.InPast())LastKeep=Simulation.Frame.Tick;
+            if (Simulation.CanResume())
+                BindGuideSave(File);
         }
         Next=ReplaceAction;ReplaceAction=EKeys::Invalid;
     }else if(Key(EKeys::Home)||Key(EKeys::Escape)){
@@ -99,7 +102,11 @@ bool ALumeStage::LibraryInput(FKey Button)
         }
     }
     if(Next==EKeys::Enter){
-        if(Seas.IsValidIndex(SeaIndex)&&Simulation.Restore(Seas[SeaIndex]))Restored();
+        if (Seas.IsValidIndex(SeaIndex) && Simulation.Restore(Seas[SeaIndex]))
+        {
+            Restored();
+            RestoreGuideSave(Seas[SeaIndex]);
+        }
         else SaveError=TEXT("This save failed verification. The current world is safe.");
     }else{
         bLibrary=false;bFreeze=false;

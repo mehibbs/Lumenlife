@@ -1,5 +1,10 @@
 // DrawHUD supplies the live type, target and keycap helpers. The original
 // panels stay in memory beneath this modal strip and have no hit targets.
+if (A->Investigation)
+{
+#include "ObservationPanel.inl"
+    return;
+}
 const auto& Session = *A->JustNow;
 const auto& Clip = Session.Clip;
 const auto Actions = Session.Actions(F.Bodies.Num() > 1);
@@ -57,5 +62,7 @@ for (int32 Index = 0; Index < Actions.Num(); ++Index)
 }
 Fit(Clip.Replay ? TEXT("Space plays or pauses    /    Arrows step    /    Esc goes back    /    H hides controls")
     : TEXT("Tab chooses an action    /    Enter opens it    /    Arrows change selection    /    Esc returns"),
-    X + 20 * K, H - 30 * K, 16, Width - 160, Gray);
+    X + 20 * K, H - 30 * K, 16, Width - 316, Gray);
+if (A->CanOpenGuide())
+    Button(TEXT("0   Keep"), X + (Width - 266) * K, H - 38 * K, 128, EKeys::Zero);
 Button(TEXT("F8   Photo"), X + (Width - 128) * K, H - 38 * K, 108, EKeys::F8);

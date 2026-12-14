@@ -27,7 +27,14 @@ class UCameraComponent;
 class UGameViewportClient;
 struct FFrondPicker;
 struct FFrondReturn;
+struct FRevisitSite;
+struct FRevisitSession;
+struct FRevisitMark;
 struct FLumeFastForwardProof;
+struct FGuideHost;
+struct FGuideProof;
+class UTexture2D;
+namespace LumeGuide { struct FSubject; }
 class UAudioComponent;
 class USoundWave;
 struct FLumeAudioProof;
@@ -95,6 +102,13 @@ public:
     FLumeFastClock FastClock;
     FLumeFastForwardSession FastTravel;
     bool CanFastTravel() const;
+    TSharedPtr<FGuideHost> Guide;
+    bool GuideOpen() const;
+    bool CanOpenGuide() const;
+    void OpenGuide();
+    void OpenGuideFor(const LumeGuide::FSubject& Subject);
+    void GuidePresented(int32 Width, int32 Height);
+    UPROPERTY(Transient) TObjectPtr<UTexture2D> GuidePhoto;
     FWildlife Wild;
     bool WildInput(FKey Button);
     void StartClip(int32 Index);
@@ -214,6 +228,11 @@ public:
     bool bWatch=false;
     void WatchTest();
     TSharedPtr<struct FJustNowSession> JustNow;
+    TSharedPtr<struct FObservationSession> Investigation;
+    TSharedPtr<struct FObservationBook> SessionNotes;
+    TSharedPtr<FRevisitSession> Revisit;
+    bool CanRevisit() const;
+    bool ReadMarkedPlace(FRevisitMark& Out) const;
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
     bool Orbiting() const { return bOrbiting; }
     TSharedPtr<FFrondPicker> FrondPicker;
@@ -260,6 +279,28 @@ public:
     float IntroCover() const{return FMath::Clamp((PrimeLeft-2)/14.f,0.f,1.f);}
 
 private:
+    TSharedPtr<FGuideProof> GuideProof;
+    void BeginGuideProof(uint32 Seed);
+    void GuideTest();
+    void EnsureGuide();
+    void GuideInput(FKey Button);
+    void GuideAction(FKey Key);
+    void UpdateGuide();
+    void CloseGuide();
+    void ShowGuidePage();
+    void CheckGuideQuestion();
+    void RevisitGuide(bool Enter);
+    void FindGuideSave();
+    void LoadGuideSave();
+    bool BindGuideSave(const FString& File);
+    void RestoreGuideSave(const FSeaSave& Item);
+    void BeginGuideCapture();
+    void ReceiveGuideCapture(int32 Width, int32 Height, const TArray<FColor>& Colors);
+    void CancelGuideCapture();
+    void StartGuideEdit();
+    void EndGuideEdit();
+    UFUNCTION()
+    void EndGuide(AActor* Actor, EEndPlayReason::Type Reason);
     FTransform PriorStudyLens;
     float PriorStudyFov=0,PriorStudyAperture=0,PriorStudyBias=0,PriorStudyGain=1;
     bool bPriorStudyPause=false;
@@ -340,6 +381,15 @@ private:
     void UpdateFrond();
     bool bFrondProof = false;
     void FrondTest();
+    TSharedPtr<FRevisitSite> MarkedPlace;
+    void MarkPlace();
+    void ObservePlace();
+    void OpenRevisit();
+    void RevisitInput(FKey Button);
+    void RevisitDate(bool Earlier);
+    void CloseRevisit(bool Stay);
+    bool bRevisitProof = false;
+    void RevisitTest();
     LumeWatch::TCamera<FTransform>::FSnapshot TravelView;
     TWeakObjectPtr<UGameViewportClient> TravelViewport;
     FDelegateHandle TravelActivation;
@@ -369,6 +419,18 @@ private:
     bool bWatchViewProof=false;
     void WatchViewTest();
     void OpenJustNow();
+    void OpenObservation();
+    bool ReturnObservation();
+    void ObservationInput(FKey Button);
+    void ObservationPicker(FKey Button);
+    void BrowseSubjects();
+    void ObservationChild(FKey Action);
+    bool ObservationSideInput(FKey Button);
+    void ResumeObservation();
+    void AdvanceObservation(float Seconds);
+    void MatchObservationPlace();
+    bool bObservationProof = false;
+    void ObservationTest();
     void JustNowInput(FKey Button);
     void UpdateJustNow(float DeltaSeconds);
     bool LeaveJustNow();

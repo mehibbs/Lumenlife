@@ -6,6 +6,7 @@
 #include <string>
 #include <algorithm>
 #include <vector>
+#include <memory>
 
 using TCHAR = wchar_t;
 using int32 = int;
@@ -19,6 +20,9 @@ struct FString
     FString() = default;
     FString(const TCHAR* Value) : Text(Value) {}
     const TCHAR* operator*() const { return Text.c_str(); }
+    bool IsEmpty() const { return Text.empty(); }
+    void Reset() { Text.clear(); }
+    friend FString operator+(const FString& A, const FString& B) { return (A.Text + B.Text).c_str(); }
 
     template<class... T>
     static FString Printf(const TCHAR* Format, T... Values)
@@ -37,16 +41,29 @@ struct FMath
     static float Cos(float Value) { return std::cos(Value); }
     static float Max(float A, float B) { return std::max(A, B); }
     static float Min(float A, float B) { return std::min(A, B); }
+    static int Min(int A, int B) { return std::min(A, B); }
 };
 
 enum class EKeys
 {
     F1, F2, F3, F4, F5, F6, F7, Escape, BackSpace, Home, Left, Right,
-    MouseScrollUp, MouseScrollDown, R, W, C, D, Tab, AnyKey, S, N, Eight
+    MouseScrollUp, MouseScrollDown, R, W, C, D, Tab, AnyKey, S, N, Eight,
+    Invalid, A, Zero, F8, Enter, B, P, E, J, T, Up, Down, V, G, H, U, K, F,
+    One, Two, Three, Four, Five
 };
-using FKey = EKeys;
+struct FKey
+{
+    EKeys Code;
+    FKey(EKeys In = EKeys::Invalid) : Code(In) {}
+    bool IsValid() const { return Code != EKeys::Invalid; }
+    bool operator==(const FKey&) const = default;
+    FKey GetFName() const { return *this; }
+    FString ToString(const TCHAR* = nullptr) const { return TEXT("Key"); }
+};
 #include "HabitControls.h"
 
+namespace HabitPanelTest
+{
 using namespace LumeHabit;
 static_assert(Count == 7 && sizeof(Turns) < 1024);
 static_assert(Source.Seed == 71001 && Source.Rules == 3 && Source.Era == 1);
@@ -65,10 +82,15 @@ static bool Has(const FString& Line, const TCHAR* Needle)
 }
 
 #include "Panel.inl"
+}
+#include "Worlds.inl"
 
 int main()
 {
-    CheckPanel();
+    using namespace LumeHabit;
+    using HabitPanelTest::Has;
+    HabitPanelTest::CheckPanel();
+    CheckWorlds();
     FILE* Cards = nullptr;
     assert(!fopen_s(&Cards, "Cards.txt", "wt, ccs=UTF-8"));
     FView View;

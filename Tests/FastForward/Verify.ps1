@@ -1,10 +1,12 @@
 #requires -Version 7
-# Check is CPU-only. Run needs an already compiled editor module and the
+# Check is CPU-only. Run needs a compiled editor or Windows package and the
 # exclusive graphics and timing slot. Every launch receives a new profile.
 [CmdletBinding()]
 param(
     [ValidateSet('Check','Run','Report')][string]$Phase = 'Check',
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag,
+    [string]$Windows,
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedSHA256,
     [string]$Engine = (Join-Path $env:ProgramFiles 'Epic Games/UE_5.8')
 )
 $ErrorActionPreference = 'Stop'
@@ -37,8 +39,12 @@ function Test-StageAnchors {
 }
 
 function Get-FastArguments([int]$Seed, [int]$Speed, [string]$Case) {
+    if (!$Windows) {
+        '"'+$root+'/Lumenlife.uproject"'
+        '-game'
+    }
     @(
-        ('"'+$root+'/Lumenlife.uproject"'),'-game','-RenderOffscreen','-windowed','-ResX=1920','-ResY=1080',
+        '-RenderOffscreen','-windowed','-ResX=1920','-ResY=1080',
         '-ForceRes','-NoVSync','-NoLoadingScreen','-Unattended','-NoP4','-NoSplash','-NoSound','-NoLiveCoding',
         '-NoCrashDialog','-NoScreenMessages','-ddc=InstalledNoZenLocalFallback','-LumeProof','-LumeFastForwardProof',
         "-LumeSeed=$Seed","-LumeFastSpeed=$Speed",('-UserDir="'+$Case+'/Profile"'),('-abslog="'+$Case+'/Game.log"')
@@ -97,8 +103,18 @@ if ($build.dirty -or $dirty -or $head -cne $build.head -or $build.reader -cne (G
     throw 'Repeat Check with a fresh tag on the clean intended source'
 }
 Add-Type -AssemblyName System.Drawing
-$editor = "$Engine/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
-$module = "$root/Binaries/Win64/UnrealEditor-Lumenlife.dll"
+if ($Windows) {
+    $executable = Get-FrameBinary $Windows
+    $module = $executable
+    if (!$ExpectedSHA256 -or (Get-FileHash -LiteralPath $module).Hash -ne $ExpectedSHA256) {
+        throw 'Supply the matching archived Shipping hash'
+    }
+    $working = Split-Path -Parent $executable
+} else {
+    $executable = "$Engine/Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+    $module = "$root/Binaries/Win64/UnrealEditor-Lumenlife.dll"
+    $working = $root
+}
 
 function Invoke-FastCase([int]$Seed, [int]$Speed, [string]$Case) {
     if (Test-FrameOverlap) { throw 'Competing job active' }
@@ -107,8 +123,8 @@ function Invoke-FastCase([int]$Seed, [int]$Speed, [string]$Case) {
     if ($LASTEXITCODE -or !$power) { throw 'Cannot read power plan' }
     Get-Process | Select-Object ProcessName,Id,CPU | Export-Csv -LiteralPath "$Case/Before.csv"
     $options = @{
-        FilePath = $editor
-        WorkingDirectory = $root
+        FilePath = $executable
+        WorkingDirectory = $working
         ArgumentList = Get-FastArguments $Seed $Speed $Case
         WindowStyle = 'Hidden'
         PassThru = $true
@@ -141,8 +157,11 @@ function Test-FastCase([int]$Seed, [int]$Speed, [string]$Case) {
     if (Get-ChildItem -LiteralPath "$Case/Profile" -File -Recurse -Filter '*.lumen') { throw 'Unexpected save' }
     if (Test-Path -LiteralPath "$dir/Failure.txt") { throw "Failed stage proof in $dir" }
     $result = (Get-Content -LiteralPath "$dir/Verified.txt" -Raw).Trim()
-    if (!(Select-String -LiteralPath "$Case/Game.log" -SimpleMatch $result -Quiet) -or
-        (Select-String -LiteralPath "$Case/Game.log" -Pattern 'LUMEN_FAST_FAILED|Fatal error:|: Error:|Failed to compile Material' -Quiet)) {
+    # Shipping builds can omit the engine log. Verified.txt and Clock.csv
+    # are still mandatory in each new isolated profile.
+    if ((!$Windows -or (Test-Path -LiteralPath "$Case/Game.log")) -and (
+        !(Select-String -LiteralPath "$Case/Game.log" -SimpleMatch $result -Quiet) -or
+        (Select-String -LiteralPath "$Case/Game.log" -Pattern 'LUMEN_FAST_FAILED|Fatal error:|: Error:|Failed to compile Material' -Quiet))) {
         throw "Inspect $Case/Game.log"
     }
     $rows = Import-Csv -LiteralPath "$dir/Clock.csv"
