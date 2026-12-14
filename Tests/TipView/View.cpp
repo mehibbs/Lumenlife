@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdio>
 #include <limits>
+#include "Canvas.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -194,6 +195,136 @@ void Follow()
     Copies.Handle(EKey::Tab);assert(Copies.Index()==1&&Copies.NextEdit()==-1);
     std::puts("PASS ten dated edges forward and back, edit jumps, rejection and next-record fallback");
 }
+
+void Layout(const FClip& C,int Width,int Height,float Scale)
+{
+    FTipCanvas Canvas(Width,Height);
+    FPanel P,Cancel;
+    P.TextScale=Cancel.TextScale=Scale;
+    const bool Capture=Width==1280&&Scale==2;
+    P.Reduced=Width==1920;
+    Canvas.Render(Cancel);assert(Canvas.Has("Checking"));
+    Canvas.Click(Cancel,EKey::Escape);assert(Cancel.Returning()&&Canvas.Captions.empty());
+    assert(P.Open(C));
+    Canvas.Render(P);
+    const auto Click=[&](EKey Key){Canvas.Click(P,Key);};
+    assert(Canvas.Has("copied as tip 35")&&Canvas.Has("Projected")&&Canvas.Has("Next edit"));
+    if(Capture)Canvas.Save(L"FixtureSplit.png");
+    Click(EKey::Tab);assert(Canvas.Has("spacing changes")&&Canvas.Has("+1/8"));
+    if(Capture)Canvas.Save(L"FixtureSpread.png");
+    Click(EKey::Right);assert(Canvas.Has("Tip 10 was lost")&&Canvas.Has("Died 4096"));
+    if(Capture)Canvas.Save(L"FixtureLoss.png");
+    Click(EKey::Left);assert(P.Index()==1);
+    Click(EKey::C);assert(Canvas.Has("Constructed")&&Canvas.Has("Muted")&&!Canvas.Has("passed"));
+    Click(EKey::Right);assert(Canvas.Has("Both bear")&&!Canvas.Has("Released"));
+    Click(EKey::Two);assert(P.Arm()==EArm::Single);
+    Click(EKey::Three);assert(P.Arm()==EArm::Muted&&!Canvas.Has("Both bear"));
+    Click(EKey::Four);Click(EKey::Left);assert(!P.Step());
+    Click(EKey::Space);
+    for(int I=1;I<=TurnTicks;++I){
+        P.Advance(.25f);Canvas.Render(P);
+        if(I<10)assert(!Canvas.Has("Released"));
+        else assert(Canvas.Has("Released at step 10"));
+        if(I<TurnTicks)assert(!Canvas.Has("passed"));
+        if(I==5){
+            Click(EKey::One);
+            if(Capture)Canvas.Save(L"FixtureHold.png");
+            Click(EKey::Four);
+        }
+    }
+    assert(Canvas.Has("Split passed")&&Canvas.Has("+0.20000")&&Canvas.Has("0.006400"));
+    if(Capture)Canvas.Save(L"FixtureResult.png");
+    Click(EKey::Tab);assert(!P.Step()&&P.Arm()==EArm::Split&&Canvas.Has("one site"));
+    Click(EKey::Space);
+    while(P.Running())P.Advance(.25f);
+    Canvas.Render(P);assert(Canvas.Has("Equal result"));
+    if(Capture)Canvas.Save(L"FixtureTie.png");
+    Click(EKey::Tab);assert(!Canvas.Has("interrupted"));
+    Click(EKey::Space);
+    while(P.Running())P.Advance(.25f);
+    Canvas.Render(P);assert(Canvas.Has("interrupted"));
+    Click(EKey::Tab);assert(!Canvas.Has("died"));
+    Click(EKey::Right);assert(Canvas.Has("died"));
+    Click(EKey::B);assert(P.Index()==1);
+    Click(EKey::Escape);assert(P.Returning());
+    std::printf("PASS %d software frames %dx%d at %.0f%%, minimum fit %.2f%%\n",Canvas.Frames,Width,Height,
+        100.*Scale,100.*Canvas.MinFit);
+    assert(Canvas.MinFit>.97f);
+}
+
+void Limits(const FClip& C)
+{
+    FTipCanvas Canvas(1280,720);
+    FPanel P;
+    P.TextScale=std::numeric_limits<float>::infinity();assert(P.Scale()==1);
+    P.TextScale=3;assert(P.Scale()==2);
+    assert(P.Open(Chain()));
+    for(int I=0;I<10;++I){
+        Canvas.Render(P);
+        assert(P.Index()==I&&Canvas.Has("Family record only"));
+        if(I<8)assert(!Canvas.Has("spacing changes")&&!Canvas.Has("lost."));
+        if(I<9)Canvas.Click(P,EKey::Right);
+    }
+    Canvas.Click(P,EKey::Tab);assert(P.Index()==0);
+    Canvas.Click(P,EKey::Tab);assert(P.Index()==8);
+    Canvas.Click(P,EKey::Tab);assert(P.Index()==9);
+    Canvas.Click(P,EKey::Escape);
+
+    FClip Empty;
+    Empty.Verified=true;
+    FPanel Missing,Interrupted;
+    assert(Missing.Open(Empty));Canvas.Render(Missing);assert(Canvas.Has("No matching"));
+    Empty.Interrupted=true;
+    assert(Interrupted.Open(Empty));Canvas.Render(Interrupted);assert(Canvas.Has("interrupted"));
+
+    FClip Gaps=Chain();
+    Gaps.Interrupted=true;
+    Gaps.Births[1].Edit=EEdit::RefusedSplit;
+    auto& Refusal=Gaps.Births[Gaps.BirthCount++];
+    Refusal=Gaps.Births[9];
+    Refusal.Edit=EEdit::RefusedLoss;
+    Refusal.Parent=Refusal.Child;
+    ++Refusal.Child.Id;Refusal.Through=++Refusal.Child.Birth;
+    FPanel Refused;
+    Refused.TextScale=2;assert(Refused.Open(Gaps));
+    Canvas.Render(Refused);assert(Canvas.Has("recording has a gap"));
+    Canvas.Click(Refused,EKey::Tab);assert(Canvas.Has("Split refused"));
+    Canvas.Click(Refused,EKey::Left);Canvas.Click(Refused,EKey::Tab);
+    for(int I=0;I<3;++I)Canvas.Click(Refused,EKey::Tab);
+    assert(Canvas.Has("Loss refused")&&Canvas.Has("one tip"));
+
+    FClip Miss=C;
+    Miss.BirthCount=0;Miss.TurnCount=1;
+    auto& T=Miss.Turns[0];
+    T.Constructed=false;
+    T.Sea=C.Births[0].Sea;T.Actor={51,1860,1860};
+    T.Tick=8720;T.Piece=141;T.Born=3852;
+    for(int Arm=0;Arm<T.Arms();++Arm)for(int I=0;I<=T.Steps;++I){
+        auto& Pose=T.Frame[Arm][I];
+        Pose.Error=-1;
+        // A missed diagonal shaft at constant distance. No second object.
+        Pose.A={837,432};Pose.B={873,468};
+        Pose.Primary=0;Pose.Second=false;
+    }
+    FPanel Missed;
+    Missed.TextScale=2;assert(Missed.Open(Miss));
+    Canvas.Render(Missed);assert(Canvas.Has("Recorded start")&&Canvas.Has("Reed 141")&&!Canvas.Has("Missed"));
+    Canvas.Click(Missed,EKey::Right);assert(Canvas.Has("Missed the shaft")&&!Canvas.Has("No benefit"));
+    for(int I=1;I<TurnTicks;++I)Missed.Handle(EKey::Right);
+    Canvas.Render(Missed);
+    assert(Canvas.Has("No benefit")&&Canvas.Has("error unavailable"));
+    Canvas.Save(L"FixtureMiss.png");
+    Canvas.Click(Missed,EKey::Escape);
+    FPanel Threshold;
+    FClip D=C;
+    D.Turns[0].Frame[0][TurnTicks].Distance=std::nextafter(1.,0.);
+    assert(Threshold.Open(D));Threshold.Handle(EKey::C);
+    for(int I=0;I<TurnTicks;++I)Threshold.Handle(EKey::Right);
+    assert(!Threshold.Passed(EArm::Split)); // use the measurement before display rounding
+    std::printf("PASS %d extra software frames across history, missing events, refusals and miss, minimum fit %.2f%%\n",
+        Canvas.Frames,100.*Canvas.MinFit);
+    assert(Canvas.MinFit>.97f);
+}
 }
 
 int main()
@@ -202,5 +333,14 @@ int main()
     Validate(C);
     Navigate(C);
     Follow();
+    Gdiplus::GdiplusStartupInput Setup;
+    ULONG_PTR Token=0;
+    assert(Gdiplus::GdiplusStartup(&Token,&Setup,nullptr)==Gdiplus::Ok);
+    for(float Size:{1.f,2.f}){
+        Layout(C,1280,720,Size);
+        Layout(C,1920,1080,Size);
+    }
+    Limits(C);
+    Gdiplus::GdiplusShutdown(Token);
     std::printf("PASS panel %zu bytes\n",sizeof(LumeTips::FPanel));
 }
