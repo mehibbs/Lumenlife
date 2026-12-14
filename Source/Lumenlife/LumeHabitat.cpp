@@ -704,49 +704,60 @@ static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
     M.Reset();
     for(const FLumeFood& Food:F.Food)
     {
-        // Pearls have three orbiting lights. Every food item comes from
-        // the actual simulation, including the dry land variant.
+        // Completed XY only. The presentation lift is also projected by
+        // the reed and flow studies. Never infer motion from compact slots.
         const bool bPearl=Food.Type==2;
         const int32 Profile=F.Rules==LL_RULE_TASTE&&Food.Type==1?Food.Profile:0;
         const float Phase=static_cast<float>(Food.Position.X*.00213+Food.Position.Y*.00173);
         const float Breath=FMath::Sin(F.Time*1.7f+Phase);
         const FVector CentrePoint=Food.Position+Up*((bPearl?47.f:19.f)+4.7f*Breath);
-        // Equal linear luminance under Glow8. The fleck keeps the
-        // continuous halo, including the original drift and deep bloom.
+        // Equal linear luminance under Glow8 for the two Taste profiles.
         constexpr float Green=.47f+(.2126f*(1.f-.083f)+.0722f*(.045f-.686f))/.7152f;
         const FLinearColor C=bPearl?FLinearColor(.322f,.764f,1.f,.83f):
             Profile==LL_TASTE_FLECK?FLinearColor(.083f,Green,.686f,.91f):
             FLinearColor(1.f,.47f,.045f,.91f);
         const bool Deep=F.bWild&&F.Elevation(Food.Position.X,Food.Position.Y)<F.Level-24;
-        const float Bloom=Deep?1.f+.52f*(1.f-F.Daylight):1.f;
-        const float Size=(bPearl?12.5f:10.f)*Bloom*(1.f+.16f*Breath);
-        const float Attenuation=1.f-.81f*Fade(2950.f,10500.f,float((Camera-CentrePoint).Size()));
+        const float Bloom=Deep?1.f+.21f*(1.f-F.Daylight):1.f;
+        const float Distance=float((Camera-CentrePoint).Size());
+        const float Attenuation=1.f-.51f*Fade(2950.f,10500.f,Distance);
+        FVector ToView=(Camera-CentrePoint).GetSafeNormal();
+        if(ToView.IsNearlyZero())ToView=Up;
+        FVector U=FVector::CrossProduct(Up,ToView).GetSafeNormal();
+        if(U.IsNearlyZero())U=FVector::RightVector;
+        const FVector V=FVector::CrossProduct(ToView,U);
         for(int32 J=0;J<(bPearl?3:1);++J)
         {
-            const FVector P=bPearl?CentrePoint+Azimuth(Phase+.91f*F.Time+J*Tau/3.f)*22.f:CentrePoint;
-            // A dense drifting nucleus and diffuse outer membrane. These
-            // are visual tracers for the simulated food, with no HUD sprite.
-            const FVector ToView=(Camera-P).GetSafeNormal();
-            FVector U=FVector::CrossProduct(Up,ToView).GetSafeNormal();
-            if(U.IsNearlyZero())U=FVector::RightVector;
-            const FVector V=FVector::CrossProduct(ToView,U);
-            FLinearColor CentreTint=Mix(C,FLinearColor(.88f,1.f,.91f,1.f),.45f);
-            CentreTint.A*=Attenuation;
+            // The same three discs now form a single paired pearl. A soft
+            // central membrane connects two fixed lobes about its true centre.
+            const bool Membrane=bPearl&&J==0;
+            const float Offset=bPearl&&!Membrane?(J==1?-12.f:12.f):0.f;
+            const FVector P=CentrePoint+U*Offset;
+            const float Opacity=Attenuation*(Membrane?.24f:1.f);
+            const float Core=Membrane?14.f:bPearl?7.3f:6.2f;
+            const float Edge=Membrane?26.f:bPearl?14.5f:12.4f;
+            const float Radius=Edge*Bloom*(1.f+.035f*Breath);
+            FLinearColor CentreTint=Mix(C,FLinearColor(1.f,1.f,.94f,1.f),.57f);
+            CentreTint.A=Opacity;
             const int32 Start=M.V(P,ToView,CentreTint);
             for(int32 K=0;K<10;++K){
                 const float A=K*Tau*.1f;
-                const FVector Dir=U*FMath::Cos(A)+V*FMath::Sin(A);
-                FLinearColor Mid=C;Mid.A=Attenuation*(.52f+.12f*FMath::Sin(A+Phase+F.Time));
+                float Sine,Cosine;
+                FMath::SinCos(&Sine,&Cosine,A);
+                const FVector Dir=U*Cosine+V*Sine;
+                FLinearColor Mid=C;
+                Mid.A=Opacity*.55f;
                 // Five bright and five dim sectors form a grainy rim.
                 // Redistribute opacity within the same disc, leaving the
                 // nucleus, outer boundary and cached indices unchanged.
-                if(Profile==LL_TASTE_GRAIN)Mid.A+=Attenuation*(K%2?-.35f:.35f);
-                FLinearColor Halo=C;Halo.A=0;
-                const float Radius=Size*(1.f+.062f*FMath::Sin(3.f*A+Phase));
-                M.V(P+Dir*(.61f*Radius),ToView,Mid);
-                M.V(P+Dir*(1.77f*Radius),ToView,Halo);
+                if(Profile==LL_TASTE_GRAIN)Mid.A+=Opacity*(K%2?-.37f:.37f);
+                FLinearColor Halo=C;
+                Halo.A=0;
+                M.V(P+Dir*Core,ToView,Mid);
+                M.V(P+Dir*Radius,ToView,Halo);
                 const int32 Id=Start+1+K*2,Next=Start+1+((K+1)%10)*2;
-                M.Face(Start,Next,Id);M.Face(Id,Next,Next+1);M.Face(Id,Next+1,Id+1);
+                M.Face(Start,Next,Id);
+                M.Face(Id,Next,Next+1);
+                M.Face(Id,Next+1,Id+1);
             }
         }
     }
@@ -833,7 +844,7 @@ struct FLumeCoastStage
     int32 LastTide=INDEX_NONE;
     int32 LastParticles=INDEX_NONE;
     int32 LastFoodVertices=INDEX_NONE;
-    bool TasteLights=false;
+    uint32 LastRules=LL_RULE_UNKNOWN;
     float LastDay=-1.f;
     float LastTime=-1.f;
     FVector LastCamera=FVector::ZeroVector;
@@ -985,7 +996,9 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     const FSquall Gale(F,Film,bCalm);
     const bool WeatherChange=Gale.Rain!=S.Storm||Gale.Light!=S.Light;
     const bool bTide=S.LastTide!=F.Level;
-    const bool bAdvance=bTide||S.LastTime!=F.Time;
+    // A paused recording can replace another rule at exactly this seed and
+    // time. Neither the compact food slots nor the actors carry across.
+    const bool bAdvance=bTide||S.LastTime!=F.Time||S.LastRules!=F.Rules;
     const bool bRefocus=S.LastFocus!=F.Focus;
     if(bTide)
     {
@@ -1087,10 +1100,8 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     S.Stars->SetRelativeLocation(Camera);
     S.Clouds->SetRelativeLocation(Camera);
     if(S.Clouds->IsVisible()!=(F.Time>=154.f))S.Clouds->SetVisibility(F.Time>=154.f);
-    // A paused restart can change the food rule at the same time and view.
-    const bool bTasteLights=F.Rules==LL_RULE_TASTE;
-    if(!bAdvance&&S.TasteLights==bTasteLights&&S.LastCamera.Equals(Camera,.01))return;
-    S.TasteLights=bTasteLights;
+    if(!bAdvance&&S.LastCamera.Equals(Camera,.01))return;
+    S.LastRules=F.Rules;
     S.LastCamera=Camera;
     S.LastTime=F.Time;
     // A seek can trade eight 21-vertex food discs for 21 eight-vertex

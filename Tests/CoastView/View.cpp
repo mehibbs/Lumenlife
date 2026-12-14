@@ -1,6 +1,7 @@
 // CPU replay of the production geometry. Counts exclude engine shading,
 // scene culling, upload, post processing and actual frame delivery.
 #include "Adapter.h"
+#include "Projection.h"
 using namespace LumeCoast;
 
 static void Validate(const FPatch& Patch)
@@ -176,9 +177,16 @@ static void Contact()
     std::puts("PASS course, tide, dry bank and discontinuous seek");
 }
 
+#include "Light.inl"
+
 int main()
 {
     std::setvbuf(stdout,nullptr,_IONBF,0);
     Contact();
     Historical();
+    Sweep(71028,23838,302,51,{172,23526,18},true);
+    Sweep(71002,13315,122,63,{281,12353,8},false);
+#ifndef REFERENCE
+    Pearl();
+#endif
 }
