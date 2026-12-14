@@ -1,7 +1,7 @@
-# Exercise the real controls in an isolated profile. Only Forms saves a player world.
+# Exercise the real controls in an isolated profile. Forms and Taste save one player world each.
 [CmdletBinding(DefaultParameterSetName='Shipping')]
 param(
-    [Parameter(Mandatory)][ValidateSet('Flow','Footing','Renewal','District','Blueprint','Forms','Tips','Meals')][string]$Study,
+    [Parameter(Mandatory)][ValidateSet('Flow','Footing','Renewal','District','Blueprint','Forms','Tips','Meals','Taste')][string]$Study,
     [Parameter(ParameterSetName='Shipping')][string]$Windows,
     [Parameter(Mandatory,ParameterSetName='Editor')][switch]$Editor,
     [Parameter(ParameterSetName='Editor')][string]$Engine='C:\Program Files\Epic Games\UE_5.8',
@@ -23,6 +23,11 @@ if($Editor){
 $run=$Study+'-'+[guid]::NewGuid().ToString('N').Substring(0,10)
 $dest=(New-Item -ItemType Directory -Path "$root\Saved\Checks\$Tag\$run").FullName
 switch($Study){
+    'Taste' {
+        $report=Join-Path $dest 'Saved\TasteStudy'
+        $expected='PASS TASTE'
+        $names='Bram','Grain','Both','Confirm','Family','Save'
+    }
     'Meals' {
         $report=Join-Path $dest 'Saved\MealStudy'
         $expected='PASS MEALS'
@@ -80,7 +85,14 @@ if($record.LastWriteTimeUtc -lt $start -or (Get-Content -Raw $record.FullName) -
 }
 $saves=@(Get-ChildItem -LiteralPath $dest -Filter '*.lumen' -File -Recurse)
 if(@(Get-ChildItem -LiteralPath $dest -Filter '*.lumen.part' -File -Recurse).Count){throw "Partial save in $Study proof"}
-if($Study -eq 'Forms'){
+if($Study -eq 'Taste'){
+    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds112' -or
+       $saves[0].Name -notlike 'Lumenlife-112Taste-71038-1002-32-*'){throw 'Wrong Two Lights save'}
+    $json=Get-Content -Raw -LiteralPath $saves[0].FullName | ConvertFrom-Json
+    if($json.schema -ne 112001 -or $json.rules -ne 112 -or $json.tick -ne 1002 -or
+       $json.checksum -ne 1655843010 -or $json.tide -ne 2433341178 -or
+       $json.blueprintHash -ne 1865759617 -or $json.tasteHash -ne 874508958){throw 'Incorrect meal checkpoint'}
+}elseif($Study -eq 'Forms'){
     if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds112' -or
        $saves[0].Name -notlike 'Lumenlife-112Forms-71038-3857-47-*'){throw 'Wrong Forms save'}
     $json=Get-Content -Raw -LiteralPath $saves[0].FullName | ConvertFrom-Json

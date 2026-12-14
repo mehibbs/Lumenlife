@@ -67,12 +67,12 @@ bool ALumeStage::LibraryInput(FKey Button)
     }else{
         if(Key(EKeys::N))Next=EKeys::N;
         if(Key(EKeys::B))Next=EKeys::B;
-        if(Key(EKeys::W)||Key(EKeys::P)||Key(EKeys::E)){
+        if(Key(EKeys::W)||Key(EKeys::P)||Key(EKeys::E)||Key(EKeys::J)){
             if(Simulation.Frame.Rules==LL_RULE_REFERENCE){
                 SaveError=TEXT("Shore experiments are unavailable in reference mode.");
                 return true;
             }
-            Next=Key(EKeys::P)?EKeys::P:Key(EKeys::W)?EKeys::W:EKeys::E;
+            Next=Key(EKeys::P)?EKeys::P:Key(EKeys::W)?EKeys::W:Key(EKeys::J)?EKeys::J:EKeys::E;
         }
         if(Key(EKeys::T))Next=EKeys::T;
         if(Key(EKeys::R))Next=EKeys::R;
@@ -104,7 +104,8 @@ bool ALumeStage::LibraryInput(FKey Button)
         else if(Next==EKeys::R)BeginWild(Simulation.Frame.Seed,Simulation.HasSocialMemory(),
             Simulation.IsWorkingShore()||Simulation.IsBlueprint()?Simulation.Frame.Rules:0u);
         else BeginWild(FGuid::NewGuid().A,Next==EKeys::B,Next==EKeys::P?uint32(LL_RULE_WORKING_SHORE_V2):
-            Next==EKeys::W?uint32(LL_RULE_WORKING_SHORE_V1):Next==EKeys::E?uint32(LL_RULE_BLUEPRINT):0u);
+            Next==EKeys::W?uint32(LL_RULE_WORKING_SHORE_V1):Next==EKeys::E?uint32(LL_RULE_BLUEPRINT):
+            Next==EKeys::J?uint32(LL_RULE_TASTE):0u);
     }
     return true;
 }

@@ -182,9 +182,11 @@ Ordinary wild is the default. The guided recordings run on separate copies. Olde
 
 ### A Taste for Light
 
-**Home → F** follows a light from its arrival to the mouth of a swimmer. Press **M**, then **C**. The first two recordings show Bram eating a grain and a fleck. Use **Tab** to switch between them. A small change in digestion raises the return from one meal and lowers it from the other.
+Start **Meet Bram.cmd**. One tick from now, Bram will eat a grain. Press **Space** to watch. The inspection panel (**I**) shows what he keeps from grains and flecks. **Home → J** starts a new experimental Two Lights sea with a different seed.
 
-The study assigns profiles to existing arrivals using the sea seed. It adds no extra food. The positions, pushes and meals come from recorded seas. The new diets run on copies. [See how the light budget balances.](Notes/LightMeals.md)
+In **Home → F**, follow one light from its arrival to a swimmer’s mouth. Press **M**, then **C**. These [recordings](Notes/MealRecord.md) use copies of earlier meals. **Tab** switches lights. The same digestive change gives Bram more from a grain and less from a fleck.
+
+The sea seed assigns profiles to existing lights. There’s no extra food and feeding is automatic. The [48-sea study](Notes/MealField.md) found the trade-off in every sea. Population effects remain uncertain, including a possible loss of shared shade. Ordinary wild remains the default.
 
 ### Happy Accidents
 
@@ -428,6 +430,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v10.7` | [The Long Shore](Notes/Review107.md) | Compare four modes, revisit the recorded shore and check a two-hour save. The Windows build stays at 10.6. |
 | `v11.0` | [The Living Blueprint](Notes/Guide.md#the-living-blueprint) | Watch three generations grip reeds, try a parent's reach and follow an inherited change through a gain and a loss. |
 | `v11.1` | [Happy Accidents](Notes/Guide.md#happy-accidents) | Trace a projected split and loss through ten births and compare four ways to hold one reed. |
-| `v11.2` | [A Taste for Light](Notes/Guide.md#a-taste-for-light) | Follow a fleck and a grain, then swap their compositions on copies of the same meal. |
+| `v11.2` | [A Taste for Light](Notes/Guide.md#a-taste-for-light) | Watch inherited digestion in Two Lights, then compare a grain and a fleck on copies of the same meal. |
 
 </details>

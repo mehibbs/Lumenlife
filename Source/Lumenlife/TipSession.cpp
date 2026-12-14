@@ -25,7 +25,7 @@ void ALumeStage::OpenTips()
 {
     Tips=MakeShared<LumeTips::FPanel>();
     Tips->Reduced=bReducedMotion;
-    Tips->TextScale=1.f+.5f*ExplorerZoom;
+    Tips->TextScale=StudyTextScale();
     if(bTipProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeTipsLarge")))Tips->TextScale=2;
     TipStudy=MakeShared<FTipSession>();
     TipStudy->Failed=!TipStudy->Reader.Begin();

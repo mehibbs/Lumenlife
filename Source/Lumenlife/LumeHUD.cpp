@@ -212,7 +212,13 @@ void ALandfallHUD::DrawHUD()
         DrawBlueprint();
         return;
     }
+    if(A->Renewal){
+        const auto DrawRenewal=[&](){
 #include "RenewalPanel.inl"
+        };
+        DrawRenewal();
+        return;
+    }
     if(A->District){
         // Keep the large chart renderer separate from the live HUD.
         const auto DrawJourneys=[&](){
@@ -221,10 +227,36 @@ void ALandfallHUD::DrawHUD()
         DrawJourneys();
         return;
     }
+    // Modal studies own their hit lists and finish the frame. Keep each
+    // drawing routine small enough for the optimiser, like Blueprint.
+    if(A->Passage){
+        const auto DrawCrossing=[&](){
 #include "CrossingPanel.inl"
+        };
+        DrawCrossing();
+        return;
+    }
+    if(A->Flow){
+        const auto DrawFlow=[&](){
 #include "FlowPanel.inl"
+        };
+        DrawFlow();
+        return;
+    }
+    if(A->Reach){
+        const auto DrawReach=[&](){
 #include "WithinReachPanel.inl"
+        };
+        DrawReach();
+        return;
+    }
+    if(A->bLibrary){
+        const auto DrawLibrary=[&](){
 #include "SeaLibrary.inl"
+        };
+        DrawLibrary();
+        return;
+    }
 #include "Wildlife.inl"
     if(A->Film<0&&A->Genesis<0&&A->AgeFilm<0.)
     {
@@ -329,6 +361,10 @@ void ALandfallHUD::DrawHUD()
             Button(TEXT("Close"),PX+293*K,PY+14*K,66,Dismiss);
         };
         if(A->bPanel&&Hero){
+            if(F.Rules==LL_RULE_TASTE){
+                const float TasteX=28*K,TasteY=113*K,TasteScale=A->StudyTextScale();
+#include "TasteDetail.inl"
+            }
             Sheet(639,EKeys::I,A->Subject());
             Label(FString::Printf(TEXT("Gen %d    /    %s    /    Age %s"),Hero->Generation,
                 Hero->bOnLand?TEXT("On land"):TEXT("In water"),*Clock(FMath::Max(0,F.Tick-Hero->Birth)/16)),

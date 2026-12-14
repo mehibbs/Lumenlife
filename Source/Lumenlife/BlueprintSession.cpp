@@ -7,7 +7,7 @@ void ALumeStage::OpenBlueprint(int32 SubjectId,int32 Through)
     EnterStudy();
     Blueprint=MakeShared<LumeBlueprint::FPanel>();
     Blueprint->Reduced=bReducedMotion;
-    Blueprint->TextScale=1.f+.5f*ExplorerZoom;
+    Blueprint->TextScale=StudyTextScale();
     if((bBlueprintProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeBlueprintLarge")))||
        (bFormsProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFormsLarge"))))Blueprint->TextScale=2;
     BlueprintStudy=MakeShared<FBlueprintSession>();

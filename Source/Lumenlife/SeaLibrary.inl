@@ -1,12 +1,14 @@
 if(A->bLibrary){
-    const float X=W*.5f-404*K,Y=H*.5f-315*K;
+    const float Height=A->ReplaceAction.IsValid()?630.f:678.f;
+    const float X=W*.5f-404*K,Y=H*.5f-Height*.5f*K;
     DrawRect(Alpha(Navy,.48f),0,0,W,H);
     Target(0,0,W/K,H/K,EKeys::Home);
-    Target(X,Y,808,630,EKeys::AnyKey);
-    Box(X,Y,808,630,Panel);Box(X,Y,808,2,Mint);
+    Target(X,Y,808,Height,EKeys::AnyKey);
+    Box(X,Y,808,Height,Panel);Box(X,Y,808,2,Mint);
     if(A->ReplaceAction.IsValid()){
         const FKey Action=A->ReplaceAction;
-        const TCHAR* Goal=Action==EKeys::E?TEXT("start an experimental Endless Forms sea"):
+        const TCHAR* Goal=Action==EKeys::J?TEXT("start an experimental Two Lights sea"):
+            Action==EKeys::E?TEXT("start an experimental Endless Forms sea"):
             Action==EKeys::P?TEXT("start an experimental body study"):
             Action==EKeys::W?TEXT("start a new Working Shore sea"):
             Action==EKeys::B?TEXT("start a new Second Nature sea"):
@@ -28,7 +30,7 @@ if(A->bLibrary){
         return;
     }
     Fit(TEXT("Your worlds"),X+32*K,Y+14*K,33,165,White);
-    Fit(F.Rules==LL_RULE_BLUEPRINT?TEXT("Endless Forms"):F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
+    Fit(F.Rules==LL_RULE_TASTE?TEXT("Two Lights"):F.Rules==LL_RULE_BLUEPRINT?TEXT("Endless Forms"):F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
         F.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Working Shore"):Sim.HasSocialMemory()?TEXT("Second Nature"):
         F.bWild?TEXT("Wild"):TEXT("Classic"),X+32*K,Y+51*K,16,165,Gray);
     Button(TEXT("G   Drift study"),X+209*K,Y+26*K,145,EKeys::G,true);
@@ -46,25 +48,28 @@ if(A->bLibrary){
     Button(TEXT("E   Endless Forms"),X+219*K,Y+169*K,181,EKeys::E);
     Button(TEXT("K   Happy Accidents"),X+406*K,Y+169*K,181,EKeys::K,true);
     Button(TEXT("F   A Taste for Light"),X+593*K,Y+169*K,183,EKeys::F,true);
+    Button(TEXT("J   Two Lights"),X+32*K,Y+215*K,181,EKeys::J);
+    Fit(TEXT("J starts a sea with two foods. Inspect a swimmer with I."),X+224*K,Y+225*K,17,550,Mint);
+    const float ListY=Y+48*K;
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
-    Label(TEXT("SAVED WORLDS"),X+32*K,Y+221*K,15,Gold);
+    Label(TEXT("SAVED WORLDS"),X+32*K,ListY+221*K,15,Gold);
     if(!Count){
-        Label(TEXT("Your first save will appear here."),W*.5f,Y+337*K,24,White,.5f);
-        Label(TEXT("S keeps a permanent copy of the moment on screen."),W*.5f,Y+380*K,18,Mint,.5f);
+        Label(TEXT("Your first save will appear here."),W*.5f,ListY+337*K,24,White,.5f);
+        Label(TEXT("S keeps a permanent copy of the moment on screen."),W*.5f,ListY+380*K,18,Mint,.5f);
     }else{
         Fit(FString::Printf(TEXT("%d to %d of %d"),FirstRow+1,FMath::Min(Count,FirstRow+A->SeaRows),Count),
-            X+603*K,Y+221*K,16,170,Gray,1);
-        Button(TEXT("Up"),X+618*K,Y+209*K,75,EKeys::Up);
-        Button(TEXT("Down"),X+698*K,Y+209*K,78,EKeys::Down);
+            X+604*K,ListY+221*K,16,170,Gray,1);
+        Button(TEXT("Up"),X+618*K,ListY+209*K,75,EKeys::Up);
+        Button(TEXT("Down"),X+698*K,ListY+209*K,78,EKeys::Down);
     }
     for(int32 I=0;I<A->SeaRows&&FirstRow+I<Count;I++){
         const auto& Sea=A->Seas[FirstRow+I];
-        const float RowY=Y+(257+51*I)*K;
+        const float RowY=ListY+(257+51*I)*K;
         const bool Hover=Target(X+32*K,RowY,744,48,FWildlife::RowKey(I));
         const bool Active=FirstRow+I==A->SeaIndex;
         Box(X+32*K,RowY,744,48,Active||Hover?Petrol:Navy);
         Label(FString::FromInt(I+1),X+45*K,RowY+12*K,18,Mint);
-        const TCHAR* Rules=Sea.Rules==LL_RULE_BLUEPRINT?TEXT("Forms"):
+        const TCHAR* Rules=Sea.Rules==LL_RULE_TASTE?TEXT("Two Lights"):Sea.Rules==LL_RULE_BLUEPRINT?TEXT("Forms"):
             Sea.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
             Sea.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Shore"):
             Sea.bSocial?TEXT("Social"):Sea.bWild?TEXT("Wild"):TEXT("Classic");
@@ -75,10 +80,10 @@ if(A->bLibrary){
         Label(Sea.bAuto?TEXT("Auto"):TEXT("Manual"),X+488*K,RowY+12*K,16,Sea.bAuto?Gray:Gold);
         Fit(Sea.When.ToString(TEXT("%d/%m/%Y   %H:%M UTC")),X+760*K,RowY+12*K,16,190,Gray,1);
     }
-    if(Count)Button(TEXT("Enter   Load"),X+618*K,Y+530*K,158,EKeys::Enter,true);
+    if(Count)Button(TEXT("Enter   Load"),X+618*K,ListY+530*K,158,EKeys::Enter,true);
     Fit(A->SaveError.IsEmpty()?TEXT("Select a row. Loaded worlds open on pause."):A->SaveError,
-        X+32*K,Y+537*K,18,560,A->SaveError.IsEmpty()?White:Gold);
+        X+32*K,ListY+537*K,18,560,A->SaveError.IsEmpty()?White:Gold);
     Fit(TEXT("Wild seas autosave every two minutes. Each rule set keeps its four latest autosaves."),
-        X+32*K,Y+579*K,17,743,Gray);
+        X+32*K,ListY+579*K,17,743,Gray);
     return;
 }

@@ -80,6 +80,10 @@ jobs:
           ./Tests/MealRecord/Run.ps1
           ./Tests/MealView/Run.ps1
           ./Tests/ShoreReplay/Run.ps1 -Meals
+          ./Tests/TasteCore/Run.ps1
+          ./Tests/TasteField/Run.ps1
+          ./Tests/TasteReplay/Run.ps1
+          ./Tests/TasteView/Run.ps1
           node Tests/BlueprintPerformance/Check.cjs Notes/Data/11.0/Performance/Native Native
           if ($LASTEXITCODE) { exit 1 }
           node Tests/FormsDelivery/Archive.cjs
@@ -188,6 +192,7 @@ jobs:
           ./Scripts/VerifyStudy.ps1 -Study Blueprint -Tag Blueprint
           ./Scripts/VerifyStudy.ps1 -Study Tips -Tag Tips
           ./Scripts/VerifyStudy.ps1 -Study Meals -Tag Meals
+          ./Scripts/VerifyStudy.ps1 -Study Taste -Tag Taste
           ./Scripts/VerifyStudy.ps1 -Study Forms -Tag Forms
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer

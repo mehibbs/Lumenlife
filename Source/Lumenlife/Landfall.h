@@ -146,6 +146,10 @@ public:
     bool bFormsProof=false;
     void FormsTest();
     bool VisitYael();
+    bool VisitBram();
+    float StudyTextScale() const {return 1.f+.5f*ExplorerZoom;}
+    bool bTasteProof=false;
+    void TasteTest();
     TSharedPtr<LumeTips::FPanel> Tips;
     TSharedPtr<FTipSession> TipStudy;
     bool bTipProof=false;

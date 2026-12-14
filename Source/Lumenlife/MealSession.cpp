@@ -8,7 +8,7 @@ void ALumeStage::OpenMeals()
     const auto Run=FGuid::NewGuid();
     auto Panel=MakeShared<LumeMeals::FPanel>();
     Panel->Reduced=bReducedMotion;
-    Panel->TextScale=1.f+.5f*ExplorerZoom;
+    Panel->TextScale=StudyTextScale();
     if(bMealProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeMealsLarge")))Panel->TextScale=2;
     if(!LumeMealRecord::Read(*Clip,{Run.A,Run.B,Run.C,Run.D})||!Panel->Open(*Clip)){
         SaveError=TEXT("Could not verify the recorded lights.");

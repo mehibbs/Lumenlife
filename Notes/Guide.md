@@ -4,6 +4,18 @@
 
 ## A Taste for Light
 
+### Start a Two Lights sea
+
+**Home → J** starts this optional experiment. It keeps the growing front hand and divides the existing supply of solitary lights between two kinds. Flecks have smooth halos. Grains have textured rims. The sea seed fixes the mixture of individual arrivals. Pushing a light cannot change its contents. Pearls still need two swimmers.
+
+Inspect a swimmer with **I**. Founders digest both foods equally. A child can inherit a change of one eighth towards A or B. A shift towards A helps with flecks and costs energy on grains. The opposite shift helps with grains. The stomach still holds at most 122 units of energy.
+
+**Meet Bram.cmd** opens Sea 71038 one tick before Bram's first meal. Press **Space**. He eats a grain at tick 1,002, another at 1,188 and a fleck at 1,193. The live sea continues from each changed meal. In the separate recording below, the second grain arrived at his mouth one tick earlier.
+
+The [free histories](MealField.md) showed gains and losses from digestion in every sea. The direction of the average change differed between the two groups of seas. There is no demonstrated population benefit. Shared shade fell below the target in several comparisons. Most checks remain inconclusive.
+
+### Compare recorded meals
+
 Press **Home → F**. These six recordings follow solitary lights in three Endless Forms seas. Each light keeps the profile assigned when it arrived. A fleck has 90% component A and 10% B. A grain has the reverse mixture. The two patterns are for the viewer. The swimmer receives its usual light signal and feeds automatically on contact.
 
 1. **Follow the grain.** Use **← →** to step through events or **Space** to play them. **A** goes back to arrival. **M** jumps to the meal. At tick 1,002 in Sea 71038, Bram (#32) eats the grain.

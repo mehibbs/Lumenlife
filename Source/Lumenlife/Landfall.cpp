@@ -122,6 +122,7 @@ uint32 ALumeStage::LaunchShore(bool WildStart,bool Social) const
     if(FParse::Param(Args,TEXT("LumeWorkingShore")))return LL_RULE_WORKING_SHORE_V1;
     if(FParse::Param(Args,TEXT("LumeLoad")))return LL_RULE_WORKING_SHORE_V2;
     if(FParse::Param(Args,TEXT("LumeEndlessForms")))return LL_RULE_BLUEPRINT;
+    if(FParse::Param(Args,TEXT("LumeTaste")))return LL_RULE_TASTE;
     return 0;
 }
 
@@ -144,6 +145,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bFormsProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFormsProof"));
     bTipProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeTipsProof"));
     bMealProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeMealsProof"));
+    bTasteProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeTasteProof"));
     bDisplayProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDisplayProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
@@ -191,13 +193,19 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||bFormsProof||bTipProof||bMealProof){
+    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||
+       bFormsProof||bTipProof||bMealProof||bTasteProof){
         BeginWild(709u);bFreeze=true;
     }else if(bPlaceProof){
         Visit(71028,9720,false,true,true);Shot=0;Rate=10.;
     }else if(bSocialProof||bOpenMemory){
         // Only the viewpoint is selected. The two animals meet on their own.
         Visit(709,1744,false,true,true);Choose(1);Shot=0;
+    }else if(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof&&!Social&&
+             !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&FParse::Param(FCommandLine::Get(),TEXT("LumeBram"))){
+        if(!VisitBram()){
+            BeginWild(709u);Note(TEXT("Could not verify Bram’s grain. Opened the ordinary sea."));
+        }
     }else if(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof&&!Social&&
              !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&FParse::Param(FCommandLine::Get(),TEXT("LumeYael"))){
         if(!VisitYael()){
@@ -1113,6 +1121,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if(bFormsProof){FormsTest();return;}
     if(bTipProof){TipTest();return;}
     if(bMealProof){MealTest();return;}
+    if(bTasteProof){TasteTest();return;}
     if(bSocialProof){SocialTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}
@@ -1161,6 +1170,9 @@ void ALumeStage::TestFrame(float DeltaSeconds)
                 uint32 InstructionHash=0;
                 if(Simulation.IsBlueprint()&&Simulation.BlueprintHash(InstructionHash))
                     Result+=FString::Printf(TEXT(" | blueprint %u"),InstructionHash);
+                uint32 FoodHash=0;
+                if(Simulation.Frame.Rules==LL_RULE_TASTE&&Simulation.TasteHash(FoodHash))
+                    Result+=FString::Printf(TEXT(" | taste %u"),FoodHash);
             }
             UE_LOG(LogTemp,Display,TEXT("%s"),*Result);
             FFileHelper::SaveStringToFile(Csv,*FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Performance.csv")));

@@ -63,6 +63,7 @@ namespace
 #include "SocialProof.inl"
 #include "BlueprintProof.inl"
 #include "FormsProof.inl"
+#include "TasteProof.inl"
 
 void ALumeStage::ExplorerTest()
 {

@@ -167,6 +167,10 @@ The first command alternates which build goes first across three pairs per speed
 
 ## A Taste for Light verification
 
+**Home → J** or `-LumeTaste` starts a Two Lights experiment. **Meet Bram.cmd** or `-LumeBram` opens a paused rule 112 sea at tick 1,001. The native rule uses a mutually exclusive part of the social memory storage. The 2,837,384-byte simulation context stays the same size. The food checksum is independent of the inherited hand checksum. Rule 112 saves carry both. Ordinary wild remains the default.
+
+Verify the live rule with the [mixed histories](MealField.md) and checks below. Use `-Frozen` on TasteCore in a full checkout to compare with the original research build. Use `-Phase Long` on TasteReplay for the two-hour restore. The Taste proof visits the real menu, compares the first grain and the later fleck, inspects hand growth, rewinds, saves to the isolated proof profile and resumes after a restart.
+
 Keep the archive of the existing rule 110 trajectories separate from the projected meal returns. Check the recorded generation and creation era for every moved light and the order of contacts on a shared tick. Use PowerShell 7 and set `$Windows` to the packaged Windows directory.
 
 ```powershell
@@ -177,6 +181,13 @@ Keep the archive of the existing rule 110 trajectories separate from the project
 ./Tests/MealRecord/Run.ps1
 ./Tests/MealView/Run.ps1
 ./Tests/ShoreReplay/Run.ps1 -Meals
+./Tests/TasteCore/Run.ps1
+./Tests/TasteField/Run.ps1
+./Tests/TasteReplay/Run.ps1
+./Tests/TasteView/Run.ps1
+./Scripts/VerifyStudy.ps1 -Study Taste -Windows $Windows -Tag Taste
+./Scripts/VerifyStudy.ps1 -Study Taste -Windows $Windows -Tag TasteLarge -Width 1280 -Height 720 -Large
+./Scripts/VerifyStudy.ps1 -Study Taste -Windows $Windows -Tag TasteWide -Width 2560 -Height 1080
 ./Scripts/VerifyStudy.ps1 -Study Meals -Windows $Windows -Tag Meals
 ./Scripts/VerifyStudy.ps1 -Study Meals -Windows $Windows -Tag MealsLarge -Width 1280 -Height 720 -Large
 ./Scripts/VerifyStudy.ps1 -Study Meals -Windows $Windows -Tag MealsWide -Width 2560 -Height 1080
