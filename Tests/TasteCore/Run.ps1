@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$Frozen)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $out=Join-Path $root "Saved/TasteCore/$([guid]::NewGuid().ToString('N'))"
@@ -30,6 +30,40 @@ try {
     if($LASTEXITCODE){throw 'Taste ABI link failed'}
     & ./Contract.exe
     if($LASTEXITCODE){throw 'Taste ABI failed'}
+
+    # Compare to an isolated research DLL. A shallow checkout can still
+    # use the checked-in pilot and its six historical endpoints.
+    $studyRoot=$root
+    if($Frozen){
+        $studyRoot=(New-Item -ItemType Directory -Path Baseline).FullName
+        $revision='9599316819df4835498236972e090ef75a2927a6'
+        & git -C $root archive --format=tar "--output=$out/Baseline.tar" $revision -- Bridge/Core Bridge/LumenCore.c 'Bridge/*.inc' Source/ThirdParty/Lumen Tests/Lab.h Tests/MealCore Tests/FoodCatalogue/Examples.h
+        if($LASTEXITCODE){throw 'Cannot export the frozen study'}
+        & tar.exe -xf Baseline.tar -C $studyRoot
+        if($LASTEXITCODE){throw 'Cannot extract the frozen study'}
+        Write-Output "Frozen reference $revision"
+    }
+    & "$studyRoot/Tests/MealCore/Patch.ps1" -Out "$out/Study"
+    & $compiler @common /TC /std:c11 /LD "/I$out/Study" "/I$studyRoot" "/I$studyRoot/Bridge" "/I$studyRoot/Bridge/Core" /FeStudy.dll "$PSScriptRoot/Study.c"
+    if($LASTEXITCODE){throw 'Isolated study compilation failed'}
+    & $compiler @common /TC /std:c11 "/I$root" /FeParity.exe "$PSScriptRoot/Parity.c" /link Study.lib
+    if($LASTEXITCODE){throw 'Taste parity compilation failed'}
+    & ./Parity.exe
+    if($LASTEXITCODE){throw 'Taste parity regression'}
+    $rows=Import-Csv -LiteralPath Stops.csv
+    $active=Import-Csv -LiteralPath "$root/Tests/MealCore/Expected.csv" | Where-Object {$_.arm -eq '2'}
+    if($rows.Count -ne 6 -or $active.Count -ne 6){throw 'Missing taste checkpoint'}
+    foreach($row in $rows){
+        $match=@($active | Where-Object {$_.seed -eq $row.seed -and $_.tick -eq $row.tick})
+        if($match.Count -ne 1){throw 'Missing study checkpoint'}
+        foreach($key in 'hash','tide','rng','blueprint','eaten','pushes','gain','loss','zero','absorbed'){
+            if($row.$key -cne $match[0].$key){throw "Study mismatch $key at $($row.seed) tick $($row.tick)"}
+        }
+    }
+    $actual=(Get-Content -Raw -LiteralPath Stops.csv).Replace([string][char]13,'')
+    $expected=(Get-Content -Raw -LiteralPath "$PSScriptRoot/Stops.csv").Replace([string][char]13,'')
+    if($actual -cne $expected){throw 'Native taste checkpoints changed'}
+    Write-Output 'PASS six study endpoints'
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
