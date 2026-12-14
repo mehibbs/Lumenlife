@@ -33,3 +33,11 @@ The query consumes a frozen snapshot. Its one-based contacts refer only to that 
 - **Open water.** Two- and three-pair bodies, free and carrying, pass the joint over a submerged bed. Compare the entire final context after 32 movement ticks with native controls. This checks immediate swimming costs and movement. Population survival, route choice and natural crossing frequency remain unmeasured.
 
 [The contact checks](Crossings.c) include a simultaneous load test with one carrier. It samples a frozen set of footprints in both slot orders. It does not model crowd movement or a queue.
+
+## Reading a traveller in a clip
+
+[CrossingBanks.h](../../Source/Lumenlife/CrossingBanks.h) uses the entire 181 × 118 height field, copied at the departure waterline. Build one map with `crossing_banks` for both paths. Bank IDs are one plus the lowest row-major vertex index in each connected component strictly above water. Join dry neighbours along grid edges. For diagonally opposite dry corners in one bilinear cell, their heights above water must have a greater product than the two remaining signed heights. An exact saddle tie is wet. A dry point reaches a dry vertex by following the higher interpolated row, then the higher corner of that row. A distant connection around a bay puts both shores on the same bank.
+
+Use one zero-initialised `CrossingTrack` per path. Feed `crossing_sample` the preceding completed point and up to 128 consecutive completed points for the same era, serial and birth. The caller keeps the seed, rules and replay identity fixed. Use native XY, radius and heading. Rebuild through the displayed tick on rewind. Missing points or changed identities invalidate the result.
+
+The last firm point before a wet centre is the departure. Firm requires a dry centre and at least 0.74 dry area on the frozen map. Entry requires a wet centre. The first firm point after entry determines the exit. A same-bank exit within the departure diameter is a return. A farther same-bank exit stays distinct. An unfinished clip remains pending. An exit after 96 ticks can describe the clip, but falls outside the 96-sample field comparison when that limit has elapsed. These labels establish geography only. Support, costs and shade require separate movement receipts.
