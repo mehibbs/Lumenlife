@@ -49,7 +49,10 @@ jobs:
         run: node Tests/Performance97/Check.cjs
       - name: Check Working Shore contact, replay and paired comparisons
         run: |
-          ./Tests/ShoreCore/Run.ps1
+          ./Tests/ShoreCore/Run.ps1 -Body101
+          ./Tests/Body101/Run.ps1
+          ./Tests/Family101/Run.ps1
+          ./Tests/ShoreReplay/Run.ps1 -Birth
           ./Tests/Body/Run.ps1
           ./Tests/Tools/Run.ps1 -At 709,10869,27,270,71002,13315,63,281,71028,23838,51,172
           ./Tests/ShoreReplay/Run.ps1
@@ -96,6 +99,7 @@ jobs:
           ./Scripts/VerifyPlaces.ps1 -Tag Places
           ./Scripts/VerifyDisplay.ps1
           ./Scripts/VerifySiblings.ps1 -Tag Siblings
+          ./Scripts/VerifySiblings.ps1 -Bodies -Tag Bodies
           ./Scripts/VerifyReach.ps1 -Tag WithinReach
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer

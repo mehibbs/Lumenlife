@@ -151,7 +151,7 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 10.0 · Within Reach** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 10.1 · The Weight of a Reed** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
 1. **Follow a life.** Click a swimmer or press **Tab**. Use **Space** to pause and **I** to compare how its inherited and current networks respond to the same scene.
 2. **Catch what you missed.** Press **A** for recent encounters or **Z** for a lesson. In live play, the arrow keys **←** and **→** move through history in ten-second steps. **End** brings you back.
@@ -160,6 +160,12 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 ![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
 *Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### The Weight of a Reed
+
+Open **Meet Pippa.cmd** in the Windows package. Pippa is leaning back over one supporting pair, carrying a reed with the other. Press **Space** to see the posture change on release. **Meet Gale.cmd** opens a different carry in the same sea. Gale grips with the middle of three pairs and stays level.
+
+Press **F5 → B** to [compare three generations](Notes/Guide.md#the-weight-of-a-reed). **M** lets you compare them at the same stage of growth. The [body experiment](Notes/BodyMechanics.md) stays separate under **Home → P**. The animals shared less shade in the field comparison. Neither carry establishes that an upright gait evolved.
 
 ### Within Reach
 
@@ -217,7 +223,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds100`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds101`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -306,7 +312,7 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 ## Release history
 
 <details>
-<summary>From the first WebAssembly sea to Within Reach</summary>
+<summary>From the first WebAssembly sea to The Weight of a Reed</summary>
 
 ![Lightning over the coast as a Lume walks ashore in The First Shore, version 4.1.](Notes/Images/Lumenlife-4.1-First-Storm.png)
 
@@ -337,5 +343,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v9.6` | The First Neighbours | Follow the history of a shelter site through changes of material and visitors. |
 | `v9.7` | [Performance review](Notes/Performance97.md) | Measurements and tests for the 9.6 game. The Windows build and saved worlds stay at 9.6. |
 | `v10.0` | [Within Reach](Notes/WorkingShore.md) | Follow a held reed and compare the fate of a single food light with and without a push. |
+| `v10.1` | [The Weight of a Reed](Notes/BodyMechanics.md) | Inspect birth traits, growth and a change of posture under load. |
 
 </details>
