@@ -210,6 +210,8 @@ Use [Home → G](Guide.md#where-food-gathers) to check the six archived sites. `
 
 The [physical fixtures](../Tests/Screens/README.md) cover current, geometry, release and a downstream loss. The [site check](../Tests/DriftStudy/Sites.c) reconstructs the same keys as the game and tests both paths against the unmodified simulation. Rule 103 runs in a separate projector and has no player save format. Its drift record takes 38,468 bytes and a temporary batch takes 28,200. A native world remains 2,833,280 bytes.
 
+The [full Shipping comparison](Data/10.3/Performance/Summary.csv) with 10.2 used the [paired runner](../Tests/Performance102/README.md). The overlap monitor rejected both first attempts in quiet ordinary ¼×. The [raw table](Data/10.3/Performance/Frames.csv) includes these four launches and the replacements. All 32 accepted launches matched the expected endpoints. Paired p95 changes in the four playable modes ranged from −3.06% to +1.54%. The study projector itself was outside these fixed scenes.
+
 ## A Second Try verification
 
 Use the [Sea 709 observations](Attempts.md) to check the example and the [practice archive](Practice.md) to reproduce the matched tests. Run `node Tests/Practice/Check.cjs` for the archived comparison. The 18-view proof below checks the three opportunities, their costs and outcomes, a step back to an earlier grip, a change of recipient in Sea 71002, a live search and a search at a fractional rewind cursor before the meal.
