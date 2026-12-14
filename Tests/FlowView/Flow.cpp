@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cstdio>
 #include <limits>
+#include "Canvas.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -139,8 +140,66 @@ static void Camera()
     std::puts("PASS location framing, bank and overhead, outlying copy, large captions and ultrawide");
 }
 
+static void Canvas()
+{
+    namespace Keys=FlowCheck::EKeys;
+    FlowCheck::FSurface Screen;
+    FPanel P;
+    P.CanSwitch=true;
+    Screen.Paint(P);
+    assert(Screen.Has(Keys::Escape)&&Screen.Controls.size()==1&&Screen.Says(L"Checking"));
+    assert(P.Open(Example())&&P.Present(Sample(P)));
+    Screen.Paint(P);
+    assert(!Screen.Has(Keys::Left)&&Screen.Has(Keys::Right)&&Screen.Has(Keys::C)&&Screen.Has(Keys::Tab));
+    assert(!Screen.Says(L"Wet contact")&&Screen.Says(L"Released 12 ticks ago"));
+    P.Input(EKey::Space);P.Advance(1);P.Input(EKey::Space);
+    const auto Event=Sample(P);
+    assert(P.Present(Event)&&P.Tick()==100);
+    for(const auto Size:{std::pair{1280,720},std::pair{1920,1080},std::pair{3440,1440}}){
+        Screen.W=float(Size.first);Screen.H=float(Size.second);
+        for(float Scale:{1.f,1.5f,2.f}){
+            P.TextScale=Scale;P.Reduced=false;
+            Screen.Paint(P);
+            assert(Screen.Controls.size()==9&&Screen.Says(L"RECORDED SEA")&&Screen.Says(L"Wet contact"));
+            assert(Screen.Says(L"Opening   4.00")&&Screen.Says(L"#12    25% worn")&&Screen.Says(L"#14    60% worn"));
+            assert(!Screen.Says(L"Guest")&&!Screen.Says(L"energy"));
+            const auto Normal=Screen.Strokes.size();
+            P.Reduced=true;
+            Screen.Paint(P);
+            assert(Screen.Strokes.size()<Normal&&Screen.Says(L"Wet contact")&&Screen.Controls.size()==9);
+            P.Input(EKey::C);
+            Screen.Paint(P);
+            assert(Screen.Says(L"MATCHED COPY")&&!Screen.Says(L"worn")&&!Screen.Says(L"Wet contact"));
+            assert(P.Present(Sample(P)));
+            Screen.Paint(P);
+            assert(Screen.Says(L"MATCHED COPY")&&Screen.Says(L"Only this reed")&&!Screen.Says(L"Wet contact"));
+            P.Input(EKey::C);P.Input(EKey::V);
+            assert(P.Present(Event));
+        }
+    }
+    auto Loss=Event;
+    Loss.Actual.State=EState::Expired;Loss.Actual.EndTick=100;
+    Loss.Free.State=EState::Eaten;Loss.Free.EndTick=100;
+    Loss.Free.Eater=13;Loss.Free.Guest=true;Loss.Free.Absorbed=4.5f;
+    assert(P.Present(Loss));
+    Screen.Paint(P);
+    assert(Screen.Says(L"Expired")&&Screen.Says(L"Guest Lume #13")&&!Screen.Says(L"Wet contact"));
+    assert(!P.Frame().Actual.TrailCount&&!P.Frame().Free.TrailCount);
+    Loss.Free.Guest=false;Loss.Free.Absorbed=0;Loss.Free.Eater=7;
+    assert(P.Present(Loss));
+    Screen.Paint(P);
+    assert(Screen.Says(L"0.00 energy")&&!Screen.Says(L"Guest"));
+    P.Input(EKey::Left);
+    assert(P.Present(Sample(P)));
+    Screen.Paint(P);
+    assert(!Screen.Says(L"#13")&&!Screen.Says(L"Expired")&&!Screen.Says(L"ate it"));
+    P.Input(EKey::Escape);Screen.Paint(P);
+    assert(Screen.Controls.empty()&&Screen.Strokes.empty()&&Screen.Captions.empty());
+    std::puts("PASS HUD, loading, pointer targets, overlay cutoffs, losses, reduced drawing, 720p–ultrawide and 100–200% text");
+}
+
 int main()
 {
-    Cursor();Evidence();Camera();
+    Cursor();Evidence();Camera();Canvas();
     std::printf("Panel %zu B, frame %zu B, clip %zu B\n",sizeof(FPanel),sizeof(FFrame),sizeof(FClip));
 }
