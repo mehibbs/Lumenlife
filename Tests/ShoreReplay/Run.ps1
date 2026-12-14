@@ -26,19 +26,11 @@ try {
         $core="$root/Tests/Birth101/Fixture.c"
         $client="$root/Tests/Birth101/Birth.cpp"
     }else{
-        # A separate birth binding for the alternate grip test only.
-        New-Item -ItemType Directory -Force -Path 'include/Bridge/Core' | Out-Null
-        Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination 'include/Bridge/LumenCore.c'
-        $engine=Get-Content -LiteralPath "$root/Bridge/Core/engine.c" -Raw
-        $binding='state->pair[i]=1;'
-        if([regex]::Matches($engine,[regex]::Escape($binding)).Count -ne 1){throw 'Check the birth binding'}
-        $engine=$engine.Replace($binding,'state->pair[i]=fixturePair;')
-        Set-Content -LiteralPath 'include/Bridge/Core/engine.c' -Value $engine -Encoding utf8
         $core="$PSScriptRoot/Pair.c"
         $client="$PSScriptRoot/Replay.cpp"
     }
     $cl="$vc/bin/Hostx64/x64/cl.exe"
-    & $cl /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /Iinclude/Bridge "/I$root/Bridge" "/I$root/Bridge/Core" /FoCore.obj $core
+    & $cl /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoCore.obj $core
     if($LASTEXITCODE){throw 'Native core compilation failed'}
     & $cl /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" /FoReplay.obj /FeReplay.exe $client Core.obj Crypt32.lib
     if($LASTEXITCODE){throw 'Replay fixture compilation failed'}
