@@ -38,7 +38,7 @@ if(Shelter){
                     Aside=TEXT("After a broken link");
                 }else{
                     Action=TEXT("Placement");
-                    Title=FString::Printf(TEXT("%s moved frond #%d"),*Person(Event.Id),Event.Piece);
+                    Title=FString::Printf(TEXT("%s placed frond #%d"),*Person(Event.Id),Event.Piece);
                 }
                 Detail=Event.Born<Book.Start?
                     FString::Printf(TEXT("Frond #%d predates this window    /    revision %d"),Event.Piece,Event.Revision):
@@ -65,11 +65,11 @@ if(Shelter){
                 const auto& Visitor=Book.Tracks.find(Event.Id)->second;
                 const FString Context=Event.LeftShelter?FString::Printf(TEXT("Left this shelter at %d"),Event.LeftShelter):
                     FString::Printf(TEXT("Visitor generation %d"),Visitor.Generation);
-                Detail=FString::Printf(TEXT("%s    /    moved by %s    /    revision %d"),
+                Detail=FString::Printf(TEXT("%s    /    placed by %s    /    revision %d"),
                     *Context,*Person(Event.Other),Event.Revision);
                 if(Event.Released)Detail+=FString::Printf(TEXT("    /    released %d"),Event.Released);
                 if(Event.MoverDied&&Event.MoverDied<Event.Tick)
-                    Detail+=FString::Printf(TEXT("    /    mover died %d"),Event.MoverDied);
+                    Detail+=FString::Printf(TEXT("    /    placer died %d"),Event.MoverDied);
                 Aside=Event.Selected?TEXT("Selected visit"):Event.Same?TEXT("Same shelter"):
                     Event.Shared==Event.Total&&Event.Total==int32(Site->Pieces.size())?TEXT("Same pieces, other episode"):
                     Event.Shared?FString::Printf(TEXT("%d of %d pieces in common"),Event.Shared,Event.Total):
