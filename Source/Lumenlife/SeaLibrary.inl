@@ -26,8 +26,12 @@ if(A->bLibrary){
         Button(TEXT("Esc   Cancel"),X+610*K,Y+478*K,166,EKeys::Escape);
         return;
     }
-    Fit(TEXT("Your worlds"),X+32*K,Y+22*K,36,165,White);
+    Fit(TEXT("Your worlds"),X+32*K,Y+14*K,33,165,White);
+    Fit(F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
+        F.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Working Shore"):Sim.HasSocialMemory()?TEXT("Second Nature"):
+        F.bWild?TEXT("Wild"):TEXT("Classic"),X+32*K,Y+51*K,16,165,Gray);
     Button(TEXT("G   Drift study"),X+209*K,Y+26*K,145,EKeys::G,true);
+    Button(TEXT("H   Crossing study"),X+360*K,Y+26*K,184,EKeys::H,true);
     Button(TEXT("Home   Continue this sea"),X+550*K,Y+26*K,226,EKeys::Home);
     Button(TEXT("N   New wild sea"),X+32*K,Y+78*K,181,EKeys::N);
     Button(TEXT("B   Second Nature"),X+219*K,Y+78*K,181,EKeys::B);
@@ -37,9 +41,6 @@ if(A->bLibrary){
     Button(TEXT("T   First Tide"),X+219*K,Y+122*K,181,EKeys::T);
     Button(TEXT("D   Civilisation"),X+406*K,Y+122*K,181,EKeys::D);
     Button(TEXT("P   Body study"),X+593*K,Y+122*K,183,EKeys::P);
-    Fit(F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
-        F.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Working Shore"):Sim.HasSocialMemory()?TEXT("Second Nature"):
-        F.bWild?TEXT("Wild"):TEXT("Classic"),X+520*K,Y+36*K,17,154,Gray,1);
     Fit(TEXT("W lets reeds push food. In V, press Tab three times to compare one Lume’s attempts."),
         X+32*K,Y+173*K,17,744,Mint);
     Fit(TEXT("P tests inherited limbs. In this experiment Lumes shared less shade."),X+32*K,Y+194*K,16,735,Gold);

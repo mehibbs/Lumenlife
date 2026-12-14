@@ -3,7 +3,8 @@
 param(
     [Parameter(ParameterSetName='Birth')][switch]$Birth,
     [Parameter(ParameterSetName='Lights')][switch]$Lights,
-    [Parameter(ParameterSetName='Flow')][switch]$Flow
+    [Parameter(ParameterSetName='Flow')][switch]$Flow,
+    [Parameter(ParameterSetName='Footing')][switch]$Footing
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -29,9 +30,9 @@ try {
     if($Birth){
         $core="$root/Tests/Birth101/Fixture.c"
         $client="$root/Tests/Birth101/Birth.cpp"
-    }elseif($Lights -or $Flow){
+    }elseif($Lights -or $Flow -or $Footing){
         $core="$root/Bridge/LumenCore.c"
-        $client=if($Flow){"$PSScriptRoot/Flow.cpp"}else{"$PSScriptRoot/Lights.cpp"}
+        $client=if($Footing){"$PSScriptRoot/Footing.cpp"}elseif($Flow){"$PSScriptRoot/Flow.cpp"}else{"$PSScriptRoot/Lights.cpp"}
     }else{
         $core="$PSScriptRoot/Pair.c"
         $client="$PSScriptRoot/Replay.cpp"
