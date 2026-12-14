@@ -18,7 +18,7 @@ The solid trail follows the selected world. The dashed trail shows the other one
 | 71001 · #242 | The two routes reach the far bank at 26,570 despite a difference in footing. |
 | 71004 · #164 | The recorded crossing finishes one tick earlier. One of 20 wet samples lacks support. |
 
-The clips use the whole height map to tell banks apart. Two sides of a bay can still belong to the same land mass. Crossing the water does not by itself show that a connected span supported the journey. These trial rules apply only in the study.
+The clips use the whole height map to tell banks apart. Two sides of a bay can still belong to the same land mass. The [48-sea study](Crossings.md) found one continuous span. The traveller arrived at the same time in both copies, and the maker of one reed was unknown. These trial rules apply only in the study.
 
 ## Where food gathers
 

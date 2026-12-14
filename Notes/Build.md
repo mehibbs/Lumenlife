@@ -202,6 +202,7 @@ Use **Home → H** to [follow a traveller](Guide.md#the-short-crossing). The [co
 ./Tests/FootingCore/Run.ps1
 ./Tests/Crossings/Run.ps1
 ./Tests/CrossingEvidence/Run.ps1
+./Tests/CrossingEvidence/Run.ps1 -Phase Check
 ./Tests/ShoreReplay/Run.ps1 -Footing
 ./Tests/CrossingView/Run.ps1
 ./Tests/FootingStudy/Run.ps1
