@@ -4,7 +4,7 @@ function Get-FrameBinary([string]$Folder){
     $exe=Join-Path $Folder 'Lumenlife/Binaries/Win64/Lumenlife-Win64-Shipping.exe'
     (Resolve-Path -LiteralPath $exe).Path
 }
-function New-FrameEndpoints([string]$Out){
+function New-FrameEndpoints([string]$Out,[switch]$Body){
     # Build the untimed reader from this checkout before the first pair.
     $pf=[Environment]::GetFolderPath('ProgramFilesX86')
     $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -26,7 +26,9 @@ function New-FrameEndpoints([string]$Out){
         $env:INCLUDE=$oldInc
         $env:LIB=$oldLib
     }
-    & "$Out/FramesNative.exe" > "$Out/Endpoints.csv"
+    $readerArgs=@()
+    if($Body){$readerArgs+='body'}
+    & "$Out/FramesNative.exe" @readerArgs > "$Out/Endpoints.csv"
     if($LASTEXITCODE){throw 'Frame endpoint replay failed'}
 }
 function Test-FrameOverlap([int]$Own=0){

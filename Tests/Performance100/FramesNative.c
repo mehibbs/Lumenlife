@@ -31,13 +31,16 @@ static int endpoints(unsigned seed,unsigned rule,const char *mode){
     }
     return 1;
 }
-int main(void){
+int main(int argc,char **argv){
+    const int body=argc==2&&!strcmp(argv[1],"body");
+    if(argc!=1&&!body)return 2;
     puts("seed,mode,speed,tick,min,max,rng,world,tide,memory,rules,body,lights");
     const unsigned seeds[]={91932,91638};
     for(int i=0;i<2;i++){
         if(!endpoints(seeds[i],LL_RULE_WILD,"Ordinary")||
            !endpoints(seeds[i],LL_RULE_SOCIAL,"Social")||
            !endpoints(seeds[i],LL_RULE_WORKING_SHORE_V1,"Working"))return 1;
+        if(body&&!endpoints(seeds[i],LL_RULE_WORKING_SHORE_V2,"Load"))return 1;
     }
     return ferror(stdout)!=0;
 }

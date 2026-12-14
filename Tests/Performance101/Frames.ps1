@@ -68,7 +68,7 @@ function Read-LoadCapture($Run,[string]$Dir,[string]$Digest,$Endpoints){
     }
     if([int]$job.polls -lt 2 -or [int]$job.overlap -gt [int]$job.polls -or
        [long]$job.peakWS -le 0 -or [long]$job.maxPrivate -le 0){throw "Missing load monitoring $Dir"}
-    $scale,$tier=if($Run.speed -eq '10'){75;2}else{100;0}
+    $scale,$tier=switch($Run.speed){'10'{75;2} '3'{87;1} default{100;0}}
     $end=" | live $($Run.speed)x | population $($ref.min)..$($ref.max) | tick $($ref.tick) | state $($ref.world)"+
         " | quality $scale% tier $tier | tide $($ref.tide) profile auto | shore 101 rules $($ref.rules) body $($ref.body) lights $($ref.lights)"
     $pattern='^LUMEN_TIMING (\d+\.\d{2}) fps avg, p50 (\d+\.\d{2}) p95 (\d+\.\d{2}) p99 (\d+\.\d{2}) ms, >33ms (\d+) of 720'+
