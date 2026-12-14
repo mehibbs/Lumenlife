@@ -31,14 +31,21 @@ function Test-ReleaseArchive {
 }
 function Test-SealedFiles($Seal){
     if($Seal.reference -ne $release100 -or $Seal.mode -ne $mode){throw 'Reference or -Load selection changed'}
-    foreach($file in $Seal.files.Keys){
+    if($Seal.digests.Reference -ne $package100 -or $Seal.digests.Candidate -eq $package100 -or
+       $Seal.digests.Candidate -notmatch '^[a-f0-9]{64}$'){throw 'Wrong Shipping identity'}
+    foreach($file in 'Build.json','Native101.exe','Native100.dll','Endpoints.csv'){
         if((Get-FileHash -LiteralPath "$out/$file").Hash -ne $Seal.files[$file]){throw "Sealed file changed $file"}
     }
-    $sources=git -C $root rev-parse 'HEAD:Tests/Performance101'
-    if($LASTEXITCODE -or $sources -ne $Seal.harness){throw 'Performance harness revision changed'}
-    & git -C $root diff --quiet HEAD -- Tests/Performance101 Tests/Performance100
-    if($LASTEXITCODE){throw 'Commit harness changes before sealing or measuring'}
+    $build=Get-Content "$out/Build.json" -Raw | ConvertFrom-Json
+    if($build.candidate -ne $Seal.revision -or $build.reference -ne $release100){throw 'Native source identity changed'}
+    foreach($source in $controls){
+        if((Get-FileHash -LiteralPath "$PSScriptRoot/$source").Hash -ne $Seal.harness[$source]){
+            throw "Harness changed $source"
+        }
+    }
 }
+$controls='Run.ps1','Prepare.ps1','Frames.ps1','Native.c','NativeReport.cjs',
+          '../Performance100/FramesData.ps1','../Performance100/FramesSession.ps1','../Performance100/NativeApi.h'
 function Invoke-HotTrials([string]$Dir){
     foreach($attempt in 1..3){
         Wait-FrameSlot
@@ -101,8 +108,10 @@ if($Stage -in 'Check','Seal'){
     foreach($name in 'Build.json','Native101.exe','Native100.dll','Endpoints.csv'){
         $files[$name]=(Get-FileHash -LiteralPath "$out/$name").Hash
     }
+    $harness=@{}
+    foreach($source in $controls){$harness[$source]=(Get-FileHash -LiteralPath "$PSScriptRoot/$source").Hash}
     $seal=[ordered]@{reference=$release100;revision=$revision;mode=$mode;files=$files;
-        harness=(git -C $root rev-parse 'HEAD:Tests/Performance101');paths=$paths;digests=$digests}
+        harness=$harness;paths=$paths;digests=$digests}
     Test-SealedFiles $seal
     $seal | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$out/Seal.json"
     Write-Output "Sealed $revision $mode with $($plan.Count) planned launches. No timings."
@@ -126,12 +135,12 @@ try {
         Invoke-HotTrials $dir
         Write-HotReport $dir
     }else{
-        foreach($build in $seal.paths.Keys){
+        foreach($build in 'Reference','Candidate'){
             if((Get-FileHash -LiteralPath $seal.paths[$build]).Hash -ne $seal.digests[$build]){throw "$build package changed"}
         }
         $dir=(New-Item -ItemType Directory -Path "$out/Frames").FullName
         Invoke-BodyFrames $plan $dir $seal.paths $seal.digests $ref
-        foreach($build in $seal.paths.Keys){
+        foreach($build in 'Reference','Candidate'){
             if((Get-FileHash -LiteralPath $seal.paths[$build]).Hash -ne $seal.digests[$build]){throw "$build package changed"}
         }
     }

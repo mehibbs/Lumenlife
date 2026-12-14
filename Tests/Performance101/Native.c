@@ -55,6 +55,7 @@ static void detach(LLContext *ctx){
         LLFrond *p=ctx->state.materials.pieces+a->holding-1;
         assert(p->owner==a->id);
         p->owner=a->holding=0;
+        if(ctx->shore.rules==LOAD_RULE)ctx->shore.pair[i]=0;
         p->slipX=p->slipY=p->torque=0;
     }
 }
@@ -68,16 +69,34 @@ static void match(int rule,int loaded){
         memset(&from[0],0,sizeof from[0]);
         memcpy(&from[0],&from[1],offsetof(LLContext,shore));
         from[0].shore.rules=LL_RULE_WORKING_SHORE_V1;
-        memcpy(from[0].shore.pair,from[1].shore.pair,sizeof from[0].shore.pair);
+        // V1 binds every free animal. V2 clears the key at release and
+        // may bind a pair while sensing. Preserve every actual binding.
+        for(int i=0;i<from[1].state.n;i++){
+            byte key=from[1].shore.pair[i];
+            assert(key||!from[1].state.life[i].holding);
+            from[0].shore.pair[i]=key?key:SHORE_FRONT_PAIR;
+        }
         memcpy(from[0].shore.generation,from[1].shore.generation,sizeof from[0].shore.generation);
         assert(ll_valid(&from[0])&&ll_rules(&from[0])==LL_RULE_WORKING_SHORE_V1);
+        for(int i=0;i<sea.state.n;i++)if(sea.state.life[i].holding){
+            LLShoreGrip a;
+            LLShoreBody body;
+            int id=sea.state.life[i].id;
+            assert(ll_shore_grip(&from[0],id,&a)&&ll_shore_body(&from[1],id,&body));
+            assert(body.scope.complete&&body.poseValid&&body.scope.rules==LOAD_RULE);
+            LLShoreGrip b=body.grip;
+            assert(a.activePair==b.activePair&&a.reed.slot==b.reed.slot&&a.reed.born==b.reed.born);
+            assert(a.loadedX==b.loadedX&&a.loadedY==b.loadedY&&a.grabOffset==b.grabOffset);
+            if(loaded)assert(b.activePair==sea.shore.pair[i]&&b.activePair&&body.load>0);
+            else assert(!b.activePair&&!b.boundPair&&a.boundPair==SHORE_FRONT_PAIR&&
+                        body.load==0&&body.propulsion==1);
+        }
     }else{
         // Unchanged modes must fit the exact released context prefix.
         from[0]=from[1];
         assert(old->valid(&from[0]));
     }
     assert(!memcmp(&from[0],&from[1],offsetof(LLContext,shore)));
-    assert(!memcmp(from[0].shore.pair,from[1].shore.pair,sizeof from[0].shore.pair));
     assert(!memcmp(from[0].shore.generation,from[1].shore.generation,sizeof from[0].shore.generation));
 }
 static void pose(int rule,int loaded,long long frequency){
@@ -121,21 +140,7 @@ static void begin_pair(int rule,int fixture){
         old->raw(&work,tick);
         assert(old->valid(&work)&&ll_valid(&sea)&&!memcmp(&work,&sea,sizeof work));
     }
-    if(fixture){
-        assert(ll_hash(&sea)==(rule==LL_RULE_SOCIAL?1761443520u:15181611u)||rule==LOAD_RULE);
-        // The material bins are initialized only 40 seconds after the
-        // first landing. Put this untimed fixture beyond that boundary.
-        ll_step(&sea,42*HZ-tick);
-        tick=sea.state.tick;
-        sea.state.firstLand=1;
-        // Exercise the bracket on a held piece without supplying food.
-        Mote *a=sea.state.life;
-        LLFrond *p=sea.state.materials.pieces;
-        sea.state.materials.count=1;
-        p->half=20;p->width=8;p->wet=1;p->born=1;p->grabTick=tick;
-        p->x=p->liftX=a->x;p->y=p->liftY=a->y;
-        p->owner=a->id;a->holding=1;
-    }
+    if(fixture)assert(ll_hash(&sea)==(rule==LL_RULE_SOCIAL?1761443520u:15181611u));
 }
 static void run(int rule,int fixture,long long frequency){
     begin_pair(rule,fixture);
@@ -143,8 +148,14 @@ static void run(int rule,int fixture,long long frequency){
     // substitute a synthetic carrier when an enabled rule has none.
     int count=0;
     while(count<(fixture?1:POSES)){
-        assert(sea.state.tick<11760);
+        assert(sea.state.tick<(fixture?6000:11760));
         if(held(&sea)){
+            if(fixture){
+                int i=0;
+                while(!sea.state.life[i].holding)i++;
+                printf("Untimed rule %d at %d, holder %d, piece %d, pair %d\n",rule,sea.state.tick,
+                       sea.state.life[i].id,sea.state.life[i].holding,sea.shore.pair[i]);
+            }
             pose(rule,0,frequency);
             pose(rule,1,frequency);
             ll_step(&sea,1);
@@ -154,11 +165,10 @@ static void run(int rule,int fixture,long long frequency){
     }
 }
 static int active_load(void){
-    begin_pair(LOAD_RULE,1);
     LLShoreBody body;
     assert(ll_shore_body(&sea,sea.state.life[0].id,&body));
     assert(body.scope.complete&&body.scope.version==LL_SHORE_BODY_ABI&&body.scope.rules==LOAD_RULE);
-    assert(body.birth.hasBias&&body.grip.activePair&&body.grip.reed.slot==1);
+    assert(body.birth.hasBias&&!body.grip.activePair);
     return body.poseValid;
 }
 
@@ -217,8 +227,7 @@ int main(int argc,char **argv){
     }
     int fixture=!strcmp(argv[1],"check");
     if(load&&!active_load()){
-        if(!fixture){fputs("Rule 101 has no physical pose. Withhold load measurements.\n",stderr);return 4;}
-        puts("INERT rule 101 API only. No load measurements enabled.");
+        fputs("Rule 101 has no physical pose. Use the original plan only.\n",stderr);return 4;
     }
     if(!strcmp(argv[1],"ready"))return 0;
     if(!strcmp(argv[1],"scene")){
