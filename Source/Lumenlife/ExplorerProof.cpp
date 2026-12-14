@@ -14,6 +14,7 @@
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Text/STextBlock.h"
 #include "Widgets/SWidget.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
@@ -509,6 +510,14 @@ void ALumeStage::ExplorerTest()
         if(!Assert(FFileHelper::SaveStringToFile(Stability.Report,*(Dir/TEXT("Stability.csv"))),TEXT("geometry report")))return;
         Key(EKeys::F5);
         break;
+    case 112:
+        if(!Assert(!Explorer&&Original()&&F.Focus==83&&!bFreeze&&Simulation.Ledger.Num()==121,TEXT("before branches")))return;
+        Act(EKeys::F5);
+        break;
+    case 113:{
+        #include "FamilyBranchProof.inl"
+        break;
+    }
     default:{
         if(!Assert(!Explorer&&Original()&&F.Focus==83&&!bFreeze&&Simulation.Ledger.Num()==121,TEXT("unchanged after actions")))return;
         const FString Report=TEXT("LUMEN_EXPLORER_DONE seed=709 world=3312381551 tide=3506400662 lives=121 frames=23");
