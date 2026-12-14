@@ -1,6 +1,9 @@
 # Run the game clock against the native core in an isolated directory.
-[CmdletBinding()]
-param([switch]$Birth)
+[CmdletBinding(DefaultParameterSetName='Replay')]
+param(
+    [Parameter(ParameterSetName='Birth')][switch]$Birth,
+    [Parameter(ParameterSetName='Lights')][switch]$Lights
+)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $pf=[Environment]::GetFolderPath('ProgramFilesX86')
@@ -25,6 +28,9 @@ try {
     if($Birth){
         $core="$root/Tests/Birth101/Fixture.c"
         $client="$root/Tests/Birth101/Birth.cpp"
+    }elseif($Lights){
+        $core="$root/Bridge/LumenCore.c"
+        $client="$PSScriptRoot/Lights.cpp"
     }else{
         $core="$PSScriptRoot/Pair.c"
         $client="$PSScriptRoot/Replay.cpp"

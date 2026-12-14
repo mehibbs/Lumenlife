@@ -40,6 +40,52 @@ struct FSeaSave
     bool bWild=false,bAuto=false,bSocial=false;
 };
 
+// One light moved by one continuous grip. FirstHaul.before and .after
+// bracket the first actual displacement. StartGap is measured a tick earlier
+// from the holder's feeding radius. StartHeight is terrain minus water level
+// at the light. Geometry remains in native units throughout.
+struct FLightEncounter
+{
+    int32 First=0,Last=0,Through=0,Holder=0,Piece=0,Born=0,HeldSince=0,Pair=0,Revision=0,Pushes=0;
+    LLShoreLight Light{};
+    LLShoreEffect FirstEffect{},LastEffect{};
+    LLShoreHaul FirstHaul{},LastHaul{};
+    float StartGap=0,StartHeight=0;
+    int32 ReleaseTick=0,ReleaseCause=LL_SHORE_UNKNOWN,Interrupted=0,MealTick=0,Eater=0,Expired=0;
+    float Absorbed=0;
+    bool bFirstLight=false,bHeldBefore=false,bAmbiguous=false;
+    bool bForeign=false,bOtherHold=false,bImpossible=false,bUnresolved=false,bContested=false;
+};
+
+// Callers own the scan. No observation data is stored in the live world,
+// saves or rewind ring. Only a verified endpoint publishes chronological rows.
+struct FLightIndex
+{
+    static constexpr int32 MaxRows=64,SliceTicks=160;
+    FGuid Run;
+    uint32 Seed=0,Rules=0;
+    int32 Id=0,Focus=0,Era=0,Birth=0,Entered=0,Death=0;
+    int32 Start=0,Through=0,Scanned=0,DistinctLights=0,Excluded=0;
+    bool bReady=false,bGap=false,bClipped=false,bTruncated=false;
+    TArray<FLightEncounter> Rows;
+private:
+    friend class FLumeClock;
+    struct FScan
+    {
+        struct FSingle { LLShoreLight Key{};float X=0,Y=0; };
+        TArray<uint8> Data;
+        LLShoreTick Step{};
+        LLPicture Before{};
+        FSingle Singles[320]{};
+        LLShoreLight Seen[320]{};
+        TArray<FLightEncounter> Pending;
+        bool Advance(FLightIndex& Index,const FLumeFrame& Frame);
+    };
+    TUniquePtr<FScan> Scan;
+    double Cursor=0;
+    int32 Live=0;
+};
+
 // All mutation is single-threaded on the game clock. Bodies are interpolated
 // between neighbouring real ticks, including over wraps and slot compaction.
 class FLumeClock
@@ -107,6 +153,8 @@ public:
     // Caller-owned observation copies. Retain Ledger.RunId() with any results.
     bool CopyShore(TArray<uint8>& Out) const;
     bool CopyShoreAt(int32 Tick,TArray<uint8>& Out) const;
+    // Call until bReady. False clears the index after invalidation or a gap.
+    bool ReadLightEncounters(int32 Id,FLightIndex& Out) const;
     uint32 SocialHash() const{return ll_social_hash(Source().GetData());}
     bool ShoreHashes(LLShoreHashes& Out) const;
     bool Remember(int32 Id,int32 Tick,LLSocialView& View) const;

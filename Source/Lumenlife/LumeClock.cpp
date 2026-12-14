@@ -6,6 +6,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
+#include <cmath>
 
 namespace
 {
@@ -177,6 +178,183 @@ bool FLumeClock::CopyShoreAt(int32 Tick,TArray<uint8>& Out) const
     }
     return false;
 }
+namespace
+{
+    bool SameSingle(const LLShoreLight& A,const LLShoreLight& B)
+    {
+        return A.slot>0&&A.generation&&A.slot==B.slot&&A.born==B.born&&A.generation==B.generation;
+    }
+    void InterruptLight(FLightEncounter& Row,int32 Tick)
+    {
+        if(!Row.Interrupted)Row.Interrupted=Tick;
+        Row.bAmbiguous=true;
+    }
+    const LLShoreHaul* FindHaul(const LLShoreTick& Step,int32 Id)
+    {
+        for(int32 I=0;I<Step.hauls;++I)if(Step.haul[I].holder==Id)return &Step.haul[I];
+        return nullptr;
+    }
+}
+
+bool FLightIndex::FScan::Advance(FLightIndex& Index,const FLumeFrame& Frame)
+{
+    // An effect identifies its slot only after the haul. Retain the previous
+    // singles for this step so new supply and same-slot replacements cannot
+    // masquerade as a light the animal could see one tick earlier.
+    void* World=Data.GetData();
+    const int32 T=Index.Scanned+1;
+    const LLActor* Actor=nullptr;
+    if(!Index.Death||T<=Index.Death){
+        ll_view(World,&Before);
+        if(Before.tick!=T-1||Before.epoch!=Index.Era||Before.seed!=Index.Seed)return false;
+        for(int32 I=0;I<Before.count;++I)if(Before.actors[I].id==Index.Id)Actor=&Before.actors[I];
+        if(!Actor||Actor->birthTick!=Index.Birth)return false;
+        for(int32 I=0;I<320;++I){
+            auto& P=Singles[I];
+            ll_shore_light(World,I+1,&P.Key,&P.X,&P.Y);
+        }
+    }
+    if(!ll_shore_step(World,&Step)||!Step.scope.complete||Step.scope.version!=LL_SHORE_ABI||
+       Step.scope.tick!=T||Step.scope.rules!=Index.Rules||Step.scope.seed!=Index.Seed||
+       Step.scope.epoch!=Index.Era||Step.hauls<0||Step.hauls>192||Step.effects<0||Step.effects>320||
+       Step.meals<0||Step.meals>320)return false;
+    const LLShoreHaul* Haul=FindHaul(Step,Index.Id);
+    const LLMaterials& Materials=*ll_materials(World);
+
+    // Feeding precedes the haul. A release can occur after a meal and is
+    // still useful to the viewer. It cannot transfer ownership of the meal.
+    for(auto& Row:Pending){
+        if(T>Row.First+LL_SHORE_OUTCOME_TICKS)continue;
+        Row.Through=T;
+        if(!Row.ReleaseTick&&Haul&&Haul->release!=LL_SHORE_HELD&&
+           Haul->reed.slot==Row.Piece&&Haul->reed.born==Row.Born&&Haul->pair==Row.Pair&&
+           Row.Piece<=Before.materials.count&&Before.materials.pieces[Row.Piece-1].grabTick==Row.HeldSince){
+            Row.ReleaseTick=T;
+            Row.ReleaseCause=Haul->release;
+        }
+        if(Row.MealTick||Row.Expired||Row.bAmbiguous)continue;
+        for(int32 J=0;J<Step.meals;++J){
+            const auto& Meal=Step.meal[J];
+            if(!SameSingle(Meal.light,Row.Light))continue;
+            Row.MealTick=T;Row.Eater=Meal.eater;Row.Absorbed=Meal.absorbed;
+            break;
+        }
+        if(Row.MealTick)continue;
+        LLShoreLight Key{};
+        float X=0,Y=0;
+        if(!ll_shore_light(World,Row.Light.slot,&Key,&X,&Y)||!SameSingle(Key,Row.Light)){
+            if(T==(Row.Light.born/LL_SHORE_HZ+87)*LL_SHORE_HZ)Row.Expired=T;
+            else {Row.bImpossible=true;InterruptLight(Row,T);}
+        }else if(Step.unresolved){
+            // The solver reports unresolved geometry for the tick as a whole.
+            // It cannot tell us which pending light was unaffected.
+            Row.bUnresolved=true;InterruptLight(Row,T);
+        }
+    }
+
+    for(int32 I=0;I<Step.effects;++I){
+        const auto& E=Step.effect[I];
+        if(E.light.slot<1||E.light.slot>320)return false;
+        const LLFrond* Piece=E.reed.slot>0&&E.reed.slot<=Materials.count?&Materials.pieces[E.reed.slot-1]:nullptr;
+        FLightEncounter* Group=nullptr;
+        for(auto& Row:Pending){
+            if(T>Row.First+LL_SHORE_OUTCOME_TICKS||Row.MealTick||Row.Expired||!SameSingle(E.light,Row.Light))continue;
+            if(E.holder!=Index.Id){
+                Row.bForeign=true;InterruptLight(Row,T);
+            }else if(!Piece||Row.ReleaseTick||E.reed.slot!=Row.Piece||E.reed.born!=Row.Born||
+                     Piece->grabTick!=Row.HeldSince||E.pair!=Row.Pair||E.revision!=Row.Revision){
+                Row.bOtherHold=true;InterruptLight(Row,T);
+            }else Group=&Row;
+        }
+        if(E.holder!=Index.Id)continue;
+        const FSingle& Prior=Singles[E.light.slot-1];
+        LLShoreLight After{};
+        float X=0,Y=0;
+        if(!Actor||!Haul||Haul->release!=LL_SHORE_HELD||Haul->pair!=E.pair||E.pair<1||
+           Haul->reed.slot!=E.reed.slot||Haul->reed.born!=E.reed.born||Haul->revision!=E.revision||
+           !Piece||Piece->born!=E.reed.born||Piece->owner!=Index.Id||Piece->revision!=E.revision||
+           Piece->grabTick>T||Piece->grabTick<Index.Entered||!SameSingle(Prior.Key,E.light)||
+           Prior.X!=E.fromX||Prior.Y!=E.fromY||(E.fromX==E.toX&&E.fromY==E.toY)||
+           !ll_shore_light(World,E.light.slot,&After,&X,&Y)||!SameSingle(After,E.light)||X!=E.toX||Y!=E.toY){
+            ++Index.Excluded;
+            if(Group){Group->bImpossible=true;InterruptLight(*Group,T);}
+            continue;
+        }
+        if(!Group){
+            if(Pending.Num()==MaxRows){
+                Pending.RemoveAt(0,1,EAllowShrinking::No);
+                Index.bTruncated=true;
+            }
+            Group=&Pending.AddDefaulted_GetRef();
+            Group->First=T;Group->Holder=Index.Id;Group->Piece=E.reed.slot;Group->Born=E.reed.born;
+            Group->Revision=E.revision;Group->Pair=E.pair;Group->HeldSince=Piece->grabTick;
+            Group->Light=E.light;Group->FirstEffect=E;Group->FirstHaul=*Haul;
+            Group->bHeldBefore=Actor->holding==E.reed.slot&&Piece->grabTick<T;
+            const float DX=Prior.X-Actor->x,DY=Prior.Y-Actor->y;
+            Group->StartGap=std::sqrt(DX*DX+DY*DY)-(Actor->radius+7.f);
+            Group->StartHeight=Frame.Elevation(10.*Prior.X,10.*Prior.Y)-Before.level;
+            auto& Known=Seen[E.light.slot-1];
+            if(!SameSingle(Known,E.light)){
+                Known=E.light;Group->bFirstLight=true;++Index.DistinctLights;
+            }
+        }
+        Group->Last=Group->Through=T;
+        Group->LastEffect=E;Group->LastHaul=*Haul;++Group->Pushes;
+        if(E.contenders!=1){Group->bContested=true;InterruptLight(*Group,T);}
+        if(Step.unresolved){Group->bUnresolved=true;InterruptLight(*Group,T);}
+    }
+    Index.Scanned=T;
+    return true;
+}
+
+bool FLumeClock::ReadLightEncounters(int32 Id,FLightIndex& Out) const
+{
+    const auto Fail=[&](bool Gap){Out=FLightIndex{};Out.bGap=Gap;return false;};
+    if(!IsWorkingShore()||Review||Id<1)return Fail(false);
+    if(!Ledger.Complete()||Rewind.IsEmpty()||Source().Num()!=int32(ll_size())||
+       Frame.Tick!=FMath::FloorToInt(At)||Frame.Tick!=Record().tick||Frame.Tick!=ll_tick(Source().GetData())||
+       Frame.Tick<Oldest()||Frame.Epoch!=Record().epoch||Frame.Height.Num()!=181*118)return Fail(true);
+    if(Out.Scan||Out.bReady){
+        if(Out.Run!=Ledger.RunId()||Out.Id!=Id||Out.Focus!=Frame.Focus||Out.Live!=Present()||
+           Out.Cursor!=At||Out.Through!=Frame.Tick||Out.Seed!=Frame.Seed||Out.Era!=Frame.Epoch||
+           Out.Rules!=Frame.Rules)return Fail(false);
+        if(Out.bReady)return true;
+    }else{
+        FLifeRow Life;
+        if(!Ledger.ReadOne(Id,Frame.Tick,Life))return Fail(false);
+        if(Life.Era!=Frame.Epoch||(Life.Death&&Life.Death<=Oldest()))return Fail(true);
+        Out=FLightIndex{};
+        Out.Run=Ledger.RunId();Out.Id=Id;Out.Focus=Frame.Focus;Out.Live=Present();Out.Cursor=At;
+        Out.Seed=Frame.Seed;Out.Rules=Frame.Rules;Out.Era=Life.Era;
+        Out.Birth=Life.Birth;Out.Entered=Life.Entered;Out.Death=Life.Death;
+        Out.Start=FMath::Max(Oldest(),Life.Entered);Out.Through=Frame.Tick;
+        Out.bClipped=Out.Start>Life.Entered;
+        Out.Scan=MakeUnique<FLightIndex::FScan>();
+        // Charge the initial partial checkpoint to the first call's budget.
+        int32 I=Rewind.Num()-1;
+        while(I>0&&Rewind[I].Tick>Out.Start)--I;
+        const FStamp& Stamp=Rewind[I];
+        if(Stamp.Tick>Out.Start||Out.Start-Stamp.Tick>=FLightIndex::SliceTicks||
+           Stamp.Data.Num()!=int32(ll_size())||ll_tick(Stamp.Data.GetData())!=Stamp.Tick||
+           ll_rules(Stamp.Data.GetData())!=Out.Rules)return Fail(true);
+        Out.Scan->Data=Stamp.Data;
+        Out.Scanned=Stamp.Tick;
+    }
+    const int32 End=FMath::Min(Out.Through,Out.Scanned+FLightIndex::SliceTicks);
+    if(Out.Scanned<Out.Start){
+        ll_step(Out.Scan->Data.GetData(),Out.Start-Out.Scanned);
+        Out.Scanned=Out.Start;
+    }
+    while(Out.Scanned<End)if(!Out.Scan->Advance(Out,Frame))return Fail(true);
+    if(End==Out.Through){
+        if(Out.Scan->Data!=Source()||!ll_valid(Out.Scan->Data.GetData()))return Fail(true);
+        Out.Rows=MoveTemp(Out.Scan->Pending);
+        Out.Scan.Reset();
+        Out.bReady=true;
+    }
+    return true;
+}
+
 bool FLumeClock::ReadBodyAt(int32 Id,int32 Tick,LLShoreBody& Out) const
 {
     Out={};
