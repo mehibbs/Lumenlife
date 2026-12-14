@@ -83,12 +83,14 @@ static inline int ll_tip_shaft_valid(const LLFrond *p){
         isfinite(p->slipX)&&isfinite(p->slipY)&&fabsf(p->torque)<=.175f;
 }
 static inline int ll_tip_touch(const LLTipPad *pad,const LLFrond *p,float *offset,float *distance2){
-    float dx=p->x-pad->x,dy=p->y-pad->y,bound=pad->pickupRadius+p->half;
+    // Use mat_grab's hand-minus-centre order for the stored axial offset.
+    // Negating the search delta instead changes the sign of an exact zero.
+    float dx=pad->x-p->x,dy=pad->y-p->y,bound=pad->pickupRadius+p->half;
     if(dx*dx+dy*dy>bound*bound)return 0;
     float u=ll_tip_sin(p->angle+1.5707963f),v=ll_tip_sin(p->angle);
-    *offset=ll_tip_clamp(-dx*u-dy*v,-p->half,p->half);
-    dx+=*offset*u;
-    dy+=*offset*v;
+    *offset=ll_tip_clamp(dx*u+dy*v,-p->half,p->half);
+    dx-=*offset*u;
+    dy-=*offset*v;
     *distance2=dx*dx+dy*dy;
     return *distance2<pad->pickupRadius*pad->pickupRadius;
 }
