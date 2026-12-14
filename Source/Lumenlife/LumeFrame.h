@@ -29,6 +29,10 @@ struct FLumeBody
     // temporary pose is stored in a family row or a rewind checkpoint.
     LLShoreBody ShoreBody{};
     bool bOnLand=false,bHasShoreGrip=false,bHasShoreBody=false;
+    // Taste at this completed tick. Allocations are signed eighths. A
+    // contact can remove a light even when the energy store is full.
+    int32 DietUnits=0,ParentDietUnits=0,Flecks=0,Grains=0;
+    float FleckEnergy=0,GrainEnergy=0;
 };
 struct FLumeFrond
 {
@@ -43,6 +47,8 @@ struct FLumeFood
 {
     FVector Position=FVector::ZeroVector;
     int32 Type=1;
+    // Solitary Taste lights only. Component A is in thousandths.
+    int32 Profile=0,SourceId=0,PartA=0;
 };
 struct FLumeBeat
 {

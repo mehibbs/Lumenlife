@@ -1,4 +1,5 @@
 #include "LumeClock.h"
+#include "LumeTaste.h"
 #include "PlaceView.h"
 #include "Misc/Base64.h"
 #include "Misc/CommandLine.h"
@@ -45,7 +46,8 @@ namespace
         {LL_RULE_SOCIAL,          TEXT("Lumenlife-112W-"),    TEXT("Lumenlife-112A-"),        true,true},
         {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-112Reach-"),TEXT("Lumenlife-112ReachAuto-"),true,false},
         {LL_RULE_WORKING_SHORE_V2,TEXT("Lumenlife-112Weight-"),TEXT("Lumenlife-112WeightAuto-"),true,false},
-        {LL_RULE_BLUEPRINT,       TEXT("Lumenlife-112Forms-"), TEXT("Lumenlife-112FormsAuto-"), true,false}
+        {LL_RULE_BLUEPRINT,       TEXT("Lumenlife-112Forms-"), TEXT("Lumenlife-112FormsAuto-"), true,false},
+        {LL_RULE_TASTE,           TEXT("Lumenlife-112Taste-"), TEXT("Lumenlife-112TasteAuto-"), true,false}
     };
     const FSaveFormat* SaveFormat(uint32 Rules)
     {
@@ -91,9 +93,12 @@ namespace
             Seed,*Name,Tick,Focus);
     }
     FString SaveChecks(uint32 Tide,uint32 Social,uint32 World,LLShoreHashes Shore,
-                       uint32 Rules=LL_RULE_UNKNOWN,uint32 Blueprint=0)
+                       uint32 Rules=LL_RULE_UNKNOWN,uint32 Blueprint=0,uint32 Taste=0)
     {
-        const FString Extra=Rules==LL_RULE_BLUEPRINT?FString::Printf(TEXT(",\"blueprintHash\":%u"),Blueprint):FString();
+        FString Extra;
+        if(Rules==LL_RULE_BLUEPRINT||Rules==LL_RULE_TASTE)
+            Extra=FString::Printf(TEXT(",\"blueprintHash\":%u"),Blueprint);
+        if(Rules==LL_RULE_TASTE)Extra+=FString::Printf(TEXT(",\"tasteHash\":%u"),Taste);
         return FString::Printf(TEXT("\",\"tide\":%u,\"social\":%u,\"checksum\":%u,\"rulesHash\":%u,\"bodyHash\":%u,\"lightsHash\":%u%s,\"origin\":\""),
             Tide,Social,World,Shore.rules,Shore.body,Shore.lights,*Extra);
     }
@@ -118,6 +123,36 @@ namespace
         FMemory::Memcpy(Body.Traits,A.gene,sizeof A.gene);
         Body.Fang=A.fang;Body.Plate=A.plate;Body.Veil=A.veil;
         Body.Burst=A.burst;Body.Rot=A.rot;
+    }
+    // The completed image supplies both compact arrays. Never pair a
+    // label or lifetime credit with a neighbour in the lookahead frame.
+    void ProjectTaste(const void* Image,FLumeFrame& Frame)
+    {
+        LLTasteFrame Taste;
+        if(!ll_taste_frame(Image,&Taste)||Taste.version!=LL_TASTE_ABI||
+           Taste.rules!=Frame.Rules||Taste.seed!=Frame.Seed||Taste.tick!=Frame.Tick||
+           Taste.epoch!=Frame.Epoch||Taste.count!=Frame.Bodies.Num()||Taste.numFood!=Frame.Food.Num())return;
+        for(int32 I=0;I<Taste.count;++I){
+            const auto& Actor=Taste.actors[I];
+            if(Actor.id!=Frame.Bodies[I].Id||Actor.birth!=Frame.Bodies[I].Birth)return;
+        }
+        for(int32 I=0;I<Taste.numFood;++I){
+            auto& Item=Frame.Food[I];
+            const auto& Food=Taste.food[I];
+            Item.Profile=Food.profile;
+            Item.SourceId=Food.source;
+            Item.PartA=Food.partA;
+        }
+        for(int32 I=0;I<Taste.count;++I){
+            auto& Body=Frame.Bodies[I];
+            const auto& Actor=Taste.actors[I];
+            Body.DietUnits=Actor.units;
+            Body.ParentDietUnits=Actor.parentUnits;
+            Body.Flecks=Actor.flecks;
+            Body.Grains=Actor.grains;
+            Body.FleckEnergy=Actor.fleckEnergy;
+            Body.GrainEnergy=Actor.grainEnergy;
+        }
     }
     bool BodySample(void* World,const FLumeFrame& Frame,int32 Tick,int32 Era,int32 Id,int32 Birth,
                     int32 Pairs,LLShoreBody& Out)
@@ -168,7 +203,7 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
 bool FLumeClock::ResetStudy(uint32 Seed,uint32 Rules)
 {
     if((Rules!=LL_RULE_WILD&&Rules!=LL_RULE_SOCIAL&&Rules!=LL_RULE_WORKING_SHORE_V1&&Rules!=LL_RULE_BLUEPRINT&&
-        !FlowRule(Rules)&&!FootingRule(Rules))||
+        Rules!=LL_RULE_TASTE&&!FlowRule(Rules)&&!FootingRule(Rules))||
        (!Active.IsEmpty()&&!bStudy))return false;
     TArray<uint8> Fresh;
     Fresh.SetNumUninitialized(ll_size());
@@ -933,6 +968,7 @@ void FLumeClock::RenderPicture(FLessonClip::FBranch* Footage,bool bPrepared)
         FMemory::Memcpy(Body.Preference,A.prob,sizeof A.prob);
         FMemory::Memcpy(Body.Motor,A.motor,sizeof A.motor);
     }
+    if(NewSample&&Frame.Rules==LL_RULE_TASTE)ProjectTaste(Image.GetData(),Frame);
 }
 int32 FLumeClock::Score() const
 {
@@ -950,16 +986,23 @@ bool FLumeClock::BlueprintHash(uint32& Out) const
     return Source().Num()==int32(ll_size())&&ll_rules(Source().GetData())==Frame.Rules&&
         ll_blueprint_hash(Source().GetData(),&Out)!=0;
 }
+bool FLumeClock::TasteHash(uint32& Out) const
+{
+    Out=0;
+    return Source().Num()==int32(ll_size())&&ll_rules(Source().GetData())==Frame.Rules&&
+        ll_taste_hash(Source().GetData(),&Out)!=0;
+}
 FString FLumeClock::SnapshotJson(int32 Focus) const
 {
     // The observer stores identities, never the results of a counterfactual.
     // The private terrain cache, render interpolation and replay stay here.
     LLShoreHashes Shore{};
-    uint32 Blueprint=0;
-    if(!ShoreHashes(Shore)||(IsBlueprint()&&!BlueprintHash(Blueprint)))return FString();
+    uint32 Blueprint=0,Taste=0;
+    if(!ShoreHashes(Shore)||(IsBlueprint()&&!BlueprintHash(Blueprint))||
+       (Frame.Rules==LL_RULE_TASTE&&!TasteHash(Taste)))return FString();
     FString Json=SaveHeader(*SaveFormat(Frame.Rules),Frame.Seed,Frame.Tick,Focus);
     Json+=PinList();
-    Json+=SaveChecks(TideHash(),SocialHash(),StateHash(),Shore,Frame.Rules,Blueprint);
+    Json+=SaveChecks(TideHash(),SocialHash(),StateHash(),Shore,Frame.Rules,Blueprint,Taste);
     Json+=FBase64::Encode(ll_bytes(Source().GetData()),ll_state_size());
     Json+=TEXT("\"}");
     return Json;
@@ -1043,7 +1086,7 @@ bool FLumeClock::Restore(const FSeaSave& Save)
     const int64 Bytes=Files.FileSize(*File),Payload=FBase64::GetEncodedDataSize(ll_state_size());
     const int64 Variable=Bytes-Payload-Header.Len()-2;
     if(Variable<SaveChecks(0,0,0,{},Item.Rules).Len()||
-       Variable>96+SaveChecks(~0u,~0u,~0u,{~0u,~0u,~0u},Item.Rules,~0u).Len())return false;
+       Variable>96+SaveChecks(~0u,~0u,~0u,{~0u,~0u,~0u},Item.Rules,~0u,~0u).Len())return false;
     FString Json;
     const TCHAR* Prefix=Item.bAuto?Format->Automatic:Format->Manual;
     if(!FFileHelper::LoadFileToString(Json,*File)||Json.Len()!=Bytes||!Json.StartsWith(Header,ESearchCase::CaseSensitive)||
