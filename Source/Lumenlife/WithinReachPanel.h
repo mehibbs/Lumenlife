@@ -41,7 +41,7 @@ struct FPanel
                     Scene.Centre.Finite()&&std::isfinite(Scene.CentreZ)&&
                     Scene.Radius>0&&std::isfinite(Scene.Radius)&&Scene.LightRadius>0&&std::isfinite(Scene.LightRadius);
             }
-            if(!(Z.A>=0&&Z.B>=0&&(Scene.LeadIn||Z.Grip>=0)))return false;
+            if(!(Z.A>=0&&Z.B>=0&&std::isfinite(Z.A+Z.B)&&(Scene.LeadIn||Z.Grip>=0)))return false;
             const auto State=Progress().Possession;
             if(Scene.LeadIn?State!=EPossession::Loose:State!=EPossession::Held)return false;
         }

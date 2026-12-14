@@ -19,7 +19,7 @@ struct FProgress
 {
     EPossession Possession=EPossession::Unknown;
     bool HasEffort=false,HasMotion=false;
-    int Pushes=0,ReleaseTick=0;
+    int Pushes=0,ReleaseTick=0,Through=0;
     double Grip=0,Carry=0,Moved=0;
 };
 
@@ -74,6 +74,7 @@ struct FAttempt
         int Last=std::min(Cursor-First,FollowTicks);
         if(Result.EndTick>=First)Last=std::min(Last,Result.EndTick-First);
         if(Result.Death>=First)Last=std::min(Last,Result.Death-First);
+        P.Through=First+Last;
         P.Possession=Steps[Last].Possession;
         P.HasEffort=P.HasMotion=true;
         for(int I=0;I<=Last;I++){
