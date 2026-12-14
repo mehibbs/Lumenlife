@@ -297,6 +297,9 @@ static void mat_credit(Mote *a,int i,float saving){
     }
     m->lastPiece=i+1;m->lastActor=p->maker;m->lastUser=a->id;
 }
+#ifdef LL_DESKTOP
+#include "renewal.h"
+#endif
 static float materials_cost(Mote *a,float cost){
     LLMaterials *m=&s.materials;
     a->assist=0;
@@ -336,7 +339,15 @@ static float materials_cost(Mote *a,float cost){
             float settled=mat_dist2(a->x-p->settledX,a->y-p->settledY,p->settledAngle,p->half);
             float cap=mat_shade(settled,p->width,p->wet,mat_degree(p),p->wear);
             float saving=cost*(mn(high,cap)-mx(other,previous));
-            if(saving>.00001f)mat_credit(a,best,saving);
+            if(saving>.00001f){
+#ifdef LL_DESKTOP
+                int uses=p->uses;
+#endif
+                mat_credit(a,best,saving);
+#ifdef LL_DESKTOP
+                if(renewalRecord)renewal_shade(a,best,cost-cost*(1-high),saving,p->uses!=uses);
+#endif
+            }
         }
     }
 #ifdef LL_DESKTOP
@@ -347,6 +358,9 @@ static float materials_cost(Mote *a,float cost){
 }
 static void mat_unlink(int a,int b){
     LLMaterials *m=&s.materials;
+#ifdef LL_DESKTOP
+    if(renewalRecord)renewal_link(a,b,NULL);
+#endif
     for(int k=0;k<3;k++){
         if(m->pieces[a].links[k]==b+1)m->pieces[a].links[k]=0;
         if(m->pieces[b].links[k]==a+1)m->pieces[b].links[k]=0;
@@ -370,6 +384,9 @@ static void mat_bind(int index,Mote *a){
             if(p->links[k]==j+1)bond=1;
         }
         if(l<0||r<0||bond)continue;
+#ifdef LL_DESKTOP
+        LLRenewalLink *link=renewalRecord?renewal_link(index,j,a):NULL;
+#endif
         p->links[l]=j+1;q->links[r]=index+1;
         if(!p->builder)p->builder=a->id;
         if(!q->builder)q->builder=a->id;
@@ -380,6 +397,9 @@ static void mat_bind(int index,Mote *a){
         if((p->broken>p->fixed&&p->broken<s.tick)||(q->broken>q->fixed&&q->broken<s.tick)){
             p->fixed=q->fixed=s.tick;m->repairs++;
             p->wear*=.79f;q->wear*=.79f;
+#ifdef LL_DESKTOP
+            if(link){link->repair=1;link->wearAfter=p->wear;link->peerWearAfter=q->wear;}
+#endif
             if(!m->firstRepair){m->firstRepair=s.tick;m->repairPiece=index+1;}
         }
     }
@@ -402,14 +422,36 @@ static void mat_release(Mote *a,LLFrond *p){
 static void mat_haul(Mote *a){
     LLMaterials *m=&s.materials;
     LLFrond *p=m->pieces+a->holding-1;
-    if(a->grip<-.14f||a->energy<=0||s.tick-a->birth>=a->ageLimit||m->controls&MAT_NO_GRIP){
+    // The observer must also sample strain when another condition alone
+    // would release the grip. Keep the ordinary early exit otherwise.
+    int drop=a->grip<-.14f||a->energy<=0||s.tick-a->birth>=a->ageLimit||m->controls&MAT_NO_GRIP;
+    if(drop
+#ifdef LL_DESKTOP
+       &&!renewalRecord
+#endif
+    ){
         mat_release(a,p);return;
     }
     float x,y;mat_hand(a,&x,&y);
     float u=cs(p->angle),v=sn(p->angle);
     float dx=x-p->x-p->grabOffset*u,dy=y-p->y-p->grabOffset*v;
     float strain=sq(dx)+sq(dy);
-    if(strain>sq(22.f+25.f*a->power)){mat_release(a,p);return;}
+    float limit2=sq(22.f+25.f*a->power);
+    if(drop||strain>limit2){
+#ifdef LL_DESKTOP
+        LLRelease *r=renewalRecord?renewal_release(a,p,strain,limit2):NULL;
+#endif
+        mat_release(a,p);
+#ifdef LL_DESKTOP
+        if(r){
+            r->newRevision=p->revision;
+            r->joins=renewalRecord->links-r->firstLink;
+            for(int k=r->firstLink;k<renewalRecord->links;k++)
+                if(renewalRecord->link[k].repair)r->flags|=LL_RELEASE_REJOIN;
+        }
+#endif
+        return;
+    }
     int n=mat_degree(p);
     float lever=p->grabOffset/p->half;
     float spring=(.16f+.21f*a->power)/(1.f+1.48f*n);
