@@ -5,7 +5,8 @@ param(
     [Parameter(ParameterSetName='Lights')][switch]$Lights,
     [Parameter(ParameterSetName='Flow')][switch]$Flow,
     [Parameter(ParameterSetName='Footing')][switch]$Footing,
-    [Parameter(ParameterSetName='Renewal')][switch]$Renewal
+    [Parameter(ParameterSetName='Renewal')][switch]$Renewal,
+    [Parameter(ParameterSetName='District')][switch]$District
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -17,7 +18,7 @@ $vc="$vs/VC/Tools/MSVC/$version"
 $kits="$pf/Windows Kits/10"
 $sdk=Get-ChildItem "$kits/Include" -Directory | Where-Object {Test-Path "$($_.FullName)/ucrt/stdio.h"} | Sort-Object {[version]$_.Name} -Descending | Select-Object -First 1 -ExpandProperty Name
 if(!$sdk){throw 'Install Windows SDK'}
-$out=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore105D").FullName
+$out=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore106D").FullName
 $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $out
@@ -31,9 +32,9 @@ try {
     if($Birth){
         $core="$root/Tests/Birth101/Fixture.c"
         $client="$root/Tests/Birth101/Birth.cpp"
-    }elseif($Lights -or $Flow -or $Footing -or $Renewal){
+    }elseif($Lights -or $Flow -or $Footing -or $Renewal -or $District){
         $core="$root/Bridge/LumenCore.c"
-        $client=if($Renewal){"$PSScriptRoot/Renewal.cpp"}elseif($Footing){"$PSScriptRoot/Footing.cpp"}elseif($Flow){"$PSScriptRoot/Flow.cpp"}else{"$PSScriptRoot/Lights.cpp"}
+        $client="$PSScriptRoot/$($PSCmdlet.ParameterSetName).cpp"
     }else{
         $core="$PSScriptRoot/Pair.c"
         $client="$PSScriptRoot/Replay.cpp"
