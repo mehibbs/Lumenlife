@@ -88,32 +88,52 @@ if(A->District){
         Clip.Sea.Rules==LL_RULE_SOCIAL?TEXT("Second Nature"):TEXT("Wild"),Map.Seed,Map.Epoch);
     Write(Origin,Left,Head-Line-10,Small,Span,Gray);
 
-    // The summary describes the full paused window. Dates next to the
-    // traveller, by contrast, are revealed only as playback reaches them.
+    // Site counts cover the full paused window. The two dated credits by
+    // the traveller are revealed only when playback reaches their ticks.
+    const float HeaderRows=TextWidth(TEXT("Site   Inside   Guest shade   Meals   Bank entries   Longest empty   Last group end"),Small)>Span?2.f:1.f;
     const auto Table=[&](float X,float Y,float Space,bool Endpoints){
-        const float Col[]={.06f,.25f,.44f,.635f,.88f};
-        const float Part[]={.12f,.235f,.14f,.23f,.23f};
-        const TCHAR* Labels[]={TEXT("Site"),TEXT("Guest shade"),TEXT("Meals"),TEXT("Bank entries"),TEXT("Longest empty")};
+        const float Edge[]={0,.09f,.22f,.35f,.47f,.63f,.805f,1};
+        const TCHAR* Labels[]={TEXT("Site"),TEXT("Inside"),TEXT("Guest shade"),TEXT("Meals"),
+            TEXT("Bank entries"),TEXT("Longest empty"),TEXT("Last group end")};
+        const TCHAR* Upper[]={nullptr,nullptr,TEXT("Guest"),nullptr,TEXT("Bank"),TEXT("Longest"),TEXT("Last")};
+        const TCHAR* Lower[]={TEXT("Site"),TEXT("Inside"),TEXT("shade"),TEXT("Meals"),
+            TEXT("entries"),TEXT("empty"),TEXT("group end")};
         const auto Cell=[&](int32 I,float Row,const FString& S,FLinearColor Ink){
-            Write(S,X+Space*Col[I],Y+Row*Line,Small,Space*Part[I]-3,Ink,.5f);
+            const float CX=X+Space*.5f*(Edge[I]+Edge[I+1]);
+            Write(S,CX,Y+Row*Line,Small,Space*(Edge[I+1]-Edge[I])-3,Ink,.5f);
         };
-        for(int32 I=0;I<5;I++)Cell(I,0,Labels[I],Gray);
+        for(int32 I=0;I<7;I++){
+            if(HeaderRows==2&&Upper[I])Cell(I,0,Upper[I],Gray);
+            Cell(I,HeaderRows-1,HeaderRows==2?Lower[I]:Labels[I],Gray);
+        }
+        Rect(X,Y+Line*(HeaderRows-.06f),Space,1,Alpha(Gray,.46f));
         for(int32 J=0;J<(Endpoints?2:Map.SiteCount);J++){
             const auto& Site=Map.Sites[Endpoints?(J?Trip.To:Trip.From):J];
-            const float Row=1.08f+J;
+            const float Row=HeaderRows+.08f+J;
             Cell(0,Row,FString::Printf(TEXT("%d"),Site.Site),Endpoints&&J==0?Gold:Mint);
-            Cell(1,Row,FString::Printf(TEXT("%d"),Site.Shade),White);
-            Cell(2,Row,FString::Printf(TEXT("%d"),Site.Food),White);
-            Cell(3,Row,FString::Printf(TEXT("%d"),Site.Crossings),White);
-            Cell(4,Row,Site.EmptyTicks>0?FString::Printf(TEXT("%d ticks"),Site.EmptyTicks):FString(TEXT("—")),White);
+            Cell(1,Row,FString::Printf(TEXT("%d"),Site.Occupants),White);
+            Cell(2,Row,FString::Printf(TEXT("%d"),Site.Shade),White);
+            Cell(3,Row,FString::Printf(TEXT("%d"),Site.Food),White);
+            Cell(4,Row,FString::Printf(TEXT("%d"),Site.Crossings),White);
+            Cell(5,Row,Site.EmptyTicks>0?FString::Printf(TEXT("%d ticks"),Site.EmptyTicks):FString(TEXT("—")),White);
+            Cell(6,Row,Site.LastLost>0&&Site.LastLost<=Map.Through?
+                FString::Printf(TEXT("%d"),Site.LastLost):FString(TEXT("—")),White);
         }
     };
-    const float Summary=Foot-((Chosen&&Above)?5.25f:2.1f)*Line;
-    const auto Counts=FString::Printf(TEXT("%d completed    ·    %d other exits"),Map.TotalTrips,Map.TotalExits);
-    Write(FString::Printf(TEXT("%s through tick %d"),Map.Complete?TEXT("Window"):TEXT("Partial map"),Map.Through),
-        Left,Summary,Small,Span,Gray);
+    const int32 Older=std::max(0,Map.TotalTrips-Map.TripCount);
+    const bool Clipped=Map.ClippedSites>0||Older>0;
+    const float Summary=Foot-((Chosen&&Above)?4.25f+HeaderRows:2.1f)*Line-(Clipped?Line:0);
+    const auto Counts=FString::Printf(TEXT("%d completed %s   ·   %d other %s"),Map.TotalTrips,
+        Map.TotalTrips==1?TEXT("trip"):TEXT("trips"),Map.TotalExits,Map.TotalExits==1?TEXT("exit"):TEXT("exits"));
+    Write(FString::Printf(TEXT("Map paused at tick %d"),Map.Through),Left,Summary,Small,Span,Mint);
     Write(Counts,Left,Summary+Line,Small,Span,White);
-    if(Chosen&&Above)Table(Left,Summary+2.14f*Line,Span,true);
+    if(Clipped){
+        const auto Sites=FString::Printf(TEXT("%d %s omitted"),Map.ClippedSites,Map.ClippedSites==1?TEXT("site"):TEXT("sites"));
+        const auto Trips=FString::Printf(TEXT("%d older %s hidden"),Older,Older==1?TEXT("trip"):TEXT("trips"));
+        const auto Limits=Older&&Map.ClippedSites?FString::Printf(TEXT("%s   ·   %s"),*Sites,*Trips):Older?Trips:Sites;
+        Write(Limits,Left,Summary+2*Line,Small,Span,Gold);
+    }
+    if(Chosen&&Above)Table(Left,Summary+(Clipped?3.14f:2.14f)*Line,Span,true);
     if(!Chosen){
         Rect(Split,0,Width-Split,Foot+14,Panel);
         Write(TEXT("No completed journeys"),Right,24,Large,Room,White);
@@ -146,7 +166,7 @@ if(A->District){
     });
     Coast.Contour(0,[&](FChartPoint U,FChartPoint V){Stroke(Plot(U),Plot(V),Mint,1.7f);});
     Write(Coast.Ready?TEXT("96-unit radius"):TEXT("Shore unavailable"),Left,Legend,Small,Span*.54f,Gray);
-    Write(FString::Printf(TEXT("Tick %d"),View.Tick()),Split-Margin,Legend,Small,Span*.44f,White,1);
+    if(Chosen)Write(FString::Printf(TEXT("Replay %d"),View.Tick()),Split-Margin,Legend,Small,Span*.44f,White,1);
     const auto Circle=[&](FChartPoint C,float R,FLinearColor Ink,float Weight,int32 Dash){
         const int32 N=R>22?64:24;
         FChartPoint U={C.X+R,C.Y};

@@ -39,8 +39,14 @@ struct FFixture
             Book.Sites[0].Uses.push_back({First+5,Id});
             Book.Sites[1].Uses.push_back({First+61,Id});
         }
+        auto& S=Book.Sites.emplace_back();
+        S.Kind=LumePlaces::EKind::Shelter;S.Pin=A.Centres[0].Pin;S.Last=491;
+        S.Uses.push_back({67,42,9,14});
+        auto& Late=Book.Tracks[71];
+        Late.First=Late.Birth=Book.Through;Late.Points.push_back(S.Pin);
         assert(Clip.Map.Build(Book,&A)&&Clip.Map.TripCount==8);
         assert(Clip.Map.Trips[6].Carry==19&&!Clip.Map.Trips[7].Carry);
+        assert(Clip.Map.Sites[0].Occupants==1&&Clip.Map.Sites[0].LastLost==492);
     }
 };
 static FFrame FrameAt(const FPanel& P)
@@ -166,7 +172,9 @@ static void Chart()
             P.TextScale=Scale;P.Reduced=false;Present();
             assert(Screen.Says(L"Trip 7 of 8")&&Screen.Says(L"17 → 13")&&Screen.Says(L"8 completed"));
             assert(Screen.Says(L"Guest shade #9 at 667")&&Screen.Says(L"Guest shade #22 at 709"));
-            assert(Screen.Says(L"Meals")&&Screen.Says(L"Bank entries")&&Screen.Says(L"Longest empty"));
+            assert(Screen.Says(L"Meals")&&Screen.Says(L"Bank")&&Screen.Says(L"entries")&&Screen.Says(L"Longest"));
+            assert(Screen.Says(L"Map paused at tick 840")&&Screen.Says(L"Replay 724"));
+            assert(Screen.Says(L"Inside")&&Screen.Says(L"group end")&&Screen.Says(L"492"));
             assert(Screen.Says(L"Carried #19")&&Screen.Says(L"96-unit radius"));
             assert(Screen.Has(Keys::Tab)&&Screen.Has(Keys::PageDown)&&Screen.Has(Keys::Up));
             assert(!Screen.Has(Keys::Down)&&Screen.Has(Keys::SpaceBar)&&Screen.Has(Keys::V));
@@ -176,6 +184,7 @@ static void Chart()
             assert(P.Tick()==709&&Screen.Has(Keys::Down)&&Screen.ButtonsSeen.size()==10);
             P.Input(EKey::Up);Present();
             assert(Screen.Says(L"Entered 700")&&!Screen.Says(L"at 709"));
+            assert(Screen.Says(L"Map paused at tick 840")&&Screen.Says(L"Replay 700")&&Screen.Says(L"492"));
             const auto Full=Screen.Strokes.size();
             P.Reduced=true;Screen.Paint(P);
             assert(Screen.Strokes.size()<Full);
@@ -194,6 +203,14 @@ static void Chart()
         }
     }
     auto C=R.Clip;
+    C.Map.ClippedSites=2;C.Map.TotalTrips=17;C.Map.Complete=false;
+    Screen.W=1280;Screen.H=720;P.TextScale=2;
+    assert(P.Open(C));Present();
+    assert(Screen.Says(L"2 sites omitted")&&Screen.Says(L"9 older trips hidden"));
+    assert(Screen.Says(L"17 completed")&&!Screen.Says(L"shade lost"));
+    C.Map.Sites[0].LastLost=990;
+    assert(P.Open(C));Present();
+    assert(!Screen.Says(L"990"));
     C.Archived=false;R.Book.Sites.clear();assert(C.Map.Build(R.Book)&&P.Open(C));
     Screen.Paint(P);
     assert(Screen.Says(L"No completed journeys")&&Screen.Says(L"Tab   Open the recorded example"));
@@ -201,6 +218,7 @@ static void Chart()
     P.Input(EKey::Escape);Screen.Paint(P);
     assert(P.Returning()&&Screen.ButtonsSeen.empty());
     std::puts("PASS clickable HUD at 720p, 1080p and ultrawide, text 100/150/200%, both cameras and mark dates");
+    std::puts("PASS occupancy, ended groups, omitted sites and trips tied to the paused map tick");
 }
 
 int main()
