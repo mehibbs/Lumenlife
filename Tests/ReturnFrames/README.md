@@ -11,6 +11,46 @@ $run = './Tests/ReturnFrames/Run.ps1'
 & $run -Phase Check
 ```
 
+## Optional 12.9 target
+
+Use `Run129.ps1` with fresh tags for the 12.9 candidate. Continue using
+`Run.ps1` for the original sealed 11.2 and 12.8 comparison. The two
+entry points share the reader, launches, pair checks and thresholds.
+Only Prepare accepts the 40-character candidate commit and 64-character
+SHA-256 of its inner Shipping executable. Supply both from the same
+reviewed build record. The runner verifies the requested Git objects
+and archive hash independently. It cannot infer build provenance from
+an executable alone.
+
+```powershell
+$target = './Tests/ReturnFrames/Run129.ps1'
+& $target -Phase Check
+$candidate = @{
+    Candidate = $windows129
+    CandidateCommit = $runtimeCommit
+    CandidateSHA256 = $shippingHash
+    Taste = $tasteEndpoints
+    Operator = 'bench'
+}
+& $target -Phase Prepare -Tag Long112 -Baseline 11.2 -Prior $windows112 @candidate
+& $target -Phase Batch -Tag Long112
+& $target -Phase Prepare -Tag Long128 -Baseline 12.8 -Prior $windows128 @candidate
+& $target -Phase Batch -Tag Long128
+```
+
+The first tag schedules the full 512 launches. The second schedules
+only 1× across all eight rules and both seeds, 128 launches. To start
+with Two Lights and Wild only, use `-Phase Measure -Priority` on either
+tag. Batch resumes the remaining pairs and any required repeats.
+Report, Recover, Noise and round selection work as below.
+
+The candidate must descend from the 12.8 commit and match its native,
+renderer, Landfall, assets and other runtime inputs. Only the exact
+12.9 title, version, guide schema, save namespace and reviewed Siblings
+proof are admitted. Prepare seals the runtime manifest, both revisions,
+both Shipping hashes, cooks, baseline and adapter inputs. Each resume
+rechecks the target against this seal before reading the queue.
+
 ## Run in an exclusive slot
 
 Use a clean checkout on an idle, plugged-in Windows host. Record the
