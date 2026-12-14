@@ -20,10 +20,11 @@ void ALumeStage::StartGuideEdit()
     if (!Viewport || Host.Editor)
         return;
     const auto Field = Host.Shelf.Field;
+    const bool QuestionField = Field == EField::Question || Field == EField::Ask;
     const TCHAR* Heading = Field == EField::Search ? TEXT("Search pages")
         : Field == EField::Title ? TEXT("Page title") : Field == EField::Note ? TEXT("Your note") : TEXT("Your question");
     const TCHAR* Hint = Field == EField::Search ? TEXT("Search names, #numbers, seas or your own words.")
-        : Field == EField::Question ? TEXT("Choose a starting point or write your own question.")
+        : QuestionField ? TEXT("Choose a starting point or write your own question.")
         : TEXT("Your words stay on this device.");
     const float Scale = StudyTextScale();
     const auto Font = FCoreStyle::GetDefaultFontStyle("Regular", int32(16 * Scale));
@@ -77,7 +78,7 @@ void ALumeStage::StartGuideEdit()
             return FReply::Unhandled();
         })
     ];
-    if (Field == EField::Question)
+    if (QuestionField)
     {
         const auto Templates = SNew(SHorizontalBox);
         const auto Add = [&](const TCHAR* Name, const TCHAR* Question)

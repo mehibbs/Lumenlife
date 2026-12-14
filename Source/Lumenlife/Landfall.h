@@ -276,6 +276,7 @@ private:
     void UpdateGuide();
     void CloseGuide();
     void ShowGuidePage();
+    void CheckGuideQuestion();
     void RevisitGuide(bool Enter);
     void FindGuideSave();
     void LoadGuideSave();

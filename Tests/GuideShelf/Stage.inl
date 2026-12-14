@@ -21,14 +21,19 @@ struct FTestHost
     void List(FId Id = {}) { assert(Check(Shelf.List(Book, Id))); }
 };
 
-FSubject GuidePlace(const LumeWatch::FView& View)
+struct FGuideHost
 {
-    return {ESubject::Place, 0, View.Aim.X / 10., View.Aim.Y / 10.};
-}
+    static FLens ReadLens(int, const LumeWatch::FView&, float) { return {}; }
+};
 
 struct ALumeStage
 {
     FLumeClock Simulation;
+    LumeWatch::TCamera<int> PlayerView;
+    int CameraToken = 0;
+    int* Lens = &CameraToken;
+    float DisplayGain = 1.f;
+    void CheckGuideQuestion();
     FTestHost* Guide = nullptr;
     struct FController
     {
@@ -115,5 +120,30 @@ void CheckDispatch(const FPath& Saved)
     Stage.Press(EKeys::Escape);
     Stage.Press(EKeys::Escape);
     assert(Stage.Closed && Clock.Cursor() == 277.25 && Clock.StateHash() == State);
+    Stage.Closed = false;
+    Stage.Press(EKeys::A);
+    Stage.Press(EKeys::T);
+    assert(Host.Editor && Shelf.Field == EField::Ask);
+    Shelf.Draft = "Does anyone still come here?";
+    assert(Shelf.Apply(Book) == Ok && !Shelf.Entry());
+    Host.Editor = false;
+    Shelf.Life = 7;
+    Shelf.Subject = Shelf.NextSubject();
+    assert(Shelf.Subject.Kind == ESubject::Place);
+    Stage.Press(EKeys::K);
+    Stage.Press(EKeys::Q);
+    Stage.Press(EKeys::W);
+    assert(Shelf.Watched != FId{} && Shelf.Pane == EPane::Checks);
+    Stage.Press(EKeys::C);
+    assert(Shelf.Entries() == 1);
+    Clock.Seek(300);
+    Clock.Render();
+    Shelf.Here = Book.View(Clock, 300, 300);
+    Stage.Press(EKeys::C);
+    assert(Shelf.Entries() == 2 && Shelf.Entry()->HasGap() && Shelf.Entry()->CheckedAfter == 277);
+    assert(Shelf.Entry()->Subject.Place == Shelf.Page.Entries.front().Subject.Place);
+    Stage.Press(EKeys::W);
+    assert(Shelf.Watched == FId{});
+    std::puts("PASS question-first page, explicit watch, same-date guard, check gap and stop");
     std::puts("PASS actual key and pointer dispatch, editor ownership, independent F8 and delete cancellation");
 }

@@ -9,6 +9,7 @@ const bool List = Shelf.Pane == EPane::List;
 const bool Photo = Shelf.Pane == EPane::Photo;
 const bool Visit = Shelf.Pane == EPane::Visit;
 const bool Tools = Shelf.Pane == EPane::Tools;
+const bool Checks = Shelf.Pane == EPane::Checks;
 const float Scale = A->StudyTextScale();
 const float Normal = 18 * Scale;
 const float Small = 16 * Scale;
@@ -34,7 +35,7 @@ const auto SubjectName = [](const LumeGuide::FSubject& Item, uint32 Seed)
     if (Item.Kind == ESubject::Life)
         return FString::Printf(TEXT("%s #%d"), *LumeName(Item.Key, Seed), Item.Key);
     if (Item.Kind == ESubject::Piece)
-        return FString::Printf(TEXT("Frond #%d"), Item.Key);
+        return Item.Key ? FString::Printf(TEXT("Frond #%d"), Item.Key) : FString(TEXT("Frond unavailable"));
     if (Item.Kind == ESubject::Event)
         return FString(TEXT("Recorded event"));
     return FString::Printf(TEXT("Place at %.0f, %.0f"), Item.X, Item.Y);
@@ -85,7 +86,7 @@ else
         {
             Write(TEXT("No pages in this view"), Wide / 2, 265, Heading, 1140, White, .5f);
             const TCHAR* Help = Shelf.All ? TEXT("Try another search or include archived pages.")
-                : TEXT("Choose New page to keep this moment, then add a photo or a question.");
+                : TEXT("Keep this moment or choose Ask to begin with a question.");
             Write(Help, Wide / 2, 348, Normal, 1180, Gray, .5f);
         }
         const FKey Codes[] = {EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four};
@@ -108,6 +109,42 @@ else
             Write(FString::Printf(TEXT("Sea %u"), Row.World.Seed), 813, RowY + 38, Small, 238, Mint);
             Write(SavedDate(Row.Saved), Wide - 16, RowY + 38, Small, 178, Gray, 1);
         }
+    }
+    else if (Checks)
+    {
+        const auto* Sample = Shelf.QuestionEntry();
+        const bool Watching = Shelf.Watched != LumeGuide::FId{};
+        Write(Short(Page.Text.Question, 64), 0, 153, Normal, Wide, White);
+        const TCHAR* WatchStatus = Page.Text.Closed ? TEXT("Question closed") : Page.Text.Archived ? TEXT("Archived")
+            : Watching ? TEXT("Watching on request") : TEXT("Not watching");
+        Write(WatchStatus, 0, 225, Normal, 595, Mint);
+        if (Sample)
+        {
+            Write(SubjectName(Sample->Subject, Page.World.Seed), Wide, 225, Normal, 655, White, 1);
+            FString Fact;
+            if (Sample->Subject.Kind == ESubject::Place)
+                Fact = FString::Printf(TEXT("%d present within 96 sea units"), Sample->Occupants);
+            else if (Sample->Subject.Kind == ESubject::Piece)
+                Fact = Sample->Actor.Id ? FString::Printf(TEXT("Held by %s #%d"),
+                    *LumeName(Sample->Actor.Id, Page.World.Seed), Sample->Actor.Id) : FString(TEXT("No holder at this tick"));
+            else if (Sample->Subject.Kind == ESubject::Life)
+                Fact = Sample->Actor.Death ? FString::Printf(TEXT("Died at tick %d"), Sample->Actor.Death) : FString(TEXT("Alive at this tick"));
+            else
+                Fact = TEXT("Events cannot be watched.");
+            Write(FString::Printf(TEXT("Tick %d    /    %s"), Sample->Tick, *Fact), 0, 302, Normal, Wide, White);
+            if (Sample->HasGap())
+                Write(FString::Printf(TEXT("Previous check at %d. Ticks %d–%d were not observed."),
+                    Sample->CheckedAfter, Sample->CheckedAfter + 1, Sample->Tick - 1), 0, 365, Small, Wide, Gold);
+            else if (Sample->CheckedAfter >= 0)
+                Write(FString::Printf(TEXT("Previous check at tick %d."), Sample->CheckedAfter), 0, 365, Small, Wide, Gray);
+            const TCHAR* Prompt = Shelf.All || Shelf.Here.Tick != Shelf.Here.Present
+                ? TEXT("Open this page in the matching live sea for checks.")
+                : Watching ? TEXT("Return after the sea advances to check another tick.")
+                : TEXT("Watch the selected life, frond or place. Up to three watches per sea.");
+            Write(Prompt, 0, 439, Small, Wide, Gray);
+        }
+        else
+            Write(TEXT("Use Add here on the page to attach an observation first."), 0, 323, Normal, Wide, Gray);
     }
     else if (Shelf.Pane == EPane::Detail || Tools)
     {
@@ -144,6 +181,9 @@ else
         const auto Question = Text.Question.empty() ? FString(TEXT("Add a question")) : Short(Text.Question, 42);
         Write(Question, 0, 358, Normal, TextSpan, Text.Closed ? Gray : Gold);
         Write(Text.Note.empty() ? FString(TEXT("Add a private note")) : Short(Text.Note, 48), 0, 406, Small, TextSpan, White);
+        if (!Tools && Entry && Entry->HasGap())
+            Write(FString::Printf(TEXT("Gap in observations    /    Ticks %d–%d unchecked"),
+                Entry->CheckedAfter + 1, Entry->Tick - 1), 0, 468, Small, Wide, Gold);
         Rect(728, 186, 532, 246, Navy);
         if (A->GuidePhoto)
             Picture(Left + 728 * K, Top + 186 * K, 532 * K, 246 * K);
@@ -166,11 +206,13 @@ else
         Write(Detail, Wide / 2, 375, Normal, 1140, Gold, .5f);
     }
     const float StatusY = Tools ? 474.f : 541.f;
-    const TCHAR* Help = List ? TEXT("Open a page or start one with the current observation.")
+    const TCHAR* Help = List ? TEXT("Keep starts a page. Open a page to add another moment.")
+        : Checks ? TEXT("Checks sample one tick. Nothing runs in the background.")
         : Tools ? TEXT("Delete a page only from All pages. Saved worlds stay separate.")
         : Shelf.All ? TEXT("Personal library. Use More to find a matching save.")
         : TEXT("Use More for a matching save, a verified revisit or page options.");
-    Write(Host.Status.IsEmpty() ? FString(Help) : Host.Status, 0, StatusY, Small, Wide, Host.Status.IsEmpty() ? Gray : Gold);
+    Write(Host.Status.IsEmpty() ? FString(Help) : Host.Status, 0, StatusY, Small, List ? 1020 : Wide,
+          Host.Status.IsEmpty() ? Gray : Gold);
 }
 
 const auto Actions = LumeGuide::Choices(Shelf, Host.CanLoad, A->GuidePhoto != nullptr);
@@ -180,9 +222,11 @@ const float Column = Columns == 1 ? 310.f : Wide / Columns;
 for (int32 Index = 0; Index < Actions.Num(); ++Index)
 {
     const auto& Item = Actions[Index];
-    const float X = Columns == 1 ? Wide - Column : (Index % Columns) * Column;
-    const float Y = StartY + (Index / Columns) * 83.f;
-    const float Span = Column - 10;
+    const bool Ask = List && Item.Key == EKeys::T;
+    const int32 Slot = List && Item.Key == EKeys::Escape ? Index - 1 : Index;
+    const float X = Ask ? 1040.f : Columns == 1 ? Wide - Column : (Slot % Columns) * Column;
+    const float Y = Ask ? 507.f : StartY + (Slot / Columns) * 83.f;
+    const float Span = Ask ? 210.f : Column - 10;
     const bool Hot = Item.Enabled && Target(Left + X * K, Top + Y * K, Span, 68, Item.Key);
     const bool Primary = Item.Key == EKeys::Enter || (List && Item.Key == EKeys::N);
     Rect(X, Y, Span, 68, Item.Enabled && (Primary || Hot) ? Petrol : Navy);

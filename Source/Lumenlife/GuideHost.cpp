@@ -1,5 +1,5 @@
-#include "Landfall.h"
 #include "GuideHost.h"
+#include "Landfall.h"
 #include "LumeNames.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Texture2D.h"
@@ -121,9 +121,19 @@ bool ALumeStage::CanOpenGuide() const
 
 void ALumeStage::OpenGuide()
 {
-    const int32 Id = Simulation.Frame.Focus;
-    OpenGuideFor(Simulation.Frame.Get(Id) ? LumeGuide::FSubject{LumeGuide::ESubject::Life, Id}
-                                        : GuidePlace(PlayerView.State().View));
+    using namespace LumeGuide;
+    const auto* Life = Simulation.Frame.Get(Simulation.Frame.Focus);
+    if (!JustNow && WatchMode() == LumeWatch::EMode::StayHere)
+        OpenGuideFor(GuidePlace(PlayerView.State().View));
+    else if (Life)
+        OpenGuideFor({ESubject::Life, Life->Id});
+    else if (FrondSelected())
+    {
+        const auto* Piece = SelectedFrond();
+        OpenGuideFor({ESubject::Piece, Piece ? Piece->Id : 0});
+    }
+    else
+        OpenGuideFor(GuidePlace(PlayerView.State().View));
 }
 
 void ALumeStage::OpenGuideFor(const LumeGuide::FSubject& Subject)
@@ -143,12 +153,18 @@ void ALumeStage::OpenGuideFor(const LumeGuide::FSubject& Subject)
     Host.Shelf = {};
     Host.Status.Reset();
     Host.Shelf.Subject = Subject;
+    const auto* Life = Simulation.Frame.Get(Host.Focus);
+    const auto* Piece = SelectedFrond();
+    Host.Shelf.Life = Life ? Life->Id : 0;
+    Host.Shelf.Piece = Piece ? Piece->Id : Life ? Life->Holding : 0;
     Host.Shelf.Lens = FGuideHost::ReadLens(*Lens, PlayerView.State().View, DisplayGain);
     const int32 Tick = Simulation.Frame.Tick;
     Host.Shelf.Here = Host.Book.View(Simulation, Tick, Tick);
     Host.Shelf.Query.Name = &GuideName;
     if (Host.Check(Host.Book.Prepare()))
         Host.List(Host.Preferred);
+    if (!Host.Shelf.HasSubject())
+        Host.Status = TEXT("This frond is absent. Choose Use place to keep the location.");
     bFreeze = true;
     bHiddenUI = false;
     Hits.Reset();
@@ -291,9 +307,44 @@ void ALumeStage::UpdateGuide()
         Host.Submit = false;
         if (!Host.Check(Host.Shelf.Apply(Host.Book)))
             return;
-        const bool Search = Host.Shelf.Field == LumeGuide::EField::Search;
+        const auto Field = Host.Shelf.Field;
         EndGuideEdit();
-        Host.Status = Search ? TEXT("Search updated.") : TEXT("Saved on this device.");
+        if (Field == LumeGuide::EField::Ask)
+        {
+            Host.Preferred = Host.Shelf.Page.Id;
+            Host.Status = TEXT("Question saved. Add an observation to enable checks.");
+        }
+        else
+            Host.Status = Field == LumeGuide::EField::Search ? TEXT("Search updated.") : TEXT("Saved on this device.");
+    }
+}
+
+void ALumeStage::CheckGuideQuestion()
+{
+    using namespace LumeGuide;
+    auto& Host = *Guide;
+    auto& Shelf = Host.Shelf;
+    const auto Tick = Simulation.Frame.Tick;
+    const auto Here = Host.Book.View(Simulation, Tick, Tick);
+    if (Shelf.All || Here.Run != Shelf.Here.Run || Here.Cursor != Shelf.Here.Cursor
+        || Here.Checkpoint != Shelf.Here.Checkpoint || Here.Tick != Here.Present)
+    {
+        Host.Status = TEXT("The view changed. Reopen the page at the live date.");
+        return;
+    }
+    const auto Camera = FGuideHost::ReadLens(*Lens, PlayerView.State().View, DisplayGain);
+    FId Answer{};
+    const auto Result = Host.Book.CheckNow(Simulation, Here, Camera, Shelf.Page.Id, Answer);
+    Shelf.RefreshWatch(Host.Book);
+    if (Result == EResult::Incompatible)
+        Host.Status = TEXT("Subject changed or missing. Watch stopped. No observation added.");
+    else if (Result == EResult::Full)
+        Host.Status = TEXT("Page full. Watch stopped. Keep this moment on a new page.");
+    else if (Host.Check(Result) && Host.OpenPage(Shelf.Page.Id, Answer))
+    {
+        Shelf.Pane = EPane::Checks;
+        Host.Status = TEXT("Checked this tick only. The dated result is on the page.");
+        ShowGuidePage();
     }
 }
 
@@ -392,21 +443,13 @@ void ALumeStage::GuideAction(FKey Key)
             Host.Check(Shelf.Step(Book, Key == EKeys::Up ? -1 : 1));
         else if (Key == EKeys::Enter && Shelf.Size() && Host.OpenPage(Shelf.Rows[Shelf.Row].Id))
             ShowGuidePage();
-        else if (Key == EKeys::F)
+        else if (Key == EKeys::F || Key == EKeys::T)
         {
-            Shelf.BeginEdit(EField::Search);
+            Shelf.BeginEdit(Key == EKeys::F ? EField::Search : EField::Ask);
             StartGuideEdit();
         }
         else if (Key == EKeys::B)
-        {
-            const auto* Body = Simulation.Frame.Get(Host.Focus);
-            if (Shelf.Subject.Kind == ESubject::Life && Body && Body->Holding > 0)
-                Shelf.Subject = {ESubject::Piece, Body->Holding};
-            else if (Shelf.Subject.Kind == ESubject::Place && Body)
-                Shelf.Subject = {ESubject::Life, Body->Id};
-            else
-                Shelf.Subject = GuidePlace(Shelf.Lens.Orbit);
-        }
+            Shelf.Subject = Shelf.NextSubject();
         else if (Key == EKeys::Q || Key == EKeys::A || Key == EKeys::R)
         {
             if (Key == EKeys::A)
@@ -436,6 +479,8 @@ void ALumeStage::GuideAction(FKey Key)
             Shelf.Pane = EPane::Photo;
         else if (Key == EKeys::P)
             BeginGuideCapture();
+        else if (Key == EKeys::Q && !Page.Text.Question.empty())
+            Shelf.Pane = EPane::Checks;
         else if (Key == EKeys::T || Key == EKeys::N || Key == EKeys::Q)
         {
             Shelf.BeginEdit(Key == EKeys::T ? EField::Title : Key == EKeys::N ? EField::Note : EField::Question);
@@ -443,6 +488,22 @@ void ALumeStage::GuideAction(FKey Key)
         }
         return;
     }
+    if (Shelf.Pane == EPane::Checks && Key == EKeys::Q)
+    {
+        Shelf.BeginEdit(EField::Question);
+        return StartGuideEdit();
+    }
+    if (Shelf.Pane == EPane::Checks && Key == EKeys::W)
+    {
+        const auto Result = Shelf.ToggleWatch(Book);
+        if (Result == EResult::Full)
+            Host.Status = TEXT("Three watches are active. Stop one before starting another.");
+        else if (Host.Check(Result))
+            Host.Status = Shelf.Watched == FId{} ? TEXT("Watch stopped.") : TEXT("Watching. Return later and choose Check now.");
+        return;
+    }
+    if (Shelf.Pane == EPane::Checks && Key == EKeys::C)
+        return CheckGuideQuestion();
     if (Shelf.Pane == EPane::Load)
         return LoadGuideSave();
     if (Shelf.Pane == EPane::Remove)
@@ -503,6 +564,7 @@ void ALumeStage::GuideAction(FKey Key)
         if (Host.Check(Book.Edit(Page.Id, Shelf.Scope(), Draft)))
         {
             Page.Text = std::move(Draft);
+            Shelf.RefreshWatch(Book);
             Host.Status = TEXT("Saved on this device.");
         }
     }

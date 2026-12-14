@@ -8,7 +8,7 @@
 enum class EKeys
 {
     Invalid, AnyKey, Zero, One, Two, Three, Four, Up, Down, Right, Left, Enter, Escape, Delete, F8,
-    A, B, D, F, K, L, M, N, O, P, Q, R, S, T, V, X
+    A, B, C, D, F, K, L, M, N, O, P, Q, R, S, T, V, W, X
 };
 struct FKey
 {

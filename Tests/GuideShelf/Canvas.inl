@@ -91,7 +91,7 @@ void CheckCanvas(FShelf Shelf)
         {
             FGuideCanvas Canvas(Width, Width == 1280 ? 720 : 1080);
             for (auto Pane : {EPane::List, EPane::Detail, EPane::Tools, EPane::Photo, EPane::Visit,
-                              EPane::Remove, EPane::Load, EPane::Detach})
+                              EPane::Remove, EPane::Load, EPane::Detach, EPane::Checks})
             {
                 Shelf.Pane = Pane;
                 Canvas.Paint(Shelf, Scale, true);
@@ -111,7 +111,7 @@ void CheckCanvas(FShelf Shelf)
             Shelf.Pane = EPane::Tools;
             Canvas.Paint(Shelf, Scale, false);
             Shelf.All = false;
-            std::printf("PASS %d px, %.0f%%, 10 layouts, smallest label fit %.2f%%\n",
+            std::printf("PASS %d px, %.0f%%, 11 layouts, smallest label fit %.2f%%\n",
                         Width, Scale * 100., Canvas.MinFit * 100.);
         }
     }
