@@ -4,8 +4,10 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const pinned = path.resolve(__dirname, '../../Notes/Data/11.0/Field/Growth');
+const phase = process.argv[2] ?? 'Archive';
+const directory = phase === 'Archive' ? path.resolve(__dirname,'../../Notes/Data/11.1/History') : '';
 function rows(file, digest) {
-    const data = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+    const data = fs.readFileSync(path.resolve(directory,file), 'utf8').replace(/\r\n/g, '\n');
     if (digest) assert.equal(crypto.createHash('sha256').update(data).digest('hex'), digest);
     const [header, ...lines] = data.trimEnd().split('\n');
     const names = header.split(',');
@@ -21,7 +23,6 @@ const original = rows(path.join(pinned, 'Audit.csv'),
     'c0fb05e5a6c0f7529621eee7688cb5c36bc17c094e7fb6e93be79080a6baa0e9');
 const genes = rows(path.join(pinned, 'Inheritance.csv'),
     '2531da74b9c2af43f6a3f609fa6c27514d039f6ee271bfdd733b79b184c1eaac');
-const phase = process.argv[2] ?? 'Fixtures';
 const historical = Array.from({length:48}, (_,i) => 71001+i);
 const horizons = [1920,9600,11520,28800];
 if (phase === 'Pins') {
@@ -40,12 +41,12 @@ if (phase === 'Pins') {
     fs.writeFileSync('Pins.h','static const char *const pins[192]={\n' + pins.join(',\n') + '\n};\n');
     process.exit(0);
 }
-assert(['Fixtures','Pilot','Survey'].includes(phase));
+assert(['Fixtures','Pilot','Survey','Archive'].includes(phase));
 const audit = rows('Audit.csv');
 const spread = rows('Spread.csv');
 const projections = rows('Projection.csv');
 const events = rows('Encounters.csv');
-const survey = phase === 'Survey';
+const survey = phase === 'Survey' || phase === 'Archive';
 const pilot = phase === 'Pilot';
 const seeds = survey ? historical : pilot ? [71001,71038,71013] : [71001,71038];
 const stops = seed => survey || seed === 71013 ? horizons : [1920,9600];
@@ -53,7 +54,9 @@ assert.equal(audit.length, seeds.reduce((n, seed) => n + stops(seed).length, 0))
 assert.equal(spread.length, audit.length * 4);
 assert.equal(projections.length, audit.length);
 assert(events.every(e => seeds.includes(e.seed) && e.tick <= stops(e.seed).at(-1)));
-const life = rows('Family.csv');
+const input = rows(directory ? 'Births.csv' : 'Family.csv');
+const life = require('./Pedigree.cjs')(input);
+if (!directory) for (let i=0; i<life.length; i++) assert.deepEqual(life[i],input[i]);
 assert.equal(life.length, audit.filter(a => a.tick === stops(a.seed).at(-1)).reduce((n,a) => n + a.serial,0));
 for (const seed of seeds) for (const tick of stops(seed)) {
     const select = r => r.seed === seed && r.tick === tick;
@@ -143,7 +146,7 @@ if (pilot || survey) {
     assert.deepEqual(events.filter(e => e.seed === 71013 && e.id === 292)
         .map(e => [e.tick,e.actual,e.projected,e.primary,e.secondary,e.singleCount]),
         [[22172,119,0,0,0,9],[22200,73,73,154,0,9]]);
-    for (const f of branch) console.log('71013', f.id, 'at', f.entry, 'death', f.death,
-        'keys', f.key0,f.key1,'spread', f.spread, 'loss', f.lost);
+    console.log('71013 era 2 verified',branch.length,'lives from 146 to 308 including split, spread and loss');
 }
 console.log('Verified native receipts and archived 110 at', audit.length, 'stops with', spread.length, 'spread rows.');
+if (survey) require('./Report.cjs')({audit,spread,projections,life,events,seeds,horizons},directory);
