@@ -4,6 +4,7 @@
 #include "../../Source/Lumenlife/LifeLedger.cpp"
 #include "../../Source/Lumenlife/LessonMemory.cpp"
 #include "../../Source/Lumenlife/SiteMemory.cpp"
+#include "../../Source/Lumenlife/PlaceHistory.h"
 
 struct FRenewalSession
 {
@@ -44,6 +45,90 @@ struct FRenewalSession
 
 namespace
 {
+    using namespace LumePlaces;
+
+    FSelection SelectVisit(const FBook& B,int Id,int Tick)
+    {
+        FSelection Choice;
+        for(int I=0;I<int(B.Pages[0].size());++I){
+            const auto& Site=B.Sites[B.Pages[0][I]];
+            for(int J=0;J<int(Site.Uses.size());++J)if(Site.Uses[J].Tick==Tick&&Site.Uses[J].Id==Id){
+                Choice.Select(B,0,I,J);
+                return Choice;
+            }
+        }
+        assert(false);
+        return Choice;
+    }
+
+    void History()
+    {
+        constexpr int First=13894-Window;
+        TArray<uint8> Stamp,Cursor;
+        Stamp.SetNumZeroed(ll_size());
+        ll_init_wild(Stamp.GetData(),71003);
+        ll_step(Stamp.GetData(),First-First%160);
+        Cursor=Stamp;
+        const auto Original=Stamp;
+        FHistory H;
+        for(int T:{12584,12585,13893,13894}){
+            ll_step(Cursor.GetData(),T-ll_tick(Cursor.GetData()));
+            const auto At=Cursor;
+            FReader R(Stamp.GetData(),Cursor.GetData(),71003,1,1,First);
+            H.Build(R,{});
+            assert(!H.Open&&H.Entries.empty()&&!H.Complete);
+            while(!R.Failed&&!R.Book.Ready)R.Step(8);
+            assert(!R.Failed&&R.Book.Ready&&R.Rules==LL_RULE_WILD&&Cursor==At&&Stamp==Original);
+            const auto Choice=SelectVisit(R.Book,105,10132);
+            H.Build(R,Choice);
+            assert(H.Open&&H.Complete&&H.First==First&&H.Through==T);
+            int Releases=0,Deaths=0,Guests=0;
+            for(const auto& E:H.Entries){
+                assert(E.Tick>=First&&E.Tick<=T&&E.Released<=E.Tick&&E.MoverDied<=E.Tick);
+                assert(E.bCauseKnown==(E.Causes!=0));
+                if(E.Kind==EEntry::Repair&&E.Id==105&&E.Piece==118&&E.Tick==12585){
+                    assert(E.Other==115&&E.Released==E.Tick&&E.MoverDied==E.Tick);
+                    ++Releases;
+                }
+                if(E.Kind==EEntry::Death&&E.Id==105){
+                    assert(E.Tick==12585&&E.Released==12585&&E.MoverDied==12585);
+                    ++Deaths;
+                }
+                if(E.Kind==EEntry::Visit&&E.Id==148&&E.Tick==13894){
+                    assert(E.Other==105&&E.Piece==118&&E.Released==12585&&E.MoverDied==12585);
+                    ++Guests;
+                }
+            }
+            assert(Releases==(T>=12585)&&Deaths==Releases&&Guests==(T>=13894));
+            R.MoveCauses.clear();
+            H.Build(R,Choice);
+            assert(H.Complete&&H.bCauseGap);
+            for(const auto& E:H.Entries)assert(!E.bCauseKnown&&!E.Causes);
+            R.Events.Complete=false;
+            H.Build(R,Choice);
+            assert(H.Open&&!H.Complete&&H.bCauseGap&&H.Entries.empty());
+        }
+        std::printf("PASS 71003 clipped release and death at 12585, guest at 13894, gaps, %zu bytes per history row\n",sizeof(FEntry));
+    }
+
+    void RuleIdentity()
+    {
+        TArray<uint8> A,B;
+        A.SetNumZeroed(ll_size());B.SetNumZeroed(ll_size());
+        assert(ll_init_rules(A.GetData(),709,LL_RULE_WILD));
+        for(uint32 Rule:{LL_RULE_WORKING_SHORE_V1,LL_RULE_WORKING_SHORE_V2}){
+            assert(ll_init_rules(B.GetData(),709,Rule));
+            FReader Wrong(A.GetData(),B.GetData(),709,1,1,0);
+            assert(Wrong.Failed&&!Wrong.Book.Ready);
+            A=B;
+            ll_step(B.GetData(),16);
+            FReader R(A.GetData(),B.GetData(),709,1,1,0);
+            R.Step(17);
+            assert(!R.Failed&&R.Book.Ready&&R.Rules==Rule);
+        }
+        std::puts("PASS rejected mismatched rules and verified both Working Shore readers");
+    }
+
     void Project()
     {
         FLumeClock Player,Camera;
@@ -89,4 +174,6 @@ int main()
     std::setvbuf(stdout,nullptr,_IONBF,0);
     FCommandLine::Flags="-LumeProof";
     Project();
+    History();
+    RuleIdentity();
 }
