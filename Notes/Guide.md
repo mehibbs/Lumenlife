@@ -1,5 +1,17 @@
 # Lumenlife 12.9 · The Long Return
 
+## The Long Return
+
+**First look.** In a fresh Wild sea, let the opening finish and press **H**. Pick a swimmer with a distinctive outline. Keep the camera where it is and let the swimmer leave the frame. If you see an encounter, restore the controls with **H**, then open **Look closer → Just now**. You have up to six seconds of recent action. A quiet stretch is a valid result.
+
+**One question.** Select a frond at the shore. Look for the moment a grip opens. In **What happened?**, check which placement a later visit belongs to. A release can leave a frond in the same place. If you need a repeatable example, the test recording of Wild sea 71003 has frond #118 in Finn’s grip at tick 12584 and joined to #115 at 12585. Ivy’s later shade visit is at 13894. A later revision needs its own evidence.
+
+**Come back.** Open the Field Guide with **0**. Keep a page and photograph, add a question and use **More → Save sea**. After some time away, open the page and choose **Find save**. If the world or a picture is missing, use the dates that remain. A page can survive a missing save, but it cannot restore the whole sea.
+
+**Go further.** Press **8** in live play, pick an interval and choose **100×** or **300×**. The overview reports the pace your machine delivers. Check the page again afterwards. The sea can run for an hour while the rewind buffer holds only the last five simulated minutes. Save before a long jump if you want to return to your starting point.
+
+When you finish watching, **Esc** releases an active follow. In unobstructed Free roam, **Esc** opens Settings. **Q** asks for confirmation. **Esc** cancels it.
+
 ## A Habit of Its Own?
 
 Open **Worlds** with **Home** and choose **A Habit of Its Own?** with **A**. This recording follows Nico #8 in Wild sea 71001. Move between seven chances with the arrow keys. Compare the turn away from light #82 at tick 1222 with the turn towards it at 1870.

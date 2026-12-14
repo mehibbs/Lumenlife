@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Run,
-    [Parameter(Mandatory)][string]$Out
+    [Parameter(Mandatory)][string]$Out,
+    [ValidateSet('12.8','12.9')][string]$CurrentVersion = '12.9'
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -28,6 +29,7 @@ foreach ($name in 'Prior','Current') {
     }
 }
 $template = Get-Content -LiteralPath "$PSScriptRoot/Compare.html" -Raw
+$template = $template.Replace('12.8', $CurrentVersion)
 $data = ConvertTo-Json -InputObject $records -Compress -EscapeHandling EscapeHtml
 $template.Replace('/*RECORDS*/ []', $data) | Set-Content -LiteralPath "$destination/index.html" -Encoding utf8
 Write-Output "$destination/index.html"

@@ -1,5 +1,13 @@
 # Build, test and capture Lumenlife 12.9
 
+## The Long Return verification
+
+Run `./Tests/FastForward/Session.ps1 -AllRules -Tag AllSeas` to compare the full one-hour session, automatic restore and continuation against uninterrupted play at 100× and 300×. It uses a synthetic clock and finishes with a separate two-hour interrupted run. Use the packaged delivery test for actual speeds.
+
+Run `./Tests/ReturnView/Run.ps1 -Windows $Windows -Baseline $Prior -Tag Matched` with the earlier and current Windows directories. This compares the subject, lens, date and world checksums of all nine gallery shots and checks six learning diagrams and three recorded light decisions. Use `./Tests/ReturnView/Compare.ps1 -Run ./Saved/ReturnView/Matched -Out ./Saved/Comparison` to make a local viewer. Keep the two image directories beside `index.html`.
+
+Run `./Scripts/VerifySiblings.ps1 -Windows $Windows -Tag FamilyReturn` on the new package. The scripted visit can leave the camera following the selected Lume. Release the lens before checking that quit confirmation can be cancelled without losing the fractional cursor.
+
 ## A Habit of Its Own? verification
 
 Run `./Tests/HabitView/Run.ps1 -Phase View` to check the 28 cards and menu bindings. Use `./Tests/HabitView/Proof.ps1 -Editor -Tag TurnsA -Width 1280 -Height 720 -Large` with the compiled game. For Shipping replace `-Editor` with `-Windows <archive-folder>` and use a fresh tag. Check the exit to Worlds and the independent Field Guide route.

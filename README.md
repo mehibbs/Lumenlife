@@ -446,5 +446,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v12.6` | [A Life in Moments](Notes/Guide.md#a-life-in-moments) | Turn a page into a silent sequence of photographs and dated cards, then export a local picture story. |
 | `v12.7` | [The Patient Camera](Notes/Guide.md#the-patient-camera) | Let the camera watch one subject, take over by moving, or play back a page you kept. |
 | `v12.8` | [A Habit of Its Own?](Notes/Guide.md#a-habit-of-its-own) | Compare seven recorded turns with controlled copies and see why the learning question remains open. |
+| `v12.9` | [The Long Return](Notes/Guide.md#the-long-return) | Keep a question from a live sea, revisit the evidence after a long jump and share a picture story. |
 
 </details>
