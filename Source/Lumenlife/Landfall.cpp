@@ -429,6 +429,8 @@ void ALumeStage::LeaveFilm(bool bFinish)
 }
 void ALumeStage::Advance(float DeltaSeconds)
 {
+    if (JustNow)
+        return;
     if(Simulation.Review)return;
     if(Wild.Open){WildAdvance(DeltaSeconds);return;}
     if(bFreeze)return;
@@ -551,6 +553,20 @@ void ALumeStage::Act(FKey Button)
     Inputs(0.f);
     VirtualButton=EKeys::Invalid;
 }
+void ALumeStage::Photograph()
+{
+    if (FScreenshotRequest::IsScreenshotRequested())
+        return;
+    const FString Folder = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Gallery/Photos")));
+    if (!IFileManager::Get().MakeDirectory(*Folder, true))
+    {
+        Note(TEXT("Could not open the photo folder"));
+        return;
+    }
+    bPhoto = true;
+    const FString Name = FString::Printf(TEXT("LivingLight-%u-%d-"), Simulation.Frame.Seed, Simulation.Frame.Tick);
+    FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder, Name), false, true);
+}
 void ALumeStage::Inputs(float DeltaSeconds)
 {
     if(Exploring())return;
@@ -568,6 +584,16 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    const bool Fullscreen = !Button.IsValid() && Key(EKeys::Enter)
+        && (PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt));
+    if (JustNow)
+    {
+        if (Key(EKeys::F8))
+            Photograph();
+        else if (!Fullscreen)
+            JustNowInput(Button);
+        return;
+    }
     if(Meals){MealInput(Button);return;}
     if(Tips){TipInput(Button);return;}
     if(Blueprint){BlueprintInput(Button);return;}
@@ -583,14 +609,9 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::M)){
         bSilent=!bSilent;Sound();SaveMix();Note(bSilent?TEXT("Sound off"):TEXT("Sound on"));return;
     }
-    if(Key(EKeys::F8)&&!FScreenshotRequest::IsScreenshotRequested()){
-        const FString Folder=FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Gallery/Photos")));
-        if(!IFileManager::Get().MakeDirectory(*Folder,true)){
-            Note(TEXT("Could not open the photo folder"));return;
-        }
-        bPhoto=true;
-        const FString Name=FString::Printf(TEXT("LivingLight-%u-%d-"),Simulation.Frame.Seed,Simulation.Frame.Tick);
-        FScreenshotRequest::RequestScreenshot(FPaths::Combine(Folder,Name),false,true);
+    if (Key(EKeys::F8))
+    {
+        Photograph();
         return;
     }
     if(Simulation.Review){LessonInput(Button);return;}
@@ -701,6 +722,11 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::K)){Visit(101,8480,false);return;}
     if(Key(EKeys::N)){BeginWild(FGuid::NewGuid().A);return;}
     if(Film>=0.)return;
+    if (Key(EKeys::Enter) && !Fullscreen)
+    {
+        OpenJustNow();
+        return;
+    }
     if(Key(EKeys::Z)){
         const bool Local=Shot==3&&!bJournal;
         if(Simulation.StartReview(bPanel||(bJournal&&bFamily)?Simulation.Frame.Focus:0,Local)){
@@ -1035,7 +1061,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     const bool ShoreFrame=Studying();
     const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame;
     if(SettingsMenu)UpdateSettings();
-    if(!Reading){
+    if(!Reading && !JustNow){
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     }
     const bool MenuFrame=Exploring();
@@ -1052,6 +1078,8 @@ void ALumeStage::Tick(float DeltaSeconds)
     if (bOrbiting && (Reading || Learning() || Mapping() || SettingsMenu || Studying() || Exploring()
         || Wild.Open || Simulation.Review || bLibrary || bMixOpen || bHelp || AgeFilm >= 0. || Film >= 0.))
         bOrbiting = false;
+    if (JustNow)
+        UpdateJustNow(Dt);
     const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
         !BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
@@ -1082,7 +1110,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         return;
     }
     const bool ReturnedView = BorrowedView && !Wild.Open && !Simulation.Review && AgeFilm < 0. && Film < 0.;
-    const bool QuietReturn = MenuFrame || bRefreshSea || ReturnedView;
+    const bool QuietReturn = MenuFrame || bRefreshSea || ReturnedView || JustNow.IsValid();
     bRefreshSea=false;
     Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
@@ -1092,10 +1120,11 @@ void ALumeStage::Tick(float DeltaSeconds)
         --PrimeLeft;
     }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(SeaStep);
     ApplyQuality();
-    if(!Exploring())Camera(QuietReturn||bDawnProof?0.f:Dt);
+    if(!Exploring() && !JustNow)Camera(QuietReturn||bDawnProof?0.f:Dt);
     const FVector Eye=Lens->GetComponentLocation();
     if(!bProof&&!bWalkthrough&&(!bBench||bLiveTrial)&&!QuietReturn)HearContact(Dt);
-    UpdateSeaSound(Dt);
+    if (!JustNow)
+        UpdateSeaSound(Dt);
     if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn){
         if(Genesis<0.&&Film<0.&&AgeFilm<0.)Idle+=Dt;
         DisplayGain=FMath::Min(1.f,DisplayGain+Dt*.81f);
