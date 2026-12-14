@@ -88,7 +88,7 @@ static void audit_cost(int actor,float cost){
 // Predict the contact sequence from all available items, independent of
 // native lightHead/lightNext. A smaller cell wins, then a higher slot.
 static int queue[FOOD],queued,consumed;
-static int atMouth,nearby,reachable;
+static int atMouth,nearby,reachable,beforeNearby,beforeReachable;
 static float mouthX,mouthY,mouthRadius,vision;
 static int cell_of(float x,float y){
     return (int)(x/120.f)+15*(int)(y/120.f);
@@ -167,6 +167,17 @@ static void audit_light(int index,int actor,int partnerSlot){
     primary=actor;
     partnerIndex=partnerSlot;
     credits=p->type;
+    // Recount directly from the current native pool after any earlier
+    // bites by this same actor. The entry snapshot remains unchanged.
+    if(p->type==1){
+        beforeNearby=beforeReachable=0;
+        for(int i=0;i<FOOD;i++)if(s.lights[i].type==1){
+            float distance=d2(mouthX,mouthY,s.lights[i].x,s.lights[i].y);
+            beforeNearby+=distance<sq(vision);
+            beforeReachable+=distance<sq(mouthRadius);
+        }
+        assert(beforeReachable>0&&beforeReachable<=reachable);
+    }
     memcpy(chargedGrid,s.fertility,sizeof chargedGrid);
     float u=limit(p->x*(12.f/1800.f)-.5f,0,11);
     float v=limit(p->y*(8.f/1170.f)-.5f,0,7);
@@ -210,12 +221,12 @@ static void receipt(int actor,int peer,int kind,int slotNumber,float before,floa
     const Mote *a=s.life+actor;
     const float *genes=observed.tide.bodies[actor].genes;
     fprintf(receipts,"%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%d,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,"
-        "%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%d\n",
+        "%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%d,%d,%d\n",
         seed,s.tick,++order,s.epoch,kind,a->id,peer,slotNumber,slotNumber?pool[slotNumber-1].born:0,
         slotNumber?pool[slotNumber-1].generation:0,kind==1?ordinal:0,before,gross,base,offer,absorbed,
         outgoing,charge,genes[TIDE_FANG],genes[TIDE_ROT],movement[actor],signalCost[actor],
         kind==1?mouthX:0,kind==1?mouthY:0,kind==1?mouthRadius:0,kind==1?vision:0,
-        kind==1?nearby:0,kind==1?reachable:0);
+        kind==1?nearby:0,kind==1?reachable:0,kind==1?beforeNearby:0,kind==1?beforeReachable:0);
 }
 static void audit_exchange(int actor,int other,float quantity,int gift){
     check_beat();
@@ -426,7 +437,8 @@ int main(void){
     arrivals=table("Arrivals.csv","seed,created,born,type,slot,generation,expires,x,y");
     pushes=table("Pushes.csv","seed,tick,slot,born,generation,holder,reed,reedBorn,revision,contenders,x0,y0,x1,y1");
     receipts=table("Receipts.csv","seed,tick,order,era,kind,actor,peer,slot,born,generation,ordinal,before,gross,base,"
-        "ordinary,absorbed,raw,debit,fang,rot,movement,signal,mouthX,mouthY,radius,vision,nearby,reachable");
+        "ordinary,absorbed,raw,debit,fang,rot,movement,signal,mouthX,mouthY,radius,vision,nearby,reachable,"
+        "beforeNearby,beforeReachable");
     people=table("Lives.csv","seed,era,actor,parent,birth,admitted,death");
     pools=table("Stock.csv","seed,slot,born,generation,x,y");
     stops=table("Stops.csv","seed,rules,tick,hash,tideHash,socialHash,ruleHash,bodyHash,lightHash,rng,epoch,population,"
