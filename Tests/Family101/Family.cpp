@@ -1,0 +1,95 @@
+#include "../../Source/Lumenlife/FamilyBodies.h"
+#include "LumeLives.h"
+#include "LumeShore.h"
+#include <cassert>
+#include <cstdio>
+#include <limits>
+#include <memory>
+#include <vector>
+#ifdef NDEBUG
+#error Assertions required
+#endif
+
+struct FRow
+{
+    int Id,Parent,Gen,Era,Birth,Entered,Death,Pairs;
+    float Gene[6]{};
+    float Reach=0,Power=0,Bias=0;
+    bool bHasBody=false,bHasBias=false;
+};
+
+static void Synthetic()
+{
+    FRow Rows[]={{1,0,1,2,5,10,201,2,{0,0,.5f},.7f,.4f,.3f,true,true},
+                 {2,1,2,2,100,100,301,3,{0,0,.5f},.6f,.4f,-.1f,true,true},
+                 {3,2,3,2,300,300,0,4,{0,0,.75f},.5f,.5f,0,true,true}};
+    LumeBodies::FLine Line;
+    const auto Build=[&](int Id,int Tick){return Line.Build(Rows,3,Id,Tick,17,101);};
+    assert(!Build(3,299)&&!Line.Count);
+    assert(Build(1,10)&&Line.Count==1&&Line.Members[0].AgeTicks==5&&!Line.MissingParent);
+    assert(Build(3,300)&&Line.Count==3&&!Line.MissingParent&&!Line.Members[1].Death);
+    assert(Line.Members[0].HasBias&&Line.Members[0].Bias==0&&Line.Members[1].Bias<0);
+    const float Actual=Line.Radius(1,false);
+    assert(Line.Stage(1,true)==0&&Line.Radius(1,true)<Actual);
+    assert(Line.Radius(1,false)==Actual&&Line.Radius(0,true)!=Line.Radius(1,true));
+    assert(Build(3,301)&&Line.Members[1].Death==301&&Line.Members[1].AgeTicks==200);
+    assert(Build(3,300)&&!Line.Members[1].Death);
+    Rows[0].Era=1;
+    assert(Build(3,310)&&Line.Count==2&&Line.MissingParent);
+    Rows[1].bHasBody=false;
+    assert(Build(3,310)&&!Line.Members[1].HasBias&&!Line.Members[1].HasBody);
+    Rows[1].Death=300;
+    assert(Build(3,310)&&Line.Count==1&&Line.MissingParent);
+    Rows[2].Bias=std::numeric_limits<float>::quiet_NaN();
+    assert(Build(3,310)&&!Line.Members[0].HasBias);
+    Rows[2].Death=301;
+    assert(Build(3,310)&&Line.Members[0].AgeTicks==0);
+    std::puts("PASS founder, three generations, actual and matched growth, one-tick life, rewind and gaps");
+}
+
+static int Record(void* Data,int Tick,int Id,const LLEntry* Entry)
+{
+    auto& Rows=*static_cast<std::vector<FRow>*>(Data);
+    if(!Entry){Rows.at(Id-1).Death=Tick;return 1;}
+    assert(Id==int(Rows.size())+1);
+    FRow R{Id,Entry->parent,Entry->gen,Entry->epoch,Entry->birth,Tick,0,Entry->pairs};
+    R.Gene[2]=Entry->gene[2];
+    Rows.push_back(R);
+    return 1;
+}
+
+static void Native()
+{
+    std::vector<FRow> Rows;
+    std::vector<unsigned char> World(ll_size());
+    auto History=std::make_unique<LLHistory>();
+    auto P=std::make_unique<LLPicture>();
+    LLLifeWatch Watch{};
+    ll_init_wild(World.data(),709);
+    assert(ll_lives_init(World.data(),History.get(),&Watch,Record,&Rows));
+    assert(ll_lives_step(World.data(),History.get(),9600,&Watch,Record,&Rows));
+    assert(ll_hash(World.data())==3312381551u&&ll_tide_hash(World.data())==3506400662u);
+    const auto Before=World;
+    ll_view(World.data(),P.get());
+    LumeBodies::FLine Line;
+    int Young=0,Three=0;
+    for(int I=0;I<P->count;I++){
+        auto& A=P->actors[I];
+        assert(Line.Build(Rows.data(),int(Rows.size()),A.id,P->tick,P->seed,LL_RULE_WILD));
+        assert(!Line.MissingParent&&Line.Radius(0,false)==A.radius);
+        Young+=Line.Stage(0,false)<1;Three+=Line.Count==3;
+        assert(Line.Observe(*P,LL_RULE_WILD));
+        assert(Line.Response.HasDecision()==(A.handDecisions>0));
+        assert(!Line.Observe(*P,LL_RULE_WORKING_SHORE_V1)&&!Line.Response.Observed);
+        ++A.birthTick;assert(!Line.Observe(*P,LL_RULE_WILD));--A.birthTick;
+        --P->tick;assert(!Line.Observe(*P,LL_RULE_WILD));++P->tick;
+    }
+    assert(Three&&Young&&Before==World);
+    std::printf("PASS wild 709 through 9600, %d native radii, %d juveniles, %d three-generation comparisons. Line %zu B\n",
+        P->count,Young,Three,sizeof(Line));
+}
+
+int main()
+{
+    Synthetic();Native();
+}
