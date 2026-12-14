@@ -1,5 +1,7 @@
 Lumenlife 12.5   /   My Field Guide
 
+Open the Field Guide with 0 to keep a dated observation, question or photograph.
+
 Use Look closer to move between a visitor, the frond it used and its family.
 
 Mark a place with 6 and press the period key to compare it later.

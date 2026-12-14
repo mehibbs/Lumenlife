@@ -442,5 +442,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v12.2` | [A Ripple in the Light](Notes/Guide.md#a-ripple-in-the-light) | Watch movement, light and contact unfold on the water and beneath overlapping leaves. |
 | `v12.3` | [A Bend in the Shore](Notes/Guide.md#a-bend-in-the-shore) | Mark a place with 6 and press the period key to compare it later. |
 | `v12.4` | [Look Closer](Notes/Guide.md#look-closer) | Use Look closer to move between a visitor, the frond it used and its family. |
+| `v12.5` | [My Field Guide](Notes/Guide.md#my-field-guide) | Open the Field Guide with 0 to keep a dated observation, question or photograph. |
 
 </details>

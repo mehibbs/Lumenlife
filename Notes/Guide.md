@@ -1,5 +1,13 @@
 # Lumenlife 12.5 · My Field Guide
 
+## My Field Guide
+
+Press **0** in a live sea or choose **Field Guide** in Worlds. Select a subject with **B** and choose **Keep** to create a local page. From **Look closer**, **K** opens the guide for the life, piece or recorded encounter you were inspecting. **Z** keeps a temporary session entry.
+
+A page can hold observations from several dates. Choose **Add here** to attach the current observation and **Add photo** while the recorded view is still available. The separate **F8** gallery remains independent. Give the page a title, note or question. Under **Checks**, choose **Watch this** and later **Check now**. Each check records a sample. An unchecked interval may contain other visits.
+
+Choose **More → Save sea** to link a manual save. **Find save** looks for a verified copy of the same world. A missing or changed save leaves the recorded page available. The guide lives locally under `FieldGuide1` in the game's Saved directory. Removing a page leaves the world and F8 gallery untouched.
+
 ## Look Closer
 
 Select a Lume or a frond and open **Look closer**. **What’s here?** lists overlapping subjects. **What happened?** opens dated evidence. A visit can lead to the supporting frond, the Lume that moved it and the relevant placement. **Why this caption?** explains what the record supports. Use **Back** to retrace a step or **Return to my view** to leave the whole investigation.

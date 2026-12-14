@@ -1,5 +1,9 @@
 # Build, test and capture Lumenlife 12.5
 
+## My Field Guide verification
+
+Use `./Tests/FieldGuide/Run.ps1` for storage, save identity, recovery and coverage, and `./Tests/GuideShelf/Run.ps1` for shelf actions and layouts. Compile the game and run `./Tests/GuideShelf/Verify.ps1 -Phase Run -Tag Guide125` with a new tag. Supply `-Windows $Windows` to run on a package. The test checks picture ownership, editing and reopening a linked manual save in a dedicated proof profile.
+
 ## Look Closer verification
 
 Run `./Tests/Observation/Run.ps1`, `./Tests/Family124/Run.ps1` and `./Tests/JustNow/Run.ps1`. Verify the packaged path with `./Scripts/VerifyObservation.ps1 -Windows $Windows -Route Observation`. The Explorer proof also writes `Branches.txt`. Include `-LumeBranchPictures` with the Explorer proof to capture the dated outline separately.
