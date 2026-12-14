@@ -150,8 +150,11 @@ typedef struct {
 static int shore_v2(uint rules){
   return rules==LL_RULE_WORKING_SHORE_V2||rules==LL_RULE_SHORE_FIXED||rules==LL_RULE_SHORE_MARKER;
 }
+static int flow_rule(uint rules){
+  return rules==LL_RULE_FLOW_CURRENT;
+}
 static int shore_rule(uint rules){
-  return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules);
+  return rules==LL_RULE_WORKING_SHORE_V1||shore_v2(rules)||flow_rule(rules);
 }
 static int shore_disabled(const ShoreState *state){
   static const ShoreState empty={0};
@@ -163,6 +166,7 @@ typedef struct {
 } LLContext;
 static LLContext *activeContext;
 static LLShoreTick *shoreRecord;
+static LLFlowTick *flowRecord;
 #define s (activeContext->state)
 #define topo (activeContext->terrain)
 #else
@@ -233,7 +237,7 @@ static void shore_birth(Mote *a,Mote *parent){
   ShoreState *state=&activeContext->shore;
   int i=slot(a);
   // V1 binds the front pair for life. V2 starts with no sensor reading.
-  state->pair[i]=state->rules==LL_RULE_WORKING_SHORE_V1?1:0;
+  state->pair[i]=shore_v2(state->rules)?0:1;
   state->bias[i]=0;
   if(!shore_v2(state->rules)||state->rules==LL_RULE_SHORE_FIXED)return;
   float inherited=parent?state->bias[slot(parent)]:0;
@@ -418,6 +422,35 @@ static void tide_scavenge(Mote *a,float radius){
 #include "materials.h"
 #ifdef LL_DESKTOP
 #include "working_shore.h"
+#include "shore_flow.h"
+_Static_assert(FOOD==LL_FLOW_LIGHTS&&FOOD==REED_LIGHTS&&HZ==16,"Flow pool and expiry");
+// Resolve a complete frozen batch before touching any light. Neither the
+// old sensing grid nor any caller-owned records are inputs to the query.
+static void drift_lights(void){
+  LLReedScene scene={s.tick,NULL,NULL,activeContext,shore_light,shore_height};
+  LLFlowBatch batch;
+  if(!shore_drift(&scene,&batch))goto invalid;
+  for(int i=0;i<batch.stats.count;i++){
+    const LLFlowMove *m=batch.move+i;
+    if((i&&m->light<=batch.move[i-1].light)||!flow_current(&scene,m))goto invalid;
+  }
+  if(flowRecord){
+    const LLFlowStats *stats=&batch.stats;
+    flowRecord->scope=(LLShoreScope){LL_FLOW_ABI,activeContext->shore.rules,activeContext->seed,s.epoch,s.tick,1};
+    flowRecord->count=stats->count;flowRecord->singles=stats->singles;
+    flowRecord->shallow=stats->shallow;flowRecord->vetoed=stats->vetoed;
+  }
+  for(int i=0;i<batch.stats.count;i++){
+    const LLFlowMove *m=batch.move+i;
+    Light *p=s.lights+m->light-1;
+    p->x=m->x1;p->y=m->y1;
+    if(flowRecord)flowRecord->move[i]=(LLFlowPath){
+      {m->light,m->birth,m->generation},m->expires,m->x0,m->y0,m->freeX,m->freeY,m->x1,m->y1};
+  }
+  return;
+invalid:
+  if(shoreRecord)shoreRecord->scope.complete=0;
+}
 #endif
 static void materials_end(void){
 #ifdef LL_DESKTOP
@@ -638,6 +671,9 @@ static void step(void){
     if(wild_sea())tide_decay();
 #endif
   }
+#ifdef LL_DESKTOP
+  if(flow_rule(activeContext->shore.rules))drift_lights();
+#endif
   senseGrid();
   for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
   traces_step();
