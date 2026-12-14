@@ -1,12 +1,13 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {rows,write,ticks}=require('../WorkingShore/Tables.cjs');
-const {arms,comparisons,check,compare}=require('./Budget.cjs');
+const {arms,comparisons}=require('./Budget.cjs');
 const {score}=require('./Score.cjs');
+const {report}=require('./Report.cjs');
 const last=Number(process.argv[2]||71004);
 assert([71004,71024,71048].includes(last));
 const seeds=[709,...Array.from({length:last-71000},(_,i)=>71001+i)];
-const states=[],hits=[],cases=[],supplies=[],paths=[];
+const states=[],hits=[],cases=[],supplies=[];
 const kinds=['none','untouched','linked','handled','placed'];
 function read(seed,rules,file){return [...rows([seed,rules,file].join('-')+'.csv')]}
 function arm(r,k){
@@ -14,6 +15,16 @@ function arm(r,k){
     for(const name of ['X','Y','Eater','Energy','Common','Expired','Missing','Interrupt','Other'])
         out[name.toLowerCase()]=r[k+name];
     return out;
+}
+function checkPrecision(c,trace,result){
+    // The native reader prints single-precision locations with nine
+    // significant digits. Confirm every crossing on the exact float grid.
+    const f=Math.fround,dx=f(c.freeX)-f(c.x),dy=f(c.freeY)-f(c.y);
+    for(const k of ['on','off']){
+        const hit=trace.find(r=>r.tick<=result[k+'Last']&&!r[k].missing&&
+            (f(r[k].x)-f(c.x))*dx+(f(r[k].y)-f(c.y))*dy>=Math.hypot(dx,dy));
+        assert.equal(result[k+'Cross'],hit?.tick||0,'Ambiguous downstream crossing');
+    }
 }
 for(const seed of seeds){
     const input=new Map();
@@ -47,11 +58,18 @@ for(const seed of seeds){
                 const sample=grouped.get(key);
                 assert(sample,'Missing replay '+key);
                 const trace=sample.map(v=>({...v,sameStart:1,on:arm(v,'on'),off:arm(v,'off')}));
+                assert(trace[0].on.x===c.actualX&&trace[0].on.y===c.actualY);
                 const out=score(c,trace,once?'once':'continuous');
+                checkPrecision(c,trace,out);
+                const legacy=score(c,trace,out.mode,Number);
+                if(out.onCross!==legacy.onCross||out.offCross!==legacy.offCross)
+                    console.log('Rounding',seed,r.tick,r.light,out.mode,'on',legacy.onCross,'to',out.onCross,
+                        'off',legacy.offCross,'to',out.offCross,'changed fields',
+                        Object.keys(out).filter(k=>out[k]!==legacy[k]).join(','));
                 cases.push({seed,rules,epoch:r.epoch,tick:r.tick,light:r.light,birth:r.birth,generation:r.generation,
                     piece:r.piece,born:r.born,revision:r.revision,grab:r.grab,kind:c.kind,holder:r.holder,
-                    release:r.release,releaseAge:r.release?r.tick-r.release:0,...out});
-                for(const v of sample)paths.push({seed,...v});
+                    release:r.release,releaseAge:r.release?r.tick-r.release:0,...out,
+                    decimalOn:legacy.onCross,decimalOff:legacy.offCross});
                 grouped.delete(key);
             }
         }
@@ -62,15 +80,14 @@ for(const seed of seeds){
         let i=0;
         while(i<a.length&&i<b.length&&JSON.stringify(a[i])===JSON.stringify(b[i]))i++;
         const firstMismatch=i===a.length&&i===b.length?0:Math.min(a[i]?.tick??Infinity,b[i]?.tick??Infinity);
-        supplies.push({seed,control,candidate,matchedPrefix:i,firstMismatch,controlRows:a.length,candidateRows:b.length});
+        const net=rules=>{
+            const v=states.find(r=>r.seed===seed&&r.rules===rules&&r.tick===28800);
+            return v.food-v.cost;
+        };
+        supplies.push({seed,control,candidate,matchedPrefix:i,firstMismatch,controlRows:a.length,candidateRows:b.length,
+            netChange:+(net(candidate)-net(control)).toFixed(8)});
     }
 }
-check(states,seeds);
-const {tests,means}=compare(states,71001,last-71000);
-for(const [name,data] of Object.entries({Field:states,Contacts:hits,Cases:cases,Supply:supplies,Margins:tests,Effects:means,Paths:paths}))
+report(states,hits,cases,supplies,last);
+for(const [name,data] of Object.entries({Field:states,Contacts:hits,Cases:cases,Supply:supplies}))
     write(name+'.csv',data);
-for(const seed of seeds){
-    const trial=cases.filter(r=>r.seed===seed&&r.mode==='continuous');
-    console.log(seed,trial.length,'first contacts,',trial.filter(r=>r.worked).length,'worked,',
-        trial.filter(r=>r.retained).length,'retentions,',trial.filter(r=>r.benefit).length,'guest benefits');
-}
