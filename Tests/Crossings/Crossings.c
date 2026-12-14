@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "../../Bridge/LumenCore.c"
 #include "../../Bridge/Core/shore_footing.h"
 #ifdef NDEBUG
@@ -37,9 +38,14 @@ static LLFrond *reed(float x,float y){
     return p;
 }
 
+static void bind_reed(int index){
+    Mote maker={.id=s.materials.pieces[index].maker};
+    mat_bind(index,&maker);
+}
+
 static void join_pair(float x,float y){
     reed(x,y);reed(x+44,y);
-    mat_bind(s.materials.count-2,s.life+1);
+    bind_reed(s.materials.count-2);
     assert(s.materials.links&&materials_valid());
 }
 
@@ -128,9 +134,8 @@ static void imbalance(void){
     mat_release(a,held);
     ShoreFootprint released=footprint(a);
     assert(!memcmp(&released,&freeFeet,sizeof released));
-    ShoreFootprint young;
     a->birth=s.tick;
-    young=footprint(a);
+    ShoreFootprint young=footprint(a);
     assert(young.weight<freeFeet.weight&&sample(&young,1,loads).contact>0);
     printf("PASS two-pair carrier slip %.6f, release restored both pairs, lighter juvenile\n",step.slip);
 }
@@ -151,7 +156,7 @@ static void geometry(void){
     ShoreFooting r=sample(&f,1,loads);
     float wear=loads[0].wear;
     reed(900,609);
-    mat_bind(2,s.life+1);
+    bind_reed(2);
     ShoreFooting pile=sample(&f,1,loads);
     assert(!memcmp(&r,&pile,sizeof r)&&loads[0].wear==wear&&!loads[2].demand);
     // Isolate round cap and side boundaries with a single contact probe.
@@ -241,13 +246,26 @@ static void stress101(void){
     puts("PASS separate rule 101 stress, middle grip excluded, remaining feet match native projection");
 }
 
+#include "Passage.inc"
+
 int main(void){
+    setvbuf(stdout,NULL,_IONBF,0);
     unsigned int saved=ll_fp_begin();
     load_and_decay();
     imbalance();
     geometry();
     crowd();
     invalid_inputs();
+    passage(0);
+    passage(1);
+    directions();
+    interruption();
+    recovery();
+    attribution();
+    swimming(OPEN_WATER,0);
+    swimming(OPEN_WATER,1);
+    swimming(AQUATIC,0);
+    swimming(AQUATIC,1);
     stress101();
     printf("Transient bytes per footprint %zu, result %zu, per reed %zu\n",
            sizeof(ShoreFootprint),sizeof(ShoreFooting),sizeof(ShoreBearing));
