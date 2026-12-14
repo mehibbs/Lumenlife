@@ -227,6 +227,7 @@ static void malformed(void){
 }
 
 #include "Family.inc"
+#include "Hooks.inc"
 
 int main(void){
     ll_init_wild(&sea,709);
@@ -242,6 +243,8 @@ int main(void){
     matched_births();
     depleted_line();
     replay_carry();
+    loaded_birth();
+    production();
     printf("Derived storage per query, body %zu bytes, contact %zu bytes, pose %zu bytes\n",
            sizeof(ShoreLoadBody),sizeof(ShoreLoadContact),sizeof(ShoreLoadPose));
     return 0;
