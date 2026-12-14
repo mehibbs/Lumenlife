@@ -15,7 +15,7 @@ if(A->Passage){
         Fit(TEXT("Checking the route…"),W*.5f,Y+24*K,Large,650,White,.5f);
         const bool Hot=Target(W*.5f-150*K,Y+100*K,300,68,EKeys::Escape);
         Box(W*.5f-150*K,Y+100*K,300,68,Hot?Petrol:Navy);
-        Fit(TEXT("Esc    Cancel"),W*.5f,Y+(134-.6f*Small)*K,Small,278,Mint,.5f);
+        Fit(TEXT("Cancel"),W*.5f,Y+(134-.6f*Small)*K,Small,278,Mint,.5f);
         return;
     }
     const auto& Clip=View.Location();
@@ -32,22 +32,22 @@ if(A->Passage){
         float X=0,Y=0,Span=0;
     };
     FPassageButton Buttons[]={
-        {FPassageKey::Left,EKeys::Left,TEXT("← Step")},
-        {FPassageKey::Right,EKeys::Right,TEXT("→ Step")},
-        {FPassageKey::Space,EKeys::SpaceBar,View.AtEnd()?TEXT("Space Replay"):View.Running()?TEXT("Space Pause"):TEXT("Space Play"),View.Running()},
-        {FPassageKey::One,EKeys::One,TEXT("1   ¼×"),View.QuarterSpeed()},
-        {FPassageKey::Two,EKeys::Two,TEXT("2   1×"),!View.QuarterSpeed()},
-        {FPassageKey::V,EKeys::V,View.Overhead()?TEXT("V   Side"):TEXT("V   Above"),View.Overhead()},
-        {FPassageKey::C,EKeys::C,Copy?TEXT("C   Recorded"):TEXT("C   Compare"),Copy},
-        {FPassageKey::Tab,EKeys::Tab,TEXT("Tab   Next")},
-        {FPassageKey::Escape,EKeys::Escape,TEXT("Esc   Return")}
+        {FPassageKey::Left,EKeys::Left,TEXT("−1 tick")},
+        {FPassageKey::Right,EKeys::Right,TEXT("+1 tick")},
+        {FPassageKey::Space,EKeys::SpaceBar,View.AtEnd()?TEXT("Replay"):View.Running()?TEXT("Pause"):TEXT("Play"),View.Running()},
+        {FPassageKey::One,EKeys::One,TEXT("¼×"),View.QuarterSpeed()},
+        {FPassageKey::Two,EKeys::Two,TEXT("1×"),!View.QuarterSpeed()},
+        {FPassageKey::V,EKeys::V,View.Overhead()?TEXT("Side"):TEXT("Above"),View.Overhead()},
+        {FPassageKey::C,EKeys::C,Copy?TEXT("Recorded"):TEXT("Compare"),Copy},
+        {FPassageKey::Tab,EKeys::Tab,TEXT("Next example")},
+        {FPassageKey::Escape,EKeys::Escape,TEXT("Return")}
     };
     const float Tall=std::max(42.f,1.6f*Small),Gap=6*Size;
     float RowX=0,RowY=0;
     for(auto& Item:Buttons){
         if((Item.Command==FPassageKey::Tab&&!View.CanSwitch)||(Item.Command==FPassageKey::C&&!Clip.Matched))continue;
-        const TCHAR* Longest=Item.Command==FPassageKey::Space?TEXT("Space Replay"):
-            Item.Command==FPassageKey::V?TEXT("V   Above"):Item.Command==FPassageKey::C?TEXT("C   Recorded"):Item.LabelText;
+        const TCHAR* Longest=Item.Command==FPassageKey::Space?TEXT("Replay"):
+            Item.Command==FPassageKey::V?TEXT("Above"):Item.Command==FPassageKey::C?TEXT("Recorded"):Item.LabelText;
         Item.Span=std::max(TextWidth(Item.LabelText,Small),TextWidth(Longest,Small))+1.1f*Small;
         if(RowX+Item.Span>Width-2*Margin){RowX=0;RowY+=Tall+Gap;}
         Item.X=RowX;Item.Y=RowY;RowX+=Item.Span+Gap;

@@ -17,7 +17,7 @@ if(A->Renewal){
         Fit(TEXT("Checking this place…"),W*.5f,Y+24*K,Large,700,White,.5f);
         const bool Hot=Target(W*.5f-150*K,Y+106*K,300,68,EKeys::Escape);
         Box(W*.5f-150*K,Y+106*K,300,68,Hot?Petrol:Navy);
-        Fit(TEXT("Esc    Cancel"),W*.5f,Y+(140-.61f*Small)*K,Small,280,Mint,.5f);
+        Fit(TEXT("Cancel"),W*.5f,Y+(140-.61f*Small)*K,Small,280,Mint,.5f);
         return;
     }
     const auto& Clip=View.Location();
@@ -31,21 +31,21 @@ if(A->Renewal){
         float X=0,Y=0,Span=0;
     };
     FSiteButton Buttons[]={
-        {FSiteKey::PageUp,EKeys::PageUp,TEXT("PgUp   Previous event")},
-        {FSiteKey::PageDown,EKeys::PageDown,TEXT("PgDn   Next event")},
-        {FSiteKey::Left,EKeys::Left,TEXT("← Tick")},
-        {FSiteKey::Right,EKeys::Right,TEXT("→ Tick")},
-        {FSiteKey::Space,EKeys::SpaceBar,View.AtEnd()?TEXT("Space Replay"):View.Running()?TEXT("Space Pause"):TEXT("Space Play")},
-        {FSiteKey::V,EKeys::V,View.Overhead()?TEXT("V   Close"):TEXT("V   Above")},
-        {FSiteKey::Tab,EKeys::Tab,TEXT("Tab   Next site")},
-        {FSiteKey::Escape,EKeys::Escape,TEXT("Esc   Return")}
+        {FSiteKey::PageUp,EKeys::PageUp,TEXT("Previous event")},
+        {FSiteKey::PageDown,EKeys::PageDown,TEXT("Next event")},
+        {FSiteKey::Left,EKeys::Left,TEXT("−1 tick")},
+        {FSiteKey::Right,EKeys::Right,TEXT("+1 tick")},
+        {FSiteKey::Space,EKeys::SpaceBar,View.AtEnd()?TEXT("Replay"):View.Running()?TEXT("Pause"):TEXT("Play")},
+        {FSiteKey::V,EKeys::V,View.Overhead()?TEXT("Close"):TEXT("Above")},
+        {FSiteKey::Tab,EKeys::Tab,TEXT("Next site")},
+        {FSiteKey::Escape,EKeys::Escape,TEXT("Return")}
     };
     const float Tall=std::max(43.f,Small*1.60f),Gap=5*Size;
     float RowX=0,RowY=0;
     for(auto& Item:Buttons){
         if(Item.Command==FSiteKey::Tab&&!View.CanSwitch)continue;
-        const auto* Longest=Item.Command==FSiteKey::Space?TEXT("Space Replay"):
-            Item.Command==FSiteKey::V?TEXT("V   Above"):Item.Caption;
+        const auto* Longest=Item.Command==FSiteKey::Space?TEXT("Replay"):
+            Item.Command==FSiteKey::V?TEXT("Above"):Item.Caption;
         Item.Span=std::max(TextWidth(Item.Caption,Small),TextWidth(Longest,Small))+Small;
         if(RowX+Item.Span>Width-2*Margin){RowX=0;RowY+=Tall+Gap;}
         Item.X=RowX;Item.Y=RowY;RowX+=Item.Span+Gap;

@@ -23,7 +23,7 @@ if(A->District){
         Write(TEXT("Tracing journeys…"),X,Y-78,Large,716,White,.5f);
         const bool Hot=Target((X-150)*K,(Y+9)*K,300,66,EKeys::Escape);
         Rect(X-150,Y+9,300,66,Hot?Petrol:Navy);
-        Write(TEXT("Esc   Cancel"),X,Y+42-Line*.46f,Small,276,Mint,.5f);
+        Write(TEXT("Cancel"),X,Y+42-Line*.46f,Small,276,Mint,.5f);
         return;
     }
     const auto& Clip=View.Location();
@@ -39,23 +39,23 @@ if(A->District){
         float Span=0;
     };
     FJourneyButton Buttons[]={
-        {FJourneyKey::PageUp,EKeys::PageUp,TEXT("PgUp Prev trip")},
-        {FJourneyKey::PageDown,EKeys::PageDown,TEXT("PgDn Next trip")},
-        {FJourneyKey::Up,EKeys::Up,TEXT("↑ Mark")},
-        {FJourneyKey::Down,EKeys::Down,TEXT("↓ Mark")},
-        {FJourneyKey::V,EKeys::V,Above?TEXT("V Follow"):TEXT("V Above")},
-        {FJourneyKey::Left,EKeys::Left,TEXT("← Tick")},
-        {FJourneyKey::Right,EKeys::Right,TEXT("→ Tick")},
-        {FJourneyKey::Space,EKeys::SpaceBar,View.AtEnd()?TEXT("Space Replay"):View.Running()?TEXT("Space Pause"):TEXT("Space Play")},
-        {FJourneyKey::Tab,EKeys::Tab,Clip.Archived?TEXT("Tab Live"):TEXT("Tab Example")},
-        {FJourneyKey::Escape,EKeys::Escape,TEXT("Esc Return")}
+        {FJourneyKey::PageUp,EKeys::PageUp,TEXT("Previous trip")},
+        {FJourneyKey::PageDown,EKeys::PageDown,TEXT("Next trip")},
+        {FJourneyKey::Up,EKeys::Up,TEXT("Previous mark")},
+        {FJourneyKey::Down,EKeys::Down,TEXT("Next mark")},
+        {FJourneyKey::V,EKeys::V,Above?TEXT("Follow"):TEXT("Above")},
+        {FJourneyKey::Left,EKeys::Left,TEXT("−1 tick")},
+        {FJourneyKey::Right,EKeys::Right,TEXT("+1 tick")},
+        {FJourneyKey::Space,EKeys::SpaceBar,View.AtEnd()?TEXT("Replay"):View.Running()?TEXT("Pause"):TEXT("Play")},
+        {FJourneyKey::Tab,EKeys::Tab,Clip.Archived?TEXT("Live"):TEXT("Example")},
+        {FJourneyKey::Escape,EKeys::Escape,TEXT("Return")}
     };
     const float Tall=std::max(43.f,1.62f*Small),Gap=4*Size;
     float Length[2]={};
     for(int32 I=0;I<10;I++){
         auto& B=Buttons[I];
         if((!Chosen&&I<8)||(I==8&&!View.CanSwitch))continue;
-        const TCHAR* Full=I==7?TEXT("Space Replay"):I==4?TEXT("V Follow"):I==8?TEXT("Tab Example"):B.Caption;
+        const TCHAR* Full=I==7?TEXT("Replay"):I==4?TEXT("Follow"):I==8?TEXT("Example"):B.Caption;
         B.Span=std::max(TextWidth(Full,Small),TextWidth(B.Caption,Small))+Small;
         Length[I/5]+=B.Span+Gap;
     }
