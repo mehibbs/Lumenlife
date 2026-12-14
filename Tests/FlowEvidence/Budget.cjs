@@ -43,9 +43,13 @@ function check(states,seeds){
             field.find(v=>v.seed===r.seed&&v.rules===still&&v.tick===r.tick);
         for(const k of ['hash','tideHash','socialHash','ruleHash','bodyHash','lightHash','rng',
             'bodyTicks','held','singles','moves','blocked','unresolved'])assert.equal(r[k],old[k],key+' '+k);
-        if(r.seed!==709)for(const k of ['epoch','population','births','deaths','lines','effective','turnTicks',
-            'overlapTicks','firstEmpty','firstSite','shared','decisions','gifts','food','cost','singleEnergy'])
-            assert.equal(r[k],old[k],key+' '+k);
+        // All historical active counters precede firstSplit. Later fields
+        // such as expired and footprints refer to the old mouth probe.
+        if(r.seed!==709){
+            const keys=Object.keys(old);
+            assert(keys.indexOf('firstSplit')>keys.indexOf('energy90'));
+            for(const k of keys.slice(0,keys.indexOf('firstSplit')))assert.equal(r[k],old[k],key+' '+k);
+        }
     }
     assert.equal(expected.size,0,'Missing checkpoint');
 }

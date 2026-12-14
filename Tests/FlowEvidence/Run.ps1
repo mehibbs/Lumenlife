@@ -1,7 +1,7 @@
 # Compile a temporary observer build. No production files are modified.
 [CmdletBinding()]
-param([ValidateSet('Fixtures','Build','First','Pilot','Development','Repeat','Report','Follow')][string]$Phase='Fixtures',
-    [ValidateRange(1,3)][int]$Workers=1)
+param([ValidateSet('Fixtures','Build','First','Pilot','Development','Repeat','Report','Follow','Check')][string]$Phase='Fixtures',
+    [ValidateRange(1,3)][int]$Workers=1,[switch]$Verify)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $dir=(New-Item -ItemType Directory -Force -Path "$root/Saved/Shore103F").FullName
@@ -9,6 +9,14 @@ $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $dir
 try {
+    if($Verify -and $Phase -ne 'Report'){throw 'Use -Verify with -Phase Report'}
+    if($Phase -eq 'Check'){
+        & node "$PSScriptRoot/Budget.cjs"
+        if($LASTEXITCODE){throw 'Historical checks failed'}
+        & node "$PSScriptRoot/Report.cjs" check
+        if($LASTEXITCODE){throw 'Archive checks failed'}
+        return
+    }
     if($Phase -in 'Development','Repeat'){
         if((Get-Content -LiteralPath Binary.txt) -cne (Get-FileHash Survey.exe).Hash){throw 'Changed program between blocks'}
         $start=if($Phase -eq 'Development'){71005}else{71025}
@@ -54,6 +62,10 @@ try {
         $last=if($Phase -eq 'Pilot'){71004}else{71048}
         & node "$PSScriptRoot/Study.cjs" $last
         if($LASTEXITCODE){throw 'Allocation report failed'}
+        if($Verify){
+            & node "$PSScriptRoot/Report.cjs" verify
+            if($LASTEXITCODE){throw 'Field reproduction failed'}
+        }
         return
     }
     $pf=[Environment]::GetFolderPath('ProgramFilesX86')
