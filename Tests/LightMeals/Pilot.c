@@ -33,6 +33,7 @@ typedef struct {
     LLFoodTag live[MENUS];
     float x,y;
     int type,expires,pushes;
+    int firstPush,lastPush,holder,reed,reedBorn,revision;
     unsigned generation;
 } Stock;
 typedef struct {
@@ -45,7 +46,7 @@ typedef struct {
 static Trace logbook;
 static LLContext world,plain;
 static LLShoreTick frame;
-static FILE *stops,*items,*supply;
+static FILE *stops,*items,*supply,*swept;
 
 static FILE *table(const char *path,const char *header){
     FILE *file=NULL;
@@ -120,6 +121,10 @@ static void record_item(int i,const char *exitKind){
         exitKind,s.tick,shelf->pushes,shelf->x,shelf->y);
     for(int k=0;k<MENUS;k++)fprintf(items,",%u,%u",item[k].tag.source,item[k].tag.profile);
     fputc('\n',items);
+    if(shelf->pushes)fprintf(swept,"%u,%u,%u,%u,%u,%u,%u,%.9g,%.9g,%d,%d,%d,%d,%d,%d,%d,%.9g,%.9g,%d,%s,%d\n",
+        world.seed,item->tag.era,item->slot,item->born,item->generation,item->tag.source,item->tag.profile,
+        item->originX,item->originY,shelf->firstPush,shelf->holder,shelf->reed,shelf->reedBorn,shelf->revision,
+        shelf->lastPush,shelf->pushes,shelf->x,shelf->y,shelf->expires,exitKind,s.tick);
 }
 
 static void depart(int i,int expired){
@@ -170,8 +175,11 @@ static void check_tick(void){
         for(int j=0;j<meals;j++)assert(frame.meal[j].light.slot!=i+1);
         if(!shelf->pushes++){
             assert(item->originX==e->fromX&&item->originY==e->fromY);
+            shelf->firstPush=s.tick;shelf->holder=e->holder;
+            shelf->reed=e->reed.slot;shelf->reedBorn=e->reed.born;shelf->revision=e->revision;
             logbook.moved++;
         }
+        shelf->lastPush=s.tick;
         logbook.moves++;
     }
     int stock[3]={0},moved=0;
@@ -242,9 +250,13 @@ int main(void){
           "patchSource,patchProfile,reverseSource,reverseProfile,thirdSource,thirdProfile");
     supply=table("Supply.csv","seed,attempts,rejected,arrived,expired,eaten,stock,pairAttempts,pairRejected,pearls,"
           "pairExpired,pairEaten,pairStock,pushes,moved,earlierEra,pairEnergy,remains,taken,drain");
+    swept=table("Swept.csv","seed,created,slot,born,generation,source,profile,originX,originY,firstPush,holder,reed,"
+          "reedBorn,revision,lastPush,pushes,x,y,expires,end,tick");
     start_trials();
     replay(71001);replay(71038);replay(71013);
     end_trials();
-    finish(stops);finish(items);finish(supply);
+    finish(stops);finish(items);finish(supply);finish(swept);
+    printf("Native context %u, live tag %zu, allocation %zu, book %zu bytes\n",
+        ll_size(),sizeof(LLFoodTag),sizeof(LLFoodAllocation),sizeof(LLFoodBook));
     return 0;
 }

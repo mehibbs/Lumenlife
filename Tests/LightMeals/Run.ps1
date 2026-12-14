@@ -83,6 +83,8 @@ try {
         }
     }
     Write-Output 'PASS six rule 110 historical stops'
+    & node "$PSScriptRoot/Check.cjs"
+    if($LASTEXITCODE){throw 'Independent meal verification failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
