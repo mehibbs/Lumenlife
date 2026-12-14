@@ -90,16 +90,15 @@ static void read_admission(Record *r,const MealBirth *b,int now){
     a->parent=b->parent;
     a->root=b->parent?p->root:b->id;
     uint32_t draw=inherited_draw(r->seed,b->era,b->parent,b->id);
-    int step=b->parent?((draw%16==1)-(draw%16==0)):0;
+    int step=b->parent&&r->arm!=MEAL_BALANCED?((draw%16==1)-(draw%16==0)):0;
     int reflected=abs(p->units+step)>8;
     a->units=p->units+(reflected?-step:step);
     a->origin=(!b->parent||step)?b->id:p->origin;
     a->links=a->units&&!step?p->links+1:0;
-    if(r->arm!=MEAL_BALANCED){
-        REQUIRE(b->gene.draw==draw&&b->gene.inherited==p->units&&b->gene.step==step);
-        REQUIRE(b->gene.reflected==reflected&&b->gene.units==a->units);
-        REQUIRE(b->origin==a->origin&&b->parentOrigin==p->origin);
-    }
+    REQUIRE(b->gene.draw==(r->arm==MEAL_BALANCED?0:draw));
+    REQUIRE(b->gene.inherited==p->units&&b->gene.step==step);
+    REQUIRE(b->gene.reflected==reflected&&b->gene.units==a->units);
+    REQUIRE(b->origin==a->origin&&b->parentOrigin==p->origin);
     REQUIRE(b->applied==(r->arm==MEAL_ACTIVE?a->units:0));
     sum->serial++;
     sum->nonzero+=a->units!=0;

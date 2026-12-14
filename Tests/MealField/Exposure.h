@@ -34,6 +34,24 @@ static void read_exposure(Record *r,const MealExposure *e,int now){
     }
     REQUIRE(e->nearest.slot==(nearest?nearest->identity.slot:0));
     if(nearest)REQUIRE(!memcmp(&nearest->identity,&e->nearest,sizeof e->nearest));
+    if(activeContext==&r->world){
+        int i=0;
+        while(i<s.n&&s.life[i].id!=e->id)i++;
+        REQUIRE(i<s.n&&e->vision==132+165*s.life[i].gene[1]);
+        REQUIRE(e->x==s.life[i].x&&e->y==s.life[i].y&&e->mouth==rBody(s.life+i)+7);
+        float reach=.24f+.76f*r->world.tide.bodies[i].genes[TIDE_ROT];
+        int nearer=0;
+        for(int j=0;j<r->world.tide.falls;j++){
+            const LLRemains *fall=&r->world.tide.fall[j].body;
+            float weight=reach*(.57f+.43f*fall->fresh);
+            float distance=(sq(e->x-fall->x)+sq(e->y-fall->y))/(weight*weight);
+            if(distance<best){
+                best=distance;
+                nearer=fall->id;
+            }
+        }
+        REQUIRE(nearer==e->remains);
+    }
     Totals *total=&r->totals;
     total->totalDecisions++;
     total->both+=available[0]&&available[1];
@@ -123,7 +141,7 @@ static void verify_records(const Record *r,int now){
     for(int j=0;j<v->pushes;j++){
         REQUIRE(!memcmp(r->shore.effect+j,&v->push[j].effect,sizeof(LLShoreEffect)));
     }
-    REQUIRE(v->costs==(s.materials.count?r->shore.efforts:v->costs));
+    if(s.materials.count)REQUIRE(v->costs==r->shore.efforts);
     for(int j=0;j<r->shore.efforts;j++)REQUIRE(v->cost[j].id==r->shore.effort[j].id);
 }
 
