@@ -39,11 +39,25 @@ try {
     New-Item -ItemType Directory -Path Core | Out-Null
     Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
     $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/engine.c"
+    # Reuse the actual solitary block, from the debit through the receipt,
+    # on disposable pre-contact copies. Only its input to gain can change.
+    $start=$code.IndexOf('habitat_used(p->x,p->y,1);')
+    $end=$code.IndexOf('}else if(p->type==2 &&')
+    $gain='float value=gain(a,nutrition,1,0);'
+    if($start -lt 0 -or $end -le $start){throw 'Review native solitary boundaries'}
+    $bite=$code.Substring($start,$end-$start)
+    if(!$bite.Contains($gain) -or !$bite.Contains('shoreRecord->meal[')){throw 'Missing native solitary credit'}
+    $bite=$bite.Replace($gain,'float value=gain(a,price(base,nutrition,partA,units,strength,&offered),1,0);')
+    Set-Content -LiteralPath Bite.inc -Value $bite -Encoding utf8
     $sites=[ordered]@{
         'int i=pick(FOOD);'='attempt(type);int i=pick(FOOD);'
         'if(activeContext->shore.rules)activeContext->shore.generation[i]++;'='if(activeContext->shore.rules)activeContext->shore.generation[i]++;arrive(i);'
+        'tide_birth(a,p);'='tide_birth(a,p);admit(slot(a),p?slot(p):-1);'
+        'tide_remove(i,s.n-1);'='tide_remove(i,s.n-1);remove_actor(i,s.n-1);'
+        'a->energy-=cost;a->reward-=cost;'='charge(slot(a),cost);a->energy-=cost;a->reward-=cost;'
+        'lab_gain(a,amount,kind);'='if(!copying)lab_gain(a,amount,kind);'
         'habitat_used(p->x,p->y,1);'='before_meal(slot(a),i);habitat_used(p->x,p->y,1);'
-        'float value=gain(a,nutrition,1,0);'='float value=gain(a,nutrition,1,0);paid(slot(a),i,nutrition,value);'
+        $gain='float value=gain(a,marker(nutrition),1,0);paid(slot(a),i,nutrition,value);'
         'p->type=0;record(PAIR'='depart(i,0);p->type=0;record(PAIR'
         'if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;'='if(s.tick-p->birth>HZ*(p->type==2?112:86)){if(p->type)depart(i,1);p->type=0;}'
     }
