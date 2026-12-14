@@ -165,6 +165,7 @@ static int ll_lives_change(LLContext *ctx,LLLifeWatch *watch,LLLifeSink sink,voi
         LLEntry entry={a->parent,w->epoch,a->gen,a->birth,a->clan,legs(a),a->hue};
         memcpy(entry.gene,a->gene,sizeof entry.gene);
         memcpy(entry.wild,ctx->tide.bodies[i].genes,sizeof entry.wild);
+        entry.shore=shore_entry(ctx,i);
         if(!sink(user,w->tick,a->id,&entry))return 0;
     }
     watch->count=w->n;

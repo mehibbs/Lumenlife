@@ -63,47 +63,123 @@ static int compare(const void *a,const void *b){
     return (x>y)-(x<y);
 }
 
-// Same world, post-feeding light grid, grip and pre-haul poses. The two
-// calls differ only in capture, resolution and application of reed sweeps.
-// Discard the mat_finish-only branch every tick. Copying and checking are
-// outside the two clocks. No accumulated population difference is possible.
-static LLContext other;
+// The complete haul write set. The untimed round checks this against every
+// byte of the full context. Keep large context copies out of sampled ticks.
+typedef struct {
+    LLMaterials materials;
+    Light lights[FOOD];
+    int holding[MAX];
+} HaulState;
+enum { FINISH, CONTACT, EMPTY, CALLS };
+static HaulState expectedHaul[CALLS];
+static LLContext original;
 static struct {
     int reverse,heldTicks,heldReeds,moved;
-    long long ticks[2];
+    int calls[CALLS];
+    long long ticks[CALLS];
 } contactCost;
+static void save_haul(HaulState *p){
+    p->materials=s.materials;
+    memcpy(p->lights,s.lights,sizeof p->lights);
+    for(int i=0;i<s.n;i++)p->holding[i]=s.life[i].holding;
+}
+static void restore_haul(const HaulState *p){
+    s.materials=p->materials;
+    memcpy(s.lights,p->lights,sizeof p->lights);
+    for(int i=0;i<s.n;i++)s.life[i].holding=p->holding[i];
+}
+static void check_haul(const HaulState *p){
+    assert(!memcmp(&s.materials,&p->materials,sizeof p->materials));
+    assert(!memcmp(s.lights,p->lights,sizeof p->lights));
+    for(int i=0;i<s.n;i++)assert(s.life[i].holding==p->holding[i]);
+}
+// Read the same cache lines before every call, including the two empty
+// brackets. Touch the relevant animal inputs without reading neural weights.
+static void touch(const void *data,usize bytes){
+    const volatile byte *p=data;
+    for(usize i=0;i<bytes;i+=64)(void)p[i];
+    (void)p[bytes-1];
+}
+static void prime_haul(void){
+    restore_haul(&expectedHaul[EMPTY]);
+    check_haul(&expectedHaul[EMPTY]);
+    touch(&s.materials,sizeof s.materials);
+    touch(s.lights,sizeof s.lights);
+    touch(lightHead,sizeof lightHead);
+    touch(lightNext,sizeof lightNext);
+    touch(topo,sizeof topo);
+    touch(&activeContext->shore,sizeof activeContext->shore);
+    touch(&s,offsetof(World,life));
+    for(int i=0;i<s.n;i++){
+        const Mote *a=s.life+i;
+        touch(a,offsetof(Mote,parentGene));
+        touch(&a->holding,offsetof(Mote,palm)-offsetof(Mote,holding));
+    }
+}
+static void empty_haul(void){}
+typedef void (*HaulCall)(void);
+static HaulCall const operations[CALLS]={mat_finish,shore_end,empty_haul};
+// Use one indirect call site for both operations and the empty bracket.
+__declspec(noinline) static long long bracket(HaulCall call){
+    long long t=stamp();
+    call();
+    return stamp()-t;
+}
 static void paired_haul(void){
     int held=0;
     for(int i=0;i<s.n;i++)held+=!!s.life[i].holding;
     if(!held){materials_end();return;}
     contactCost.heldTicks++;
     contactCost.heldReeds+=held;
-    LLContext *live=activeContext;
-    other=*live;
-    for(int k=0;k<2;k++){
-        int on=k^contactCost.reverse;
-        activeContext=on?live:&other;
-        long long t=stamp();
-        if(on)shore_end();else mat_finish();
-        contactCost.ticks[on]+=stamp()-t;
+    LLContext *const address=activeContext;
+    const uint rng=s.rng;
+    const int living=s.n;
+    if(!us)original=*address;
+    save_haul(&expectedHaul[EMPTY]);
+    // Rehearse both paths outside the clock and keep both expected results.
+    for(int arm=FINISH;arm<=CONTACT;arm++){
+        operations[arm]();
+        save_haul(&expectedHaul[arm]);
+        restore_haul(&expectedHaul[EMPTY]);
+        if(!us)assert(!memcmp(address,&original,sizeof original));
     }
-    activeContext=live;
+    const HaulState *base=&expectedHaul[FINISH],*on=&expectedHaul[CONTACT];
+    assert(!memcmp(&base->materials,&on->materials,sizeof base->materials));
+    assert(!memcmp(base->holding,on->holding,s.n*sizeof *base->holding));
+    assert(!memcmp(base->lights,s.lights,sizeof base->lights));
     for(int i=0;i<FOOD;i++){
-        const Light *p=s.lights+i;
-        Light *q=other.state.lights+i;
+        const Light *p=on->lights+i,*q=base->lights+i;
+        assert(p->type==q->type&&p->birth==q->birth);
         if(p->x==q->x&&p->y==q->y)continue;
         double dx=(double)p->x-q->x,dy=(double)p->y-q->y;
-        assert(p->type==1&&live->shore.generation[i]&&dx*dx+dy*dy<=4.);
-        q->x=p->x;q->y=p->y;
+        assert(p->type==1&&address->shore.generation[i]&&dx*dx+dy*dy<=4.);
         contactCost.moved++;
     }
-    assert(!memcmp(&other,live,sizeof other));
+    // Two calls per arm per pose, ABBA or BAAB on alternating rounds.
+    // The two enclosing empty intervals estimate a single common overhead.
+    int a=contactCost.reverse,b=1-a;
+    const int order[]={EMPTY,a,b,b,a,EMPTY};
+    for(int i=0;i<6;i++){
+        int arm=order[i];
+        prime_haul();
+        assert(activeContext==address);
+        contactCost.ticks[arm]+=bracket(operations[arm]);
+        contactCost.calls[arm]++;
+        assert(activeContext==address&&s.rng==rng&&s.n==living);
+        check_haul(&expectedHaul[arm]);
+        if(!us){
+            restore_haul(&expectedHaul[EMPTY]);
+            assert(!memcmp(address,&original,sizeof original));
+        }
+    }
+    restore_haul(on);
 }
 static void contacts(const Snapshot *from,const Snapshot *end,int reverse){
     memset(&contactCost,0,sizeof contactCost);
     contactCost.reverse=reverse;
     work=*from;
     ll_history_step(&work.ctx,&work.log,end->log.tick-from->log.tick);
+    for(int arm=0;arm<CALLS;arm++)assert(contactCost.calls[arm]==2*contactCost.heldTicks);
     equal(&work,end);
 }
 
@@ -165,8 +241,8 @@ static void window(FILE *file,int seed,int cell,int round,int order,int arm,
 static const int points[]={9600,28800,115040,115199,115200,116080};
 enum { POINTS=sizeof points/sizeof *points };
 static Snapshot route[ARMS][POINTS];
-static void prepare(int seed,const int *ticks,int count){
-    for(int arm=0;arm<ARMS;arm++){
+static void prepare(int seed,const int *ticks,int count,int firstArm){
+    for(int arm=firstArm;arm<ARMS;arm++){
         start(&work,arm,seed);
         start(&checkpoint,arm,seed);
         for(int i=0;i<count;i++){
@@ -180,11 +256,15 @@ static void prepare(int seed,const int *ticks,int count){
         }
     }
 }
-static void matrix(FILE *windows,FILE *held,int scene,double scale){
+static void matrix(FILE *windows,FILE *held,FILE *control,int scene,double scale){
     const int ticks[]={WARM,END};
     int seed=scene?91638:91932;
-    prepare(seed,ticks,2);
-    for(int round=0;round<=ROUNDS;round++){
+    prepare(seed,ticks,2,windows?OLD_WILD:NEW_SHORE);
+    if(control){
+        fprintf(control,"%d,",seed);
+        hashes(control,NEW_SHORE,&route[NEW_SHORE][1]);
+    }
+    for(int round=0;windows&&round<=ROUNDS;round++){
         us=round?scale:0;
         for(int cell=0;cell<3;cell++)for(int order=1;order<=2;order++){
             int arm=pairs[cell][(round+order+scene)%2];
@@ -198,9 +278,11 @@ static void matrix(FILE *windows,FILE *held,int scene,double scale){
         us=round?scale:0;
         contacts(&route[NEW_SHORE][0],&route[NEW_SHORE][1],(round+1+scene)%2);
         if(!round)continue;
-        fprintf(held,"%d,%d,%d,%d,%d,%d,%.4f,%.4f,",seed,round,contactCost.reverse,
-            contactCost.heldTicks,contactCost.heldReeds,contactCost.moved,
-            contactCost.ticks[0]*us,contactCost.ticks[1]*us);
+        // Store sums before subtraction. The report removes the same empty
+        // sum from each and divides by two, with no per-call rounding or floor.
+        fprintf(held,"%d,%d,%d,%d,%d,%d,%d,%.7f,%.7f,%.7f,",seed,round,contactCost.reverse,
+            contactCost.heldTicks,contactCost.heldReeds,contactCost.moved,contactCost.calls[EMPTY],
+            contactCost.ticks[FINISH]*us,contactCost.ticks[CONTACT]*us,contactCost.ticks[EMPTY]*us);
         hashes(held,NEW_SHORE,&work);
     }
 }
@@ -240,16 +322,22 @@ static FILE *output(const char *path,const char *prefix){
     fprintf(file,"%s,%s\n",prefix,fields);
     return file;
 }
-static void measure(void){
+static void measure(int heldOnly){
     long long hz;
     assert(QueryPerformanceFrequency(&hz)&&hz>0);
     double scale=1000000./hz;
-    FILE *windows=output("Windows.csv","seed,cell,round,order,arm,historyFirst,batches,rawUs,historyUs,copyUs,replay159Us,p50Us,p95Us,p99Us,maxUs,min,max,bodies");
-    FILE *held=output("Held.csv","seed,round,contactFirst,heldTicks,heldReeds,moved,baseUs,contactUs");
-    for(int scene=0;scene<2;scene++)matrix(windows,held,scene,scale);
-    assert(!ferror(windows)&&!fclose(windows)&&!ferror(held)&&!fclose(held));
+    FILE *windows=heldOnly?NULL:output("Windows.csv","seed,cell,round,order,arm,historyFirst,batches,rawUs,historyUs,copyUs,replay159Us,p50Us,p95Us,p99Us,maxUs,min,max,bodies");
+    FILE *control=heldOnly?output("Control.csv","seed"):NULL;
+    FILE *held=output("Held.csv","seed,round,contactFirst,heldTicks,heldReeds,moved,callsPerArm,baseSumUs,contactSumUs,emptySumUs");
+    for(int scene=0;scene<2;scene++)matrix(windows,held,control,scene,scale);
+    assert(!ferror(held)&&!fclose(held));
+    if(heldOnly){
+        assert(!ferror(control)&&!fclose(control));
+        return;
+    }
+    assert(!ferror(windows)&&!fclose(windows));
     FILE *file=output("Replay.csv","round,order,arm,operation,repeat,us");
-    prepare(709,points,POINTS);
+    prepare(709,points,POINTS,OLD_WILD);
     const int sequence[]={OLD_WILD,NEW_WILD,NEW_SHORE,OLD_SOCIAL,NEW_SOCIAL};
     us=scale;
     for(int round=1;round<=2;round++)for(int i=0;i<ARMS;i++)
@@ -259,7 +347,7 @@ static void measure(void){
 static void fixture(void){
     // No clock calls, benchmark seeds, measurement windows or long replay.
     const int ticks[]={277};
-    prepare(709,ticks,1);
+    prepare(709,ticks,1,OLD_WILD);
     assert(ll_hash(&route[OLD_WILD][0].ctx)==15181611u);
     assert(ll_hash(&route[OLD_SOCIAL][0].ctx)==1761443520u);
     Snapshot *before=&route[NEW_SHORE][0],*after=&route[NEW_SHORE][1];
@@ -269,9 +357,21 @@ static void fixture(void){
     for(int order=0;order<2;order++){
         contacts(before,after,order);
         assert(contactCost.heldTicks==1&&contactCost.moved==1&&ll_hash(&work.ctx)==631505320u);
-        assert(!contactCost.ticks[0]&&!contactCost.ticks[1]);
+        for(int arm=0;arm<CALLS;arm++)assert(contactCost.calls[arm]==2&&!contactCost.ticks[arm]);
     }
-    printf("PASS untimed 709, legacy prefixes and histories, held move in both orders, contexts %u/%u, history %zu\n",
+    // A forced release mutates holding as well as the reed. Verify that
+    // each repetition starts with the old grip, then exercise an empty tick.
+    *before=*after;
+    before->ctx.state.materials.controls|=MAT_NO_GRIP;
+    *after=*before;
+    advance_to(after,NEW_SHORE,10870);
+    contacts(before,after,1);
+    assert(contactCost.heldTicks==1&&!contactCost.moved&&!work.ctx.state.materials.pieces[26].owner);
+    *before=*after;
+    advance_to(after,NEW_SHORE,10871);
+    contacts(before,after,0);
+    assert(!contactCost.heldTicks&&!contactCost.calls[EMPTY]);
+    printf("PASS untimed 709, legacy prefixes and histories, both orders, release and empty tick, contexts %u/%u, history %zu\n",
            api[OLD_WILD]->contextBytes,api[NEW_WILD]->contextBytes,sizeof(LLHistory));
 }
 int main(int argc,char **argv){
@@ -283,7 +383,8 @@ int main(int argc,char **argv){
         assert(core->contextBytes==(core==api[OLD_WILD]?offsetof(LLContext,shore):sizeof(LLContext)));
     }
     if(argc==2&&!strcmp(argv[1],"check"))fixture();
-    else if(argc==2&&!strcmp(argv[1],"measure"))measure();
+    else if(argc==2&&!strcmp(argv[1],"measure"))measure(0);
+    else if(argc==2&&!strcmp(argv[1],"held"))measure(1);
     else return 2;
     return 0;
 }

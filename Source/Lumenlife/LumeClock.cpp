@@ -17,8 +17,8 @@ namespace
     {
         for(const TCHAR* Param:{TEXT("LumeProof"),TEXT("LumeAudioProof"),TEXT("LumeDawnProof"),TEXT("LumeLearnProof"),
             TEXT("LumeWatch"),TEXT("LumeCapture"),TEXT("LumeBench"),TEXT("LumeTour")})
-            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds100"));
-        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds100"));
+            if(FParse::Param(FCommandLine::Get(),Param))return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("ProofWorlds101"));
+        return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds101"));
     }
     struct FSaveFormat
     {
@@ -29,11 +29,12 @@ namespace
         bool Shore() const{return Rules!=LL_RULE_REFERENCE;}
     };
     constexpr FSaveFormat SaveFormats[]={
-        {LL_RULE_REFERENCE,       TEXT("Lumenlife-100R-"),    nullptr,                        false,false},
-        {LL_RULE_SHORE,           TEXT("Lumenlife-100S-"),    nullptr,                        false,false},
-        {LL_RULE_WILD,            TEXT("Lumenlife-100V-"),    TEXT("Lumenlife-100H-"),        true,false},
-        {LL_RULE_SOCIAL,          TEXT("Lumenlife-100W-"),    TEXT("Lumenlife-100A-"),        true,true},
-        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-100Reach-"),TEXT("Lumenlife-100ReachAuto-"),true,false}
+        {LL_RULE_REFERENCE,       TEXT("Lumenlife-101R-"),    nullptr,                        false,false},
+        {LL_RULE_SHORE,           TEXT("Lumenlife-101S-"),    nullptr,                        false,false},
+        {LL_RULE_WILD,            TEXT("Lumenlife-101V-"),    TEXT("Lumenlife-101H-"),        true,false},
+        {LL_RULE_SOCIAL,          TEXT("Lumenlife-101W-"),    TEXT("Lumenlife-101A-"),        true,true},
+        {LL_RULE_WORKING_SHORE_V1,TEXT("Lumenlife-101Reach-"),TEXT("Lumenlife-101ReachAuto-"),true,false},
+        {LL_RULE_WORKING_SHORE_V2,TEXT("Lumenlife-101Weight-"),TEXT("Lumenlife-101WeightAuto-"),true,false}
     };
     const FSaveFormat* SaveFormat(uint32 Rules)
     {
@@ -74,7 +75,7 @@ namespace
     FString SaveHeader(const FSaveFormat& Format,uint32 Seed,int32 Tick,int32 Focus)
     {
         const FString Name=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
-        return FString::Printf(TEXT("{\"format\":\"lumen-10.0\",\"schema\":100001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
+        return FString::Printf(TEXT("{\"format\":\"lumen-10.1\",\"schema\":101001,\"rules\":%u,\"shore\":%d,\"wild\":%d,\"policy\":\"%s\",\"hz\":16,\"cells\":10,\"mask\":1023,\"seed\":%u,\"name\":\"%s\",\"tick\":%d,\"focus\":%d,\"pins\":\""),
             Format.Rules,int32(Format.Shore()),int32(Format.Wild),Format.Social?TEXT("second-nature-9"):TEXT("civilisation-5"),
             Seed,*Name,Tick,Focus);
     }
@@ -105,6 +106,22 @@ namespace
         Body.Fang=A.fang;Body.Plate=A.plate;Body.Veil=A.veil;
         Body.Burst=A.burst;Body.Rot=A.rot;
     }
+    bool BodySample(void* World,const FLumeFrame& Frame,int32 Tick,int32 Era,int32 Id,int32 Birth,
+                    int32 Pairs,LLShoreBody& Out)
+    {
+        const auto& S=Out.scope;
+        const auto& G=Out.grip;
+        if(!ll_shore_body(World,Id,&Out)||!S.complete||S.version!=LL_SHORE_BODY_ABI||
+           S.seed!=Frame.Seed||S.rules!=Frame.Rules||S.tick!=Tick||S.epoch!=Era||
+           G.id!=Id||G.birth!=Birth||G.pairs!=Pairs||G.boundPair<0||G.boundPair>Pairs||
+           Out.birth.version!=LL_SHORE_BODY_ABI||!(Out.growth>=0.f&&Out.growth<=1.f))return false;
+        // A free v2 animal can have no reachable sensor target at all.
+        if(!G.activePair)return G.reed.slot==0&&(G.boundPair||S.rules==LL_RULE_WORKING_SHORE_V2);
+        const LLMaterials& M=*ll_materials(World);
+        if(G.activePair<1||G.activePair!=G.boundPair||G.reed.slot<1||G.reed.slot>M.count)return false;
+        const LLFrond& P=M.pieces[G.reed.slot-1];
+        return P.born==G.reed.born&&P.owner==Id;
+    }
 }
 bool FLumeClock::Reset(uint32 Seed,bool Wild,bool Social,bool Working)
 {
@@ -119,7 +136,6 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
     Fresh.SetNumUninitialized(ll_size());
     if(!ll_init_rules(Fresh.GetData(),Seed,Rules)||ll_rules(Fresh.GetData())!=Rules)return false;
     Review.Reset();Bookmarks.Reset();
-    Portraits.Reset();ArchivedThrough=0;
     Active=MoveTemp(Fresh);
     LookAhead.SetNumUninitialized(ll_size());
     Now=MakeUnique<LLPicture>(); Next=MakeUnique<LLPicture>();
@@ -161,6 +177,56 @@ bool FLumeClock::CopyShoreAt(int32 Tick,TArray<uint8>& Out) const
     }
     return false;
 }
+bool FLumeClock::ReadBodyAt(int32 Id,int32 Tick,LLShoreBody& Out) const
+{
+    Out={};
+    FLifeRow Life;
+    TArray<uint8> Scratch;
+    if(Tick>Frame.Tick||!Ledger.ReadOne(Id,Tick,Life)||Life.Death||!CopyShoreAt(Tick,Scratch))return false;
+    LLShoreBody Sample{};
+    if(!BodySample(Scratch.GetData(),Frame,Tick,Life.Era,Id,Life.Birth,Life.Pairs,Sample))return false;
+    Out=Sample;
+    return true;
+}
+bool FLumeClock::ReadOppositeLoad(int32 Id,int32 Tick,LLShoreBody& Out) const
+{
+    Out={};
+    FLifeRow Life;
+    if(!IsWorkingShore()||Review||Tick>Frame.Tick||Tick>FMath::FloorToInt(At)||
+       !Ledger.ReadOne(Id,Tick,Life)||Life.Death||Rewind.IsEmpty())return false;
+    int32 First=FMath::Max(Oldest(),Life.Entered);
+    // If a retained checkpoint already has the opposite hold, the last
+    // transition must be at or after it. Do not replay the older prefix.
+    const auto* Current=Tick==Frame.Tick?Frame.Get(Id):nullptr;
+    if(Current&&Current->bHasShoreBody&&Current->Birth==Life.Birth){
+        for(int32 I=Rewind.Num()-1;I>=0&&Rewind[I].Tick>First;--I){
+            const auto& Stamp=Rewind[I];
+            if(Stamp.Tick>=Tick)continue;
+            const LLMaterials& M=*ll_materials(Stamp.Data.GetData());
+            bool Held=false;
+            for(int32 J=0;J<M.count;++J)if(M.pieces[J].owner==Id){Held=true;break;}
+            if(Held!=bool(Current->Holding)){First=Stamp.Tick;break;}
+        }
+    }
+    TArray<uint8> Scratch;
+    if(First>=Tick||!CopyShoreAt(First,Scratch))return false;
+    // One forward pass, one copy. Keep only the last adjacent transition.
+    // A gap breaks continuity even if the same animal appears on both sides.
+    LLShoreBody Previous{},Opposite{};
+    for(int32 T=First;T<=Tick;++T){
+        if(T>First)ll_step(Scratch.GetData(),1);
+        LLShoreBody Sample{};
+        if(!BodySample(Scratch.GetData(),Frame,T,Life.Era,Id,Life.Birth,Life.Pairs,Sample)){
+            Previous={};Opposite={};
+            continue;
+        }
+        if(Previous.scope.complete&&bool(Previous.grip.activePair)!=bool(Sample.grip.activePair))Opposite=Previous;
+        Previous=Sample;
+    }
+    if(!Opposite.scope.complete)return false;
+    Out=Opposite;
+    return true;
+}
 bool FLumeClock::Remember(int32 Id,int32 Tick,LLSocialView& View) const
 {
     View={};
@@ -193,33 +259,32 @@ bool FLumeClock::Encounters(const LLSocialView& View,LLFaceHistory& Out) const
     }
     return false;
 }
-void FLumeClock::ArchiveFounders()
-{
-    // A newborn must live at least 23 seconds before reproducing. Sample
-    // immutable traits at every ten-second checkpoint, even on a long seek.
-    if(LiveNotes->serial<=ArchivedThrough)return;
-    ll_view(Active.GetData(),Next.Get());LastTick=INDEX_NONE;
-    for(int32 I=0;I<Next->count;I++){
-        const LLActor& A=Next->actors[I];
-        if(A.id>ArchivedThrough)Inheritance(Portraits.FindOrAdd(A.id),A);
-    }
-    for(int32 Id=FMath::Max(1,ArchivedThrough-8191);Id<=LiveNotes->serial-8192;Id++)Portraits.Remove(Id);
-    ArchivedThrough=LiveNotes->serial;
-}
 TArray<FLumeBody> FLumeClock::Forebears(int32 Id) const
 {
+    // Keep one admission record per life. Project only the five requested
+    // ancestors, with no borrowed load, grip, position or later death.
     TArray<FLumeBody> Result;
-    const FLumeBody* Child=Frame.Get(Id);
-    for(int32 J=0;Child&&Child->Parent&&J<5;J++){
-        Child=Portraits.Find(Child->Parent);
-        if(!Child||Child->Birth>Frame.Tick)break;
-        Result.Add(*Child);
+    const FLumeBody* Subject=Frame.Get(Id);
+    FLifeRow Child;
+    if(!Subject||!Ledger.ReadOne(Id,Frame.Tick,Child)||Child.Death||Child.Era!=Frame.Epoch||
+       Child.Birth!=Subject->Birth||Child.Parent!=Subject->Parent)return Result;
+    while(Child.Parent&&Result.Num()<5){
+        FLifeRow Parent;
+        if(!Ledger.ReadOne(Child.Parent,Child.Entered,Parent)||Parent.Death||
+           Parent.Era!=Child.Era||Parent.Gen+1!=Child.Gen)break;
+        FLumeBody& Body=Result.AddDefaulted_GetRef();
+        Body.Id=Parent.Id;Body.Parent=Parent.Parent;Body.Generation=Parent.Gen;Body.Family=Parent.Clan;
+        Body.Pairs=Parent.Pairs;Body.Birth=Parent.Birth;Body.Colour=Lineage(Parent.Clan,Parent.Hue);
+        FMemory::Memcpy(Body.Traits,Parent.Gene,sizeof Parent.Gene);
+        Body.Fang=Parent.Wild[0];Body.Plate=Parent.Wild[1];Body.Veil=Parent.Wild[2];
+        Body.Burst=Parent.Wild[3];Body.Rot=Parent.Wild[4];
+        if(Parent.bHasBody){Body.Reach=Parent.Reach;Body.Power=Parent.Power;}
+        Child=Parent;
     }
     return Result;
 }
 void FLumeClock::Store()
 {
-    ArchiveFounders();
     if(Rewind.Num()==32)
     {
         FStamp Reuse=MoveTemp(Rewind[0]);
@@ -348,13 +413,13 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
         const LLActor& Future=Neighbours[I]<0?A:Next->actors[Neighbours[I]];
         FLumeBody& Body=NewSample?Frame.Bodies.AddDefaulted_GetRef():Frame.Bodies[I];
         if(Working&&NewSample){
-            LLShoreGrip Grip{};
-            if(ll_shore_grip(Image.GetData(),A.id,&Grip)&&Grip.id==A.id&&Grip.birth==A.birthTick&&
-               Grip.pairs==A.pairs&&Grip.boundPair>0&&Grip.boundPair<=A.pairs&&
-               Grip.activePair==(A.holding?Grip.boundPair:0)&&Grip.reed.slot==A.holding&&
-               (!A.holding||(A.holding>0&&A.holding<=M.count&&Grip.reed.born==M.pieces[A.holding-1].born))){
-                Body.ShoreGrip=Grip;
-                Body.bHasShoreGrip=true;
+            LLShoreBody SampleBody{};
+            if(BodySample(Image.GetData(),Frame,Tick,Frame.Epoch,A.id,A.birthTick,A.pairs,SampleBody)&&
+               SampleBody.grip.reed.slot==A.holding){
+                Body.bHasShoreBody=true;
+                Body.ShoreBody=SampleBody;
+                Body.ShoreGrip=SampleBody.grip;
+                Body.bHasShoreGrip=SampleBody.grip.boundPair!=0;
             }
         }
         const bool Continuous=!Working||(Now->epoch==Next->epoch&&A.birthTick==Future.birthTick&&
@@ -424,7 +489,7 @@ FString FLumeClock::Export(bool Auto) const
     Files.MakeDirectory(*Dir,true);
     const FString Nonce=FGuid::NewGuid().ToString().Left(8);
     const FString Leaf=CanResume()?SaveLeaf(Auto?Format->Automatic:Format->Manual,Frame.Seed,Frame.Tick,Focus,Nonce,Json):
-        FString::Printf(TEXT("Lumenlife-100Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
+        FString::Printf(TEXT("Lumenlife-101Export-%u-%d-%s.lumen"),Frame.Seed,Frame.Tick,*Nonce);
     const FString File=FPaths::Combine(Dir,Leaf);
     // Only a complete write can become the latest save.
     const FString Temp=File+TEXT(".part");
@@ -443,7 +508,7 @@ TArray<FSeaSave> FLumeClock::Library() const
     const FString Dir=SaveFolder();
     IFileManager& Files=IFileManager::Get();
     TArray<FString> Leaves;
-    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-100*.lumen")),true,false);
+    Files.FindFiles(Leaves,*FPaths::Combine(Dir,TEXT("Lumenlife-101*.lumen")),true,false);
     TArray<FSeaSave> Result;
     for(const FString& Item:Leaves)
     {

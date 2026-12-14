@@ -1,0 +1,13 @@
+mode,a,b,metric,better,worse,tied,sets
+motors,-1,0,travel,126,194,40,360
+motors,-1,0,cost,0,0,360,360
+motors,1,0,travel,126,194,40,360
+motors,1,0,cost,0,0,360,360
+motors,1,-1,travel,160,160,40,360
+motors,1,-1,cost,0,0,360,360
+policy,-1,0,travel,122,198,40,360
+policy,-1,0,cost,160,160,40,360
+policy,1,0,travel,122,198,40,360
+policy,1,0,cost,160,160,40,360
+policy,1,-1,travel,160,160,40,360
+policy,1,-1,cost,160,160,40,360

@@ -5,7 +5,7 @@ param(
     [Parameter(Mandatory,ParameterSetName='Editor')][switch]$Editor,
     [Parameter(ParameterSetName='Editor')][string]$Engine='C:\Program Files\Epic Games\UE_5.8',
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag='Siblings',
-    [int]$Width=1920,[int]$Height=1080
+    [int]$Width=1920,[int]$Height=1080,[switch]$Bodies
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -19,26 +19,37 @@ if($Editor){
     $working=Split-Path $exe -Parent
     $flags=@()
 }
-$run='Siblings-'+[guid]::NewGuid().ToString('N').Substring(0,10)
+$name=if($Bodies){'Bodies'}else{'Siblings'}
+$proof=if($Bodies){'-LumeBodyProof'}else{'-LumeSiblingProof'}
+$run=$name+'-'+[guid]::NewGuid().ToString('N').Substring(0,10)
 $dest=(New-Item -ItemType Directory -Path "$root\Saved\Checks\$Tag\$run").FullName
 $report=Join-Path $dest 'Saved\Explorer'
-$flags+=@('-LumeProof','-LumeExplorer','-LumeSiblingProof','-NoSound','-RenderOffscreen','-windowed','-NoVSync',
+$flags+=@('-LumeProof','-LumeExplorer',$proof,'-NoSound','-RenderOffscreen','-windowed','-NoVSync',
     '-NoSplash','-Unattended','-NoCrashDialog','-NoLoadingScreen','-NoScreenMessages',
     '-ForceRes',"-ResX=$Width","-ResY=$Height",('-UserDir="'+$dest+'"'),('-abslog="'+$dest+'\Siblings.log"'))
 $start=[DateTime]::UtcNow
 $process=Start-Process -FilePath $exe -WorkingDirectory $working -ArgumentList $flags -WindowStyle Hidden -PassThru
-"Sibling proof PID $($process.Id) in $dest"
-if(!$process.WaitForExit(360000)){throw "Timeout in sibling proof, inspect PID $($process.Id)"}
+"$name proof PID $($process.Id) in $dest"
+if(!$process.WaitForExit(360000)){throw "Timeout in $name proof, inspect PID $($process.Id)"}
 if(Test-Path -LiteralPath "$report\Failure.txt"){throw (Get-Content -Raw -LiteralPath "$report\Failure.txt")}
-if($process.ExitCode -ne 0){throw "Sibling proof exited $($process.ExitCode)"}
-$record=Get-Item -LiteralPath "$report\Siblings.txt"
+if($process.ExitCode -ne 0){throw "$name proof exited $($process.ExitCode)"}
+$record=Get-Item -LiteralPath "$report\$name.txt"
 $line=Get-Content -Raw -LiteralPath $record.FullName
-if($record.LastWriteTimeUtc -lt $start -or $line -cne 'LUMEN_SIBLINGS_DONE seed=709 world=3312381551 tide=3506400662 frames=9'){
-    throw "Incomplete sibling proof in $report"
+$expected=if($Bodies){'LUMEN_BODIES_DONE seed=709 tick=4116 frames=9'}else{'LUMEN_SIBLINGS_DONE seed=709 world=3312381551 tide=3506400662 frames=9'}
+if($record.LastWriteTimeUtc -lt $start -or $line -cne $expected){
+    throw "Incomplete $name proof in $report"
 }
-if(Get-ChildItem -LiteralPath $dest -File -Recurse -Filter '*.lumen'){throw 'Sibling comparison created a world save'}
+$saves=@(Get-ChildItem -LiteralPath $dest -File -Recurse -Filter '*.lumen')
+if($Bodies){
+    if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds101' -or
+        $saves[0].Name -notlike 'Lumenlife-101Weight-709-4116-51-*'){throw 'Wrong body proof save'}
+    $save=Get-Content -LiteralPath $saves[0].FullName -Raw | ConvertFrom-Json
+    if($save.rules -ne 101 -or $save.schema -ne 101001 -or $save.checksum -ne 885333702 -or
+        $save.tide -ne 1716197801 -or $save.bodyHash -ne 1098258621){throw 'Wrong loaded checkpoint'}
+}elseif($saves.Count){throw 'Sibling comparison created a world save'}
 Add-Type -AssemblyName System.Drawing
 $views='siblings','large','double','newborn','single','dead','record','founder','social'
+if($Bodies){$views='actual','matched','large','double','pippa','balance','release','gale','middle'}
 $digests=@{}
 for($i=0;$i -lt $views.Count;$i++){
     $leaf='{0:d2}-{1}.png' -f ($i+1),$views[$i]

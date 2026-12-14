@@ -56,6 +56,9 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
         case LL_RULE_WILD: ll_init_wild(ctx,seed);break;
         case LL_RULE_SOCIAL: ll_init_social(ctx,seed);break;
         case LL_RULE_WORKING_SHORE_V1:
+        case LL_RULE_WORKING_SHORE_V2:
+        case LL_RULE_SHORE_FIXED:
+        case LL_RULE_SHORE_MARKER:
             ll_begin(ctx,seed,1,rules);activeContext->livingShore=1;break;
         default: return 0;
     }
@@ -64,7 +67,7 @@ int ll_init_rules(void *ctx,unsigned int seed,unsigned int rules){
 unsigned int ll_rules(const void *ctx){
     const LLContext *c=ctx;
     if(!c||c->state.epoch<1)return LL_RULE_UNKNOWN;
-    if(c->shore.rules==LL_RULE_WORKING_SHORE_V1&&c->livingShore==1&&
+    if(shore_rule(c->shore.rules)&&c->livingShore==1&&
        c->tide.wild==1&&!c->social.enabled)return c->shore.rules;
     if(!shore_disabled(&c->shore))return LL_RULE_UNKNOWN;
     // Each legacy option requires the preceding one.
@@ -74,20 +77,23 @@ unsigned int ll_rules(const void *ctx){
     if(wild)return LL_RULE_WILD;
     return shore?LL_RULE_SHORE:LL_RULE_REFERENCE;
 }
-static uint shore_hash(const void *data,usize size){
+static uint shore_hash_add(uint h,const void *data,usize size){
     const byte *p=data;
-    uint h=2166136261u;
     for(usize i=0;i<size;i++)h=(h^p[i])*16777619u;
     return h;
+}
+static uint shore_hash(const void *data,usize size){
+    return shore_hash_add(2166136261u,data,size);
 }
 int ll_shore_hashes(const void *ctx,LLShoreHashes *out){
     if(!out)return 0;
     memset(out,0,sizeof *out);
     uint rules=ll_rules(ctx);
-    if(rules==LL_RULE_WORKING_SHORE_V1){
+    if(shore_rule(rules)){
         const ShoreState *state=&((const LLContext*)ctx)->shore;
         out->rules=shore_hash(&state->rules,sizeof state->rules);
         out->body=shore_hash(state->pair,sizeof state->pair);
+        if(shore_v2(rules))out->body=shore_hash_add(out->body,state->bias,sizeof state->bias);
         out->lights=shore_hash(state->generation,sizeof state->generation);
     }
     return rules!=LL_RULE_UNKNOWN;
@@ -96,38 +102,114 @@ int ll_shore_step(void *ctx,LLShoreTick *out){
     if(!out||shoreRecord)return 0;
     out->scope=(LLShoreScope){0};
     out->mouths=out->meals=out->hauls=out->effects=out->blocked=out->unresolved=0;
-    if(ll_rules(ctx)!=LL_RULE_WORKING_SHORE_V1)return 0;
+    uint rules=ll_rules(ctx);
+    if(!shore_rule(rules))return 0;
     shoreRecord=out;
     out->scope.complete=1;
     ll_step(ctx,1);
     shoreRecord=NULL;
-    out->scope=(LLShoreScope){LL_SHORE_ABI,LL_RULE_WORKING_SHORE_V1,activeContext->seed,
+    out->scope=(LLShoreScope){LL_SHORE_ABI,rules,activeContext->seed,
         s.epoch,s.tick,out->scope.complete};
     return 1;
 }
-int ll_shore_grip(void *ctx,int id,LLShoreGrip *out){
-    if(!out)return 0;
-    memset(out,0,sizeof *out);
-    if(ll_rules(ctx)!=LL_RULE_WORKING_SHORE_V1||id<=0)return 0;
+// Reach and power are the child's actual, immutable palm traits. The
+// origin fields instead describe the parent and cannot stand in for them.
+static LLShoreBirth shore_entry(const LLContext *c,int i){
+    const Mote *a=c->state.life+i;
+    LLShoreBirth entry={LL_SHORE_BODY_ABI,a->reach,a->power};
+    if(shore_v2(c->shore.rules)){
+        entry.hasBias=1;
+        entry.bias=c->shore.bias[i];
+        if(c->shore.rules!=LL_RULE_SHORE_FIXED){
+            entry.mutationKey=shore_birth_key(c,a);
+            entry.mutation=shore_mutation(entry.mutationKey,a->parent);
+        }
+    }
+    return entry;
+}
+// Re-evaluate the completed pose for observation. Movement used the same
+// model at the beginning of the step, before separation and the haul.
+static int shore_project(Mote *a,const ShoreLoadBody *model,LLShoreBody *out){
+    ShoreLoadPose pose;
+    if(!mat_balance(a,model,&pose))return 0;
+    out->appliedBias=mat_bias(a);
+    out->supportCount=pose.supportPairs;
+    out->support=pose.support;out->slip=pose.slip;out->tilt=pose.tilt;
+    out->load=pose.load;out->propulsion=a->holding?pose.propulsion:1.f;
+    for(int i=0;i<model->pairs;i++){
+        const ShoreLoadPair *hand=model->pair+i;
+        const ShoreLoadFoot *foot=pose.foot+i;
+        LLShorePair *p=out->pair+i;
+        p->capacity=hand->share;p->span=hand->span;p->power=hand->strength;
+        p->targetX=hand->targetX;p->targetY=hand->targetY;p->pickupRadius=hand->pickupRadius;
+        for(int j=0;j<2;j++){
+            if(i+1==out->grip.activePair){
+                p->contact[j]=LL_SHORE_GRASP;
+                p->x[j]=out->grip.loadedX;p->y[j]=out->grip.loadedY;
+                continue;
+            }
+            float side=j?-foot->side:foot->side;
+            p->x[j]=model->x+model->radius*(foot->forward*model->fx-side*model->fy);
+            p->y[j]=model->y+model->radius*(foot->forward*model->fy+side*model->fx);
+            p->support[j]=.5f*foot->support;p->stroke[j]=.5f*foot->stroke;
+            p->contact[j]=foot->support>=foot->stroke?LL_SHORE_FOOT:LL_SHORE_PADDLE;
+        }
+    }
+    out->poseValid=1;
+    return 1;
+}
+static int shore_read(void *ctx,int id,LLShoreGrip *out,LLShoreBody *body){
+    LLContext *c=ctx;
+    uint rules=ll_rules(c);
+    if(!shore_rule(rules)||id<=0||c->state.n<1||c->state.n>MAX)return 0;
     LLContext *saved=activeContext;
     activeContext=ctx;
     uint fp=ll_fp_begin();
     for(int i=0;i<s.n;i++)if(s.life[i].id==id){
         ShoreBodyPose p;
-        if(shore_body_pose(s.life+i,activeContext->shore.pair[i],&p))
-            *out=(LLShoreGrip){id,s.life[i].birth,p.map.pairs,p.map.gripPair,p.activePair,
-                {p.piece,p.born},p.map.targetX,p.map.targetY,p.x,p.y,p.offset,p.slipX,p.slipY};
+        Mote *a=s.life+i;
+        int key=c->shore.pair[i];
+        if(!key&&(a->holding||!shore_v2(rules)))break;
+        if(!(c->shore.bias[i]>=-1&&c->shore.bias[i]<=1)||
+           !shore_body_pose(a,key?key:SHORE_FRONT_PAIR,&p))break;
+        ShoreLoadBody model;
+        float hx=p.map.targetX,hy=p.map.targetY;
+        if(shore_v2(rules)){
+            if(!mat_body(a,&model))break;
+            hx=key?model.pair[key-1].targetX:0;
+            hy=key?model.pair[key-1].targetY:0;
+        }
+        *out=(LLShoreGrip){id,a->birth,p.map.pairs,key,p.activePair,
+            {p.piece,p.born},hx,hy,p.x,p.y,p.offset,p.slipX,p.slipY};
+        if(body){
+            body->scope=(LLShoreScope){LL_SHORE_BODY_ABI,rules,c->seed,s.epoch,s.tick,1};
+            body->birth=shore_entry(c,i);
+            body->radius=p.map.radius;
+            body->x=a->x;body->y=a->y;body->angle=a->angle;
+            body->growth=mn(1,(float)(s.tick-a->birth)/maturity(a));
+            if(shore_v2(rules)&&!shore_project(a,&model,body))memset(body,0,sizeof *body);
+        }
         break;
     }
     ll_fp_end(fp);
     activeContext=saved;
     return out->id==id;
 }
+int ll_shore_grip(void *ctx,int id,LLShoreGrip *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    return shore_read(ctx,id,out,NULL);
+}
+int ll_shore_body(void *ctx,int id,LLShoreBody *out){
+    if(!out)return 0;
+    memset(out,0,sizeof *out);
+    return shore_read(ctx,id,&out->grip,out);
+}
 int ll_shore_light(const void *ctx,int slot,LLShoreLight *key,float *x,float *y){
     if(key)*key=(LLShoreLight){0};
     if(x)*x=0;
     if(y)*y=0;
-    if(!key||!x||!y||slot<1||slot>FOOD||ll_rules(ctx)!=LL_RULE_WORKING_SHORE_V1)return 0;
+    if(!key||!x||!y||slot<1||slot>FOOD||!shore_rule(ll_rules(ctx)))return 0;
     const LLContext *c=ctx;
     const Light *p=c->state.lights+slot-1;
     if(p->type!=1||!shore_light_valid(c,slot-1))return 0;

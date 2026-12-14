@@ -1,5 +1,6 @@
 # By default compile and check one small untimed fixture. Use -Measure only
 # during an exclusive native run, from a host-visible PowerShell 7 session.
+# -Measure -HeldOnly runs the two held-contact windows and their controls.
 [CmdletBinding(DefaultParameterSetName='Prepare')]
 param(
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Tag=('Build-'+[guid]::NewGuid().ToString('N')),
@@ -7,6 +8,7 @@ param(
     [Parameter(ParameterSetName='Measure')]
     [ValidatePattern('^(HEAD|[0-9a-f]{40})$')][string]$Candidate='HEAD',
     [Parameter(Mandatory,ParameterSetName='Measure')][switch]$Measure,
+    [Parameter(ParameterSetName='Measure')][switch]$HeldOnly,
     [Parameter(Mandatory,ParameterSetName='Report')][switch]$ReportOnly
 )
 . "$PSScriptRoot/../Performance97/Session.ps1"
@@ -73,7 +75,8 @@ try {
 if($LASTEXITCODE){throw 'Untimed native fixture failed'}
 & node $checker --self-test
 if($LASTEXITCODE){throw 'Native report fixture failed'}
-$info=[ordered]@{reference=$reference;candidate=$revision;harness=$harness;msvc=$ver;sdk=$sdk;measure=[bool]$Measure}
+$info=[ordered]@{reference=$reference;candidate=$revision;harness=$harness;msvc=$ver;sdk=$sdk;
+                 measure=[bool]$Measure;heldOnly=[bool]$HeldOnly;heldMethod=2}
 $info | ConvertTo-Json | Set-Content -LiteralPath "$out/Build.json" -Encoding utf8
 if(!$Measure){return}
 
@@ -88,8 +91,8 @@ Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogic
     ConvertTo-Json | Set-Content -LiteralPath "$out/CPU.json" -Encoding utf8
 & powercfg.exe /getactivescheme | Set-Content -LiteralPath "$out/Power.txt" -Encoding utf8
 if($LASTEXITCODE){throw 'Cannot read power profile'}
-# Preserve every attempt. A collision repeats the entire paired matrix,
-# including long replay. Never reject a trial on speed alone.
+# Preserve every attempt. A collision repeats the selected block in full.
+$operation=if($HeldOnly){'held'}else{'measure'}
 foreach($attempt in 1..3){
     $until=[DateTime]::UtcNow.AddMinutes(2)
     while(Test-NativeOverlap){
@@ -97,7 +100,7 @@ foreach($attempt in 1..3){
         Start-Sleep -Seconds 2
     }
     $dir=(New-Item -ItemType Directory -Path "$out/Trial$attempt").FullName
-    $job=Start-Process -FilePath "$out/Native.exe" -WorkingDirectory $dir -ArgumentList 'measure' -WindowStyle Hidden -PassThru -RedirectStandardError "$dir/Error.txt"
+    $job=Start-Process -FilePath "$out/Native.exe" -WorkingDirectory $dir -ArgumentList $operation -WindowStyle Hidden -PassThru -RedirectStandardError "$dir/Error.txt"
     $polls=$other=$ws=$privateBytes=0
     while(!$job.WaitForExit(1000)){
         $job.Refresh()

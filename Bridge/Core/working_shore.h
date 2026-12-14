@@ -23,14 +23,23 @@ static int shore_light_valid(const LLContext *ctx,int index){
 static int shore_valid(void){
     const ShoreState *state=&activeContext->shore;
     if(!state->rules)return shore_disabled(state);
-    if(state->rules!=LL_RULE_WORKING_SHORE_V1||activeContext->livingShore!=1||
+    if(!shore_rule(state->rules)||activeContext->livingShore!=1||
        activeContext->tide.wild!=1||activeContext->social.enabled||
        s.epoch<1||s.epoch>s.tick+1||s.serial<s.n)return 0;
+    // Fixed and v1 have no varying trait. Unoccupied slots in every mode
+    // must be byte-zero, including the sign bit of floating-point zero.
+    static const float zero[MAX]={0};
+    int varying=state->rules==LL_RULE_WORKING_SHORE_V2||state->rules==LL_RULE_SHORE_MARKER;
+    int used=varying?s.n:0;
+    if(memcmp(state->bias+used,zero,(MAX-used)*sizeof(float)))return 0;
     for(int i=0;i<MAX;i++){
         if(i>=s.n){if(state->pair[i])return 0;continue;}
+        if(!(state->bias[i]>=-1&&state->bias[i]<=1))return 0;
         const Mote *a=s.life+i;
+        int key=state->pair[i];
+        if(!key&&(a->holding||!shore_v2(state->rules)))return 0;
         ShoreBodyPose pose;
-        if(a->id>s.serial||!shore_body_pose(a,state->pair[i],&pose))return 0;
+        if(a->id>s.serial||!shore_body_pose(a,key?key:SHORE_FRONT_PAIR,&pose))return 0;
         for(int j=0;j<i;j++)if(a->id==s.life[j].id)return 0;
     }
     for(int i=0;i<s.materials.count;i++){
@@ -60,24 +69,25 @@ static LLReedPose shore_pose(const LLFrond *p){
 // empty and no new supply enters between sensing and this query.
 static void shore_end(void){
     LLReedSweep sweeps[MAT_MAX];
-    int actor[MAT_MAX],count=0;
+    int actor[MAT_MAX],pair[MAT_MAX],count=0;
     for(int i=0;i<s.n;i++){
         int piece=s.life[i].holding;
         if(piece<=0||piece>s.materials.count)continue;
         const LLFrond *p=s.materials.pieces+piece-1;
         if(p->owner!=s.life[i].id)continue;
         actor[count]=i;
+        // A release frees the binding. Preserve the incoming pair for the
+        // observation even if the holder dies later in this tick.
+        pair[piece-1]=activeContext->shore.pair[i];
         sweeps[count++]=(LLReedSweep){s.tick,piece,LL_SHORE_HELD,p->half,p->width,shore_pose(p)};
     }
     mat_finish();
     if(!count)return;
-    int pair[MAT_MAX];
     for(int k=0;k<count;k++){
         LLReedSweep *r=sweeps+k;
         const LLFrond *p=s.materials.pieces+r->piece-1;
         const Mote *a=s.life+actor[k];
         r->after=shore_pose(p);
-        pair[r->piece-1]=activeContext->shore.pair[actor[k]];
         if(p->owner!=a->id){
             if(a->energy<=0||s.tick-a->birth>=a->ageLimit)r->release=LL_SHORE_RELEASE_DEATH;
             else if(s.materials.controls&MAT_NO_GRIP)r->release=LL_SHORE_RELEASE_DISABLED;

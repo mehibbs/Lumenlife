@@ -1,4 +1,5 @@
 #include "Landfall.h"
+#include "FamilyPosture.h"
 #include "ExplorerHost.h"
 #include "LifeQuery.h"
 #include "PopulationSeries.h"
@@ -95,6 +96,10 @@ void ALumeStage::ExplorerTest()
     const auto Original=[&]{
         return F.Tick==9600&&F.Seed==709&&Simulation.StateHash()==3312381551u&&Simulation.TideHash()==3506400662u;
     };
+    if(FParse::Param(FCommandLine::Get(),TEXT("LumeBodyProof"))){
+        #include "BodyProof.inl"
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("LumeSiblingProof"))){
         #include "SiblingProof.inl"
         return;

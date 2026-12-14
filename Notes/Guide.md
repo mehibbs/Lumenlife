@@ -1,6 +1,16 @@
-# Lumenlife 10.0 · Within Reach
+# Lumenlife 10.1 · The Weight of a Reed
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## The weight of a reed
+
+Try **Meet Pippa.cmd** in the Windows package. The scene opens on pause in experimental Sea 709. Pippa has two pairs of limbs. With one pair holding reed 104, she tips up over the remaining pair and slips. Press **Space** to watch her release it. **Meet Gale.cmd** opens the same sea a few seconds later. Gale holds reed 18 with the middle of three pairs and stays level.
+
+From either scene, press **F5**, then **B** on the selected life to open **Bodies**. Compare the values recorded at birth with those of the parent and grandparent. **M** shows everyone at the selected Lume’s stage of growth. Press **M** again for actual ages. The dated postures keep their original times. **Esc** returns to Family.
+
+A positive capacity bias gives more of a fixed budget to the front pairs. A negative value favours the rear. The strongest pair need not be the one nearest a reed. Gripping also takes a pair out of the swimming stroke or the supporting stance. Pippa’s brief upright posture shows a response to a load. It does not establish that her family evolved an upright gait.
+
+**Home → P** starts a new **Body study**. This experiment changes how a Lume picks up and moves with material. Across the 48 paired half-hour seas, the animals shared less shade than in either ordinary wild or Working Shore. You can still watch a family grow without those changes. **Home → N** starts ordinary wild and **Home → W** keeps the original Working Shore rules.
 
 ## Follow a reed
 
@@ -171,7 +181,7 @@ The atlas draws from the latest 512 encounters within the five-minute rewind win
 
 ### Worlds and saves
 
-**Home** opens the browser. Select a row by clicking or using Up and Down, then choose **Load** or press Enter. If you have unsaved progress, the browser offers to save the current moment, continue without saving or cancel. **N** starts a fresh wild sea. **B inside the browser** starts a new Second Nature sea. **R inside the browser** restarts the current wild seed under its existing rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under the three rule sets.
+**Home** opens the browser. Select a row by clicking or using Up and Down, then choose **Load** or press Enter. If you have unsaved progress, the browser offers to save the current moment, continue without saving or cancel. **N** starts a fresh wild sea. **B inside the browser** starts a new Second Nature sea. **R inside the browser** restarts the current wild seed under its existing rules. Outside the browser R replays a recent first crossing. For a repeatable start, launch with `-LumeSeed=709`. **T**, **O**, **D** and **K** keep the earlier classic worlds available. The same seed can develop very differently under different rules.
 
 New and historical wild seas each keep four automatic saves. They are taken every two minutes of active play and on some transitions, such as opening the browser or starting a new sea, once ten simulated seconds have passed since the last automatic save. **S** keeps a separate permanent copy. Use it for a world you care about and before leaving a classic world. **L** tries recent saves, newest first. The browser loads the exact row selected. Both reopen paused.
 
@@ -273,12 +283,12 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.0 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 10.1 save on pause |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds100`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 9.6 keeps its saves in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds101`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.0 keeps its saves in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

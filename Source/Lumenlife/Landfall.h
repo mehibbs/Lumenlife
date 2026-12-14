@@ -5,6 +5,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "LumeClock.h"
+#include "FastClock.h"
 #include "LumeHabitat.h"
 #include "LumeShoal.h"
 #include "LumeWorks.h"
@@ -71,6 +72,7 @@ public:
     bool Exploring() const{return Explorer.IsValid()&&!bExplorerClip;}
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
+    FLumeFastClock FastClock;
     FWildlife Wild;
     bool WildInput(FKey Button);
     void StartClip(int32 Index);
@@ -225,8 +227,10 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     void Note(const FString& Value);
-    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false,bool Social=false,bool Working=false);
-    void BeginWild(uint32 Seed,bool Social=false,bool Working=false);
+    uint32 LaunchShore(bool WildStart,bool Social) const;
+    bool VisitCarrier(bool MiddlePair);
+    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false,bool Social=false,uint32 WorkingRules=0);
+    void BeginWild(uint32 Seed,bool Social=false,uint32 WorkingRules=0);
     void HuntStory();
     void Restored();
     bool LibraryInput(FKey Button);

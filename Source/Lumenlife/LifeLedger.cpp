@@ -1,4 +1,5 @@
 #include "LifeLedger.h"
+#include <cmath>
 
 int FLifeLedger::Record(void* User,int Tick,int Id,const LLEntry* Entry)
 {
@@ -24,6 +25,15 @@ int FLifeLedger::Record(void* User,int Tick,int Id,const LLEntry* Entry)
     Row.Clan=Entry->clan;Row.Pairs=Entry->pairs;Row.Hue=Entry->hue;
     FMemory::Memcpy(Row.Gene,Entry->gene,sizeof Row.Gene);
     FMemory::Memcpy(Row.Wild,Entry->wild,sizeof Row.Wild);
+    const LLShoreBirth& Body=Entry->shore;
+    if(Body.version==LL_SHORE_BODY_ABI&&Body.reach>=.03f&&Body.reach<=.97f&&
+       Body.power>=.03f&&Body.power<=.97f){
+        Row.bHasBody=true;Row.Reach=Body.reach;Row.Power=Body.power;
+        if(Body.hasBias==1&&Body.bias>=-1.f&&Body.bias<=1.f&&std::isfinite(Body.mutation)){
+            Row.bHasBias=true;Row.Bias=Body.bias;
+            Row.MutationKey=Body.mutationKey;Row.Mutation=Body.mutation;
+        }
+    }
     Lives.AddElement(Row);
     return 1;
 }
@@ -39,6 +49,15 @@ void FLifeLedger::Advance(void* World,LLHistory& History,int32 Ticks)
 {
     if(bComplete)bComplete=ll_lives_step(World,&History,Ticks,&Watch,&Record,this)!=0;
     else ll_history_step(World,&History,Ticks);
+}
+
+bool FLifeLedger::ReadOne(int32 Id,int32 Tick,FLifeRow& Out) const
+{
+    Out={};
+    if(!bComplete||Id<1||Id>Rows.Num()||Rows[Id-1].Entered>Tick)return false;
+    Out=Rows[Id-1];
+    if(Out.Death>Tick)Out.Death=0;
+    return true;
 }
 
 void FLifeLedger::ReadAt(int32 Tick,TArray<FLifeRow>& Out) const

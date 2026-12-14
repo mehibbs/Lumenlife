@@ -115,6 +115,15 @@ ALumeStage::ALumeStage()
         Contacts.Add(Voice);
     }
 }
+uint32 ALumeStage::LaunchShore(bool WildStart,bool Social) const
+{
+    const TCHAR* Args=FCommandLine::Get();
+    if(!WildStart||Social||bAudioProof||FParse::Param(Args,TEXT("LumeReference")))return 0;
+    if(FParse::Param(Args,TEXT("LumeWorkingShore")))return LL_RULE_WORKING_SHORE_V1;
+    if(FParse::Param(Args,TEXT("LumeLoad")))return LL_RULE_WORKING_SHORE_V2;
+    return 0;
+}
+
 void ALumeStage::Enter(ALandfallController* Controller)
 {
     Observer=Controller;
@@ -170,8 +179,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bExplorerProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeExplorer"));
     bOpenFamily=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
     const bool Social=FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
-    const bool Working=!Social&&!bAudioProof&&!FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&
-        FParse::Param(FCommandLine::Get(),TEXT("LumeWorkingShore"));
+    const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
     if(bReedProof){
@@ -181,6 +189,12 @@ void ALumeStage::Enter(ALandfallController* Controller)
     }else if(bSocialProof||bOpenMemory){
         // Only the viewpoint is selected. The two animals meet on their own.
         Visit(709,1744,false,true,true);Choose(1);Shot=0;
+    }else if(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof&&!Social&&
+             !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&
+             (FParse::Param(FCommandLine::Get(),TEXT("LumePippa"))||FParse::Param(FCommandLine::Get(),TEXT("LumeGale")))){
+        if(!VisitCarrier(FParse::Param(FCommandLine::Get(),TEXT("LumeGale")))){
+            BeginWild(709u);Note(TEXT("This carry could not be verified. Opened the ordinary sea."));
+        }
     }else if(bExplorerProof||bOpenFamily){
         Visit(ExplicitSeed?Seed:709u,9600,false,true);
         if(Simulation.Frame.Get(83))Choose(83);
@@ -210,7 +224,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
         Visit(306,8941,false);StartWeave(false);
     }else if(bLiveTrial){
         const bool Classic=FParse::Param(FCommandLine::Get(),TEXT("LumeClassic"));
-        Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic,Social,Working&&!Classic);
+        Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic,Social,Classic?0u:Working);
         Shot=0;Rate=10.;bPanel=true;bAutoCamera=true;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace3")))Rate=3.;
         if(FParse::Param(FCommandLine::Get(),TEXT("LumePace1")))Rate=1.;
@@ -268,7 +282,7 @@ void ALumeStage::Choose(int32 Id)
     }
     bCut=true;
 }
-void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool Social,bool Working)
+void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool Social,uint32 WorkingRules)
 {
     if(Explorer)CloseExplorer();
     LastKeep=-1;
@@ -280,7 +294,12 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
     DisplayGain=1.f;bOpeningControls=false;bClosingMusic=false;
     Genesis=-1.;OceanWarm=0;SeenEvents=0;DiscoveryLeft=0.f;Prelude->Stop();
     ResetAudio(Seed,AtTick);
-    Simulation.Reset(Seed,bUseWild,Social,Working);Simulation.Seek(AtTick);Simulation.Render();
+    const bool Started=WorkingRules?Simulation.ResetRules(Seed,WorkingRules):Simulation.Reset(Seed,bUseWild,Social);
+    if(!Started){
+        Note(TEXT("This rule set is unavailable."));
+        return;
+    }
+    Simulation.Seek(AtTick);Simulation.Render();
     WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
     Landing=Simulation.Frame.FirstLanding;Hero=Simulation.Frame.Pioneer;
     FlashTime=0;Rate=1;bFreeze=false;bAutoCamera=false;bHelp=false;bPanel=false;
@@ -297,6 +316,26 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
     if(!Pick)OrbitPoint=FVector(9000.,5850.,0.);
     Shot=1;Hints=10.;
 }
+// Two naturally occurring carries, selected with Tests/Carry101.c. The
+// player can rewind through pickup and continue beyond release normally.
+bool ALumeStage::VisitCarrier(bool MiddlePair)
+{
+    const int32 Id=MiddlePair?51:52;
+    Visit(709u,MiddlePair?4116:3992,false,true,false,LL_RULE_WORKING_SHORE_V2);
+    const auto* Body=Simulation.Frame.Get(Id);
+    if(!Body||!Body->bHasShoreBody||!Body->ShoreBody.poseValid||
+       Body->ShoreBody.grip.activePair!=(MiddlePair?2:1)||Body->Holding!=(MiddlePair?18:104)||
+       Simulation.StateHash()!=(MiddlePair?885333702u:2678796164u)||
+       Simulation.TideHash()!=(MiddlePair?1716197801u:3051733085u))return false;
+    Choose(Id);Shot=0;Pitch=26.;Zoom=8.5;Rate=.25;bFreeze=true;bAutoCamera=false;
+    // Look toward the gripping side of each recorded shaft.
+    Yaw=FMath::RadiansToDegrees(Body->Angle)+(MiddlePair?132.:-105.);
+    if(MiddlePair){Pitch=18.;Zoom=9.5;}
+    Sound();
+    Note(Subject()+TEXT("    /    F5 then B for bodies    /    Space to watch the release"));
+    return true;
+}
+
 void ALumeStage::Replay(bool bFromViewer)
 {
     if(!Landing||Landing-96<Simulation.Oldest()){Note(TEXT("Crossing unavailable   /   O  Watch Opal Deep"));return;}
@@ -849,6 +888,10 @@ void ALumeStage::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
     if(!Observer)return;
     bPhoto=false;
+    const double FrameStart=FPlatformTime::Seconds();
+    const bool WasFast=Rate==10.&&!bFreeze&&!Simulation.InPast();
+    const auto RunAtEntry=Simulation.Ledger.RunId();
+    float SeaStep=0.f;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
     const bool ReedFrame=Reach.IsValid();
@@ -867,6 +910,11 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
+        !Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Reach&&!MenuFrame&&!Exploring()&&
+        !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
+        Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
+    SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
     if(ReedFrame||Reach){
         if(Reach)UpdateReed(Dt);
         UpdateSeaSound(Dt);
@@ -892,7 +940,7 @@ void ALumeStage::Tick(float DeltaSeconds)
             FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Study/title.png"))),false,false);
         Prime(56-PrimeLeft);
         --PrimeLeft;
-    }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(Dt);
+    }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(SeaStep);
     ApplyQuality();
     if(!Exploring())Camera(QuietReturn||bDawnProof?0.f:Dt);
     const FVector Eye=Lens->GetComponentLocation();

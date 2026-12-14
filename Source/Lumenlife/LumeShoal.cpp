@@ -351,6 +351,8 @@ namespace LumeAnatomy
         FLinearColor Base,Pale,Signal;
         float R,Phase,Ground,L,W,H,Strength;
         int32 HandPair=1;
+        const LLShoreBody* Pose=nullptr;
+        LumeReach::FStance Stance;
         float HandMorph=0.f, Carry=0.f, SpineClearance=0.f;
         FVector Grasp=FVector::ZeroVector, FingerSpan=FVector::ZeroVector;
 
@@ -374,10 +376,15 @@ namespace LumeAnatomy
             Ground=Ease(B.Ground);
             float Sn,Cs; FMath::SinCos(&Sn,&Cs,B.Angle);
             Forward=FVector(Cs,Sn,0); Side=FVector(-Sn,Cs,0);
-            if (!Frame.Fronds.IsEmpty())
+            if (!Frame.Fronds.IsEmpty()||LumeReach::HasLoadModel(Frame.Rules))
             {
                 const auto* Piece=B.Holding>0&&Frame.Fronds.IsValidIndex(B.Holding-1)?&Frame.Fronds[B.Holding-1]:nullptr;
-                const auto Hand=LumeReach::HandFor(B,Piece,Frame);
+                auto Hand=LumeReach::HandFor(B,Piece,Frame);
+                if(LumeReach::HasLoadModel(Frame.Rules)){
+                    Pose=LumeReach::PoseFor(B,Frame,Hand);
+                    if(Pose)Stance.Set(*Pose,B.Angle);
+                    else Hand={};
+                }
                 HandPair=Hand.Pair;
                 HandMorph=Ease(B.Ground,.22f,.66f);
                 if (Hand.Loaded&&Piece)
@@ -408,7 +415,11 @@ namespace LumeAnatomy
             const float Rise=.19f*Ground+.81f*Ease(B.Ground,.36f,.91f);
             const float Pitch=Slope(Forward)-.048f*Rise*Beat;
             const float Roll=Slope(Side)+.052f*Rise*FMath::Sin((B.Stride+.07f)*Tau)+.055f*(1-Ground)*FMath::Sin(Phase);
-            Axes.X=(Forward+FVector::UpVector*Pitch).GetSafeNormal();
+            if(Pose){
+                // Positive tilt raises the front of the trunk. Never add
+                // the gait's cosmetic pitch on top of measured balance.
+                Axes.X=Forward*Stance.Along+FVector::UpVector*Stance.Rise;
+            }else Axes.X=(Forward+FVector::UpVector*Pitch).GetSafeNormal();
             Axes.Z=FVector::CrossProduct(Axes.X,Side+FVector::UpVector*Roll).GetSafeNormal();
             Axes.Y=FVector::CrossProduct(Axes.Z,Axes.X);
             const float Compression=Rise*(.5f+.5f*Beat);
@@ -440,7 +451,7 @@ namespace LumeAnatomy
                 }
                 const float Limit=.395f-.17f*Ground;
                 const float T=FMath::Min(Intersect,1.5f*Limit);
-                Centre.Z+=R*T*(1.f-FMath::Square(T/Limit)/6.75f);
+                Centre.Z+=Pose?R*Intersect:R*T*(1.f-FMath::Square(T/Limit)/6.75f);
             }
             Base=Tint(B.Colour,FLinearColor(.25f,.24f,.4f),.14f);
             const float Thin=1.f-Ease(B.Energy,1.f,20.f);
@@ -651,10 +662,10 @@ namespace LumeAnatomy
             const FLinearColor Underside=Tint(Dye(Base,.12f),FLinearColor(.041f,.012f,.039f),.44f);
             const FLinearColor Palm=Tint(Dye(Base,.59f),Dye(Pale,.57f),Weight);
             const float Height=(.110f-.035f*Weight)*Scale*R;
-            const FVector CentrePad=Contact(Toe+X*(.036f*R*Scale),Height);
+            const FVector CentrePad=Contact(Pose&&Clasp==0.f?Toe:Toe+X*(.036f*R*Scale),Height);
             const float Shore=Frame.Bed(CentrePad.X,CentrePad.Y);
             const float Wet=(1.f-Clasp)*(1.f-Ease(Shore,0.f,58.f));
-            if (SupportedFeet && Weight>.015f && Clasp==0.f && Lift<.08f && Unfold>=1.f && Frame.Level<256)
+            if (SupportedFeet && Weight>(Pose?0.f:.015f) && Clasp==0.f && Lift<.08f && Unfold>=1.f && Frame.Level<256)
             {
                 const double BaseZ=CentrePad.Z-Height/Up.Z;
                 SupportedFeet->Emplace(CentrePad.X,CentrePad.Y,BaseZ,Weight*R);
@@ -725,7 +736,7 @@ namespace LumeAnatomy
             const float Slot=1.f-2.f*Index/(Body.Pairs-1);
             const float Osc=FMath::Sin(3.6f*Phase-1.35f*Index+.57f*Sign);
             const float Spread=Body.Ground-(.064f+.0095f*Half)*(1.f-Slot);
-            const float Unfurl=Ease(Spread,.067f,.407f), Load=Ease(Spread,.20f,.447f);
+            float Unfurl=Ease(Spread,.067f,.407f), Load=Ease(Spread,.20f,.447f);
             const float Cycle=Body.Stride+.5f*Half+.46f*Index+.087f;
             const float Timing=Cycle-FMath::FloorToFloat(Cycle);
             const float Pace=Body.Traits[0], Mass=Body.Traits[2], Affinity=Body.Traits[5];
@@ -739,7 +750,11 @@ namespace LumeAnatomy
             const FVector Paddle=Hip+Axes.Dir(-.96f-.26f*Pace+.21f*Osc,Sign*(.39f+.09f*Osc),.16f+.12f*Osc)*R;
             FVector Toe=Paddle;
             float Lift=0.f;
-            if (Unfurl>0 && Clasp<1.f)
+            if(Pose&&Clasp==0.f){
+                const auto Pad=Stance.Place(Body,Frame,Index,Half,R,Paddle.Z);
+                Load=Unfurl=Pad.Weight;
+                if(Pad.Visible)Toe=FVector(Pad.X,Pad.Y,Pad.Z);
+            }else if (Unfurl>0 && Clasp<1.f)
             {
                 const float Lateral=Sign*(.705f+.086f*Affinity+.063f*Mass-.078f*FMath::Abs(Slot));
                 const FVector Support=Foot(Timing,(.795f+.24f*Pace)*Slot+.37f*Extension,Lateral,Lift);
@@ -770,7 +785,11 @@ namespace LumeAnatomy
             // during the brief transition from paddle to planted foot.
             if(Detail)Toe=Paw(Toe,Sign,Load*(1.f-Clasp),Lift,Morph,Clasp,Scale);
             const FVector Root=Hip+Axes.Dir(-.065f*ForwardHip,-.29f*HipSide,.04f+.13f*Flex)*R;
-            const FVector Bend=(Hip+Toe)*.5+Axes.Dir(-.23f*Slot*Flex,Sign*(.19f+.04f*Osc)*(1-.42f*Flex),(.113f+.13f*Lift)*Flex)*R;
+            // Slip lowers the arch over the recorded support. The loaded
+            // point already includes slip, so its position never moves twice.
+            const float ArchLift=(.113f+.13f*Lift)*Flex;
+            const float BendLift=Pose&&Clasp==0.f?ArchLift*(1.f-Pose->slip):ArchLift;
+            const FVector Bend=(Hip+Toe)*.5+Axes.Dir(-.23f*Slot*Flex,Sign*(.19f+.04f*Osc)*(1-.42f*Flex),BendLift)*R;
             const float Width=(.133f+.037f*Mass+.031f*Affinity)*(1.f-.046f*(Body.Pairs-2))*(.36f+.64f*Flex)*R*
                               (1.f+.48f*Muscle+.076f*Clasp);
             const int32 Segments=Detail==2?10:(Detail?5:2);

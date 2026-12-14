@@ -1,4 +1,5 @@
 #include "../../Source/Lumenlife/WithinReach.h"
+#include "../../Source/Lumenlife/FastClock.h"
 #include <cassert>
 #include <cstdio>
 #include <limits>
@@ -52,7 +53,9 @@ static void Visibility()
     assert(Read(W,105,&Move,&F).Pass==EPass::Unknown);
     W=Window;W.Sea.Run[3]++;
     assert(Read(W,105,&Move,&F).Pass==EPass::Unknown);
-    for(const unsigned OtherRule:{0u,1u,2u,3u,4u,101u}){
+    W=Window;W.Sea.Rules=LL_RULE_WORKING_SHORE_V2;
+    assert(W.Covers(W.Sea,100)&&!W.Covers(Window.Sea,100));
+    for(const unsigned OtherRule:{0u,1u,2u,3u,4u,10101u,10102u}){
         W=Window;W.Sea.Rules=OtherRule;
         assert(!W.Covers(W.Sea,100));
     }
@@ -167,8 +170,24 @@ static void Attribution()
     assert(!Surface.Says(L"Without this push"));
 }
 
+static void FastForward()
+{
+    FLumeFastClock Clock;
+    assert(Clock.Step(10.,.016f,true)==.016f);
+    assert(Clock.Step(11.5,.25f,true)==1.5f);
+    assert(Clock.Step(11.52,.02f,true)==.02f);
+    assert(Clock.Step(12.,.25f,false)==.25f);
+    assert(Clock.Step(13.,.25f,true)==.25f); // opening frame after a pause
+    assert(Clock.Step(15.,.25f,true)==2.f);
+    assert(Clock.Step(18.,.25f,true)==.25f); // long suspension
+    assert(Clock.Step(17.,.25f,true)==.25f);
+    assert(Clock.Step(18.,.25f,false)==.25f);
+    puts("PASS fast clock, a short stall, pause, slow play, suspension and restart");
+}
+
 int main()
 {
+    FastForward();
     Visibility();Discontinuities();Attribution();Framing(Window,Move);
     Navigation(Window,Move,Meal());Controls(Window,Move);ReturnPath(Window,Move);
     Archive(709,10869,107,27,{270,10568,4},631505320u,1346826539u);
