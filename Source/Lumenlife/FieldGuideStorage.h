@@ -5,6 +5,7 @@
 namespace LumeGuide::Storage
 {
 constexpr unsigned MaxManifest = 96 * 1024;
+constexpr unsigned MaxRecords = 65536;
 constexpr unsigned MaxImage = 3840 * 2160 * 4;
 constexpr unsigned MaxSave = 8 * 1024 * 1024;
 

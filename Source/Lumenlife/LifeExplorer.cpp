@@ -105,6 +105,9 @@ bool FLifeExplorer::SetSelection(int32 Id)
     if(!Find(Id))return false;
     if(State.Selected!=Id||State.bPopulation)Push();
     State.Selected=Id;
+    State.Relatives=FLifePage::ERelatives::Children;
+    State.RelativePage=0;
+    State.bBeforeEntry=false;
     State.bSiblings=false;
     State.bBodies=false;
     State.bPopulation=false;
@@ -125,6 +128,9 @@ void FLifeExplorer::At(int32 Tick)
     Tick=FMath::Clamp(Tick,0,Entry);
     if(Tick==State.Tick)return;
     Push();
+    const auto* Subject=Find(State.Selected);
+    State.bBeforeEntry=Subject&&Subject->Entered>Tick;
+    State.RelativePage=0;
     State.Tick=Tick;
     State.Page=State.ChildPage=State.SiblingPage=State.ChartPage=State.LinePage=0;
     State.ChartCursor=-1;
@@ -135,6 +141,8 @@ void FLifeExplorer::Results(const FLifeFilter& Filter)
 {
     Push();
     State.Filter=Filter;
+    State.bBeforeEntry=false;
+    State.RelativePage=0;
     State.bSiblings=false;
     State.bBodies=false;
     State.bPopulation=false;
@@ -175,7 +183,7 @@ public:
         const bool SameSheet=Redraw&&Sheet&&!Help&&!Model->Social&&!Page.bBodies&&!Page.bSiblings&&
             Page.bPopulation==bPopulation&&Page.Tick==DisplayedTick&&(!Zoom||Pane==(bPopulation?Page.GraphPane:Page.Pane));
         // A new branch requests a fresh page and focus on the selected node.
-        const bool KeepPosition=SameSheet&&(bPopulation||Page.Page>=0);
+        const bool KeepPosition=SameSheet&&(bPopulation||(Page.Page>=0&&Page.bLinear==bOutline));
         FLifePosition Previous;
         if(KeepPosition)Previous=Model->Position();
         Model->ClearBindings();
@@ -195,6 +203,7 @@ private:
     TSharedPtr<SBox> Frame;
     TSharedPtr<SBox> Sheet;
     bool bPopulation=false;
+    bool bOutline=false;
     int32 Pane=0;
     int32 DisplayedTick=0;
 
@@ -217,6 +226,7 @@ private:
     {
         const FLifePage& Page=InModel->State;
         bPopulation=Page.bPopulation;
+        bOutline=Page.bLinear;
         Pane=bPopulation?Page.GraphPane:Page.Pane;
         TSharedRef<SWidget> Body=Help?Instructions(InModel):bPopulation?BuildLumePopulation(InModel):BuildLumeFamily(InModel);
         DisplayedTick=Page.Tick;
@@ -403,6 +413,7 @@ private:
         List->AddSlot().AutoHeight().Padding(0,0,0,14)[Text(TEXT("Exploring your sea"),26,White,true)];
         Line(TEXT("Find a Lume"),TEXT("Press / to search by name or #ID. Combine Alive or Dead with a founder, generation or any of the five inherited traits."));
         Line(TEXT("Family tree"),TEXT("Pick a relative to centre its branch. Track a Lume to find it again or compare traits. Marks last until you restart or load a world."));
+        Line(TEXT("Outline"),TEXT("Choose Outline or press O on a branch to see dated relatives. Pick a parent, sibling or child to explore their branch. Back restores the previous list and date."));
         if(M->bSocial){
             Line(TEXT("Social memory"),TEXT("Press M on a life card. H switches between memory and the pair’s history. Page Up and Page Down scroll the history or an enlarged pane."));
             Line(TEXT("History"),TEXT("Use Left and Right to change neighbours. R filters for a second sighting as nearest after more than 300 units apart. V opens the other Lume’s memory when available."));

@@ -4,11 +4,12 @@
 #include "LessonMemory.cpp"
 #include "SiteMemory.cpp"
 #include "GuideCapture.h"
+#include "GuideObservation.h"
 
 enum class EKeys
 {
     Invalid, AnyKey, Zero, One, Two, Three, Four, Up, Down, Right, Left, Enter, Escape, Delete, F8,
-    A, B, D, F, I, K, L, M, N, O, P, Q, R, S, T, V, X
+    A, B, C, D, F, I, K, L, M, N, O, P, Q, R, S, T, V, W, X
 };
 struct FKey
 {
@@ -19,6 +20,8 @@ struct FKey
     bool operator!=(FKey Other) const { return Code != Other.Code; }
 };
 #include "GuideShelfActions.h"
+#include "Wildlife.h"
+#include "EventName.inl"
 #define UE_ARRAY_COUNT(A) std::size(A)
 #include "LumeNames.h"
 #include "BlueprintView.h"
@@ -33,7 +36,7 @@ namespace
 using namespace LumeGuide;
 #include "Canvas.inl"
 constexpr auto Ok = EResult::Ok;
-constexpr unsigned Schema = 120001;
+constexpr unsigned Schema = 121001;
 #include "Stage.inl"
 
 FView Visit(FLumeClock& Clock, FGuide& Book, double Cursor)
@@ -52,6 +55,8 @@ bool Enabled(const FShelf& Shelf, FKey Key, bool CanLoad = true)
             return Item.Enabled;
     return false;
 }
+
+#include "Observation.inl"
 
 void CheckCapture(FGuide& Book, FShelf& Shelf)
 {
@@ -94,6 +99,8 @@ void CheckShelf()
     assert(!FS::exists(Saved));
     FCommandLine::Flags = "-LumeProof";
     CheckDispatch(Saved);
+    CheckEncounter(Saved);
+    CheckFrond(Saved);
     FLumeClock Clock;
     assert(Clock.ResetRules(709, LL_RULE_WILD));
     FGuide Book(Saved, true, Schema);
@@ -166,8 +173,8 @@ void CheckShelf()
     assert(Shelf.CanVisit(*Shelf.Entry(), Clock.Oldest()) && !Shelf.CanVisit(*Shelf.Entry(), 278));
     FBytes Pixels;
     assert(Cold.Pixels(Page, First, Shelf.Scope(), Pixels) == Ok && Pixels.front() == 7);
-    assert(!FS::exists(Saved / "FieldGuide1") && !FS::exists(Saved / "Worlds120"));
-    assert(FS::remove(Saved / "ProofWorlds120" / Leaf.c_str()));
+    assert(!FS::exists(Saved / "FieldGuide1") && !FS::exists(Saved / "Worlds121"));
+    assert(FS::remove(Saved / "ProofWorlds121" / Leaf.c_str()));
     assert(Cold.Lookup(Leaf, Link) != Ok && Cold.Read(Page, Shelf.Scope(), Shelf.Page) == Ok);
     assert(Cold.Detach(Page, Shelf.Scope(), Second) == Ok && Cold.Remove(Page, true) == Ok);
     std::puts("PASS keep, duplicate, Unicode, retry, search, question, reorder, clipping, restart, cold restore and missing save");

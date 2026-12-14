@@ -1,3 +1,4 @@
+#include "GuideCapture.h"
 #include "Landfall.h"
 #include "GuideHost.h"
 #include "Camera/CameraComponent.h"

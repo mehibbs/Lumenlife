@@ -32,6 +32,15 @@ int main()
     Page.Revision = 1;
     const auto Bytes = EncodePage(Page);
     assert(Commit(File, Bytes) == EResult::Ok);
+    const auto Alias = Root / "alias";
+    std::error_code Error;
+    fs::create_hard_link(File, Alias, Error);
+    if (!Error)
+    {
+        FBytes Rejected;
+        assert(ReadFileBytes(Alias, MaxManifest, Rejected) == EResult::Corrupt && Rejected.empty());
+        fs::remove(Alias);
+    }
     FPage Read;
     assert(Book.Read(Page.Id, nullptr, Read) == EResult::Ok && Read.Revision == 1);
     Page.Text.Title = "Long ago 🌊";
@@ -66,6 +75,19 @@ int main()
     assert(Commit(Prior, Second, true) == EResult::Ok);
     assert(Book.Read(Page.Id, nullptr, Read) == EResult::Incompatible);
     assert(Book.Edit(Page.Id, nullptr, {}) == EResult::Incompatible);
+    for (unsigned Index = 0; Index <= ShelfLimit; ++Index)
+    {
+        FPage Next = Original;
+        Next.Id = NewId();
+        Next.Saved += Index;
+        assert(Commit(Root / (Hex(Next.Id) + ".page"), EncodePage(Next)) == EResult::Ok);
+    }
+    std::vector<FSummary> Shelf;
+    FQuery Query;
+    assert(Book.Shelf(nullptr, Query, Shelf) == EResult::Ok && Shelf.size() == ShelfLimit);
+    assert(Shelf.front().Saved == ShelfLimit + 1);
+    Query.Offset = ShelfLimit;
+    assert(Book.Shelf(nullptr, Query, Shelf) == EResult::Ok && Shelf.size() == 1 && Shelf.front().Saved == 1);
     FLens Invalid;
     Invalid.Position[0] = std::numeric_limits<double>::quiet_NaN();
     assert(!ValidLens(Invalid));

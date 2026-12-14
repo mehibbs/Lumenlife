@@ -57,9 +57,9 @@ void Long()
         assert(Save.Json.Len()==(Save.Item.Tick==9600?3476454:3476461));
         // Normalize just the version fields for the original Forms hashes.
         FString Historical=Save.Json;
-        assert(Historical.StartsWith("{\"format\":\"lumen-12.0\",\"schema\":120001,"));
-        Historical.replace(Historical.find("lumen-12.0"),10,"lumen-11.0");
-        Historical.replace(Historical.find("120001"),6,"110001");
+        assert(Historical.StartsWith("{\"format\":\"lumen-12.1\",\"schema\":121001,"));
+        Historical.replace(Historical.find("lumen-12.1"),10,"lumen-11.0");
+        Historical.replace(Historical.find("121001"),6,"110001");
         assert(review_hash(*Historical,Historical.Len())==(Save.Item.Tick==9600?2441695306u:2522995410u));
         std::printf("PASS 709 Forms cold restore tick %d manual and re-export %d identical bytes json %u ring %zu\n",
                     Save.Item.Tick,Save.Json.Len(),review_hash(*Save.Json,Save.Json.Len()),Ring);

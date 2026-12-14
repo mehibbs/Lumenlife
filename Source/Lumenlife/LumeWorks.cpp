@@ -2,11 +2,13 @@
 #include "LumeFrame.h"
 #include "LumeRings.h"
 #include "LumeMaterials.h"
+#include "WithinReachGrip.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/Actor.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ProceduralMeshComponent.h"
+#include <type_traits>
 
 namespace LumeWeave
 {
@@ -82,14 +84,15 @@ struct FPass
 // Transport the cross section along a strand. Toning down the underside and
 // lighting the facing edge helps the helix read at the scale of a paw.
 template<class FCurve> static void Fibre(FPass& D,FCurve Curve,FLinearColor C,
-                                         int32 Steps,int32 Sides,float Base,float Tip,bool Taper=false)
+                                         int32 Steps,int32 Sides,float Base,float Tip,bool Taper=false,
+                                         const float* Stations=nullptr,float Grip=-1.f)
 {
     FVector Guide=Up;
     FVector P=Curve(0.f),Prev=P;
     const auto* Samples=LumeRings::UnitRing(Sides);
     for(int32 I=0;I<=Steps;I++){
-        const float T=float(I)/Steps;
-        const FVector Next=I<Steps?Curve(float(I+1)/Steps):P;
+        const float T=Stations?Stations[I]:float(I)/Steps;
+        const FVector Next=I<Steps?Curve(Stations?Stations[I+1]:float(I+1)/Steps):P;
         FVector Span=Next-Prev;
         if(!Span.Normalize())Span=FVector::ForwardVector;
         FVector Side=FVector::CrossProduct(Span,Guide);
@@ -99,7 +102,12 @@ template<class FCurve> static void Fibre(FPass& D,FCurve Curve,FLinearColor C,
         }
         Guide=FVector::CrossProduct(Side,Span);
         const float End=Taper?FMath::Min(1.f,7.f*FMath::Min(T,1.f-T)):1.f;
-        const float Radius=FMath::Lerp(Base,Tip,T)*(.015f+.985f*End*(2.f-End));
+        float Radius=FMath::Lerp(Base,Tip,T)*(.015f+.985f*End*(2.f-End));
+        if(Grip>=0.f){
+            // Even a hand at the very end needs a shaft between the pads.
+            const float Clasp=1.f-FMath::SmoothStep(.01f,.095f,FMath::Abs(T-Grip));
+            Radius=FMath::Max(Radius,.65f*Base*Clasp);
+        }
         for(int32 J=0;J<=Sides;J++){
             const auto [U,S,A]=Samples?Samples[J]:LumeRings::FRingSample(J,Sides);
             const FVector Radial=Side*A-Guide*S;
@@ -132,12 +140,29 @@ static void Drop(FPass& D,const FVector& P,float R,FLinearColor C,int32 Sides)
     }
 }
 
+static bool LinkedOnce(const FLumeFrond& Piece,int32 Peer)
+{
+    int32 Count=0;
+    for(int32 Link:Piece.Links)if(Link==Peer)++Count;
+    return Count==1;
+}
+
+static const FLumeFrond* LinkedPeer(const FLumeFrame& Frame,const FLumeFrond& Piece,int32 Id)
+{
+    if(Id<=0||Id==Piece.Id||!Frame.Fronds.IsValidIndex(Id-1))return nullptr;
+    const auto& Peer=Frame.Fronds[Id-1];
+    if(Peer.Id!=Id||!LinkedOnce(Piece,Id)||!LinkedOnce(Peer,Piece.Id))return nullptr;
+    return &Peer;
+}
+
 struct FReed
 {
     const FLumeFrame& World;
     const FLumeFrond& Piece;
     FVector Axis,Side;
-    float Span,Breadth,Curve,Hold,ColourKey,Fresh,Damp;
+    float Span,Breadth,Curve,ColourKey,Fresh,Damp;
+    float Hold=0.f,Grip=-1.f,Load=0.f,Settle=1.f,ReleaseLift=0.f;
+    float Fork,ForkSide;
     float FootA=0,FootB=0;
     int32 Degree=0;
     FLinearColor Stem,Tip,Petal,Fire;
@@ -151,17 +176,31 @@ struct FReed
         Span=FMath::Max(1.f,B.Half);
         Breadth=FMath::Max(1.f,B.Width);
         const FLumeBody* Carrier=B.Owner>0?F.Get(B.Owner):nullptr;
-        Hold=Carrier?.34f*Carrier->Radius:0.f;
+        if(Carrier&&Carrier->Holding==B.Id)BindHand(*Carrier);
+        if(!B.Owner&&B.Placed>0&&B.Placed<=F.Tick&&B.Placed>=B.HeldSince){
+            // The completed placement already owns its links. Only vertical
+            // flex settles over the next four ticks, including after a seek.
+            Settle=FMath::SmoothStep(0.f,4.f,F.Time*16.f-B.Placed);
+            if(Settle<1.f){
+                const auto* Maker=F.Get(B.Maker);
+                ReleaseLift=Maker?.34f*Maker->Radius:.5f*Breadth;
+            }
+        }
         int32 Branches=0;
         bool Served=B.Uses>0;
         for(const int32 J:B.Links){
-            if(J<=0||J==B.Id||!F.Fronds.IsValidIndex(J-1))continue;
+            const auto* Peer=LinkedPeer(F,B,J);
+            if(!Peer)continue;
             ++Degree;
-            Served|=F.Fronds[J-1].Uses>0;
-            for(const int32 K:F.Fronds[J-1].Links)if(K>0&&K!=B.Id)++Branches;
+            Served|=Peer->Uses>0;
+            for(const int32 K:Peer->Links)if(K!=B.Id&&LinkedPeer(F,*Peer,K))++Branches;
         }
         const uint32 Key=uint32(B.Id)*2654435761u+F.Seed*3457u;
-        ColourKey=float((Key>>11)&255u)/255.f;
+        // The fork stays with the leaf through each move until it regrows.
+        const uint32 Vein=Key^(uint32(B.Born)*2246822519u);
+        ColourKey=float((Vein>>11)&255u)/255.f;
+        Fork=.22f+.40f*float((Vein>>20)&255u)/255.f;
+        ForkSide=(Vein&256u)?1.f:-1.f;
         // Neighbouring reeds can germinate in the same tick. Stagger
         // unfurling in simulation time, except for already handled pieces.
         if(!Degree&&!B.Owner&&!B.Maker&&B.Age<3.f){
@@ -193,6 +232,21 @@ struct FReed
         Fire.A=Degree&&Served?(.073f+.092f*Worked+.038f*float(B.bSite)+.016f*float(B.Id==Featured))*
                    (.78f+.22f*Fresh)*(.76f+.24f*F.Daylight):0.f;
     }
+    void BindHand(const FLumeBody& Carrier)
+    {
+        if(FMath::Abs(Piece.GrabOffset)>Span)return;
+        const auto Hand=LumeReach::HandFor(Carrier,&Piece,World);
+        if(!Hand.Loaded)return;
+        if(LumeReach::HasLoadModel(World.Rules)){
+            const auto* Pose=LumeReach::PoseFor(Carrier,World,Hand);
+            if(!Pose)return;
+            Load=Sat(Pose->load*.5f+Pose->slip*.5f);
+        }
+        if(LumeHasGrowth(World.Rules)&&!LumeReach::GrowthHandFor(Carrier,&Piece,World).Loaded)return;
+        Hold=.34f*Carrier.Radius;
+        Grip=.5f+.5f*Piece.GrabOffset/Span;
+    }
+
     FVector Spine(float U) const
     {
         const float V=2.f*U-1.f;
@@ -202,11 +256,16 @@ struct FReed
         const float Shore=FMath::Max(0.f,Floor);
         const float Water=1.f-FMath::SmoothStep(-31.f,1.f,Floor);
         const float Buoyancy=Water*(3.7f+3.4f*FMath::Sin(World.Time*1.26f+.0041f*float(P.X)+.0092f*float(P.Y)));
-        if(Hold>0.f){
-            // The grip stays at the palm. Unsupported ends sag back toward the bank.
-            const float Flex=FMath::SmoothStep(.12f,1.08f,FMath::Abs(V-Piece.GrabOffset/Span));
-            P.Z=Shore+FMath::Lerp(Hold,2.f+Buoyancy,Flex);
-        }else if(Degree){
+        if(Hold>0.f||Settle<1.f){
+            // Both palm offsets lie on the flat part. The loaded point
+            // already includes slip. Only unsupported tissue bends further.
+            const float Reach=FMath::Abs(V-Piece.GrabOffset/Span);
+            const float Flex=FMath::SmoothStep(.23f,1.f-.22f*Load,Reach);
+            P.Z=Shore+FMath::Lerp(Hold>0.f?Hold:ReleaseLift,2.f+Buoyancy,Flex);
+            if(Hold>0.f)return P;
+        }
+        const double Released=P.Z;
+        if(Degree){
             // The arch springs between two anchors. Following the terrain at
             // every point here would project each rock crease into the canopy.
             const float Rise=Span*Curve*Bend*(1.f+.15f*(ColourKey-.5f)*V);
@@ -214,17 +273,21 @@ struct FReed
         }else{
             P.Z=Shore+Buoyancy+(Span*Curve+Breadth*.044f)*Bend-1.f;
         }
+        if(Settle<1.f)P.Z=FMath::Lerp(Released,P.Z,double(Settle));
         return P;
     }
     // A folded blade. Thin ridges float above the translucent lamina.
     FVector Edge(float U,float V) const
     {
+        if(V==0.f)return Spine(U);
         const float S=FMath::Sin(.5f*Tau*U);
         const float Fold=(.04f+.08f*Damp+.15f*float(Degree>0))*V*V;
-        const float Scallop=1.f+.027f*FMath::Sin(3.f*Tau*U+ColourKey*Tau)*FMath::Abs(V);
+        const float Border=FMath::Abs(V);
+        const float Scallop=1.f+.055f*FMath::Sin(5.f*Tau*U+ColourKey*Tau+.8f*V)*Border*Border;
         const float Width=Breadth*(.002f+.78f*S*(.70f+.59f*U))*Scallop;
         const float Twist=(.135f*ColourKey+.06f)*FMath::Sin(U*5.f+ColourKey*3.f);
-        FVector Q=Spine(U)+Side*(V*Width)+Up*(Width*(Fold+Twist*V));
+        const float Droop=(1.f-Settle+.16f*Load)*.22f*Border*Border;
+        FVector Q=Spine(U)+Side*(V*Width)+Up*(Width*(Fold+Twist*V-Droop));
         const float Ground=World.Surface(Q.X,Q.Y);
         if(!Degree&&Hold<=0.f)Q.Z=FMath::Lerp(Q.Z,double(Ground)+1.,double(.74f*V*V));
         Q.Z=FMath::Max(Q.Z,Ground-3.);
@@ -232,11 +295,63 @@ struct FReed
     }
 };
 
+static FVector2D Contact(const FReed& A,const FReed& B);
+
+// Include the actual grip and tie coordinates in both mesh strips. A low
+// detail chord through a steep bank can otherwise miss a palm by centimetres.
+struct FStations
+{
+    static constexpr int32 MaxSteps=30;
+    static constexpr int32 MaxTies=std::extent_v<decltype(FLumeFrond::Links)>;
+    float Along[MaxSteps+1+1+MaxTies]; // uniform samples, grip, ties
+    int32 Steps;
+
+    FStations(const FReed& R,int32 Detail)
+    {
+        Steps=Detail==2?MaxSteps:Detail==1?16:R.Degree?11:7;
+        for(int32 I=0;I<=Steps;++I)Along[I]=float(I)/Steps;
+        if(R.Grip>=0.f)Insert(R.Grip);
+        if(!R.Degree)return;
+        for(int32 Id:R.Piece.Links){
+            const auto* Peer=LinkedPeer(R.World,R.Piece,Id);
+            if(!Peer)continue;
+            const FReed Other(R.World,*Peer,0);
+            // Match Knot's order even for parallel bars with several minima.
+            Insert(float(Id>R.Piece.Id?Contact(R,Other).X:Contact(Other,R).Y));
+        }
+    }
+
+    void Insert(float U)
+    {
+        int32 At=0;
+        while(At<Steps&&Along[At]<U)++At;
+        if(FMath::Abs(Along[At]-U)<.00001f||(At&&U-Along[At-1]<.00001f))return;
+        for(int32 I=Steps;I>=At;--I)Along[I+1]=Along[I];
+        Along[At]=U;
+        ++Steps;
+    }
+};
+
+static void Signature(FPass& Wood,const FReed& R,int32 Detail)
+{
+    const float Side=R.ForkSide;
+    const auto Branch=[&](float T){
+        return R.Edge(R.Fork+.19f*T,Side*T*(1.18f-.32f*T))+Up*(.012f*R.Breadth);
+    };
+    const FLinearColor Colour=Mix(R.Tip,FLinearColor(.88f,.76f,.39f),.42f);
+    Fibre(Wood,Branch,Colour,Detail?8:3,Detail?4:3,.032f*R.Breadth,.008f*R.Breadth);
+    if(!Detail)return;
+    Fibre(Wood,[&](float T){
+        return R.Edge(R.Fork+.095f-.046f*T,Side*(.51f+.39f*T))+Up*(.012f*R.Breadth);
+    },Colour,5,3,.018f*R.Breadth,.004f*R.Breadth);
+}
+
 static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Detail,bool Veiled)
 {
     // Preserve the same translucent film at every distance. Background
     // surfaces carry a subtle midrib in their dye rather than solid fill.
-    const int32 Steps=Detail==2?30:Detail==1?16:R.Degree?11:7;
+    const FStations Stations(R,Detail);
+    const int32 Steps=Stations.Steps;
     const int32 Cuts=Detail==2?8:Detail==1?4:2;
     const float W=R.Breadth;
     const bool Lit=R.Fire.A>0.f;
@@ -248,7 +363,7 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
         return Clasp*(1.f-FMath::SmoothStep(.23f*R.Hold,1.42f*R.Hold+1.f,Offset));
     };
     for(int32 I=0;I<=Steps;I++){
-        const float U=float(I)/Steps;
+        const float U=Stations.Along[I];
         const float Pad=Pressure(U);
         const FVector Along=R.Spine(Sat(U+.043f))-R.Spine(Sat(U-.043f));
         const FVector SpineNormal=FVector::CrossProduct(Along,R.Side).GetSafeNormal();
@@ -270,24 +385,26 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
             }
         }
     }
-    if(Veiled||(!Detail&&!R.Degree))return;
+    if(Veiled||(!Detail&&!R.Degree&&R.Grip<0.f))return;
 
     const auto Stem=[&](float U){return R.Spine(U);};
     const int32 Base=Wood.Pigment.Num();
     const int32 Sides=Detail==2?10:Detail==1?6:3;
-    Fibre(Wood,Stem,R.Stem,Steps,Sides,.104f*W,.029f*W,true);
-    if(Clasp>0.f)
-        for(int32 J=0;J<=Steps;++J){
-            const float Occlusion=.57f*Pressure(float(J)/Steps);
-            if(Occlusion<=0.f)continue;
-            for(int32 K=0;K<=Sides;++K){
-                FLinearColor& Colour=Wood.Pigment[Base+J*(Sides+1)+K];
-                Colour=Mix(Colour,FLinearColor(.024f,.013f,.027f),Occlusion);
-            }
+    Fibre(Wood,Stem,R.Stem,Steps,Sides,.104f*W,.029f*W,true,Stations.Along,R.Grip);
+    for(int32 J=0;J<=Steps;++J){
+        const float U=Stations.Along[J];
+        const float Occlusion=.57f*Pressure(U);
+        const float Ridge=.5f+.5f*FMath::Sin((9.f*U+R.ColourKey)*Tau);
+        for(int32 K=0;K<=Sides;++K){
+            FLinearColor& Colour=Wood.Pigment[Base+J*(Sides+1)+K];
+            Colour=Mix(Colour,R.Tip,.32f*Ridge*Ridge);
+            Colour=Mix(Colour,FLinearColor(.024f,.013f,.027f),Occlusion);
         }
+    }
+    Signature(Wood,R,Detail);
     if(!Detail)return;
     for(const float Side:{-1.f,1.f}){
-        Fibre(Wood,[&](float U){return R.Edge(U,Side);},R.Tip,Steps,Detail==2?5:3,.022f*W,.009f*W,true);
+        Fibre(Wood,[&](float U){return R.Edge(U,Side);},R.Tip,Steps,Detail==2?5:3,.022f*W,.009f*W,true,Stations.Along);
         // Capillaries track the fluted edges. Worn areas lose their
         // secondary veins, leaving a record of the tissue's use.
         const int32 Ribs=Detail==2?8:4;
@@ -314,7 +431,7 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
         const float Edge=FMath::Min(1.f,7.f*FMath::Min(U,1.f-U));
         return R.Spine(U)+Up*(W*(.102f-.073f*U)*Edge*(2.f-Edge));
     };
-    if(Lit)Fibre(Glow,Seam,R.Fire,Steps,4,.04f*W,.017f*W,true);
+    if(Lit)Fibre(Glow,Seam,R.Fire,Steps,4,.04f*W,.017f*W,true,Stations.Along);
     if(Detail<2)return;
     for(int32 I=0;I<FMath::FloorToInt(3.8f*R.Damp*R.Fresh);I++){
         const float U=.22f+I*.18f+R.ColourKey*.054f;
@@ -371,7 +488,8 @@ static void Knot(FPass& Wood,FPass& Glow,const FReed& A,const FReed& B,int32 Det
             for(const float Sign:{-1.f,1.f}){
                 const auto Turn=[&](float T){
                     const float Phase=Tau*T*(Detail==2?1.7f:1.f);
-                    return P+Vector*T+(N*FMath::Sin(Phase)+Tangent*FMath::Cos(Phase))*(Sign*.54f*R);
+                    const float Braid=FMath::SmoothStep(0.f,.15f,FMath::Min(T,1.f-T));
+                    return P+Vector*T+(N*FMath::Sin(Phase)+Tangent*FMath::Cos(Phase))*(Sign*.54f*R*Braid);
                 };
                 Fibre(Wood,Turn,Sign<0?A.Stem:C,Detail==2?21:10,Detail==2?6:4,R*.61f,R*.52f);
                 if(Detail==2&&Fire.A>0.f&&Sign>0)Fibre(Glow,Turn,Fire,21,4,R*.69f,R*.59f);
@@ -506,8 +624,10 @@ void FLumeWorks::Draw(const FLumeFrame& F,const FVector& Eye,int32 Tier,int32 Fe
         Blade(B.Wood,B.Glass,B.Glow,R,E.Detail,Veiled);
         // Links are reciprocal and one-based. Draw each contact once.
         for(const int32 J:Piece.Links){
-            if(J<=Piece.Id||!F.Fronds.IsValidIndex(J-1))continue;
-            const FReed Other(F,F.Fronds[J-1],Featured);
+            if(J<=Piece.Id)continue;
+            const auto* Peer=LinkedPeer(F,Piece,J);
+            if(!Peer)continue;
+            const FReed Other(F,*Peer,Featured);
             Knot(B.Wood,B.Glow,R,Other,J==Featured?2:E.Detail);
         }
     }
