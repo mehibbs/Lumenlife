@@ -335,7 +335,7 @@ namespace
                 }
             }
         }
-        assert(Tick>0);
+        assert(Tick==3893&&Grip.id==41&&Grip.reed.slot==153);
         assert(Clock.ResetRules(709,LL_RULE_WORKING_SHORE_V1));
         Visit(Clock,Tick);
         Clock.Frame.Focus=Grip.id;
@@ -350,13 +350,37 @@ namespace
         assert(Clock.Restore(File)&&Clock.CopyShore(Copy)&&Copy==Control);
         CheckGrip(Clock,Grip.id,Grip.reed.slot,2);
         Trace("alternate pair resume",Clock);
-        Visit(Clock,Tick+96);
-        ll_step(Control.GetData(),96);
-        assert(Clock.CopyShore(Copy)&&Copy==Control);
+        auto Step=MakeUnique<LLShoreTick>();
+        bool Moved=false,Released=false;
+        FLifeRow Child;
+        for(int T=Tick+1;T<=4090;++T){
+            assert(ll_shore_step(Control.GetData(),Step.Get())&&Step->scope.complete&&Step->scope.tick==T);
+            for(int I=0;I<Step->hauls&&!Released;++I){
+                const auto& Haul=Step->haul[I];
+                if(Haul.holder!=Grip.id)continue;
+                assert(Haul.pair==2&&Haul.reed.slot==Grip.reed.slot&&Haul.reed.born==Grip.reed.born);
+                if(Haul.release==LL_SHORE_HELD){
+                    if(Haul.before.x!=Haul.after.x||Haul.before.y!=Haul.after.y)Moved=true;
+                }else{
+                    assert(Moved&&T==3898&&Haul.release!=LL_SHORE_UNKNOWN&&Haul.release!=LL_SHORE_RELEASE_DEATH);
+                    Released=true;
+                }
+            }
+            if(T>3898&&T<4089)continue;
+            Visit(Clock,T);
+            assert(Clock.CopyShore(Copy)&&Copy==Control);
+            if(T<=3898)CheckGrip(Clock,Grip.id,Released?0:Grip.reed.slot,2);
+            if(T==4089)assert(!Clock.Ledger.ReadOne(56,T,Child));
+        }
+        assert(Released&&Clock.Ledger.ReadOne(56,4090,Child)&&Child.Parent==41&&Child.Birth==4090);
+        const auto Parents=Clock.Forebears(56);
+        assert(!Parents.IsEmpty()&&Parents[0].Id==41);
+        CheckGrip(Clock,56,0,2);
         Visit(Clock,Tick);
         CheckGrip(Clock,Grip.id,Grip.reed.slot,2);
+        assert(!Clock.Ledger.ReadOne(56,Clock.Frame.Tick,Child)&&!Child.Id);
         fixture_second_pair(0);
-        std::printf("PASS alternate pair 2, holder %d reed %d tick %d, wrong binding rejected\n",
+        std::printf("PASS pair 2 holder %d reed %d saved %d, moved, released 3898, child 56 born 4090, wrong binding rejected\n",
             Grip.id,Grip.reed.slot,Tick);
     }
 
