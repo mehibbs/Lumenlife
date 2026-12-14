@@ -41,6 +41,8 @@ namespace LumeDistrict { class FPanel; }
 struct FDistrictSession;
 namespace LumeBlueprint { class FPanel; class FLineReplay; }
 struct FBlueprintSession;
+namespace LumeTips { class FPanel; }
+struct FTipSession;
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
 
@@ -143,6 +145,13 @@ public:
     bool bFormsProof=false;
     void FormsTest();
     bool VisitYael();
+    TSharedPtr<LumeTips::FPanel> Tips;
+    TSharedPtr<FTipSession> TipStudy;
+    bool bTipProof=false;
+    void OpenTips();
+    void TipInput(FKey Button);
+    void UpdateTips(float Dt);
+    void TipTest();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;

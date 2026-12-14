@@ -20,6 +20,7 @@
 #include "DistrictPanel.h"
 #include "BlueprintView.h"
 #include "BlueprintLine.h"
+#include "TipView.h"
 #include "LumeRenewal.h"
 
 void ALandfallHUD::DrawHUD()
@@ -186,6 +187,13 @@ void ALandfallHUD::DrawHUD()
     };
 #include "SoundPanel.inl"
 #include "LessonSheet.inl"
+    if(A->Tips){
+        const auto DrawTips=[&](){
+#include "TipView.inl"
+        };
+        DrawTips();
+        return;
+    }
     if(A->Blueprint){
         const auto DrawBlueprint=[&](){
             // Thick canvas lines are opaque. Keep the shaft axis legible.

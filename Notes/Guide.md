@@ -1,6 +1,27 @@
-# Lumenlife 11.0 · The Living Blueprint
+# Lumenlife 11.1 · Happy Accidents
 
 [Watch a decision](#watch-a-decision) · [Social memory](#social-memory) · [Listen and change the mix](#audio) · [Explore the records](#explore-the-records)
+
+## Happy Accidents
+
+Press **Home → K**. You can cancel with **Esc** while the game checks the recorded family. The study runs on a copy. Your sea stays paused at the same date.
+
+In Sea 71013, Rae (#146) had a child called Eira (#154). The study gives that child a copy of tip 79 and divides the contact area equally. The circle and diamond mark the same place. Use **← →** to visit each birth. Seven more children along this branch keep both tips together. **Tab** skips to the next change. On #292 the tips separate. On #308 the original disappears and tip 154 takes the whole area. All ten births happened in a sea where each Lume had one tip.
+
+Press **C** to compare four hands on copies of a recorded turn in Sea 71038. **Space** plays, pauses or replays. **← →** moves one tick. Click any row or use its number to change the drawing without changing the date.
+
+| Key | What pulls the reed |
+| --- | --- |
+| **1** | Two tips share the available force when both touch |
+| **2** | The recorded single tip |
+| **3** | One anchor applies the combined force of the split hand |
+| **4** | One anchor uses just its half of the spring strength |
+
+The diamond marks the first anchor. A white ring shows a second contact bearing on the same reed. Compare the distance moved in body radii with the gold mark at one radius. The grip must last all 16 ticks. Effort adds the cost of gripping and carrying. Angle error measures how far the reed has turned from its initial direction.
+
+On Uma’s turn with reed 76 the single tip moves farthest. **Tab** switches to Zuri’s turn with reed 54. Watch what happens on step 13. After release the reed stays at the endpoint of that attempt. **B** brings back your place in the family. **Esc** returns to Home.
+
+[Birth record](../Tests/TipLine/README.md) · [Contact trials and limits](TipTrials.md)
 
 ## The Living Blueprint
 
@@ -377,14 +398,14 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | K, N | Visit classic Sapphire at 08:50, or start a new wild sea at 1× |
 | F10 | Inspect the memories of the current Lume in Second Nature |
 | F5, F6 | Explore the family tree, open population history |
-| Home, S, L | Browse worlds, save this moment, load the latest compatible 11.0 save on pause |
+| Home, S, L | Browse worlds, save this moment, load the latest compatible 11.1 save on pause |
 | Home → U | Compare three generations on Working Shore |
 | Home → E | Start an experimental sea with inherited growth |
 | M, F9, F1 | Mute or restore sound, open the mix, show help |
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds110`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds111`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 11.0 uses `Worlds110`, 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. Cross-version save compatibility is outside the scope of this build.
 

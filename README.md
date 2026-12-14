@@ -168,7 +168,7 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 ## Watch a world
 
-**Lumenlife 11.0 · The Living Blueprint** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
+**Lumenlife 11.1 · Happy Accidents** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
 Ordinary wild is the default. The guided recordings run on separate copies. Older saves open in the game version that made them.
 
@@ -179,6 +179,12 @@ Ordinary wild is the default. The guided recordings run on separate copies. Olde
 ![The family tree connects Willa with her parent Lyra, her sibling Theo and her three children.](Notes/Images/Lumenlife-81-Family.png)
 
 *Ten minutes into this sea, only five of the 30 founding lines still have living members. One family accounts for 18 of the 38 survivors. Open **Explore Willa.cmd** to meet them.*
+
+### Happy Accidents
+
+**Home → K** opens a family from Sea 71013. What if a tip copied itself at birth? The two tips share one spot at first. Press **Tab** to see them separate, then press it again to see which one survives. The dates and family are real. The extra tips are a projection.
+
+Press **C** to try two grips from another sea. **Space** plays a turn. Switch hands with **1–4** at any step. Can both tips move a reed farther than one? Try **Tab** for a grip that comes loose. [The trials](Notes/TipTrials.md) found changes in rotation, and every successful split had a one-tip match. Live Lumes keep a single tip.
 
 ### The Living Blueprint
 
@@ -283,7 +289,7 @@ For a repeatable start, launch with `-LumeSeed=709`. The seed determines the sta
 | **Home** / **N** | Browse saved worlds or start a new wild sea. |
 | **Esc** | Close a panel or open Settings during play. A resolution preview reverts after 15 seconds unless you confirm it. |
 
-**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds110`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
+**S keeps a [permanent save](Notes/Guide.md#worlds-and-saves).** Wild play keeps four automatic saves per rule set in `Worlds111`. Save classic worlds before restarting or quitting. Use the build that made each earlier save.
 
 [The inspector](Notes/Images/Lumenlife-4-Hal.png) · [The atlas](Notes/Images/Lumenlife-7-Atlas.png) · [The population](Notes/Images/Lumenlife-81-Population.png) · [All controls](Notes/Guide.md)
 
@@ -376,7 +382,7 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 ## Release history
 
 <details>
-<summary>From the first WebAssembly sea to The Living Blueprint</summary>
+<summary>From the first WebAssembly sea to Happy Accidents</summary>
 
 ![Lightning over the coast as a Lume walks ashore in The First Shore, version 4.1.](Notes/Images/Lumenlife-4.1-First-Storm.png)
 
@@ -415,5 +421,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v10.6` | [Cities of the Tide](Notes/Guide.md#journeys) | Follow a traveller between two locations and see who came back. |
 | `v10.7` | [The Long Shore](Notes/Review107.md) | Compare four modes, revisit the recorded shore and check a two-hour save. The Windows build stays at 10.6. |
 | `v11.0` | [The Living Blueprint](Notes/Guide.md#the-living-blueprint) | Watch three generations grip reeds, try a parent's reach and follow an inherited change through a gain and a loss. |
+| `v11.1` | [Happy Accidents](Notes/Guide.md#happy-accidents) | Trace a projected split and loss through ten births and compare four ways to hold one reed. |
 
 </details>

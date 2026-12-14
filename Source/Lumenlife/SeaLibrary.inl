@@ -44,8 +44,9 @@ if(A->bLibrary){
     Button(TEXT("P   Body study"),X+593*K,Y+122*K,183,EKeys::P);
     Button(TEXT("U   Living Blueprint"),X+32*K,Y+169*K,181,EKeys::U,true);
     Button(TEXT("E   Endless Forms"),X+219*K,Y+169*K,181,EKeys::E);
-    Fit(TEXT("U follows Fenn. E starts a growth experiment."),X+411*K,Y+167*K,17,365,Mint);
-    Fit(TEXT("W moves food. In P, Lumes shared less shade."),X+411*K,Y+189*K,16,365,Gold);
+    Button(TEXT("K   Happy Accidents"),X+406*K,Y+169*K,181,EKeys::K,true);
+    Fit(TEXT("E starts a growth sea."),X+598*K,Y+168*K,16,175,Gray);
+    Fit(TEXT("K tests two tips."),X+598*K,Y+188*K,16,175,Mint);
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
     Label(TEXT("SAVED WORLDS"),X+32*K,Y+221*K,15,Gold);
     if(!Count){

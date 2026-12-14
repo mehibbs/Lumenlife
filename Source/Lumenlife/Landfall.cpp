@@ -142,6 +142,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bDistrictProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDistrictProof"));
     bBlueprintProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeBlueprintProof"));
     bFormsProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFormsProof"));
+    bTipProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeTipsProof"));
     bDisplayProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeDisplayProof"));
     bWildProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeWild"));
     bBench=FParse::Param(FCommandLine::Get(),TEXT("LumeBench"));
@@ -189,7 +190,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||bFormsProof){
+    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||bFormsProof||bTipProof){
         BeginWild(709u);bFreeze=true;
     }else if(bPlaceProof){
         Visit(71028,9720,false,true,true);Shot=0;Rate=10.;
@@ -535,6 +536,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Button==EKeys::AnyKey)return;
     }
     auto Key=[PC,Button](FKey K){return Button.IsValid()?K==Button:PC->WasInputKeyJustPressed(K);};
+    if(Tips){TipInput(Button);return;}
     if(Blueprint){BlueprintInput(Button);return;}
     if(Renewal){RenewalInput(Button);return;}
     if(District){DistrictInput(Button);return;}
@@ -559,6 +561,9 @@ void ALumeStage::Inputs(float DeltaSeconds)
         return;
     }
     if(Simulation.Review){LessonInput(Button);return;}
+    if(bLibrary&&!Wild.Open&&!ReplaceAction.IsValid()&&Key(EKeys::K)){
+        OpenTips();return;
+    }
     if(bLibrary&&!Wild.Open&&!ReplaceAction.IsValid()&&Key(EKeys::U)){
         OpenBlueprint();return;
     }
@@ -934,7 +939,7 @@ void ALumeStage::Tick(float DeltaSeconds)
     float SeaStep=0.f;
     const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
     Fps=FMath::Lerp(Fps,1.f/Dt,FMath::Min(1.f,4.f*Dt));
-    const auto Studying=[this](){return Reach||Flow||Passage||Renewal||District||Blueprint;};
+    const auto Studying=[this](){return Reach||Flow||Passage||Renewal||District||Blueprint||Tips;};
     const bool ShoreFrame=Studying();
     const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame;
     if(SettingsMenu)UpdateSettings();
@@ -957,6 +962,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
     SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
     if(ShoreFrame||Studying()){
+        if(Tips)UpdateTips(Dt);
         if(Blueprint)UpdateBlueprint(Dt);
         if(District)UpdateDistrict(Dt);
         if(Renewal)UpdateRenewal(Dt);
@@ -1099,6 +1105,7 @@ void ALumeStage::TestFrame(float DeltaSeconds)
     if(bDistrictProof){DistrictTest();return;}
     if(bBlueprintProof){BlueprintTest();return;}
     if(bFormsProof){FormsTest();return;}
+    if(bTipProof){TipTest();return;}
     if(bSocialProof){SocialTest();return;}
     if(bExplorerProof){ExplorerTest();return;}
     if(bGallery){GalleryFrame();return;}

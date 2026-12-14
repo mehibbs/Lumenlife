@@ -67,6 +67,12 @@ jobs:
           ./Tests/BlueprintReplay/Run.ps1
           ./Tests/BlueprintView/Run.ps1
           ./Tests/ShoreReplay/Run.ps1 -Blueprint
+          ./Tests/TipLine/Run.ps1
+          ./Tests/TipContact/Run.ps1
+          ./Tests/TipOracle/Run.ps1
+          ./Tests/TipTrials/Run.ps1
+          ./Tests/TipView/Run.ps1
+          ./Tests/ShoreReplay/Run.ps1 -Tips
           node Tests/BlueprintPerformance/Check.cjs Notes/Data/11.0/Performance/Native Native
           if ($LASTEXITCODE) { exit 1 }
           node Tests/FormsDelivery/Archive.cjs
@@ -173,6 +179,7 @@ jobs:
           ./Scripts/VerifyStudy.ps1 -Study Renewal -Tag Shelter
           ./Scripts/VerifyStudy.ps1 -Study District -Tag Journeys
           ./Scripts/VerifyStudy.ps1 -Study Blueprint -Tag Blueprint
+          ./Scripts/VerifyStudy.ps1 -Study Tips -Tag Tips
           ./Scripts/VerifyStudy.ps1 -Study Forms -Tag Forms
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
