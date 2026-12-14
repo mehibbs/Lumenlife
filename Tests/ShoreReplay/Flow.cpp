@@ -186,8 +186,10 @@ namespace
             S.bMeal=S.bObstructed=S.bHasEndpoint=true;
             assert(!Read()&&!S.Scope.complete&&!S.bMeal&&!S.bObstructed&&!S.bHasEndpoint);
         };
-        Flow->scope.rules=Shore->scope.rules=LL_RULE_WORKING_SHORE_V1;
-        Reject();
+        for(uint32 Rule:{LL_RULE_WORKING_SHORE_V1,LL_RULE_FOOTING,LL_RULE_FOOTING_FLOW}){
+            Flow->scope.rules=Shore->scope.rules=Rule;
+            Reject();
+        }
         Flow->scope.rules=Shore->scope.rules=LL_RULE_FLOW;
         assert(Read()&&!S.bHasDrift&&!S.bHasEndpoint&&!S.bExpired);
         Flow->count=Flow->shallow=Flow->singles=1;
