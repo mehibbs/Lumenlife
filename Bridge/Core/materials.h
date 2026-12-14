@@ -370,9 +370,23 @@ static void mat_unlink(int a,int b){
     m->pieces[a].broken=m->pieces[b].broken=s.tick;
     m->links--;m->breaks++;
 }
-static void mat_bind(int index,Mote *a){
+static void mat_place(int i,Mote *a){
+    LLMaterials *m=&s.materials;
+    LLFrond *p=m->pieces+i;
+    p->previousWorker=p->maker;p->maker=a->id;p->gen=a->gen;
+    p->priorX=p->liftX;p->priorY=p->liftY;p->priorAngle=p->liftAngle;
+    p->settledX=p->x;p->settledY=p->y;p->settledAngle=p->angle;
+    p->placed=s.tick;p->revision++;p->paid=0;p->foreignTick=0;p->jointSaved=0;
+    m->placements++;m->lastPiece=i+1;m->lastActor=a->id;
+}
+static void mat_bind_mode(int index,Mote *a,int tipOnly);
+static void mat_bind(int index,Mote *a){mat_bind_mode(index,a,0);}
+static void mat_bind_mode(int index,Mote *a,int tipOnly){
     LLMaterials *m=&s.materials;
     LLFrond *p=m->pieces+index;
+#ifdef LL_DESKTOP
+    int opportunities=0;
+#endif
     for(int j=0;j<m->count;j++){
         LLFrond *q=m->pieces+j;
         if(index==j||q->owner||p->wet+q->wet<.50f)continue;
@@ -385,6 +399,21 @@ static void mat_bind(int index,Mote *a){
         }
         if(l<0||r<0||bond)continue;
 #ifdef LL_DESKTOP
+        if(tipOnly){
+            if(!mat_fresh_contact(p,q))continue;
+            opportunities++;
+            LLRelease *event=renewalRecord&&renewalRecord->releases?
+                renewalRecord->release+renewalRecord->releases-1:NULL;
+            if(event)event->tipEligible=opportunities;
+            if(renewalBypass){
+                // Count exactly as many additions as there are free sockets.
+                if(opportunities>=MAT_LINKS-mat_degree(p))break;
+                continue;
+            }
+            // Only the first actual new joint qualifies this placement.
+            if(opportunities==1)mat_place(index,a);
+            if(event)event->tipBound=opportunities;
+        }
         LLRenewalLink *link=renewalRecord?renewal_link(index,j,a):NULL;
 #endif
         p->links[l]=j+1;q->links[r]=index+1;
@@ -405,18 +434,19 @@ static void mat_bind(int index,Mote *a){
     }
 }
 static void mat_release(Mote *a,LLFrond *p){
-    LLMaterials *m=&s.materials;
     int i=a->holding-1;
     p->owner=0;a->holding=0;p->torque=p->slipX=p->slipY=0;
 #ifdef LL_DESKTOP
     if(shore_v2(activeContext->shore.rules))activeContext->shore.pair[slot(a)]=0;
 #endif
-    if(d2(p->liftX,p->liftY,p->x,p->y)<sq(10.f))return;
-    p->previousWorker=p->maker;p->maker=a->id;p->gen=a->gen;
-    p->priorX=p->liftX;p->priorY=p->liftY;p->priorAngle=p->liftAngle;
-    p->settledX=p->x;p->settledY=p->y;p->settledAngle=p->angle;
-    p->placed=s.tick;p->revision++;p->paid=0;p->foreignTick=0;p->jointSaved=0;
-    m->placements++;m->lastPiece=i+1;m->lastActor=a->id;
+    if(d2(p->liftX,p->liftY,p->x,p->y)<sq(10.f)){
+#ifdef LL_DESKTOP
+        if(activeContext->shore.rules==LL_RULE_RENEWAL&&!p->broken&&mat_tip2(p)>=sq(LL_RENEWAL_TRAVEL))
+            mat_bind_mode(i,a,1);
+#endif
+        return;
+    }
+    mat_place(i,a);
     mat_bind(i,a);
 }
 static void mat_haul(Mote *a){
