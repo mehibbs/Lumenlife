@@ -54,7 +54,9 @@ if(A->bLibrary){
     };
     const TCHAR* CurrentRules = RuleName(F.Rules, Sim.HasSocialMemory(), F.bWild);
     Label(TEXT("Worlds"), NewX, AtY(19), 35, White);
-    Fit(A->WorldLabel + TEXT("    /    ") + CurrentRules + TEXT("    /    ") + Clock(F.Tick / 16), NewX + 164 * K, AtY(31), 19, 710, Gray);
+    Fit(A->WorldLabel + TEXT("    /    ") + CurrentRules + TEXT("    /    ") + Clock(F.Tick / 16), NewX + 164 * K, AtY(31), 19, 610, Gray);
+    if (A->CanOpenGuide())
+        Button(TEXT("0   My field guide"), SaveX, AtY(22), 200, EKeys::Zero);
     Button(TEXT("Home   Continue this sea"), SaveX + (SaveWidth - 204) * K, AtY(22), 204, EKeys::Home, true);
     Box(NewX, AtY(80), Width - 2 * Margin, 1, Alpha(Gray, .25f));
 

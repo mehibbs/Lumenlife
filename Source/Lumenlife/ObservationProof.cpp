@@ -1,5 +1,6 @@
 #include "Landfall.h"
 #include "ObservationSession.h"
+#include "GuideHost.h"
 #include "ExplorerHost.h"
 #include "FrondSession.h"
 #include "PlaceView.h"
@@ -87,6 +88,16 @@ void ALumeStage::ObservationTest()
         if (!Click(EKeys::Y) || !On(EPanel::Source)) return Fail(TEXT("source"));
         break;
     case 7:
+        if (!Click(EKeys::K) || !GuideOpen() || Guide->Shelf.Subject.Kind != LumeGuide::ESubject::Piece
+            || Guide->Shelf.Subject.Key != 118 || Guide->Shelf.Life || Guide->CanLoad)
+            return Fail(TEXT("selected frond in guide"));
+        Act(EKeys::N);
+        if (!Guide->Shelf.Entry() || Guide->Shelf.Entry()->Born != 4058 || Guide->Shelf.Entry()->Revision != 2)
+            return Fail(TEXT("keep verified placement"));
+        Act(EKeys::Escape);
+        Act(EKeys::Escape);
+        if (GuideOpen() || !On(EPanel::Source) || !Held() || Simulation.Cursor() != 13894.25)
+            return Fail(TEXT("return from frond page"));
         ShotOf(TEXT("02-placement.png"));
         break;
     case 8:
@@ -139,8 +150,13 @@ void ALumeStage::ObservationTest()
         if (Explorer) return Fail(TEXT("family did not close"));
         break;
     case 18:
-        if (!On(EPanel::Evidence) || !Click(EKeys::K)) return Fail(TEXT("keep visitor"));
-        Act(EKeys::K);
+        if (!On(EPanel::Evidence) || !Click(EKeys::K) || !GuideOpen() || Guide->Shelf.Life != 148)
+            return Fail(TEXT("keep visitor"));
+        Act(EKeys::Escape);
+        if (GuideOpen() || !On(EPanel::Evidence) || !Held() || Simulation.Cursor() != 13894.25)
+            return Fail(TEXT("return to visitor"));
+        Act(EKeys::Z);
+        Act(EKeys::Z);
         if (SessionNotes->Entries.size() != 1 || SessionNotes->Entries.front().Record.Subject.Life != 148)
             return Fail(TEXT("duplicate keep"));
         Act(EKeys::BackSpace);
@@ -169,6 +185,13 @@ void ALumeStage::ObservationTest()
         Act(EKeys::W);
         if (!On(EPanel::Evidence) || Investigation->Route.Record.Beat.Kind != LL_BUD || !SessionNotes->Entries.empty())
             return Fail(TEXT("birth and new run"));
+        Act(EKeys::K);
+        if (!GuideOpen() || Guide->Shelf.Subject.Kind != LumeGuide::ESubject::Event
+            || Guide->Shelf.Subject.Key != Investigation->Route.Record.Ordinal || Guide->Shelf.Size())
+            return Fail(TEXT("birth encounter in guide"));
+        Act(EKeys::Escape);
+        if (!On(EPanel::Evidence) || !Held() || Simulation.Cursor() != 9465.375)
+            return Fail(TEXT("return from encounter"));
         break;
     case 22:
         if (!Click(EKeys::A) || !Wild.Open || !Wild.Choices.IsValidIndex(Wild.Index)
