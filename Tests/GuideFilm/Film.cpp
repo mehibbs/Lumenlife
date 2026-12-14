@@ -16,7 +16,7 @@ namespace
 {
 using namespace LumeGuide;
 constexpr auto Ok = EResult::Ok;
-constexpr unsigned Schema = 120001;
+constexpr unsigned Schema = TEST_GUIDE_SCHEMA;
 const auto Saved = FS::absolute(*FPaths::ProjectSavedDir());
 
 FView Sample(FLumeClock& Clock, FGuide& Book, double Tick)
@@ -201,6 +201,7 @@ void Story()
     assert(Film.Review() == Ok && Film.SetCaption(Join, "One tick later") == Ok);
     assert(Film.Export(File) == EResult::Stale);
     assert(Film.ReviewNext(false) == Ok && Film.Reviewed().size() == 1);
+    assert(Film.Transcript().empty());
     assert(Film.ExportNext(File) == EResult::Stale && File.empty());
     Film.CancelReview();
     assert(Film.Review() == Ok);
@@ -212,8 +213,11 @@ void Story()
         assert(Item.path().extension() == ".film");
     std::puts("PASS incomplete review and cancellation after the final picture, no partial files");
     assert(Film.Review() == Ok && Film.Reviewed().size() == 3);
+    assert(Film.Transcript().find("Shot 2 of 3") != std::string::npos);
+    assert(Film.Transcript().find("private") == std::string::npos);
     assert(Film.Reviewed()[0].Bgra.empty() && Film.Reviewed()[0].Width == 2);
     assert(Film.Export(File) == Ok && File.extension() == ".html");
+    assert(Film.Transcript().empty());
     FS::create_directory("Offline");
     FS::copy_file(File, "Offline/Story.html");
     const auto First = File;

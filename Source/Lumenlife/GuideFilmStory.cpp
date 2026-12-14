@@ -115,6 +115,8 @@ img{display:block;width:100%;max-height:65vh;object-fit:contain;background:#061c
 a{display:inline-block;color:#b4ece2;padding:.5rem .9rem .5rem 0}
 a:focus{outline:3px solid #ffdb9b}
 aside{border-left:3px solid #ffdb9b;padding-left:1rem;margin:1rem 0}
+summary{cursor:pointer;color:#b4ece2;padding:.75rem 0}
+pre{white-space:pre-wrap;font:inherit}
 @media print{article{break-inside:avoid}nav{display:none}*{color:black!important;background:white!important}}
 </style><title>)HTML";
 }
@@ -125,6 +127,25 @@ void FFilm::CancelReview()
     Summary.clear();
     FBytes{}.swap(Story);
     Written = 0;
+}
+
+// One text equivalent for the read-only viewer and the offline story.
+// Use the reviewed cards so a missing photograph has the same explanation.
+std::string FFilm::Transcript() const
+{
+    if (Summary.empty() || Summary.size() != Cut.size())
+        return {};
+    std::string Text = Heading;
+    for (std::size_t i = 0; i < Cut.size(); ++i)
+    {
+        const auto& Card = Summary[i];
+        Text += "\n\nShot " + to_string(i + 1) + " of " + to_string(Cut.size())
+            + " · Hold for " + to_string(Cut[i].Seconds) + " s\n";
+        Text += Card.Source + "\n" + Card.Date + "\n" + Card.Subject + "\n" + Card.Status;
+        if (!Card.Caption.empty())
+            Text += "\nPersonal caption · " + Card.Caption;
+    }
+    return Text;
 }
 
 EResult FFilm::Review(bool IncludeRecipe)
@@ -190,7 +211,9 @@ EResult FFilm::ExportNext(FPath& File)
         for (int i = 0; i < int(Cut.size()); ++i)
             if (Cut[i].Entry == Front)
                 Append("<a href=\"#s" + to_string(i + 1) + "\">Cover · " + to_string(i + 1) + "</a>");
-        Append("<a href=\"#s1\">Start at the beginning</a></nav></header><main>");
+        Append("<a href=\"#s1\">Start at the beginning</a></nav>");
+        Append("<details><summary>Read as text</summary><pre dir=\"auto\">" + Escape(Transcript())
+            + "</pre></details></header><main>");
     }
     if (Written < int(Cut.size()))
     {

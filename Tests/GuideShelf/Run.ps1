@@ -46,7 +46,9 @@ try {
     if ($LASTEXITCODE) { throw 'Guide clock compilation failed' }
     & $compiler @common /std:c++17 /EHsc /W4 /Iinclude "/I$root/Source/ThirdParty/Lumen" "/I$source" "/I$guide" `
         /FeShelf.exe "$PSScriptRoot/Shelf.cpp" "$guide/FieldGuide.cpp" "$guide/FieldGuideStorage.cpp" `
-        "$guide/FieldGuideFormat.cpp" "$guide/FieldGuideMedia.cpp" GuideClock.obj Core.obj Crypt32.lib Gdiplus.lib
+        "$guide/FieldGuideFormat.cpp" "$guide/FieldGuideMedia.cpp" `
+        "$source/GuideFilm.cpp" "$source/GuideFilmView.cpp" "$source/GuideFilmStory.cpp" `
+        GuideClock.obj Core.obj Crypt32.lib Gdiplus.lib
     if ($LASTEXITCODE) { throw 'Guide shelf compilation failed' }
     & ./Shelf.exe | Tee-Object -FilePath Checks.log
     if ($LASTEXITCODE) { throw 'Shelf regression failed' }

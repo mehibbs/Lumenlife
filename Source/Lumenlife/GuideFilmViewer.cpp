@@ -9,6 +9,7 @@
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
@@ -133,6 +134,8 @@ private:
     bool Recipe = false;
     bool Busy = false;
     bool Writing = false;
+    bool Reading = false;
+    int ReturnShot = 0;
     int Completed = 0;
 
     FSlateFontInfo Font(int32 Size) const
@@ -172,7 +175,9 @@ private:
         Busy = false;
         Recipe = false;
         Film->CancelReview();
-        Display(Film->Show(FMath::Max(0, Film->Index())));
+        const int Index = Reading ? ReturnShot : FMath::Max(0, Film->Index());
+        Reading = false;
+        Display(Film->Show(Index));
     }
 
     void Picture(const FFilmFrame& Card, SVerticalBox& Column)
@@ -204,6 +209,9 @@ private:
 
     void Display(EResult Result, const FString& Notice = {})
     {
+        // Replacing the controls removes the focused button or text field.
+        // Keep keyboard navigation inside the modal until the shelf detaches it.
+        const bool Refocus = HasFocusedDescendants();
         auto Column = SNew(SVerticalBox);
         const auto& Card = Film->Frame();
         Column->AddSlot().AutoHeight()[Line(Words(Film->Title()), 23)];
@@ -226,6 +234,8 @@ private:
         else if (Film->Index() >= 0)
             EditMenu(*Menu);
         Panel->SetContent(Menu);
+        if (Refocus)
+            FSlateApplication::Get().SetKeyboardFocus(AsShared(), EFocusCause::Navigation);
     }
 
     void Changed(EResult Result, FId Select)
@@ -303,6 +313,7 @@ private:
             Message->SetText(FText::FromString(Result == EResult::Ok ? TEXT("Edit saved locally.") : FilmError(Result)));
         })];
         Bar->AddSlot()[Button(TEXT("Load saved edit"), [this]() { Changed(Film->Load(), {}); })];
+        Bar->AddSlot()[Button(TEXT("Read as text"), [this]() { StartJob(false, false, true); })];
         Bar->AddSlot()[Button(TEXT("Export picture story"), [this]() { StartJob(false, false); })];
         Menu.AddSlot().Padding(0, 16, 0, 8)[Line(TEXT("Shot list"), 18, SeaGlass)];
         for (int i = 0; i < Count; ++i)
@@ -335,8 +346,10 @@ private:
         }
     }
 
-    void StartJob(bool Include, bool Export)
+    void StartJob(bool Include, bool Export, bool TextOnly = false)
     {
+        ReturnShot = Film->Index();
+        Reading = TextOnly;
         Busy = true;
         Writing = Export;
         Completed = 0;
@@ -347,6 +360,7 @@ private:
                 [SAssignNew(Message, STextBlock).Font(Font(16)).Text(FText::FromString(TEXT("Checking shots…")))]
             + SVerticalBox::Slot().AutoHeight().Padding(0, 12)
                 [Button(TEXT("Cancel"), [this]() { Cancel(); })]);
+        FSlateApplication::Get().SetKeyboardFocus(AsShared(), EFocusCause::Navigation);
     }
 
     void NextCard()
@@ -362,6 +376,22 @@ private:
             return;
         }
         Busy = false;
+        if (Reading && Result == EResult::Ok)
+        {
+            const auto Transcript = SNew(SMultiLineEditableTextBox)
+                .IsReadOnly(true).AutoWrapText(true).Font(Font(17))
+                .ReadOnlyForegroundColor(Paper).FocusedForegroundColor(Paper)
+                .ForegroundColor(Paper).BackgroundColor(FLinearColor(.005f, .022f, .034f))
+                .Text(FText::FromString(Words(Film->Transcript())));
+            Screen->SetContent(Transcript);
+            Panel->SetContent(SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight()[Line(TEXT("Film transcript"), 20, SeaGlass)]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 12)
+                    [Button(TEXT("Back to film"), [this]() { Cancel(); })]);
+            FSlateApplication::Get().SetKeyboardFocus(Transcript, EFocusCause::Navigation);
+            return;
+        }
+        Reading = false;
         FString Notice = FilmError(Result);
         if (!File.empty())
             Notice = FString(TEXT("Saved locally in ")) + File.parent_path().filename().c_str()

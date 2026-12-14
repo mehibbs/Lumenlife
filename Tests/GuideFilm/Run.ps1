@@ -24,15 +24,19 @@ try {
     }
     Write-Output "MSVC $version, Windows SDK $sdk, $($out.FullName)"
     $compiler = "$vc/bin/Hostx64/x64/cl.exe"
+    $hostSource = Get-Content -Raw -LiteralPath "$source/GuideHost.cpp"
+    if ($hostSource -notmatch 'constexpr unsigned GuideSchema = (\d+);') { throw 'Review the guide schema adapter' }
+    $schema = $Matches[1]
+    Write-Output "Guide schema $schema" | Set-Content Results.txt
     $flags = '/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8'
     & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Native core compilation failed' }
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" `
-        "/I$source" /FeFilm.exe "$PSScriptRoot/Film.cpp" "$source/FieldGuide.cpp" `
+        "/I$source" "/DTEST_GUIDE_SCHEMA=$schema" /FeFilm.exe "$PSScriptRoot/Film.cpp" "$source/FieldGuide.cpp" `
         "$source/GuideFilm.cpp" "$source/GuideFilmEdit.cpp" "$source/GuideFilmView.cpp" "$source/GuideFilmStory.cpp" `
         "$source/FieldGuideStorage.cpp" "$source/FieldGuideFormat.cpp" "$source/FieldGuideMedia.cpp" Core.obj Crypt32.lib
     if ($LASTEXITCODE) { throw 'Film compilation failed' }
-    & ./Film.exe | Tee-Object -FilePath Results.txt
+    & ./Film.exe | Tee-Object -FilePath Results.txt -Append
     if ($LASTEXITCODE) { throw 'Film regression' }
     & node "$PSScriptRoot/Offline.cjs" | Tee-Object -FilePath Results.txt -Append
     if ($LASTEXITCODE) { throw 'Offline story regression' }

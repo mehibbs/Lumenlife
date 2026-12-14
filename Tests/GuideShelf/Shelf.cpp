@@ -5,6 +5,7 @@
 #include "SiteMemory.cpp"
 #include "GuideCapture.h"
 #include "GuideObservation.h"
+#include "GuideFilm.h"
 
 enum class EKeys
 {

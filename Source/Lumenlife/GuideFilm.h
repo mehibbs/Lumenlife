@@ -66,6 +66,7 @@ public:
     bool VerifiedInterval(FId First, FId Last, const std::vector<FView>& Samples) const;
 
     const std::vector<FFilmFrame>& Reviewed() const { return Summary; }
+    std::string Transcript() const;
     EResult Review(bool IncludeRecipe = false);
     EResult Export(FPath& File);
     // UI variants do at most one photo per call. Stop at a full review

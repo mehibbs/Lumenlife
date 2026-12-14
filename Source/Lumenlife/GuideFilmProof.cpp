@@ -199,6 +199,17 @@ void FGuideFilmProof::Step(ALumeStage& Stage, UCameraComponent& Camera, const FS
         if (!Press(TEXT("Next")) || Player->Index() != 2 || Player->Frame().Bgra.empty())
             return Fail(TEXT("final photograph"));
         break;
+    case EStep::Read:
+        if (!Press(TEXT("Read as text")))
+            return Fail(TEXT("open transcript"));
+        break;
+    case EStep::Back:
+        if (Player->Reviewed().size() != 3)
+            return;
+        if (Player->Transcript().find("Between two pictures") == std::string::npos
+            || !Press(TEXT("Back to film")) || Player->Index() != 2 || Outputs())
+            return Fail(TEXT("readable cut or return to final shot"));
+        break;
     case EStep::Review:
     case EStep::ReviewAgain:
         if (!Press(TEXT("Export picture story")))

@@ -100,6 +100,9 @@ EResult FFilm::ReadFrame(int Index, FFilmFrame& Out) const
         else if (!Jump)
             Out.Date += " · Same tick";
     }
+    if (Entry.HasGap())
+        Out.Date += " · Checked at ticks " + to_string(Entry.CheckedAfter) + " and "
+            + to_string(Entry.Tick) + " only";
     if (Index + 1 == int(Cut.size()))
         Out.Date += " · Last record in this film";
     Out.Subject = Describe(Entry);
@@ -107,7 +110,7 @@ EResult FFilm::ReadFrame(int Index, FFilmFrame& Out) const
     const auto& Picture = Entry.Picture;
     if (Picture.Digest == FHash{})
     {
-        Out.Status = Picture.Pending || Picture.Known > 0
+        Out.Status = Picture.Pending || Picture.Interrupted
             ? "Record only · Photo unfinished" : "Record only · No photo kept";
         return EResult::Ok;
     }
