@@ -34,7 +34,7 @@ namespace LumePopulation
 
     static FControl Action(FControl Contents,FName Tag,TFunction<void()> Do,bool Chosen=false,float Inset=7.f)
     {
-        return SNew(SButton).Tag(Tag).ButtonStyle(&Style(Chosen)).ContentPadding(FMargin(Inset,4))
+        return SNew(SButton).Tag(Tag).ButtonStyle(&ExplorerButtonStyle(Chosen)).ContentPadding(FMargin(Inset,4))
             .HAlign(HAlign_Fill).VAlign(VAlign_Fill)
             .OnClicked_Lambda([Do=MoveTemp(Do)](){Do();return FReply::Handled();})[Contents];
     }
@@ -288,10 +288,10 @@ namespace LumePopulation
             SNew(SHorizontalBox)
             +SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
             [Text(Compact?TEXT("Select a change to view that tick."):TEXT("Select a change to view the sea through that tick."),13,Muted)]
-            +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Newer"),[Flip](){Flip(-1);},false,13)]
+            +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Newer"),[Flip](){Flip(-1);},false,13)]
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16,0)
                 [Text(FString::Printf(TEXT("%d / %d"),Page+1,Pages),13)]
-            +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Earlier"),[Flip](){Flip(1);},false,13)]
+            +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Earlier"),[Flip](){Flip(1);},false,13)]
         ];
         return Results;
     }
@@ -299,7 +299,7 @@ namespace LumePopulation
     static FControl History(FModel Model,FData Data)
     {
         const bool Table=Model->State.bTable;
-        const auto Toggle=Button(Table?TEXT("Show graph"):TEXT("Exact changes"),[Model,Data]()
+        const auto Toggle=ExplorerButton(Table?TEXT("Show graph"):TEXT("Exact changes"),[Model,Data]()
         {
             auto& Page=Model->State;
             Page.bTable=!Page.bTable;
@@ -370,14 +370,14 @@ namespace LumePopulation
         }
         Top->AddSlot().AutoWidth()[Toggle];
         if(Data->FirstEmpty>=0)
-            Actions->AddSlot().AutoWidth().Padding(4,0)[Button(TEXT("First extinction"),[Model,Data](){ProposeTime(Model,Data->FirstEmpty);},false,13)];
-        Actions->AddSlot().AutoWidth().Padding(4,0)[Button(TEXT("View peak"),[Model,Data](){ProposeTime(Model,Data->PeakTick);},false,13,TEXT("LifePeak"))];
+            Actions->AddSlot().AutoWidth().Padding(4,0)[ExplorerButton(TEXT("First extinction"),[Model,Data](){ProposeTime(Model,Data->FirstEmpty);},false,13)];
+        Actions->AddSlot().AutoWidth().Padding(4,0)[ExplorerButton(TEXT("View peak"),[Model,Data](){ProposeTime(Model,Data->PeakTick);},false,13,TEXT("LifePeak"))];
         if(Data->Alive)
-            Actions->AddSlot().AutoWidth().Padding(4,0)[Button(FString::Printf(TEXT("See %d alive"),Data->Alive),[Model](){
+            Actions->AddSlot().AutoWidth().Padding(4,0)[ExplorerButton(FString::Printf(TEXT("See %d alive"),Data->Alive),[Model](){
                 FLifeFilter Filter;Filter.Status=1;Model->Results(Filter);
             },false,13,TEXT("LifeSeeAlive"))];
         else if(Data->LastLost)
-            Actions->AddSlot().AutoWidth().Padding(4,0)[Button(Compact?FString(TEXT("Last alive")):TEXT("Last alive   ")+Model->Label(Data->LastLost),
+            Actions->AddSlot().AutoWidth().Padding(4,0)[ExplorerButton(Compact?FString(TEXT("Last alive")):TEXT("Last alive   ")+Model->Label(Data->LastLost),
                 [Model,Data](){Model->Select(Data->LastLost);},false,13,TEXT("LifeLast"))];
 
         return Box(SNew(SVerticalBox)
@@ -395,7 +395,7 @@ namespace LumePopulation
         for(int I=0;I<5;++I)
         {
             Choices->AddSlot().FillWidth(1.f).Padding(2,0)
-                [Button(Model->TraitName(I),[Model,I](){Model->State.Trait=I;Model->Refresh();},
+                [ExplorerButton(Model->TraitName(I),[Model,I](){Model->State.Trait=I;Model->Refresh();},
                     I==Trait,13,FName(*FString::Printf(TEXT("LifeTrait%d"),I)))];
         }
         auto Bars=SNew(SHorizontalBox);
@@ -493,10 +493,10 @@ namespace LumePopulation
             SNew(SHorizontalBox)
             +SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
             [Text(Data->Alive?FString::Printf(TEXT("Share of %d living   /   Select a line to plot."),Data->Alive):TEXT("No living lines. Select a founder to plot."),13,Muted)]
-            +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Prev"),[Flip](){Flip(-1);},false,13)]
+            +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Prev"),[Flip](){Flip(-1);},false,13)]
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8,0)
             [Text(FString::Printf(TEXT("%d / %d"),State.LinePage+1,Pages),13)]
-            +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Next"),[Flip](){Flip(1);},false,13)]
+            +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Next"),[Flip](){Flip(1);},false,13)]
         ];
     }
 
@@ -530,7 +530,7 @@ namespace LumePopulation
                 +SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
                     [Text(TEXT("Founder lines"),17,White,true)]
                 +SHorizontalBox::Slot().AutoWidth()
-                    [Button(TEXT("See ")+Model->Label(Data->Root)+TEXT("’s line"),[Model,Data](){
+                    [ExplorerButton(TEXT("See ")+Model->Label(Data->Root)+TEXT("’s line"),[Model,Data](){
                         FLifeFilter Filter;Filter.Root=Data->Root;Model->Results(Filter);
                     },false,13,TEXT("LifeFounder"))]
             ]
@@ -541,9 +541,9 @@ namespace LumePopulation
                     [Text(TEXT("Name or #ID    /"),13,Muted)]
                 +SHorizontalBox::Slot().FillWidth(1)[Search]
                 +SHorizontalBox::Slot().AutoWidth().Padding(5,0)
-                    [Button(TEXT("Clear"),[Search](){Search->SetText(FText::GetEmpty());},false,13)]
+                    [ExplorerButton(TEXT("Clear"),[Search](){Search->SetText(FText::GetEmpty());},false,13)]
                 +SHorizontalBox::Slot().AutoWidth()
-                    [Button(Model->State.bEraSort?TEXT("Sort by size"):TEXT("Sort by era"),[Model](){
+                    [ExplorerButton(Model->State.bEraSort?TEXT("Sort by size"):TEXT("Sort by era"),[Model](){
                         Model->State.bEraSort=!Model->State.bEraSort;Model->State.LinePage=0;Model->Refresh();
                     },false,13,TEXT("LifeLineSort"))]
             ]
@@ -559,7 +559,7 @@ namespace LumePopulation
         auto Tabs=SNew(SHorizontalBox);
         for(int I=0;I<4;++I)
         {
-            const auto Tab=Button(Names[I],[Model,I](){
+            const auto Tab=ExplorerButton(Names[I],[Model,I](){
                 if(Model->State.GraphPane==I)return;
                 Model->State.GraphPane=I;
                 Model->Refresh();

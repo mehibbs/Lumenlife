@@ -24,6 +24,18 @@
 
 namespace LumeFamily
 {
+    class SFamilyScroll final : public SScrollBox
+    {
+    public:
+        void OnFocusChanging(const FWeakWidgetPath& Previous,const FWidgetPath& Next,const FFocusEvent& Event) override
+        {
+            // Pointer focus must not move the hit target between down and up.
+            // A restored position already has an offset. Tab and arrows still reveal their target.
+            if(Event.GetCause()==EFocusCause::Mouse||Event.GetCause()==EFocusCause::SetDirectly)return;
+            SScrollBox::OnFocusChanging(Previous,Next,Event);
+        }
+    };
+
     class SFamilySearch final : public SEditableTextBox
     {
     public:
@@ -46,15 +58,17 @@ namespace LumeFamily
     {
         return SNew(SBox).WidthOverride(Width).HAlign(HAlign_Right).VAlign(VAlign_Center)[Text(Label,13,Ink)];
     }
-    static TSharedRef<SWidget> Scroll(TSharedRef<SWidget> Content,bool Instant)
+    static TSharedRef<SWidget> Scroll(TSharedRef<SWidget> Content,bool Instant,TWeakPtr<SScrollBox>& Binding)
     {
-        return SNew(SScrollBox).AnimateWheelScrolling(!Instant).ScrollBarThickness(FVector2f(6,6))
+        const auto Area=SNew(SFamilyScroll).AnimateWheelScrolling(!Instant).ScrollBarThickness(FVector2f(6,6))
             .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
             + SScrollBox::Slot().Padding(0,0,4,0)[Content];
+        Binding=Area;
+        return Area;
     }
     static TSharedRef<SWidget> Key(const FString& Label,TFunction<void()> OnClick,bool ActiveKey=false,FName NameTag=NAME_None)
     {
-        return Button(Label,MoveTemp(OnClick),ActiveKey,13,NameTag);
+        return ExplorerButton(Label,MoveTemp(OnClick),ActiveKey,13,NameTag);
     }
     static TSharedRef<SWidget> Status(const FLifeRow& Row)
     {
@@ -113,11 +127,11 @@ namespace LumeFamily
             [
                 SNew(SHorizontalBox)
                 + SHorizontalBox::Slot().AutoWidth().Padding(0,0,2,0)
-                [SNew(SBox).WidthOverride(314)[Box(Scroll(Left,Model->bReduced),Panel,FMargin(14,12,7,10))]]
+                [SNew(SBox).WidthOverride(314)[Box(Scroll(Left,Model->bReduced,Model->DirectoryScroll),Panel,FMargin(14,12,7,10))]]
                 + SHorizontalBox::Slot().FillWidth(1)
-                [Box(Scroll(SAssignNew(Branch,SBox),Model->bReduced),Navy,FMargin(16,12,8,10))]
+                [Box(Scroll(SAssignNew(Branch,SBox),Model->bReduced,Model->BranchScroll),Navy,FMargin(16,12,8,10))]
                 + SHorizontalBox::Slot().AutoWidth().Padding(2,0,0,0)
-                [SNew(SBox).WidthOverride(420)[Box(Scroll(SAssignNew(Card,SBox),Model->bReduced),Panel,FMargin(14,12,6,10))]]
+                [SNew(SBox).WidthOverride(420)[Box(Scroll(SAssignNew(Card,SBox),Model->bReduced,Model->CardScroll),Panel,FMargin(14,12,6,10))]]
             ];
             Rebuild();
             if(State.FocusRegion==2)Model->PreferredFocus=Search;
@@ -189,13 +203,16 @@ namespace LumeFamily
         }
         void ShowCompact(TSharedRef<SWidget> Content,bool CentreSelection)
         {
-            const auto ScrollArea=SNew(SScrollBox)
+            const auto ScrollArea=SNew(SFamilyScroll)
                 .ScrollWhenFocusChanges(EScrollWhenFocusChanges::InstantScroll)
                 .NavigationDestination(CentreSelection?EDescendantScrollDestination::Center:EDescendantScrollDestination::IntoView)
                 .ScrollBarThickness(FVector2f(9,9)).ScrollBarAlwaysVisible(true)
                 .AnimateWheelScrolling(!Model->bReduced)
                 + SScrollBox::Slot().Padding(0,0,7,0)[Content];
             CompactBody->SetContent(Box(ScrollArea, CentreSelection?Navy:Panel, FMargin(12,8,4,8)));
+            if(CentreSelection)Model->BranchScroll=ScrollArea;
+            else if(Model->State.Pane==2)Model->CardScroll=ScrollArea;
+            else if(!Editing)Model->DirectoryScroll=ScrollArea;
             if(CentreSelection&&Centre)ScrollArea->ScrollDescendantIntoView(Centre,false,EDescendantScrollDestination::Center);
         }
         void CompactLayout(TSharedRef<SWidget> DirectoryPane)
@@ -269,8 +286,32 @@ namespace LumeFamily
         {
             if(!Model->Find(Id))return;
             Model->State.FocusRegion=From;
+            constexpr int32 DirectoryRegion=1;
+            if(From==DirectoryRegion&&Model->State.Page>=0&&!CompactBody&&!Editing&&!ShowingPath){
+                PickDirectoryRow(Id);
+                return;
+            }
             Model->Select(Id);
             Model->State.FocusRegion=0;
+        }
+        void PickDirectoryRow(int32 Id)
+        {
+            // The query and page haven't changed. Leave the focused button,
+            // neighbouring rows, filter chips and scroll areas attached.
+            auto& State=Model->State;
+            const int32 DirectoryPage=State.Page;
+            if(!Model->SetSelection(Id))return;
+            State.Page=DirectoryPage;
+            const FName SelectedTag=TagId(TEXT("LifeRow"),Id);
+            for(const auto& Row:Rows){
+                const bool Selected=Row->GetTag()==SelectedTag;
+                StaticCastSharedPtr<SButton>(Row)->SetButtonStyle(&ExplorerButtonStyle(Selected));
+                if(Selected)Model->PreferredFocus=Row;
+            }
+            EventPage=0;
+            AllEvents=false;
+            DrawBranch();
+            DrawCard();
         }
         void Rebuild()
         {
@@ -379,7 +420,7 @@ namespace LumeFamily
             if(Sort==FLifeQuery::ChildrenFirst)Detail=FString::Printf(TEXT("%d children"),Query.Direct[Row.Id]);
             if(Sort>=FLifeQuery::Trait0)Detail=FString::Printf(TEXT("%d%%  /  G%d"),Model->Percent(Row,Sort-FLifeQuery::Trait0),Row.Gen);
             TSharedRef<SWidget> Item=SNew(SButton).Tag(TagId(TEXT("LifeRow"),Row.Id))
-                .ButtonStyle(&Style(Selected)).ContentPadding(FMargin(6,4)).HAlign(HAlign_Fill)
+                .ButtonStyle(&ExplorerButtonStyle(Selected)).ContentPadding(FMargin(6,4)).HAlign(HAlign_Fill)
                 .OnClicked_Lambda([this,Id=Row.Id]{Pick(Id,1);return FReply::Handled();})
                 [
                     SNew(SHorizontalBox)
@@ -512,7 +553,7 @@ namespace LumeFamily
                     + SHorizontalBox::Slot().AutoWidth().Padding(6,0,0,0)[SNew(SBox).WidthOverride(140)[High[I].ToSharedRef()]]];
             }
             Form->AddSlot().AutoHeight().Padding(0,12,0,3).HAlign(HAlign_Left)
-            [SNew(SButton).Tag(TEXT("LifeTracked")).ButtonStyle(&Style()).ContentPadding(FMargin(12,8))
+            [SNew(SButton).Tag(TEXT("LifeTracked")).ButtonStyle(&ExplorerButtonStyle()).ContentPadding(FMargin(12,8))
                 .OnClicked_Lambda([this]{Draft.bTracked=!Draft.bTracked;return FReply::Handled();})
                 [SNew(STextBlock).Font(Font(14)).ColorAndOpacity(Gold)
                     .Text_Lambda([this]{return FText::FromString(Draft.bTracked?TEXT("Tracked only   ·   On"):TEXT("Tracked only   ·   Off"));})]];
@@ -580,7 +621,7 @@ namespace LumeFamily
                 + SHorizontalBox::Slot().AutoWidth()[Text(FString::Printf(TEXT("Gen %d"),Row.Gen),12,Muted)]];
             if(Model->Tracked.Contains(Row.Id))List->AddSlot().AutoHeight().HAlign(HAlign_Center)[TrackFlag(true)];
             const auto Control=SNew(SButton).Tag(TagId(TEXT("LifeNode"),Row.Id))
-                .ButtonStyle(&Style(Selected)).ContentPadding(FMargin(5,8)).HAlign(HAlign_Center)
+                .ButtonStyle(&ExplorerButtonStyle(Selected)).ContentPadding(FMargin(5,8)).HAlign(HAlign_Center)
                 .OnClicked_Lambda([this,Id=Row.Id]{Pick(Id);return FReply::Handled();})[List];
             Nodes.Add(Row.Id,Control);
             if(Selected)Centre=Control;
@@ -770,7 +811,7 @@ namespace LumeFamily
                 Pair->AddSlot().AutoWidth()[Number(FString::Printf(TEXT("%d%%"),Ref),54,Gold)];
                 Pair->AddSlot().AutoWidth()[Number(Value==Ref?TEXT("0"):FString::Printf(TEXT("%+d"),Value-Ref),49,Muted)];
             }
-            return SNew(SButton).ButtonStyle(&Style()).ContentPadding(FMargin(7,5)).HAlign(HAlign_Fill)
+            return SNew(SButton).ButtonStyle(&ExplorerButtonStyle()).ContentPadding(FMargin(7,5)).HAlign(HAlign_Fill)
                 .OnHovered_Lambda(Reveal).OnReceivedFocus_Lambda(Reveal)
                 .OnClicked_Lambda([Reveal]{Reveal();return FReply::Handled();})[Pair];
         }

@@ -10,14 +10,36 @@
 #include "Styling/CoreStyle.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Widgets/SBoxPanel.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SSlider.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SDPIScaler.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Text/STextBlock.h"
 #include "Widgets/SCompoundWidget.h"
+
+const FButtonStyle& ExplorerButtonStyle(bool Selected)
+{
+    const auto FixedPadding=[](FButtonStyle Style){
+        Style.SetPressedPadding(Style.NormalPadding);
+        return Style;
+    };
+    static const FButtonStyle Plain=FixedPadding(LifeStyle::Style(false));
+    static const FButtonStyle Chosen=FixedPadding(LifeStyle::Style(true));
+    return Selected?Chosen:Plain;
+}
+
+TSharedRef<SWidget> ExplorerButton(const FString& Caption,TFunction<void()> Click,bool Selected,int32 Size,FName Tag)
+{
+    const auto Control=LifeStyle::Button(Caption,MoveTemp(Click),Selected,Size,Tag);
+    if(Control->GetType()==FName(TEXT("SButton"))){
+        StaticCastSharedRef<SButton>(Control)->SetButtonStyle(&ExplorerButtonStyle(Selected));
+    }
+    return Control;
+}
 
 const TCHAR* FLifeExplorer::TraitName(int32 I) const
 {
@@ -40,15 +62,47 @@ FString FLifeExplorer::Time(int32 Tick)
     return FString::Printf(TEXT("%02d:%02d:%02d"),Seconds/3600,Seconds/60%60,Seconds%60);
 }
 
+TSharedPtr<SWidget> FindLifeControl(const TSharedRef<SWidget>& Root,FName Tag)
+{
+    if(Root->GetTag()==Tag)return Root;
+    if(FChildren* Children=Root->GetChildren()){
+        for(int32 Index=0;Index<Children->Num();++Index){
+            if(auto Found=FindLifeControl(Children->GetChildAt(Index),Tag))return Found;
+        }
+    }
+    return nullptr;
+}
+
+FLifePosition FLifeExplorer::Position() const
+{
+    FLifePosition Result;
+    Result.Zoom=Zoom;
+    if(auto Focus=FSlateApplication::Get().GetKeyboardFocusedWidget())Result.Control=Focus->GetTag();
+    if(auto Area=DirectoryScroll.Pin())Result.Directory=Area->GetScrollOffset();
+    if(auto Area=BranchScroll.Pin())Result.Branch=Area->GetScrollOffset();
+    if(auto Area=CardScroll.Pin())Result.Card=Area->GetScrollOffset();
+    return Result;
+}
+
+void FLifeExplorer::ClearBindings()
+{
+    SearchBox.Reset();
+    PreferredFocus.Reset();
+    DirectoryScroll.Reset();
+    BranchScroll.Reset();
+    CardScroll.Reset();
+    HandleKey=nullptr;
+}
+
 void FLifeExplorer::Push()
 {
     if(Stack.Num()>=64)Stack.RemoveAt(0,1,EAllowShrinking::No);
-    Stack.Add(State);
+    Stack.Add(FLifeVisit{State,Position()});
 }
 
-void FLifeExplorer::Select(int32 Id)
+bool FLifeExplorer::SetSelection(int32 Id)
 {
-    if(!Find(Id))return;
+    if(!Find(Id))return false;
     if(State.Selected!=Id||State.bPopulation)Push();
     State.Selected=Id;
     State.bSiblings=false;
@@ -58,7 +112,12 @@ void FLifeExplorer::Select(int32 Id)
     State.Pane=0;
     State.SiblingPage=State.ChildPage=State.Line=State.LinePage=State.FocusRegion=0;
     if(State.Compare==Id)State.Compare=0;
-    Refresh();
+    return true;
+}
+
+void FLifeExplorer::Select(int32 Id)
+{
+    if(SetSelection(Id))Refresh();
 }
 
 void FLifeExplorer::At(int32 Tick)
@@ -98,14 +157,86 @@ public:
     void Construct(const FArguments&,TSharedRef<FLifeExplorer> InModel,bool Help,int32 Zoom)
     {
         Model=InModel;
+        // ScaleToFit uses the previous paint's allotted area during prepass.
+        // Keep that scale and the viewport attachment for the full session.
+        ChildSlot[
+            SAssignNew(Background,SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).Padding(6)
+            [
+                SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::Both)
+                [SAssignNew(Frame,SBox).WidthOverride(1440).HeightOverride(810)]
+            ]
+        ];
+        Show(InModel,Help,Zoom);
+    }
+
+    void Update(bool Help,int32 Zoom,bool Redraw,const FLifePosition* ReturnTo)
+    {
+        const FLifePage& Page=Model->State;
+        const bool SameSheet=Redraw&&Sheet&&!Help&&!Model->Social&&!Page.bBodies&&!Page.bSiblings&&
+            Page.bPopulation==bPopulation&&Page.Tick==DisplayedTick&&(!Zoom||Pane==(bPopulation?Page.GraphPane:Page.Pane));
+        // A new branch requests a fresh page and focus on the selected node.
+        const bool KeepPosition=SameSheet&&(bPopulation||Page.Page>=0);
+        FLifePosition Previous;
+        if(KeepPosition)Previous=Model->Position();
+        Model->ClearBindings();
+        if(SameSheet){
+            Sheet->SetContent(ReadingArea(Model.ToSharedRef(),Help,Zoom));
+        }else{
+            Show(Model.ToSharedRef(),Help,Zoom);
+        }
+        if(ReturnTo&&RestorePosition(*ReturnTo))return;
+        if(KeepPosition&&RestorePosition(Previous))return;
+        const auto Focus=Model->PreferredFocus.Pin();
+        FSlateApplication::Get().SetKeyboardFocus(Focus?Focus:AsShared(),EFocusCause::Navigation);
+    }
+
+private:
+    TSharedPtr<SBorder> Background;
+    TSharedPtr<SBox> Frame;
+    TSharedPtr<SBox> Sheet;
+    bool bPopulation=false;
+    int32 Pane=0;
+    int32 DisplayedTick=0;
+
+    bool RestorePosition(const FLifePosition& Position)
+    {
+        if(Position.Zoom!=Model->Zoom)return false;
+        if(auto Area=Model->DirectoryScroll.Pin())Area->SetScrollOffset(Position.Directory);
+        if(auto Area=Model->BranchScroll.Pin())Area->SetScrollOffset(Position.Branch);
+        if(auto Area=Model->CardScroll.Pin())Area->SetScrollOffset(Position.Card);
+        if(Position.Control.IsNone())return false;
+        const auto Target=FindLifeControl(Frame.ToSharedRef(),Position.Control);
+        if(!Target||!Target->SupportsKeyboardFocus()||!Target->IsEnabled())return false;
+        // Cancel the compact branch's queued initial centring when going Back.
+        if(auto Area=Model->BranchScroll.Pin())Area->ScrollDescendantIntoView(nullptr,false);
+        Model->PreferredFocus=Target;
+        return FSlateApplication::Get().SetKeyboardFocus(Target,EFocusCause::SetDirectly);
+    }
+
+    TSharedRef<SWidget> ReadingArea(TSharedRef<FLifeExplorer> InModel,bool Help,int32 Zoom)
+    {
+        const FLifePage& Page=InModel->State;
+        bPopulation=Page.bPopulation;
+        Pane=bPopulation?Page.GraphPane:Page.Pane;
+        TSharedRef<SWidget> Body=Help?Instructions(InModel):bPopulation?BuildLumePopulation(InModel):BuildLumeFamily(InModel);
+        DisplayedTick=Page.Tick;
+        if(Zoom>0)Body=SNew(SDPIScaler).DPIScale(1.f+.5f*Zoom)[Body];
+        return Body;
+    }
+
+    void Show(TSharedRef<FLifeExplorer> InModel,bool Help,int32 Zoom)
+    {
+        Sheet.Reset();
+        bSliding=false;
         bShowingHelp=Help;
+        Background->SetBorderBackgroundColor(FLinearColor(.002f,.007f,.012f,Model->Social?.56f:.91f));
         const FLifePage& Page=Model->State;
         const FString Sea=FString::Printf(TEXT("%s %u    /    %s"),
             Model->bWild?TEXT("SEA"):TEXT("CLASSIC"),Model->Seed,Page.Tick==Model->Entry?TEXT("PAUSED"):TEXT("PAST"));
         if(Model->Social){
             auto Body=Help?Instructions(InModel):BuildLumeSocial(InModel);
             if(Zoom>0)Body=SNew(SDPIScaler).DPIScale(1.f+.5f*Zoom)[Body];
-            const auto Back=Button(Help?TEXT("Back"):TEXT("Family   Esc"),[InModel]{InModel->Send(ELifeAction::Back);},false,14,TEXT("SocialBack"));
+            const auto Back=ExplorerButton(Help?TEXT("Back"):TEXT("Family   Esc"),[InModel]{InModel->Send(ELifeAction::Back);},false,14,TEXT("SocialBack"));
             if(!Model->PreferredFocus.IsValid())Model->PreferredFocus=Back;
             const auto* Subject=Model->Find(Page.Selected);
             const FString Record=FString::Printf(TEXT("%s    /    Era %d    /    Tick %d"),*Sea,Subject?Subject->Era:0,Page.Tick);
@@ -115,26 +246,21 @@ public:
                 +SHorizontalBox::Slot().VAlign(VAlign_Center).HAlign(HAlign_Center)[Text(Record,13,Muted)]
                 +SHorizontalBox::Slot().AutoWidth().Padding(0,0,8,0)
                     [SNew(SBox).Visibility(!Help&&Model->Social->count?EVisibility::Visible:EVisibility::Collapsed)
-                        [Button(Model->bHistory?TEXT("Memory   H"):TEXT("History   H"),
+                        [ExplorerButton(Model->bHistory?TEXT("Memory   H"):TEXT("History   H"),
                             [InModel]{InModel->Send(ELifeAction::History);},true,14,TEXT("SocialHistory"))]]
                 +SHorizontalBox::Slot().AutoWidth()[Back]
                 +SHorizontalBox::Slot().AutoWidth().Padding(8,0)
-                    [Button(FString::Printf(TEXT("Size  %d%%"),100+50*Zoom),[InModel]{InModel->Send(ELifeAction::Zoom);},false,14,TEXT("LifeSize"))]
-                +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("F1   Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help,14,TEXT("LifeHelp"))]
+                    [ExplorerButton(FString::Printf(TEXT("Size  %d%%"),100+50*Zoom),[InModel]{InModel->Send(ELifeAction::Zoom);},false,14,TEXT("LifeSize"))]
+                +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("F1   Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help,14,TEXT("LifeHelp"))]
                 +SHorizontalBox::Slot().AutoWidth().Padding(8,0,0,0)
-                    [Button(TEXT("Close"),[InModel]{InModel->Send(ELifeAction::Close);},false,14,TEXT("LifeClose"))],Panel,FMargin(14,12));
-            ChildSlot[
-                Box(SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::Both)
-                [SNew(SBox).WidthOverride(1440).HeightOverride(810)
-                    [SNew(SVerticalBox)
-                        +SVerticalBox::Slot().AutoHeight()[Header]
-                        +SVerticalBox::Slot().FillHeight(1.f).Padding(0,4,0,0)[Body]]],
-                    FLinearColor(.002f,.007f,.012f,.56f),FMargin(6))
-            ];
+                    [ExplorerButton(TEXT("Close"),[InModel]{InModel->Send(ELifeAction::Close);},false,14,TEXT("LifeClose"))],Panel,FMargin(14,12));
+            Frame->SetContent(SNew(SVerticalBox)
+                +SVerticalBox::Slot().AutoHeight()[Header]
+                +SVerticalBox::Slot().FillHeight(1.f).Padding(0,4,0,0)[Body]);
             return;
         }
         const auto Tab=[M=InModel,Help](bool Population){
-            return Button(Population?TEXT("Population"):TEXT("Family tree"),[M,Population,Help]{
+            return ExplorerButton(Population?TEXT("Population"):TEXT("Family tree"),[M,Population,Help]{
                 if(Help)M->Send(ELifeAction::Help);
                 if(M->State.bPopulation!=Population||M->State.bSiblings||M->State.bBodies){
                     M->Push();M->State.bPopulation=Population;M->State.bSiblings=M->State.bBodies=false;
@@ -149,31 +275,24 @@ public:
             +SHorizontalBox::Slot().AutoWidth().Padding(8,0)[Tab(true)]
             +SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center).HAlign(HAlign_Center)
             [Text(Model->bComplete?FString::Printf(TEXT("%d lives on record"),Model->Rows.Num()):TEXT("Incomplete life history"),14,Model->bComplete?Muted:Gold)]
-            +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Back"),[InModel]{InModel->Send(ELifeAction::Back);},false,14,TEXT("LifeBack"))]
+            +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Back"),[InModel]{InModel->Send(ELifeAction::Back);},false,14,TEXT("LifeBack"))]
             +SHorizontalBox::Slot().AutoWidth().Padding(8,0)
-            [Button(FString::Printf(TEXT("Size  %d%%"),100+50*Zoom),[InModel]{InModel->Send(ELifeAction::Zoom);},false,14,TEXT("LifeSize"))]
-            +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("F1   Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help)]
+            [ExplorerButton(FString::Printf(TEXT("Size  %d%%"),100+50*Zoom),[InModel]{InModel->Send(ELifeAction::Zoom);},false,14,TEXT("LifeSize"))]
+            +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("F1   Help"),[InModel]{InModel->Send(ELifeAction::Help);},Help)]
             +SHorizontalBox::Slot().AutoWidth().Padding(8,0,0,0)
-            [Button(TEXT("Close"),[InModel]{InModel->Send(ELifeAction::Close);},false,14,TEXT("LifeClose"))],Panel,FMargin(14,12));
+            [ExplorerButton(TEXT("Close"),[InModel]{InModel->Send(ELifeAction::Close);},false,14,TEXT("LifeClose"))],Panel,FMargin(14,12));
 
-        TSharedRef<SWidget> Body=Help?Instructions(InModel):Page.bPopulation?BuildLumePopulation(InModel):BuildLumeFamily(InModel);
         // At large type sizes each view arranges its own narrow panes. The
         // fixed navigation and time controls remain reachable at every size.
-        if(Zoom>0)Body=SNew(SDPIScaler).DPIScale(1.f+.5f*Zoom)[Body];
-        ChildSlot[
-            Box(SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::Both)
-            [
-                SNew(SBox).WidthOverride(1440).HeightOverride(810)
-                [
-                    SNew(SVerticalBox)
-                    +SVerticalBox::Slot().AutoHeight()[Header]
-                    +SVerticalBox::Slot().FillHeight(1.f).Padding(0,2)[Body]
-                    +SVerticalBox::Slot().AutoHeight()[ClockBar(InModel)]
-                ]
-            ],FLinearColor(.002f,.007f,.012f,.91f),FMargin(6))
-        ];
+        const auto Body=ReadingArea(InModel,Help,Zoom);
+        Frame->SetContent(SNew(SVerticalBox)
+            +SVerticalBox::Slot().AutoHeight()[Header]
+            +SVerticalBox::Slot().FillHeight(1.f).Padding(0,2)[SAssignNew(Sheet,SBox)[Body]]
+            +SVerticalBox::Slot().AutoHeight()[ClockBar(InModel)]);
+        if(Help||Page.bSiblings||Page.bBodies)Sheet.Reset();
     }
 
+public:
     virtual bool SupportsKeyboardFocus() const override {return true;}
     virtual FReply OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Event) override
     {
@@ -192,8 +311,8 @@ public:
         if(K==EKeys::Slash&&Model->SearchBox.IsValid()){
             TSharedPtr<SWidget> Search=Model->SearchBox.Pin();
             if(!Search->HasAnyUserFocusOrFocusedDescendants()){
-                RegisterActiveTimer(0.f,FWidgetActiveTimerDelegate::CreateLambda([Search](double,float){
-                    FSlateApplication::Get().SetKeyboardFocus(Search,EFocusCause::Navigation);
+                RegisterActiveTimer(0.f,FWidgetActiveTimerDelegate::CreateLambda([Search,Owner=Model](double,float){
+                    if(Owner->SearchBox.Pin()==Search)FSlateApplication::Get().SetKeyboardFocus(Search,EFocusCause::Navigation);
                     return EActiveTimerReturnType::Stop;
                 }));
                 return FReply::Handled();
@@ -236,7 +355,7 @@ private:
         }();
         PreviewTick=M->State.Tick;
         const auto Step=[M](int32 Delta,const TCHAR* Title){
-            return Button(Title,[M,Delta]{M->At(M->State.Tick+Delta);},false,13);
+            return ExplorerButton(Title,[M,Delta]{M->At(M->State.Tick+Delta);},false,13);
         };
         return Box(SNew(SHorizontalBox)
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(4,0,18,0)[
@@ -266,7 +385,7 @@ private:
                         if(Why==ETextCommit::OnEnter&&LexTryParseString(Tick,*TextIn.ToString()))M->At(Tick);
                     })]]
             +SHorizontalBox::Slot().AutoWidth().Padding(10,0,0,0)
-            [Button(TEXT("Latest"),[M]{M->At(M->Entry);},false,14,TEXT("LifeLatest"))],
+            [ExplorerButton(TEXT("Latest"),[M]{M->At(M->Entry);},false,14,TEXT("LifeLatest"))],
             Panel,FMargin(16,12));
     }
 
@@ -294,7 +413,7 @@ private:
         Line(TEXT("Time"),TEXT("The slider changes the record without moving the sea. Enter a tick for a precise view. The last five minutes can be revisited. Recent recordings have a separate limit."));
         Line(TEXT("Keyboard"),TEXT("Tab moves between controls. Enter or Space activates a button. Esc takes you back one step. F5 closes the explorer."));
         Line(TEXT("Return"),TEXT("Follow a living Lume or visit a moment on pause. Close restores your earlier view. Press End in play to return to live time."));
-        List->AddSlot().AutoHeight().Padding(0,12).HAlign(HAlign_Left)[Button(
+        List->AddSlot().AutoHeight().Padding(0,12).HAlign(HAlign_Left)[ExplorerButton(
             M->bReduced?TEXT("Reduced motion on"):TEXT("Reduced motion off"),
             [M]{M->Send(ELifeAction::Motion);},M->bReduced)];
         return Box(SNew(SScrollBox).AnimateWheelScrolling(!M->bReduced)
@@ -307,4 +426,9 @@ private:
 TSharedRef<SWidget> MakeLifeWindow(TSharedRef<FLifeExplorer> Model,bool Help,int32 Zoom)
 {
     return SNew(SLifeWindow,Model,Help,Zoom);
+}
+
+void UpdateLifeWindow(const TSharedRef<SWidget>& Window,bool Help,int32 Zoom,bool Redraw,const FLifePosition* ReturnTo)
+{
+    StaticCastSharedRef<SLifeWindow>(Window)->Update(Help,Zoom,Redraw,ReturnTo);
 }

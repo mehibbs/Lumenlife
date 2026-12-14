@@ -8,8 +8,15 @@
 #include "InputCoreTypes.h"
 
 class SWidget;
+class SScrollBox;
+struct FButtonStyle;
 namespace LumeSiblings {struct FGroup;}
 namespace LumeBodies {struct FRecord;}
+
+// Keep the common labels and pressed brush without moving adjacent controls.
+const FButtonStyle& ExplorerButtonStyle(bool Selected=false);
+TSharedRef<SWidget> ExplorerButton(const FString& Caption,TFunction<void()> Click,bool Selected=false,
+    int32 Size=14,FName Tag=NAME_None);
 
 struct FLifeFilter
 {
@@ -34,6 +41,22 @@ struct FLifePage
     bool bPopulation=false, bLinear=false, bTable=false, bEraSort=false;
 };
 
+// Navigation history keeps logical controls and offsets, never old widget trees.
+struct FLifePosition
+{
+    FName Control;
+    int32 Zoom=0;
+    float Directory=0.f;
+    float Branch=0.f;
+    float Card=0.f;
+};
+
+struct FLifeVisit
+{
+    FLifePage Page;
+    FLifePosition Position;
+};
+
 enum class ELifeAction : uint8 {
     Redraw, Back, Close, Follow, View, Watch, Help, Live, Zoom, Motion, Social, History, Blueprint
 };
@@ -52,7 +75,7 @@ struct FLifeExplorer
     TArray<FLifeRow> Rows;
     TArray<FLumeBeat> Beats; // oldest first, within replay and at the entry cursor
     TSet<int32> Tracked;
-    TArray<FLifePage> Stack;
+    TArray<FLifeVisit> Stack;
     TSharedPtr<LumeSiblings::FGroup> Siblings;
     TSharedPtr<LumeBodies::FRecord> Bodies;
     bool bShowBodies=false;
@@ -63,6 +86,9 @@ struct FLifeExplorer
     bool bWild=false, bComplete=true, bReduced=false;
     TWeakPtr<SWidget> SearchBox;
     TWeakPtr<SWidget> PreferredFocus;
+    TWeakPtr<SScrollBox> DirectoryScroll;
+    TWeakPtr<SScrollBox> BranchScroll;
+    TWeakPtr<SScrollBox> CardScroll;
     TFunction<bool(FKey)> HandleKey;
     TFunction<void(ELifeAction,int32)> Request;
     void Send(ELifeAction Action,int32 Value=0) const {if(Request)Request(Action,Value);}
@@ -73,7 +99,10 @@ struct FLifeExplorer
     const TCHAR* TraitName(int32 I) const;
     int32 Percent(const FLifeRow& Row,int32 I) const;
     static FString Time(int32 Tick);
+    FLifePosition Position() const;
+    void ClearBindings();
     void Push();
+    bool SetSelection(int32 Id);
     void Select(int32 Id);
     void At(int32 Tick);
     void Results(const FLifeFilter& Filter);

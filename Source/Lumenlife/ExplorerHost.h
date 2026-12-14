@@ -19,3 +19,5 @@ struct FLifeSession
 };
 
 TSharedRef<SWidget> MakeLifeWindow(TSharedRef<FLifeExplorer> Model,bool Help,int32 Zoom);
+void UpdateLifeWindow(const TSharedRef<SWidget>& Window,bool Help,int32 Zoom,bool Redraw,const FLifePosition* ReturnTo);
+TSharedPtr<SWidget> FindLifeControl(const TSharedRef<SWidget>& Root,FName Tag);

@@ -12,6 +12,7 @@
 #include "Input/HittestGrid.h"
 #include "Widgets/SWindow.h"
 #include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/SWidget.h"
 #include "HAL/FileManager.h"
@@ -29,35 +30,109 @@ namespace
 {
     TSharedPtr<SWidget> Locate(const TSharedRef<SWidget>& Root,FName Tag)
     {
-        if(Root->GetTag()==Tag)return Root;
-        FChildren* Children=Root->GetChildren();
-        if(Children){
-            for(int32 I=0;I<Children->Num();++I){
-                if(auto Found=Locate(Children->GetChildAt(I),Tag))return Found;
-            }
-        }
-        return nullptr;
+        return FindLifeControl(Root,Tag);
     }
+
+    enum class ELifePointer { Click, Down, Up };
 
     // Direct Slate events exercise focus changes and the same click handlers
     // as ordinary play without moving the user's system pointer.
-    bool ClickLife(FSlateApplication& Slate,const TSharedPtr<SWidget>& Button)
+    bool ClickLife(FSlateApplication& Slate,const TSharedPtr<SWidget>& Button,
+        ELifePointer Event=ELifePointer::Click,FVector2D FixedPoint=FVector2D::ZeroVector)
     {
         if(!Button)return false;
         auto Window=Slate.FindWidgetWindow(Button.ToSharedRef());
         if(!Window)return false;
         const FGeometry& G=Button->GetCachedGeometry();
-        const FVector2D Pos=G.LocalToAbsolute(G.GetLocalSize()*.5f);
+        FVector2D Pos=FixedPoint;
+        if(Event==ELifePointer::Click)Pos=G.LocalToAbsolute(G.GetLocalSize()*.5f);
         auto Hit=Window->GetHittestGrid().GetBubblePath(Pos,0.f,false,0);
         if(Hit.IsEmpty())return false;
         FWidgetPath Path(Hit);
         if(!Path.ContainsWidget(Button.Get()))return false;
         const TSet<FKey> Empty,Down={EKeys::LeftMouseButton};
         const FModifierKeysState Keys;
-        Slate.RoutePointerMoveEvent(Path,FPointerEvent(0,Pos,Pos,Empty,EKeys::Invalid,0.f,Keys),false);
-        const bool Press=Slate.RoutePointerDownEvent(Path,FPointerEvent(0,Pos,Pos,Down,EKeys::LeftMouseButton,0.f,Keys)).IsEventHandled();
-        return Slate.RoutePointerUpEvent(Path,FPointerEvent(0,Pos,Pos,Empty,EKeys::LeftMouseButton,0.f,Keys)).IsEventHandled()&&Press;
+        Slate.RoutePointerMoveEvent(Path,FPointerEvent(0,Pos,Pos,Event==ELifePointer::Up?Down:Empty,EKeys::Invalid,0.f,Keys),false);
+        if(Event!=ELifePointer::Up){
+            const FPointerEvent Press(0,Pos,Pos,Down,EKeys::LeftMouseButton,0.f,Keys);
+            if(!Slate.RoutePointerDownEvent(Path,Press).IsEventHandled())return false;
+            if(Event==ELifePointer::Down)return true;
+        }
+        return Slate.RoutePointerUpEvent(Path,FPointerEvent(0,Pos,Pos,Empty,EKeys::LeftMouseButton,0.f,Keys)).IsEventHandled();
     }
+
+    struct FLifeClickProof
+    {
+        struct FAnchor
+        {
+            TSharedPtr<SWidget> Painted;
+            FVector2D Start;
+            FVector2D End;
+        };
+
+        enum class EPhase { Before, Pressed, Released, FirstUpdate, SecondUpdate };
+        EPhase Phase=EPhase::Before;
+        TArray<FAnchor> Anchors;
+        FVector2D Pointer;
+        FString Report=TEXT("target,input,phase,anchor,left,top,right,bottom\n");
+
+        bool Sample(FSlateApplication& Slate,const TSharedRef<SWidget>& Window,FName Target,bool Keyboard,
+            const TArray<FName>& Neighbours)
+        {
+            const auto Button=Locate(Window,Target);
+            if(!Button||Button->GetType()!=FName(TEXT("SButton")))return false;
+            if(Phase==EPhase::Before){
+                const FGeometry& Geometry=Button->GetCachedGeometry();
+                Pointer=Geometry.LocalToAbsolute(Geometry.GetLocalSize()*.5f);
+                Anchors.Reset();
+                TArray<FName> Tags={Target,TEXT("LifeClose"),TEXT("LifeClock")};
+                Tags.Append(Neighbours);
+                for(FName Tag:Tags){
+                    const auto Widget=Locate(Window,Tag);
+                    if(!Widget)return false;
+                    const FGeometry& Bounds=Widget->GetCachedGeometry();
+                    if(Bounds.GetLocalSize().IsNearlyZero())return false;
+                    Anchors.Add(FAnchor{Widget,Bounds.LocalToAbsolute(FVector2D::ZeroVector),Bounds.LocalToAbsolute(Bounds.GetLocalSize())});
+                }
+            }
+            // UpdateExplorer runs before this test. Read the widget that actually
+            // painted last frame, then follow its tag into the next paint.
+            for(FAnchor& Anchor:Anchors){
+                const FName Tag=Anchor.Painted->GetTag();
+                const FGeometry& Bounds=Anchor.Painted->GetCachedGeometry();
+                const FVector2D Start=Bounds.LocalToAbsolute(FVector2D::ZeroVector);
+                const FVector2D End=Bounds.LocalToAbsolute(Bounds.GetLocalSize());
+                Report+=FString::Printf(TEXT("%s,%s,%d,%s,%.4f,%.4f,%.4f,%.4f\n"),*Target.ToString(),
+                    Keyboard?TEXT("keyboard"):TEXT("pointer"),int32(Phase),*Tag.ToString(),Start.X,Start.Y,End.X,End.Y);
+                constexpr double TolerancePixels=.49;
+                if(!Start.Equals(Anchor.Start,TolerancePixels)||!End.Equals(Anchor.End,TolerancePixels))return false;
+                Anchor.Painted=Locate(Window,Tag);
+                if(!Anchor.Painted)return false;
+            }
+            if((Keyboard||Phase!=EPhase::Before)&&Slate.GetKeyboardFocusedWidget()!=Button)return false;
+            if(StaticCastSharedPtr<SButton>(Button)->IsPressed()!=(Phase==EPhase::Pressed))return false;
+            const FKeyEvent Space(EKeys::SpaceBar,FModifierKeysState(),0,false,0,0);
+            switch(Phase){
+            case EPhase::Before:
+                Phase=EPhase::Pressed;
+                return Keyboard?Slate.ProcessKeyDownEvent(Space):ClickLife(Slate,Button,ELifePointer::Down,Pointer);
+            case EPhase::Pressed:
+                Phase=EPhase::Released;
+                return Keyboard?Slate.ProcessKeyUpEvent(Space):ClickLife(Slate,Button,ELifePointer::Up,Pointer);
+            case EPhase::Released:
+                Phase=EPhase::FirstUpdate;
+                break;
+            case EPhase::FirstUpdate:
+                Phase=EPhase::SecondUpdate;
+                break;
+            case EPhase::SecondUpdate:
+                Phase=EPhase::Before;
+                Anchors.Reset();
+                break;
+            }
+            return true;
+        }
+    };
 }
 
 #include "SocialProof.inl"
@@ -114,6 +189,20 @@ void ALumeStage::ExplorerTest()
         LumePopulation::FSeries Series;
         Series.Build(M->Rows,M->State.Tick,Root,[&](const FLifeRow& R,int I){return M->Percent(R,I);});
         return Series;
+    };
+    static FLifeClickProof Stability;
+    static float DirectoryOffset=0.f;
+    const auto StableClick=[&](FName Target,bool Keyboard,const TArray<FName>& Neighbours){
+        const bool Stable=Explorer&&Explorer->Window&&Original()&&bFreeze&&F.Focus==83&&
+            Simulation.Cursor()==9600.25&&Lens->GetComponentTransform().Equals(Explorer->Lens)&&
+            Lens->FieldOfView==Explorer->Fov&&Stability.Sample(Slate,Explorer->Window.ToSharedRef(),Target,Keyboard,Neighbours);
+        if(!Stable)FFileHelper::SaveStringToFile(Stability.Report,*(Dir/TEXT("Stability.csv")));
+        if(!Assert(Stable,*FString::Printf(TEXT("unstable selection %s"),*Target.ToString())))return false;
+        if(Stability.Phase==FLifeClickProof::EPhase::Before)return true;
+        // Run the same case on the very next paint, including the release frame.
+        --Capture;
+        Draws=5;
+        return false;
     };
     if(Capture>0&&Capture<24&&!Assert(M.IsValid(),TEXT("unexpected close")))return;
     switch(Capture++){
@@ -345,6 +434,81 @@ void ALumeStage::ExplorerTest()
     case 95:
         if(!Assert(!Explorer&&bHiddenUI&&Original(),TEXT("restore hidden interface")))return;
         Act(EKeys::H);break;
+    case 96:
+        Simulation.Seek(9600.25);
+        Simulation.Render();
+        Act(EKeys::F5);
+        break;
+    case 97:
+        Key(EKeys::Slash);
+        break;
+    case 98:
+        if(!Assert(M&&M->Zoom==2&&M->DirectoryScroll.IsValid(),TEXT("enlarged directory")))return;
+        // The page containing Willa runs from #85 down to #80.
+        for(int32 Id=85;Id>=80;--Id)Key(EKeys::Down);
+        break;
+    case 99:
+        if(!Assert(M&&M->DirectoryScroll.IsValid()&&Find(TEXT("LifeRow80"))==Slate.GetKeyboardFocusedWidget(),
+            TEXT("keyboard reached last directory row")))return;
+        DirectoryOffset=M->DirectoryScroll.Pin()->GetScrollOffset();
+        if(!Assert(DirectoryOffset>0.f,TEXT("directory did not scroll")))return;
+        Click(TEXT("LifeRow80"));
+        break;
+    case 100:
+        if(!Assert(M&&M->State.Selected==80&&M->State.Pane==0,TEXT("enlarged selection")))return;
+        Key(EKeys::Escape);
+        break;
+    case 101:
+        if(!Assert(M&&M->State.Selected==83&&M->DirectoryScroll.IsValid()&&
+            FMath::IsNearlyEqual(M->DirectoryScroll.Pin()->GetScrollOffset(),DirectoryOffset,.01f)&&
+            Find(TEXT("LifeRow80"))==Slate.GetKeyboardFocusedWidget(),TEXT("restore directory row and offset")))return;
+        Click(TEXT("LifeSize"));
+        break;
+    case 102:
+        if(!StableClick(TEXT("LifeRow84"),false,{TEXT("LifeSearch"),TEXT("LifeRow82")}))return;
+        if(!Assert(M->State.Selected==84&&Find(TEXT("LifeNode84")),TEXT("directory selection changed branch")))return;
+        Key(EKeys::Down);
+        break;
+    case 103:
+        if(!StableClick(TEXT("LifeRow83"),true,{TEXT("LifeSearch"),TEXT("LifeRow82")}))return;
+        if(!Assert(M->State.Selected==83&&Find(TEXT("LifeNode119")),TEXT("keyboard returned to Willa")))return;
+        Click(TEXT("LifePopulation"));
+        break;
+    case 104:
+        if(!StableClick(TEXT("LifeTrait0"),false,{TEXT("LifePlot"),TEXT("LifeLineSearch"),TEXT("LifeTrait2")}))return;
+        if(!Assert(M->State.Trait==0,TEXT("selected Fang")))return;
+        Key(EKeys::Tab);
+        break;
+    case 105:
+        if(!StableClick(TEXT("LifeTrait1"),true,{TEXT("LifePlot"),TEXT("LifeLineSearch"),TEXT("LifeTrait2")}))return;
+        if(!Assert(M->State.Trait==1,TEXT("selected Armour")))return;
+        break;
+    case 106:
+        if(!StableClick(TEXT("LifeLine3"),false,{TEXT("LifePlot"),TEXT("LifeLine19"),TEXT("LifeTrait2")}))return;
+        if(!Assert(M->State.Line==3&&Data(3).At(9600).InLine==9,TEXT("selected second founder line")))return;
+        Click(TEXT("LifeBin9"));
+        break;
+    case 107:
+        if(!Assert(M&&!M->State.bPopulation&&M->State.Selected==120,TEXT("Armour results")))return;
+        Key(EKeys::Escape);
+        break;
+    case 108:
+        if(!Assert(M&&M->State.bPopulation&&M->State.Line==3&&Find(TEXT("LifeBin9"))==Slate.GetKeyboardFocusedWidget(),
+            TEXT("return to Armour bin")))return;
+        Click(TEXT("LifeSize"));
+        break;
+    case 109:
+        Click(TEXT("LifeSize"));
+        break;
+    case 110:
+        Click(TEXT("LifeGraphPane1"));
+        break;
+    case 111:
+        if(!StableClick(TEXT("LifeTrait2"),false,{TEXT("LifeGraphPane1"),TEXT("LifeTrait3")}))return;
+        if(!Assert(M->Zoom==2&&M->State.Trait==2,TEXT("selected Veil at double size")))return;
+        if(!Assert(FFileHelper::SaveStringToFile(Stability.Report,*(Dir/TEXT("Stability.csv"))),TEXT("geometry report")))return;
+        Key(EKeys::F5);
+        break;
     default:{
         if(!Assert(!Explorer&&Original()&&F.Focus==83&&!bFreeze&&Simulation.Ledger.Num()==121,TEXT("unchanged after actions")))return;
         const FString Report=TEXT("LUMEN_EXPLORER_DONE seed=709 world=3312381551 tide=3506400662 lives=121 frames=23");
