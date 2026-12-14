@@ -27,6 +27,9 @@ class UCameraComponent;
 class UGameViewportClient;
 struct FFrondPicker;
 struct FFrondReturn;
+struct FRevisitSite;
+struct FRevisitSession;
+struct FRevisitMark;
 struct FLumeFastForwardProof;
 class UAudioComponent;
 class USoundWave;
@@ -210,6 +213,9 @@ public:
     bool bWatch=false;
     void WatchTest();
     TSharedPtr<struct FJustNowSession> JustNow;
+    TSharedPtr<FRevisitSession> Revisit;
+    bool CanRevisit() const;
+    bool ReadMarkedPlace(FRevisitMark& Out) const;
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
     bool Orbiting() const { return bOrbiting; }
     TSharedPtr<FFrondPicker> FrondPicker;
@@ -336,6 +342,15 @@ private:
     void UpdateFrond();
     bool bFrondProof = false;
     void FrondTest();
+    TSharedPtr<FRevisitSite> MarkedPlace;
+    void MarkPlace();
+    void ObservePlace();
+    void OpenRevisit();
+    void RevisitInput(FKey Button);
+    void RevisitDate(bool Earlier);
+    void CloseRevisit(bool Stay);
+    bool bRevisitProof = false;
+    void RevisitTest();
     LumeWatch::TCamera<FTransform>::FSnapshot TravelView;
     TWeakObjectPtr<UGameViewportClient> TravelViewport;
     FDelegateHandle TravelActivation;
