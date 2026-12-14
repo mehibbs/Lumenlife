@@ -21,6 +21,8 @@ static uint digest(const void *data,size_t length){
 
 static void unchanged(uint rule){
     assert(ll_rules(&sea)==rule&&ll_valid(&sea));
+    uint h=1;
+    assert(ll_blueprint_hash(&sea,&h)&&!h);
     for(size_t i=PREFIX;i<sizeof sea;i++)assert(!((const byte*)&sea)[i]);
 }
 
@@ -103,13 +105,22 @@ static void recording(uint seed,const Pickup *rows,size_t count){
         assert(present==(seed==71038)&&!before.grip.activePair);
         assert(digest(&sea,PREFIX)==row->before);
         replay=sea;
-        assert(ll_shore_step(&replay,&observed)&&observed.scope.complete&&observed.scope.tick==row->tick);
+        LLBlueprintPickup pose;
+        assert(ll_blueprint_step(&replay,row->id,0,NULL,&pose,&observed));
+        assert(pose.observed&&pose.scope.complete&&pose.scope.tick==row->tick);
+        assert(pose.picked==row->reed&&pose.actual.winner==row->reed&&pose.actual.eligible);
+        assert(pose.shaft.reed.slot==row->reed&&pose.shaft.reed.born==row->born&&!pose.shaft.owner);
+        assert(!pose.compared&&!pose.actual.body.d&&!pose.holding&&pose.grip>.15f);
+        assert(observed.scope.complete&&observed.scope.tick==row->tick);
         assert(ll_shore_body(&replay,row->id,&after));
+        assert(pose.actual.body.angle==after.angle&&pose.actual.body.stage==after.growth);
+        if(present)assert(pose.actual.body.x==before.x&&pose.actual.body.y==before.y);
         assert(after.scope.epoch==(present?1:2)&&after.grip.birth==row->birth);
         assert((after.growth==1)==row->adult);
         const LLFrond *reed=ll_materials(&replay)->pieces+row->reed-1;
         assert(after.grip.activePair==1&&after.grip.reed.slot==row->reed);
         assert(reed->owner==row->id&&reed->grabTick==row->tick&&after.grip.reed.born==reed->born);
+        assert(pose.actual.offset==reed->grabOffset&&pose.shaft.x==reed->liftX&&pose.shaft.y==reed->liftY);
         assert(reed->born==row->born&&!reed->revision&&digest(&replay,PREFIX)==row->after);
         int paid=0,held=0;
         for(int j=0;j<observed.efforts;j++){
@@ -132,10 +143,95 @@ static void recording(uint seed,const Pickup *rows,size_t count){
     printf("PASS %u rule 100, %zu pickup steps, exact prefixes, single effort and retained grip\n",seed,count);
 }
 
-int main(void){
+static LLContext fixed,marker;
+static LLShoreTick fixedTick,markerTick;
+
+static void parity(const LLContext *other,const LLShoreTick *sample){
+    assert(!memcmp(&sea,other,offsetof(LLContext,shore)));
+    size_t start=offsetof(ShoreState,pair);
+    assert(!memcmp((const byte*)&sea.shore+start,(const byte*)&other->shore+start,sizeof(ShoreState)-start));
+    LLShoreTick normalized=*sample;
+    normalized.scope.rules=observed.scope.rules;
+    assert(!memcmp(&normalized,&observed,sizeof observed));
+}
+static void inert(void){
+    assert(ll_init_rules(&sea,71038,100));
+    assert(ll_init_rules(&fixed,71038,LL_RULE_BLUEPRINT_FIXED));
+    assert(ll_init_rules(&marker,71038,LL_RULE_BLUEPRINT_MARKER));
+    memset(&observed,0,sizeof observed);
+    int paid=0;
+    for(int t=1;t<=4700;t++){
+        assert(ll_shore_step(&sea,&observed)&&observed.scope.complete&&observed.scope.tick==t);
+        assert(ll_shore_step(&fixed,&fixedTick)&&ll_shore_step(&marker,&markerTick));
+        parity(&fixed,&fixedTick);
+        parity(&marker,&markerTick);
+        paid+=observed.meals;
+    }
+    uint fixedHash,markerHash;
+    assert(ll_blueprint_hash(&fixed,&fixedHash)&&fixedHash==digest(&fixed.blueprint,sizeof fixed.blueprint));
+    assert(ll_blueprint_hash(&marker,&markerHash)&&markerHash==digest(&marker.blueprint,sizeof marker.blueprint));
+    assert(fixedHash&&markerHash&&fixedHash!=markerHash&&paid>0);
+    LLBlueprintBirth gene;
+    assert(ll_blueprint_birth(&marker,52,&gene)&&gene.units==2&&!gene.applied&&gene.origin==39);
+    assert(ll_blueprint_birth(&fixed,52,&gene)&&!gene.units&&!gene.applied&&!gene.mutationKey);
+    printf("PASS 71038, 4700 ticks rule 100 = fixed = marker, all bytes except rule/instructions, %d single meals\n",paid);
+}
+
+static void rejected(void){
+    LLBlueprintBirth gene;
+    LLBlueprintBody shape;
+    LLBlueprintPickup pose;
+    uint result=1;
+    fixed=replay;
+    assert(!ll_valid(&replay)&&!ll_rules(&replay));
+    assert(!ll_blueprint_hash(&replay,&result)&&!result);
+    assert(!ll_blueprint_birth(&replay,1,&gene)&&!gene.version);
+    assert(!ll_blueprint_body(&replay,1,&shape)&&!shape.scope.complete);
+    assert(!ll_blueprint_step(&replay,1,0,NULL,&pose,&observed)&&!pose.scope.complete&&!observed.scope.complete);
+    assert(!ll_shore_step(&replay,&observed)&&!observed.scope.complete&&!ll_nudge(&replay,1,280,280));
+    ll_step(&replay,3);
+    assert(!memcmp(&fixed,&replay,sizeof replay));
+}
+static void lifecycle(void){
+    assert(ll_init_rules(&sea,709,LL_RULE_BLUEPRINT));
+    replay=sea;replay.blueprint.version++;rejected();
+    replay=sea;replay.shore.rules=LL_RULE_BLUEPRINT_MARKER;rejected();
+    replay=sea;replay.shore.rules=100;rejected();
+    replay=sea;replay.shore.pair[0]=2;rejected();
+    replay=sea;replay.blueprint.gene[0].units=5;rejected();
+    replay=sea;replay.blueprint.gene[0].id=2;rejected();
+    replay=sea;replay.blueprint.gene[0].origin=2;rejected();
+    replay=sea;replay.blueprint.gene[0].reserved=1;rejected();
+    replay=sea;replay.blueprint.gene[MAX-1].id=1;rejected();
+    ll_init_wild(&replay,709);replay.blueprint.version=LL_BLUEPRINT_ABI;rejected();
+    replay=sea;replay.state.life[0].reach=NAN;
+    assert(!ll_valid(&replay)&&!ll_shore_step(&replay,&observed)&&!observed.scope.complete);
+    ll_step(&replay,1);assert(!ll_tick(&replay));
+
+    // Force a bud into the slot of a later death on the same step.
+    sea.state.life[29].breed=0;sea.state.life[29].energy=140;
+    sea.state.life[5].ageLimit=0;
+    ll_step(&sea,1);
+    LLBlueprintBirth gene;
+    assert(ll_valid(&sea)&&sea.state.life[5].id==31&&sea.blueprint.gene[5].id==31);
+    assert(ll_blueprint_birth(&sea,31,&gene)&&gene.parent==30&&gene.parentOrigin==30);
+    assert(!ll_blueprint_birth(&sea,6,&gene)&&!gene.id);
+    replay=sea;replay.blueprint.gene[5].delta++;rejected();
+    replay=sea;replay.blueprint.gene[5].parentOrigin--;rejected();
+    for(int i=0;i<sea.state.n;i++)sea.state.life[i].ageLimit=0;
+    ll_step(&sea,48);
+    assert(!sea.state.n&&ll_valid(&sea));
+    ll_step(&sea,1);
+    assert(ll_valid(&sea)&&ll_blueprint_birth(&sea,32,&gene));
+    assert(gene.epoch==2&&gene.origin==32&&!gene.parent&&!gene.units&&!gene.mutationKey);
+    puts("PASS disabled, wrong rule, slot, geometry, origin and mutation rejection, compaction and era reset");
+}
+
+void blueprint_core(void){
     assert(ll_size()==sizeof sea&&ll_state_size()==sizeof(World));
     controls();
     recording(71038,family,sizeof family/sizeof *family);
     recording(71013,founder,1);
-    return 0;
+    inert();
+    lifecycle();
 }

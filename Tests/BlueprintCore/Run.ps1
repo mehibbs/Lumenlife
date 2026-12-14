@@ -17,8 +17,12 @@ $oldLib=$env:LIB
 try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/Fo$out/Core.obj" "/Fe$out/Core.exe" "$PSScriptRoot/Core.c"
+    $compiler="$vc/bin/Hostx64/x64/cl.exe"
+    $common='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8','/WX'
+    & $compiler @common /TC /std:c11 /c "/Fo$out/Core.obj" "$PSScriptRoot/Core.c"
     if($LASTEXITCODE){throw 'Blueprint core compilation failed'}
+    & $compiler @common /std:c++17 /EHsc /W4 "/Fo$out/Contract.obj" "/Fe$out/Core.exe" "$PSScriptRoot/Contract.cpp" "$out/Core.obj"
+    if($LASTEXITCODE){throw 'Blueprint C++ contract failed to link'}
     & "$out/Core.exe"
     if($LASTEXITCODE){throw 'Blueprint core regression'}
 } finally {
