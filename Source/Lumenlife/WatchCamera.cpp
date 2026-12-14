@@ -160,7 +160,7 @@ void ALumeStage::PlayerCamera(float DeltaSeconds, double Ocean)
     const auto& State = PlayerView.State();
     if (!Wild.Open && !Simulation.Review && !bLibrary && DeltaSeconds > 0.f)
     {
-        if (State.Mode == EMode::Follow)
+        if (State.Mode == EMode::Follow && !State.Material.Id)
             PlayerView.Track(WatchSubject(State.Selected.Id));
         else if (bOrbiting && !bFreeze)
         {

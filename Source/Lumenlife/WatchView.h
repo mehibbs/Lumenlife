@@ -38,6 +38,34 @@ struct FLife
     }
 };
 
+// A single allocation can outlive several carriers and placements, even
+// across a reseeding. Only a new run or a new allocation changes its key.
+struct FMaterial
+{
+    FRun Run{};
+    int Id = 0;
+    int Born = 0;
+
+    bool Same(const FMaterial& Other) const
+    {
+        return Run == Other.Run && Id == Other.Id && Born == Other.Born;
+    }
+};
+
+struct FFrond
+{
+    FMaterial Key;
+    FPoint Centre;
+    double Half = 0.;
+};
+
+struct FPlace
+{
+    FRun Run{};
+    int Era = 0;
+    FPoint Centre;
+};
+
 // Supply a fresh sample from the rendered body, or {} if absent.
 struct FSubject
 {
@@ -114,6 +142,7 @@ public:
     {
         FRun Run{};
         FLife Selected;
+        FMaterial Material;
         EMode Mode = EMode::FreeRoam;
         bool Lost = false;
         bool HasLens = false;
@@ -126,6 +155,7 @@ public:
 
     const FSnapshot& State() const { return Current; }
     FSnapshot Capture() const { return Current; }
+    FPlace Place(int Era) const { return {Current.Run, Era, Current.View.Aim}; }
     bool NeedsPlacement() const { return Pending; }
     const FView& Requested() const { return Pending ? Request : Current.View; }
 
@@ -144,14 +174,62 @@ public:
     {
         if (Selection.Id < 0 || (Selection.Id && (Selection.Run != Current.Run || Selection.Era < 1)))
             return false;
-        if (!Current.Selected.Same(Selection))
+        if (Current.Material.Id || !Current.Selected.Same(Selection))
         {
             if (Current.Mode == EMode::Follow)
                 Release();
             Current.Selected = Selection;
+            Current.Material = {};
             Current.Lost = false;
         }
         return true;
+    }
+
+    bool InspectFrond(FMaterial Key)
+    {
+        if (Key.Run == FRun{} || Key.Run != Current.Run || Key.Id <= 0 || Key.Born < 0)
+            return false;
+        if (!Current.Material.Same(Key))
+        {
+            if (Current.Mode == EMode::Follow)
+                Release();
+            Current.Selected = {};
+            Current.Material = Key;
+            Current.Lost = false;
+        }
+        return true;
+    }
+
+    bool FollowFrond(const FFrond& Piece, double Aspect)
+    {
+        if (!Matches(Piece) || !std::isfinite(Aspect) || Aspect <= 0.)
+            return false;
+        Current.Mode = EMode::Follow;
+        Current.Lost = false;
+        // Allow a full half-length in any direction on a wide viewport,
+        // including the ends of a loose frond turning through the shot.
+        Current.FollowDistance = Piece.Half * std::max(6., 2.8 * Aspect);
+        Current.FollowAltitude = std::clamp(Current.View.Altitude, 35., 65.);
+        TrackFrond(Piece);
+        return true;
+    }
+
+    void TrackFrond(const FFrond& Piece)
+    {
+        if (Current.Mode != EMode::Follow || !Current.Material.Id)
+            return;
+        if (!Matches(Piece))
+        {
+            Release();
+            Current.Lost = true;
+            return;
+        }
+        // Anchor to the material centre, not the hand or a changing arch.
+        FPoint Aim = Piece.Centre;
+        Aim.Z += .3 * Piece.Half;
+        Request = {Aim, Current.FollowDistance, Current.View.Heading, Current.FollowAltitude,
+            57., 0., .5 * Piece.Half, EShot::Close};
+        Pending = true;
     }
 
     // Follow is always explicit. A different inspection first ends the old
@@ -170,7 +248,7 @@ public:
 
     void Track(const FSubject& Subject)
     {
-        if (Current.Mode != EMode::Follow)
+        if (Current.Mode != EMode::Follow || Current.Material.Id)
             return;
         if (!Matches(Subject))
         {
@@ -288,6 +366,12 @@ private:
     FSnapshot Current;
     FView Request;
     bool Pending = false;
+
+    bool Matches(const FFrond& Piece) const
+    {
+        return Piece.Key.Id > 0 && Current.Material.Same(Piece.Key)
+            && Piece.Centre.InSea() && std::isfinite(Piece.Half) && Piece.Half > 0.;
+    }
 
     bool Matches(const FSubject& Subject) const
     {
