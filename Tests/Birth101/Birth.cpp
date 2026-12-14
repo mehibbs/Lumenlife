@@ -102,6 +102,69 @@ namespace
         std::printf("PASS family %d / 62 / 83 before and after death, cursor 8734.75 live 9600\n",
             Ancestors[1].Id);
     }
+
+    void BiasFamily()
+    {
+        FLumeClock Clock;
+        assert(Clock.ResetRules(709,LL_RULE_WORKING_SHORE_V2)&&Clock.IsWorkingShore());
+        Clock.Seek(9600);Clock.Render();
+        TArray<FLifeRow> Rows;
+        Clock.Ledger.ReadAt(9600,Rows);
+        assert(Clock.Ledger.Complete()&&Rows.Num()==Clock.Record().serial);
+        int Subject=0;
+        for(const auto& Life:Rows){
+            assert(Life.bHasBody&&Life.bHasBias);
+            if(!Life.Parent){assert(Life.Bias==Life.Mutation);continue;}
+            const auto& Parent=Rows[Life.Parent-1];
+            assert(Parent.Era==Life.Era&&Parent.Gen+1==Life.Gen&&Parent.Root==Life.Root);
+            const float Draw=Parent.Bias+Life.Mutation;
+            assert(Life.Bias==(Draw>1?2-Draw:Draw< -1?-2-Draw:Draw));
+            if(Parent.Parent&&!Life.Death&&Life.Entered>Clock.Oldest())Subject=Life.Id;
+        }
+        assert(Subject>0);
+        const auto& Child=Rows[Subject-1];
+        const auto& Parent=Rows[Child.Parent-1];
+        const auto& Grandparent=Rows[Parent.Parent-1];
+        Clock.Frame.Focus=Subject;
+        TArray<uint8> Before,After;
+        assert(Clock.CopyShore(Before));
+        const auto Run=Clock.Ledger.RunId();
+        const auto* Living=Clock.Frame.Get(Subject);
+        assert(Living&&Living->bHasShoreBody);
+        MatchBirth(Child,Living->ShoreBody.birth);
+        LLShoreBody First{},Now{},Invalid{};
+        assert(Clock.ReadBodyAt(Subject,Child.Entered,First)&&First.growth==0);
+        assert(Clock.ReadBodyAt(Subject,9600,Now)&&Now.growth>=First.growth);
+        assert(!std::memcmp(&Now,&Living->ShoreBody,sizeof Now));
+        MatchBirth(Child,First.birth);
+        const float LivingGrowth=Now.growth;
+        assert(!Clock.ReadBodyAt(Subject,Child.Entered-1,Invalid)&&!Invalid.scope.complete);
+        assert(!Clock.ReadOppositeLoad(Subject,Child.Entered,Invalid)&&!Invalid.scope.complete);
+        assert(!Clock.ReadBodyAt(Subject,9601,Invalid)&&!Invalid.scope.complete);
+        assert(Clock.CopyShore(After)&&After==Before&&Clock.Ledger.RunId()==Run);
+        assert(Clock.Frame.Focus==Subject&&Clock.Cursor()==9600&&!Clock.InPast());
+
+        const auto File=Clock.Export();
+        assert(!File.IsEmpty()&&FS::path(*File).filename().string().find("Lumenlife-101Weight-709-9600-")==0);
+        const auto Saves=Clock.Library();
+        assert(Saves.Num()==1&&Saves[0].Rules==LL_RULE_WORKING_SHORE_V2);
+        auto Wrong=Saves[0];Wrong.Rules=LL_RULE_WORKING_SHORE_V1;
+        assert(!Clock.Restore(Wrong)&&Clock.CopyShore(After)&&After==Before);
+        assert(Clock.Restore(Saves[0])&&Clock.CopyShore(After)&&After==Before&&Clock.Ledger.RunId()!=Run);
+        for(const auto* Entry:{&Grandparent,&Parent,&Child}){
+            FLifeRow Resumed;
+            assert(Clock.Ledger.ReadOne(Entry->Id,9600,Resumed)&&Resumed.Parent==Entry->Parent);
+            assert(Resumed.Reach==Entry->Reach&&Resumed.Power==Entry->Power&&Resumed.Bias==Entry->Bias&&
+                Resumed.MutationKey==Entry->MutationKey&&Resumed.Mutation==Entry->Mutation);
+        }
+        Clock.Seek(Child.Entered-1);Clock.Render();
+        assert(!Clock.ReadBodyAt(Subject,Child.Entered,Now)&&!Now.scope.complete);
+        assert(!Clock.ReadOppositeLoad(Subject,9600,Now)&&!Now.scope.complete);
+        assert(!Clock.Frame.Get(Subject)&&Clock.Present()==9600);
+        std::printf("PASS v2 family %d / %d / %d, bias %.6f / %.6f / %.6f, birth %d growth %.6f to %.6f\n",
+            Grandparent.Id,Parent.Id,Child.Id,Grandparent.Bias,Parent.Bias,Child.Bias,Child.Birth,
+            First.growth,LivingGrowth);
+    }
 }
 
 int main()
@@ -109,5 +172,6 @@ int main()
     FCommandLine::Flags="-LumeProof";
     for(uint32 Rules:{LL_RULE_WILD,LL_RULE_SOCIAL,LL_RULE_WORKING_SHORE_V1,LL_RULE_WORKING_SHORE_V2})ShortLife(Rules);
     Family();
-    std::printf("PASS admission records %zu bytes per life, no portrait cache\n",sizeof(FLifeRow));
+    BiasFamily();
+    std::printf("PASS %zu bytes per life, %zu bytes per body sample, no portrait cache\n",sizeof(FLifeRow),sizeof(LLShoreBody));
 }
