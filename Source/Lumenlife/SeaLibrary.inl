@@ -39,7 +39,7 @@ if(A->bLibrary){
     Fit(F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
         F.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Working Shore"):Sim.HasSocialMemory()?TEXT("Second Nature"):
         F.bWild?TEXT("Wild"):TEXT("Classic"),X+520*K,Y+36*K,17,184,Gray,1);
-    Fit(TEXT("W lets reeds push food. V replays a recorded push and keeps this sea."),
+    Fit(TEXT("W lets reeds push food. In V, press Tab three times to compare one Lume’s attempts."),
         X+32*K,Y+173*K,17,744,Mint);
     Fit(TEXT("P tests inherited limbs. In this experiment Lumes shared less shade."),X+32*K,Y+194*K,16,735,Gold);
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
