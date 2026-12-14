@@ -29,6 +29,13 @@ try {
     foreach($name in 'CoreMinimal','Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager'){
         New-Item -ItemType File -Force -Path "include/$name.h" | Out-Null
     }
+    if($District){
+        # Compile the real clock entry point without the Unreal-stage input methods.
+        $places=Get-Content -LiteralPath "$root/Source/Lumenlife/Places.cpp" -Raw
+        $entry=[regex]::Match($places,'(?ms)^TSharedPtr<FPlaceView> FLumeClock::ReadPlaces\(\) const.*?^\}')
+        if(!$entry.Success){throw 'Cannot locate FLumeClock::ReadPlaces'}
+        Set-Content -LiteralPath 'include/ReadPlaces.inl' -Value $entry.Value -Encoding utf8
+    }
     if($Birth){
         $core="$root/Tests/Birth101/Fixture.c"
         $client="$root/Tests/Birth101/Birth.cpp"

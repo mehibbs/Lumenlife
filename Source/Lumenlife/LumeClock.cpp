@@ -1,4 +1,5 @@
 #include "LumeClock.h"
+#include "PlaceView.h"
 #include "Misc/Base64.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
@@ -172,12 +173,82 @@ bool FLumeClock::ResetStudy(uint32 Seed,uint32 Rules)
     // No player ledger, saves, history ring or lookahead simulation. The
     // study session supplies one already verified, completed tick at a time.
     Active=MoveTemp(Fresh);bStudy=true;At=0;LastTick=INDEX_NONE;
-    if(!Now)Now=MakeUnique<LLPicture>();
-    if(!LiveNotes)LiveNotes=MakeUnique<LLHistory>();
+    if(!Now||DistrictRun!=FGuid{})Now=MakeUnique<LLPicture>();
+    if(!LiveNotes||DistrictRun!=FGuid{})LiveNotes=MakeUnique<LLHistory>();
+    DistrictRun=FGuid{};
     Frame=FLumeFrame();
     Frame.Seed=Seed;Frame.Rules=Rules;Frame.bWild=true;
     Frame.Height.SetNumUninitialized(181*118);
     ll_map(Active.GetData(),Frame.Height.GetData());
+    return true;
+}
+bool FLumeClock::ProjectDistrict(const FPlaceView& View,int32 Id,int32 Tick,FLumeClock& Camera) const
+{
+    if(&Camera==this||(!Camera.bStudy&&!Camera.Active.IsEmpty())||bStudy||Review||
+       !Frame.bWild||!Ledger.Complete()||Rewind.IsEmpty()||!View.Reader||View.Run!=Ledger.RunId()||
+       Source().Num()!=int32(ll_size())||Frame.Tick!=FMath::FloorToInt(At)||Frame.Tick!=Record().tick||
+       Frame.Tick!=ll_tick(Source().GetData())||Frame.Rules!=ll_rules(Source().GetData()))return false;
+    const auto& Reader=*View.Reader;
+    const auto& Book=Reader.Book;
+    if(Reader.Failed||!Book.Ready||Reader.Rules!=Frame.Rules||Reader.Social!=HasSocialMemory()||
+       Book.Seed!=Frame.Seed||Book.Epoch!=Frame.Epoch||Book.Epoch!=Record().epoch||
+       Book.From!=Oldest()||Book.Through!=Frame.Tick||Tick<Book.Start||Tick<Oldest()||Tick>Frame.Tick||
+       Id<Book.FirstId||!Reader.MatchesCursor(Source().GetData(),Source().Num()))return false;
+    const auto It=Book.Tracks.find(Id);
+    if(It==Book.Tracks.end())return false;
+    const auto& Track=It->second;
+    FLifeRow Life;
+    if(!Track.HoldsKnown||Tick<Track.First||Tick>Track.Last()||!Ledger.ReadOne(Id,Tick,Life)||
+       Life.Death||Life.Era!=Book.Epoch||Life.Birth!=Track.Birth||Life.Gen!=Track.Generation)return false;
+
+    // Never reinitialise from seed. Reuse the player's latest checkpoint,
+    // including any influences already present. A jump costs at most 159 steps.
+    int32 I=Rewind.Num()-1;
+    while(I>0&&Rewind[I].Tick>Tick)--I;
+    const FStamp& Stamp=Rewind[I];
+    if(Stamp.Tick>Tick||Tick-Stamp.Tick>=160||!Stamp.Notes)return false;
+    const bool Continue=Camera.bStudy&&Camera.DistrictRun==View.Run&&
+        Camera.Frame.Tick>=Stamp.Tick&&Camera.Frame.Tick<=Tick&&Camera.Frame.Rules==Frame.Rules&&
+        Camera.Frame.Seed==Frame.Seed&&Camera.Frame.Epoch==Frame.Epoch&&Camera.LiveNotes;
+    const auto& Data=Tick==Frame.Tick?Source():Continue?Camera.Active:Stamp.Data;
+    const auto& Notes=Tick==Frame.Tick?Record():Continue?*Camera.LiveNotes:*Stamp.Notes;
+    if(Data.Num()!=int32(ll_size())||ll_rules(Data.GetData())!=Frame.Rules||
+       Notes.tick<Stamp.Tick||Notes.tick>Tick||ll_tick(Data.GetData())!=Notes.tick)return false;
+
+    // Stage the candidate away from both published images. Recycle only the
+    // spare capacity of the disposable camera, never the player's preview.
+    auto Scratch=MoveTemp(Camera.Preview);
+    Scratch=Data;
+    auto History=MakeUnique<LLHistory>(Notes);
+    if(Tick>Notes.tick)ll_history_step(Scratch.GetData(),History.Get(),Tick-Notes.tick);
+    if(History->tick!=Tick||History->epoch!=Book.Epoch||ll_tick(Scratch.GetData())!=Tick||
+       ll_rules(Scratch.GetData())!=Frame.Rules||!ll_valid(Scratch.GetData()))return false;
+    auto Picture=MakeUnique<LLPicture>();
+    ll_view(Scratch.GetData(),Picture.Get());
+    if(Picture->seed!=Book.Seed||Picture->epoch!=Book.Epoch||Picture->tick!=Tick)return false;
+    const auto Point=Track.At(Tick);
+    const LLActor* Actor=nullptr;
+    for(int32 J=0;J<Picture->count;++J)if(Picture->actors[J].id==Id)Actor=Picture->actors+J;
+    if(!Actor||Actor->birthTick!=Track.Birth||Actor->gen!=Track.Generation||
+       Actor->x!=Point.X||Actor->y!=Point.Y)return false;
+    const auto Hold=std::lower_bound(Track.Holds.begin(),Track.Holds.end(),Tick,
+        [](const LumePlaces::FHold& H,int32 T){return H.Last<T;});
+    const bool Holding=Hold!=Track.Holds.end()&&Hold->First<=Tick;
+    if(Holding){
+        if(Hold->Piece!=Actor->holding||Hold->Piece<1||Hold->Piece>Picture->materials.count)return false;
+        const auto& Reed=Picture->materials.pieces[Hold->Piece-1];
+        if(Reed.owner!=Id||Reed.born!=Hold->Born||Reed.grabTick!=Hold->Grab)return false;
+    }else if(Actor->holding)return false;
+
+    Camera.Preview=MoveTemp(Camera.Active);Camera.Preview.Reset();
+    Camera.Active=MoveTemp(Scratch);Camera.LiveNotes=MoveTemp(History);
+    Camera.Now=MoveTemp(Picture);Camera.DistrictRun=View.Run;
+    Camera.bStudy=true;Camera.At=Tick;Camera.LastTick=INDEX_NONE;
+    Camera.Frame.Seed=Frame.Seed;Camera.Frame.Rules=Frame.Rules;Camera.Frame.bWild=true;
+    Camera.Frame.Height.SetNumUninitialized(181*118);
+    ll_map(Camera.Active.GetData(),Camera.Frame.Height.GetData());
+    Camera.RenderPicture(nullptr,true);
+    Camera.Frame.Focus=Id;
     return true;
 }
 bool FLumeClock::CopyShore(TArray<uint8>& Out) const
@@ -728,6 +799,10 @@ void FLumeClock::Seek(double Tick)
 }
 void FLumeClock::Render(FLessonClip::FBranch* Footage)
 {
+    RenderPicture(Footage,false);
+}
+void FLumeClock::RenderPicture(FLessonClip::FBranch* Footage,bool bPrepared)
+{
     auto& Image=Footage?Footage->Data:(bPreview?Preview:Active);
     const int32 Tick=ll_tick(Image.GetData());
     const double CursorTime=bStudy?double(Tick):Footage?Review->Position:At;
@@ -737,7 +812,7 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
     if(NewSample)
     {
         LastTick=Tick;bLastPreview=bPreview;
-        ll_view(Image.GetData(),Now.Get());
+        if(!bPrepared)ll_view(Image.GetData(),Now.Get());
         if(!bStudy){
             LookAhead=Image;
             if(Footage){

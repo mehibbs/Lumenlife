@@ -123,6 +123,7 @@ class FLumeClock
     friend struct FShoreStudySession;
     friend struct FCrossingSession;
     friend struct FRenewalSession;
+    friend struct FDistrictSession;
     struct FStamp
     {
         int32 Tick=0;
@@ -147,11 +148,13 @@ class FLumeClock
     int32 LastTick=INDEX_NONE;
     bool bLastPreview=false;
     void Store();
+    void RenderPicture(FLessonClip::FBranch* Footage,bool bPrepared);
     FString SnapshotJson(int32 Focus) const;
     const TArray<uint8>& Source() const {return bPreview?Preview:Active;}
     bool bPreview=false;
     bool bShore=true;
     bool bStudy=false;
+    FGuid DistrictRun{};
     double At=0;
 public:
     struct FSite {
@@ -167,6 +170,9 @@ public:
     bool ResetRules(uint32 Seed,uint32 Rules);
     // Disposable projector only. The archive owns the native trajectory.
     bool ResetStudy(uint32 Seed,uint32 Rules);
+    // Project one verified Places sample into an empty or disposable clock.
+    // A failed lookup leaves the last published frame and the player intact.
+    bool ProjectDistrict(const FPlaceView& View,int32 Id,int32 Tick,FLumeClock& Camera) const;
     // For ll_footing_masked_step pass its exact omission key. The tick
     // records whether it took effect but does not store the selected ID.
     static bool ReadFootingSample(const LLFootingTick& Footing,const LLShoreTick& Shore,

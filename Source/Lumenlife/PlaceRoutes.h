@@ -242,6 +242,18 @@ public:
             Row.Walking=A.walking!=0;Row.Gathered=A.gathered;
             Row.Points.push_back(Here);
         }
+        // An unreciprocated owner or a second reed claiming the same hand
+        // leaves this life without a verified inventory, even if it looked free.
+        for(int I=0;I<P.materials.count;++I){
+            const int Owner=P.materials.pieces[I].owner;
+            if(!Owner)continue;
+            const auto It=Tracks.find(Owner);
+            if(It==Tracks.end()||It->second.Last()!=P.tick)continue;
+            auto& Track=It->second;
+            if(Track.Holds.empty()||Track.Holds.back().Last!=P.tick||Track.Holds.back().Piece!=I+1){
+                Track.Holds.clear();Track.HoldsKnown=false;
+            }
+        }
         if(P.materials.count)Shade(P.materials,P.tick);
         else if(HadMaterials)Groups={};
         HadMaterials=P.materials.count!=0;
@@ -413,6 +425,10 @@ struct FReader
             std::memcpy(Copy.data(),Stamp,Copy.size());
             Renewal=std::make_unique<LLRenewalTick>();
         }
+    }
+    bool MatchesCursor(const void* State,size_t Bytes) const
+    {
+        return !Failed&&Book.Ready&&State&&Bytes==Copy.size()&&!std::memcmp(State,Copy.data(),Bytes);
     }
     void Step(int Limit)
     {
