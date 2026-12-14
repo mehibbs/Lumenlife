@@ -123,7 +123,7 @@ void CheckRun(unsigned Seed, unsigned Rule, int Speed, bool Hour = false)
     }
     assert(InLine == View.Current.InLine && std::abs(View.ActualSpeed() - Speed) < .0001);
     assert(Session.SampleCount() == (Hour || Speed == 100 ? FSession::Capacity : 20));
-    if (Hour && Seed == 91932)
+    if (Hour && Seed == 91932 && Rule == LL_RULE_WILD)
         assert(View.Current.Era == 2 && View.Current.Births == 705 && Test.Clock.Ledger.Num() == 765);
     FDistrictSession::Equal(Test.Clock, Reference);
     assert(Test.Step(10000) == EAction::None && Test.Clock.Present() == End);
@@ -131,7 +131,7 @@ void CheckRun(unsigned Seed, unsigned Rule, int Speed, bool Hour = false)
     const auto Library = Test.Clock.Library();
     const auto* Save = Library.FindByPredicate([&](const FSeaSave& Item)
     {
-        return Item.bAuto && Item.Seed == Seed && Item.Tick == 4 * Speed;
+        return Item.bAuto && Item.Seed == Seed && Item.Rules == Rule && Item.Tick == 4 * Speed;
     });
     assert(Save && Test.Clock.Restore(*Save));
     Test.Clock.Seek(End);
@@ -139,6 +139,47 @@ void CheckRun(unsigned Seed, unsigned Rule, int Speed, bool Hour = false)
     std::printf("PASS %u %dx through %d, %d alive, %d births, %d deaths, site %d, #%d lost, line %d, autosave continuation\n",
                 Seed, Speed, End, View.Current.Alive, View.Current.Births, View.Current.Deaths,
                 Test.Clock.Site.Tick, Subject, InLine);
+}
+
+// Drive continuous play for two simulated hours. Use a synthetic frame clock
+// so a slow test machine cannot change the expected stop or autosave tick.
+void CheckContinuousReturn()
+{
+    constexpr int TicksPerSecond = 16;
+    constexpr int Speed = 100;
+    constexpr int End = 2 * 3600 * TicksPerSecond;
+    constexpr int64 EndUs = 1000000LL * End / (Speed * TicksPerSecond);
+    constexpr int SecondsUntilSave = 30;
+    constexpr int SaveTick = SecondsUntilSave * Speed * TicksPerSecond;
+    constexpr int StepUs = 10000;
+    FDriver Test;
+    assert(Test.Clock.ResetRules(91638, LL_RULE_TASTE));
+    Test.Session.Open(Test.Clock, 1);
+    Test.Key(EKeys::Left);
+    Test.Key(EKeys::C);
+    assert(Test.Key(EKeys::Enter) == EAction::Started);
+    Test.Elapsed = 120.f - SecondsUntilSave;
+    while (Test.Clock.Present() < End)
+    {
+        assert(Test.Step(StepUs) == EAction::None && Test.Session.Running());
+        assert(Test.Now <= EndUs);
+    }
+    assert(Test.Saves == 1 && Test.Clock.Present() == End);
+    assert(Test.Session.Interrupt(Test.Clock, Test.Now) == EAction::Stopped);
+    FLumeClock Reference;
+    assert(Reference.ResetRules(91638, LL_RULE_TASTE));
+    Reference.Seek(End);
+    FDistrictSession::Equal(Test.Clock, Reference);
+    const auto Library = Test.Clock.Library();
+    const auto* Autosave = Library.FindByPredicate([&](const FSeaSave& Item)
+    {
+        return Item.bAuto && Item.Seed == 91638 && Item.Rules == LL_RULE_TASTE && Item.Tick == SaveTick;
+    });
+    assert(Autosave && Test.Clock.Restore(*Autosave));
+    Test.Clock.Seek(End);
+    FDistrictSession::Equal(Test.Clock, Reference);
+    std::printf("PASS Two Lights continuous to %d via autosave %d, world %u tide %u\n",
+                End, Autosave->Tick, Test.Clock.StateHash(), Test.Clock.TideHash());
 }
 
 void CheckStops()
@@ -254,6 +295,21 @@ int main(int argc, char** argv)
     CheckStage();
     CheckStops();
     CheckSaves();
+    if (argc == 2 && std::string(argv[1]) == "AllRules")
+    {
+        constexpr unsigned Rules[] = {LL_RULE_WILD, LL_RULE_SOCIAL, LL_RULE_WORKING_SHORE_V1,
+                                      LL_RULE_WORKING_SHORE_V2, LL_RULE_BLUEPRINT, LL_RULE_TASTE};
+        for (const unsigned Rule : Rules)
+        {
+            std::printf("Checking rule %u\n", Rule);
+            for (const unsigned Seed : {91932u, 91638u})
+                for (const int Speed : {100, 300})
+                    CheckRun(Seed, Rule, Speed, true);
+        }
+        CheckContinuousReturn();
+        CheckPanel();
+        return 0;
+    }
     CheckRun(91932, LL_RULE_WILD, 100);
     CheckRun(91638, LL_RULE_TASTE, 300);
     if (argc == 2 && std::string(argv[1]) == "Hour")

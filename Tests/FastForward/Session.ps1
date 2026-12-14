@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag = "Session-$([guid]::NewGuid().ToString('N').Substring(0,10))",
-    [switch]$Hour
+    [switch]$Hour,
+    [switch]$AllRules
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -37,7 +38,7 @@ try {
         Where-Object { $_ -notmatch '^#include ' } | Set-Content -LiteralPath include/TravelStage.inl -Encoding utf8
     & $compiler @common /std:c++17 /EHsc /W4 /Iinclude "/I$root/Source/ThirdParty/Lumen" "/I$root/Source/Lumenlife" /FeSession.exe "$PSScriptRoot/Session.cpp" Core.obj Crypt32.lib Gdiplus.lib
     if ($LASTEXITCODE) { throw 'Session compilation failed' }
-    $mode = if ($Hour) { 'Hour' } else { 'Short' }
+    $mode = if ($AllRules) { 'AllRules' } elseif ($Hour) { 'Hour' } else { 'Short' }
     & ./Session.exe $mode | Tee-Object -FilePath Session.log
     if ($LASTEXITCODE) { throw 'Session regression' }
 } finally {
