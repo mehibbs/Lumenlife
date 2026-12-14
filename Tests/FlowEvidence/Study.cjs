@@ -3,7 +3,9 @@ const assert=require('node:assert/strict');
 const {rows,write,ticks}=require('../WorkingShore/Tables.cjs');
 const {arms,comparisons,check,compare}=require('./Budget.cjs');
 const {score}=require('./Score.cjs');
-const seeds=[709,71001,71002,71003,71004];
+const last=Number(process.argv[2]||71004);
+assert([71004,71024,71048].includes(last));
+const seeds=[709,...Array.from({length:last-71000},(_,i)=>71001+i)];
 const states=[],hits=[],cases=[],supplies=[],paths=[];
 const kinds=['none','untouched','linked','handled','placed'];
 function read(seed,rules,file){return [...rows([seed,rules,file].join('-')+'.csv')]}
@@ -64,7 +66,7 @@ for(const seed of seeds){
     }
 }
 check(states,seeds);
-const {tests,means}=compare(states,71001,4);
+const {tests,means}=compare(states,71001,last-71000);
 for(const [name,data] of Object.entries({Field:states,Contacts:hits,Cases:cases,Supply:supplies,Margins:tests,Effects:means,Paths:paths}))
     write(name+'.csv',data);
 for(const seed of seeds){
