@@ -2,7 +2,6 @@
 // frozen footing records and the traveller's departure terrain.
 #pragma once
 #include "Banks.h"
-#include "../../Source/ThirdParty/Lumen/LumeFooting.h"
 enum { TRIP_LIMIT=96, TRIP_SAMPLE=32 };
 enum TripEnd { TRIP_OPEN, TRIP_RETURN, TRIP_PASS, TRIP_DEATH, TRIP_LIMITED,
     TRIP_CUTOFF, TRIP_MISSING, TRIP_UNANCHORED };

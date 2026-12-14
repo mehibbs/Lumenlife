@@ -4,6 +4,7 @@
 #pragma warning(pop)
 #include "Banks.h"
 #include "Journey.h"
+#include "Census.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -137,8 +138,71 @@ static void route_tests(void){
     }
     puts("PASS fabricated passages, load, first return, shade gap, broken or changed joint, death, replacement and cutoff");
 }
+static void samples(void){
+    channel(0);
+    frame=(LLFootingTick){0};
+    frame.scope=(LLShoreScope){LL_FOOTING_ABI,10401,709,1,200,1};
+    frame.level=140;frame.count=1;
+    LLFootingActor *a=frame.actor;
+    a->id=99;a->radius=9;a->shadeKnown=1;a->shade=.002f;
+    a->y0=a->y1=500;
+    Traveller who={0};
+    Census v={0};
+    for(int j=0;j<130;j++){
+        frame.scope.tick=200+j;
+        a->x0=j<2?880.f:j<105?900.f:j<108?920.f:j<124?900.f:880.f;
+        a->dry=a->x0==900?.4f:.8f;
+        a->x1=a->x0+1;
+        int events=observe(&who,&v,&map,&map,&frame,a,release,j==129);
+        if(j==2||j==108)assert(events==TRIP_STARTED);
+        else if(j==97)assert(events==TRIP_FINISHED&&who.route.end==TRIP_LIMITED);
+        else if(j==124)assert(events==TRIP_FINISHED&&who.route.end==TRIP_PASS);
+        else assert(!events);
+    }
+    assert(v.shadeRuns==1&&v.shadeTravel==130&&v.firmShade==11&&v.wetShade==119);
+    assert(v.entries==2&&v.closed==2&&v.passes==1&&v.unassisted==1&&!v.spans&&!v.guests);
+    assert(!v.eligible&&!v.unanchored&&!v.recovered);
+    who=(Traveller){0};a->x0=900;a->dry=.3f;
+    frame.scope.tick++;
+    assert(observe(&who,&v,&map,&map,&frame,a,release,1)==(TRIP_STARTED|TRIP_FINISHED));
+    assert(v.unanchored==1&&v.censored==1&&v.entries==v.closed);
+    puts("PASS first wet entry, unanchored start, no mid-water restart, shaded swim, firm travel and right censoring");
+}
+static void pressure(void){
+    frame=(LLFootingTick){0};
+    frame.scope=(LLShoreScope){LL_FOOTING_ABI,104,709,1,200,1};
+    frame.count=frame.pieces=2;
+    for(int i=0;i<2;i++){
+        LLFootingActor *a=frame.actor+i;
+        a->id=i+1;
+        a->foot[2]=(LLFootingFoot){900,500,.3f,i?60.f:40.f,1,2};
+        a->wear=i?.0000027f:.0000018f;
+        LLFootingBearing *b=frame.bearing+i;
+        b->reed.slot=i+1;b->half=20;b->width=10;b->peer=b->links[0]=2-i;
+    }
+    LLFootingBearing *b=frame.bearing;
+    b->demand=b->wearDemand=100;b->wear=.0000045f;
+    double wear=0;
+    assert(audit_use(&frame,0,&wear)&&wear==b->wear);
+    frame.masked=1;
+    assert(!audit_use(&frame,1,&wear));
+    frame.actor[0].wear=0;b->wearDemand=60;b->wear=.0000027f;
+    assert(audit_use(&frame,1,&wear)&&wear==b->wear);
+    b->demand=60;
+    assert(!audit_use(&frame,1,&wear));
+    b->demand=100;b->wear*=2;
+    assert(!audit_use(&frame,1,&wear));
+    b->wear=b->wear0=0;b->wear0=nextafterf(1.f,0);
+    frame.actor[1].wear=b->wear=1-b->wear0;
+    assert(audit_use(&frame,1,&wear));
+    b[1].owner=2;
+    assert(!audit_use(&frame,1,&wear));
+    puts("PASS synthetic shared pressure, focal omission, clipped debit, duplicate wear and held peer rejection");
+}
 int main(void){
     terrain_tests();
     route_tests();
+    samples();
+    pressure();
     return 0;
 }
