@@ -18,6 +18,8 @@
 #include "CrossingPanel.h"
 #include "RenewalPanel.h"
 #include "DistrictPanel.h"
+#include "BlueprintView.h"
+#include "BlueprintLine.h"
 #include "LumeRenewal.h"
 
 void ALandfallHUD::DrawHUD()
@@ -184,6 +186,16 @@ void ALandfallHUD::DrawHUD()
     };
 #include "SoundPanel.inl"
 #include "LessonSheet.inl"
+    if(A->Blueprint){
+        const auto DrawBlueprint=[&](){
+            // Thick canvas lines are opaque. Keep the shaft axis legible.
+            const FLinearColor ReedBand(.105f,.073f,.051f),GripGuide(.078f,.132f,.165f);
+#include "BlueprintInheritance.inl"
+#include "BlueprintView.inl"
+        };
+        DrawBlueprint();
+        return;
+    }
 #include "RenewalPanel.inl"
     if(A->District){
         // Keep the large chart renderer separate from the live HUD.

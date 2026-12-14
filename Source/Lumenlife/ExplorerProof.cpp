@@ -1,4 +1,7 @@
 #include "Landfall.h"
+#include "BlueprintView.h"
+#include "BlueprintLine.h"
+#include "Camera/CameraComponent.h"
 #include "FamilyPosture.h"
 #include "ExplorerHost.h"
 #include "LifeQuery.h"
@@ -58,6 +61,7 @@ namespace
 }
 
 #include "SocialProof.inl"
+#include "BlueprintProof.inl"
 
 void ALumeStage::ExplorerTest()
 {

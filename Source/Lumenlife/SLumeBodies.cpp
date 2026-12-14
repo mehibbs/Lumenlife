@@ -210,6 +210,12 @@ public:
             +SHorizontalBox::Slot().AutoWidth().Padding(6,0)[Button(TEXT("Match stage   M"),[this]{SetMatched(true);},Match,13,TEXT("BodyMatch"))]
             +SHorizontalBox::Slot().AutoWidth()[Button(TEXT("Back   Esc"),[this]{Model->Send(ELifeAction::Back);},false,13,TEXT("BodyBack"))];
         const auto Content=SNew(SVerticalBox);
+        if(Model->bShowGrips){
+            Content->AddSlot().AutoHeight().Padding(0,0,0,6)
+                [Button(TEXT("U   Compare this family’s grips"),[this]{
+                    Model->Send(ELifeAction::Blueprint,Model->State.Selected);
+                },false,13,TEXT("BodyGrips"))];
+        }
         if(!Model->Bodies||!Model->Bodies->Count)
             Content->AddSlot().AutoHeight()[Note(TEXT("A verified family record is unavailable at this tick."))];
         else if(Compact){
@@ -231,6 +237,10 @@ public:
     FReply OnPreviewKeyDown(const FGeometry&,const FKeyEvent& E) override
     {
         const FKey K=E.GetKey();
+        if(K==EKeys::U&&Model->bShowGrips){
+            if(!E.IsRepeat())Model->Send(ELifeAction::Blueprint,Model->State.Selected);
+            return FReply::Handled();
+        }
         if(K==EKeys::M){
             if(!E.IsRepeat())SetMatched(!Model->State.bBodyMatched);
             return FReply::Handled();

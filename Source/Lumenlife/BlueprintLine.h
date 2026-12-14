@@ -164,7 +164,7 @@ private:
            Digest(P)!=(I?2908600009u:1222654364u))return false;
         const auto& A=P.actual.body;
         const auto& C=P.comparison.body;
-        if(A.id!=B.id||A.birth!=B.birth||A.d!=float(B.applied)/LL_BLUEPRINT_DENOMINATOR||C.d!=0||
+        if(A.id!=B.id||A.birth!=B.birth||A.d!=float(B.applied)/float(LL_BLUEPRINT_DENOMINATOR)||C.d!=0||
            A.x!=C.x||A.y!=C.y||A.angle!=C.angle||A.reach!=C.reach||A.power!=C.power||A.stage!=C.stage)return false;
         if(!ll_blueprint_body(D,B.id,&O.Body)||!ll_shore_grip(D,B.id,&O.Completed)||
            O.Body.targetX!=O.Completed.handX||O.Body.targetY!=O.Completed.handY||

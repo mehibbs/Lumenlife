@@ -41,9 +41,9 @@ if(A->bLibrary){
     Button(TEXT("T   First Tide"),X+219*K,Y+122*K,181,EKeys::T);
     Button(TEXT("D   Civilisation"),X+406*K,Y+122*K,181,EKeys::D);
     Button(TEXT("P   Body study"),X+593*K,Y+122*K,183,EKeys::P);
-    Fit(TEXT("W lets reeds push food. In V, press Tab three times to compare one Lume’s attempts."),
-        X+32*K,Y+173*K,17,744,Mint);
-    Fit(TEXT("P tests inherited limbs. In this experiment Lumes shared less shade."),X+32*K,Y+194*K,16,735,Gold);
+    Button(TEXT("U   Living Blueprint"),X+32*K,Y+169*K,181,EKeys::U,true);
+    Fit(TEXT("Watch Fenn grip a reed before and after growing up."),X+227*K,Y+167*K,17,548,Mint);
+    Fit(TEXT("W lets reeds push food. In P, Lumes shared less shade."),X+227*K,Y+189*K,16,548,Gold);
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
     Label(TEXT("SAVED WORLDS"),X+32*K,Y+221*K,15,Gold);
     if(!Count){

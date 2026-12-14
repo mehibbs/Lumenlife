@@ -95,6 +95,7 @@ void ALumeStage::OpenExplorer(int32 SubjectId,bool Population)
     FLifeExplorer& M=*S.Model;
     M.Seed=Frame.Seed;M.bWild=Frame.bWild;M.bSocial=Simulation.HasSocialMemory();M.Tracked=TrackedLives;
     M.bShowBodies=Simulation.Ledger.Complete();
+    M.bShowGrips=M.bShowBodies&&Frame.Rules==LL_RULE_WORKING_SHORE_V1;
     M.bComplete=Simulation.Ledger.Complete();M.Entry=M.State.Tick=Frame.Tick;
     M.Oldest=Simulation.Oldest();M.State.Selected=SubjectId;
     M.State.Page=-1;
@@ -122,6 +123,17 @@ void ALumeStage::UpdateExplorer()
     auto* Viewport=GetWorld()->GetGameViewport();
     if(!Viewport||TrackedRun!=Simulation.Ledger.RunId()){CloseExplorer();return;}
     switch(Action){
+    case ELifeAction::Blueprint:{
+        if(S.bHelp||!S.Window||!M.bShowGrips||!M.State.bBodies||M.State.Tick>M.Entry||
+           M.State.Selected!=Value||!M.Find(Value)||M.Find(Value)->Entered>M.State.Tick)return;
+        // Keep the actual sheet, including scroll position and keyboard focus.
+        S.BodyFocus=FSlateApplication::Get().GetKeyboardFocusedWidget();
+        S.Window->SetVisibility(EVisibility::Collapsed);
+        GameInput(*Observer);
+        bHiddenUI=false;
+        OpenBlueprint(Value,M.State.Tick);
+        return;
+    }
     case ELifeAction::Back:
         if(S.bHelp)S.bHelp=false;
         else if(M.Social){M.Social.Reset();M.Faces.Reset();}
@@ -216,6 +228,23 @@ void ALumeStage::UpdateExplorer()
     Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
     Observer->SetInputMode(Mode);
     FSlateApplication::Get().SetKeyboardFocus(Focus,EFocusCause::Navigation);
+}
+
+void ALumeStage::ReturnToBodies()
+{
+    if(!Explorer)return;
+    FLifeSession& S=*Explorer;
+    if(!S.Window||TrackedRun!=Simulation.Ledger.RunId()){CloseExplorer();return;}
+    bHiddenUI=S.bHidden;
+    S.Window->SetVisibility(EVisibility::Visible);
+    const auto Focus=S.BodyFocus.IsValid()?S.BodyFocus.Pin():S.Model->PreferredFocus.Pin();
+    FInputModeUIOnly Mode;
+    Mode.SetWidgetToFocus(Focus?Focus:S.Window);
+    Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+    Observer->SetInputMode(Mode);
+    Observer->FlushPressedKeys();
+    FSlateApplication::Get().SetKeyboardFocus(Focus?Focus:S.Window,EFocusCause::Navigation);
+    S.BodyFocus.Reset();
 }
 
 void ALumeStage::RestoreExplorer()

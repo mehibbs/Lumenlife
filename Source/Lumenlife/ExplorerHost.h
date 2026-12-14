@@ -7,6 +7,7 @@ struct FLifeSession
     TSharedRef<FLifeExplorer> Model=MakeShared<FLifeExplorer>();
     TSharedPtr<SWidget> Window;
     TWeakPtr<SWidget> ReturnFocus;
+    TWeakPtr<SWidget> BodyFocus;
     FWildlife Atlas;
     FVector Orbit, Aim;
     FTransform Lens;

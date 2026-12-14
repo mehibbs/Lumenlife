@@ -30,6 +30,7 @@ struct FCanvas
     std::vector<FString> Captions;
     std::vector<Bounds> Labels;
     float MinFit=1;
+    const Ink ReedBand{255,91,76,64},GripGuide{255,79,102,113};
     const Ink Panel{252,2,13,24},Navy{241,2,8,18},Petrol{251,7,58,66},Mint{147,249,230},
               Gold{255,207,145},White{241,248,255},Gray{184,206,220};
 

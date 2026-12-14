@@ -279,7 +279,7 @@ float ShaftSine(float X)
 bool FPanel::Present(const FSea& Source,const FLumeFrame& Scene)
 {
     Pose={};
-    if(!NeedsFrame()||!Clip.Sea.Same(Source)||Scene.Tick!=At||Scene.Time*LL_SHORE_HZ!=float(At)||
+    if(!NeedsFrame()||!Clip.Sea.Same(Source)||Scene.Tick!=At||Scene.Time*float(LL_SHORE_HZ)!=float(At)||
        Scene.Seed!=Source.Seed||Scene.Epoch!=Source.Era||Scene.Rules!=Source.Rules)return false;
     const auto* B=Scene.Get(Id());
     const auto& M=Clip.Family.Members[Selected];

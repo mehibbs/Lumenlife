@@ -57,6 +57,15 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           ./Tests/LongShore/Frames.ps1 -PlanOnly | Out-Null
           ./Tests/LongShore/Frames.ps1 -PlanOnly -FollowUp | Out-Null
+      - name: Verify family grips, inherited growth and solitary light identities
+        run: |
+          ./Tests/BlueprintCore/Run.ps1
+          ./Tests/BlueprintField/Run.ps1
+          ./Tests/Growth/Run.ps1
+          ./Tests/FoodCatalogue/Run.ps1
+          ./Tests/BlueprintReplay/Run.ps1
+          ./Tests/BlueprintView/Run.ps1
+          ./Tests/ShoreReplay/Run.ps1 -Blueprint
       - name: Check Working Shore contact, replay and paired comparisons
         run: |
           ./Tests/ShoreCore/Run.ps1 -Body101
@@ -159,6 +168,7 @@ jobs:
           ./Scripts/VerifyStudy.ps1 -Study Footing -Tag Crossing
           ./Scripts/VerifyStudy.ps1 -Study Renewal -Tag Shelter
           ./Scripts/VerifyStudy.ps1 -Study District -Tag Journeys
+          ./Scripts/VerifyStudy.ps1 -Study Blueprint -Tag Blueprint
           ./Tests/Continuity9/VerifyHistory.ps1 -Windows Saved/Package/Windows
           ./Scripts/Verify6.ps1 -Explorer -Tag Explorer
           ./Scripts/Verify6.ps1 -Light -Tag Light

@@ -17,9 +17,9 @@ if(A->Blueprint){
         Fit(S,K*X,K*Y,Px,Span,Ink,Align);
     };
     const auto Stroke=[&](FBluePoint P,FBluePoint Q,FBlueInk Ink,float Thick){
-        const auto Colour=Ink==FBlueInk::Guide?Alpha(Gray,.33f):Ink==FBlueInk::Body?White:
+        const auto Colour=Ink==FBlueInk::Guide?GripGuide:Ink==FBlueInk::Body?White:
             Ink==FBlueInk::Hand?Mint:Ink==FBlueInk::Reed?Gold:Ink==FBlueInk::Contact?White:
-            Ink==FBlueInk::Edge?Alpha(Gold,.23f):Gray;
+            Ink==FBlueInk::Edge?ReedBand:Gray;
         DrawLine(P.X*K,P.Y*K,Q.X*K,Q.Y*K,Colour,std::max(1.f,Thick*K));
     };
     if(!View.Active()){

@@ -39,6 +39,8 @@ namespace LumeRenewal { class FPanel; }
 struct FRenewalSession;
 namespace LumeDistrict { class FPanel; }
 struct FDistrictSession;
+namespace LumeBlueprint { class FPanel; class FLineReplay; }
+struct FBlueprintSession;
 
 enum class ELearnTopic : uint8 { Network, Memory, Reward, Credit, Imitation, Experiment, None };
 
@@ -77,7 +79,7 @@ public:
     void Enter(ALandfallController* Controller);
     virtual void Tick(float DeltaSeconds) override;
     virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-    bool Exploring() const{return Explorer.IsValid()&&!bExplorerClip;}
+    bool Exploring() const{return Explorer.IsValid()&&!bExplorerClip&&!Blueprint.IsValid();}
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
     FLumeFastClock FastClock;
@@ -127,6 +129,17 @@ public:
     void UpdateDistrict(float Dt);
     void CloseDistrict();
     void DistrictTest();
+    TSharedPtr<LumeBlueprint::FPanel> Blueprint;
+    TSharedPtr<FBlueprintSession> BlueprintStudy;
+    TSharedPtr<LumeBlueprint::FLineReplay> BlueprintLine;
+    int32 BlueprintEvent=0;
+    bool bBlueprintProof=false;
+    void OpenBlueprint(int32 SubjectId=0,int32 Through=0);
+    void BlueprintInput(FKey Button);
+    void UpdateBlueprint(float Dt);
+    void CloseBlueprint();
+    void ReturnToBodies();
+    void BlueprintTest();
     TArray<FSeaSave> Seas;
     int32 SeaIndex=0;
     FString SaveError;
