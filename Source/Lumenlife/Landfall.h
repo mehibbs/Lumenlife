@@ -210,6 +210,8 @@ public:
     bool bWatch=false;
     void WatchTest();
     TSharedPtr<struct FJustNowSession> JustNow;
+    TSharedPtr<struct FObservationSession> Investigation;
+    TSharedPtr<struct FObservationBook> SessionNotes;
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
     bool Orbiting() const { return bOrbiting; }
     TSharedPtr<FFrondPicker> FrondPicker;
@@ -365,6 +367,18 @@ private:
     bool bWatchViewProof=false;
     void WatchViewTest();
     void OpenJustNow();
+    void OpenObservation();
+    bool ReturnObservation();
+    void ObservationInput(FKey Button);
+    void ObservationPicker(FKey Button);
+    void BrowseSubjects();
+    void ObservationChild(FKey Action);
+    bool ObservationSideInput(FKey Button);
+    void ResumeObservation();
+    void AdvanceObservation(float Seconds);
+    void MatchObservationPlace();
+    bool bObservationProof = false;
+    void ObservationTest();
     void JustNowInput(FKey Button);
     void UpdateJustNow(float DeltaSeconds);
     bool LeaveJustNow();

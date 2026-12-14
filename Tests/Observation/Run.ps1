@@ -22,6 +22,15 @@ try {
     foreach($name in 'CoreMinimal','Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager','InputCoreTypes'){
         New-Item -ItemType File -Force -Path "include/$name.h" | Out-Null
     }
+    # Include the real caption reader and the same bounded Places source used in play.
+    function Write-ObservationFragment($File,$Pattern,$Output) {
+        $code=Get-Content -LiteralPath "$source/$File" -Raw
+        $parts=[regex]::Matches($code,"(?ms)$Pattern")
+        if($parts.Count -ne 1){throw "Review $File adapter boundaries"}
+        $parts[0].Value | Set-Content -LiteralPath "include/$Output" -Encoding utf8
+    }
+    Write-ObservationFragment Wildlife.cpp '^const TCHAR\* FWildlife::Kind.*?^FString FWildlife::Describe.*?^\}' Captions.inl
+    Write-ObservationFragment Places.cpp '^TSharedPtr<FPlaceView> FLumeClock::ReadPlaces\(\) const.*?^\}' ReadPlaces.inl
     Write-Output "MSVC $ver, Windows SDK $sdk, $($out.FullName)"
     $compiler="$vc/bin/Hostx64/x64/cl.exe"
     $flags='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8'

@@ -4,6 +4,9 @@
 #include "LessonMemory.cpp"
 #include "SiteMemory.cpp"
 #include "ObservationRoute.h"
+#include "ObservationPlace.h"
+#include "PlaceView.h"
+#include "Controls.inl"
 
 #ifdef NDEBUG
 #error Assertions required
@@ -40,6 +43,7 @@ void Family()
     const auto& Fact = Route.Record;
     assert(Fact.Past && Fact.Beat.Kind == LL_BUD && Fact.Beat.Tick == 9465);
     assert(Fact.Subject.Life == 121 && Fact.OtherLife() == 111 && Fact.Ordinal >= 0);
+    CheckCards(Clock,Clip,Route);
     TBook<int> Book;
     assert(Book.Keep(Fact,Clip.Position,7) && !Book.Keep(Fact,Clip.Position,7));
     Route.Page.Focused = 2;
@@ -81,6 +85,20 @@ void Shelter()
         Leaf.Born,Match.Revision,Match.Placed,Match.Maker,Match.Visitor,Match.Visit);
     assert(Leaf.Born == 4058 && Match.Revision == 2 && Match.Maker == 105);
     assert(Match.Placed == 12585 && Match.Visitor == 148 && Match.Visit == 13894);
+    CheckCards(Clock,Clip,Route);
+    auto Places = Clock.ReadPlaces();
+    assert(Places);
+    auto& Reader = *Places->Reader;
+    assert(!SelectVisit(Route.Record,Reader.Book,Places->Selection));
+    while (!Reader.Book.Ready && !Reader.Failed) Reader.Step(8);
+    assert(!Reader.Failed && SelectVisit(Route.Record,Reader.Book,Places->Selection));
+    const auto& Selection = Places->Selection;
+    const auto& Use = Selection.Current(Reader.Book)->Uses.at(Selection.Visit);
+    assert(Use.Piece == 118 && Use.Id == 148 && Use.Maker == 105 && Use.Tick == 13894);
+    auto Wrong = Route.Record;
+    ++Wrong.Placement.Revision;
+    assert(!SelectVisit(Wrong,Reader.Book,Places->Selection));
+    std::puts("PASS exact site and visit, no result during loading or for another revision");
     const int32 Maker = Match.Maker;
     const auto Visitor = Animal(Clock,Match.Visitor);
     assert(Visitor.Life && RelatedFrond(Clock,Visitor.Life).Frond.Piece == 118);

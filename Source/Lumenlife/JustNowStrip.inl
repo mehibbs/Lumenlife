@@ -1,5 +1,10 @@
 // DrawHUD supplies the live type, target and keycap helpers. The original
 // panels stay in memory beneath this modal strip and have no hit targets.
+if (A->Investigation)
+{
+#include "ObservationPanel.inl"
+    return;
+}
 const auto& Session = *A->JustNow;
 const auto& Clip = Session.Clip;
 const auto Actions = Session.Actions(F.Bodies.Num() > 1);
