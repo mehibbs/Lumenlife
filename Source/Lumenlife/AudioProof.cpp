@@ -86,7 +86,7 @@ namespace
 
 struct FLumeAudioProof
 {
-    enum EStep { Opening,Panel,Picture,Live,Solo,Pause,Mute,Resume,Listen,Zero,Seek,Play,Contact,Approach,Reveal,Return,Peak,Skip,Orbital,Hal,Shelter,
+    enum EStep { Opening,Panel,Picture,Live,Solo,Pause,Mute,Resume,Listen,Zero,Seek,Play,Contact,Approach,Requested,Reveal,Return,Peak,Skip,Orbital,Hal,Shelter,
                  Dawn,Inspect,Continue,Handoff,Replay,Early,Done };
     EStep Step=Opening;
     double Started=FPlatformTime::Seconds(),Elapsed=0.;
@@ -292,7 +292,17 @@ void ALumeStage::AudioTest(float Dt)
         ++Test.Clip;Scrub();
         break;
     case P::Approach:
-        if(Film<0.||WarmFrames>0)return;
+        // Free roam records the landing without moving the player into a film.
+        if (Film >= 0.) return Test.Finish(TEXT("unexpected automatic crossing"));
+        if (F.Tick < Test.FirstShore) return;
+        if (Landing != Test.FirstShore) return Test.Finish(TEXT("missing first landing"));
+        Act(EKeys::R);
+        if (Film < 0.) return Test.Finish(TEXT("crossing replay unavailable"));
+        Test.Next(P::Requested);
+        break;
+    case P::Requested:
+        if (Film < 0.) return Test.Finish(TEXT("crossing closed before playback"));
+        if (WarmFrames > 0) return;
         MarkSection(TEXT("Rise"));
         Test.Next(P::Reveal);
         break;
