@@ -21,10 +21,10 @@ bool OnShaft(FPoint A,FPoint B,FPoint P)
     return std::hypot(P.X-A.X-T*X,P.Y-A.Y-T*Y)<.001;
 }
 
-bool ValidTest(const FTest& T,const LumeBodies::FMember& Child,const LumeBodies::FMember* Parent,bool Growth)
+bool ValidTest(const FTest& T,const LumeBodies::FMember& Child,const LumeBodies::FMember* Parent,bool Growth,bool Attempt)
 {
     if(T.Copy.Result==EResult::Unknown)return !T.Donor&&T.Original.Result==EResult::Unknown;
-    if(!T.Shoulder.Finite()||!T.A.Finite()||!T.B.Finite()||T.Original.Result!=EResult::SameReed)return false;
+    if(!T.Shoulder.Finite()||!T.A.Finite()||!T.B.Finite()||(!Attempt&&T.Original.Result!=EResult::SameReed))return false;
     if(!Growth){
         if(T.Change!=EChange::Reach||!Parent||T.Donor!=Parent->Id||T.Donor!=Child.Parent||
            !Child.HasBody||!Parent->HasBody||T.From!=Child.Reach||T.To!=Parent->Reach)return false;
@@ -51,6 +51,7 @@ bool FClip::Valid() const
     if(Family.Count&&(Family.Tick!=Through||Family.Seed!=Sea.Seed||
        Family.Rules!=Sea.Rules||Family.Era!=Sea.Era))return false;
     if(LostAt&&(!Family.Count||!Family.Members[0].Death||Family.Members[0].Death>LostAt))return false;
+    if(!Family.Count&&(Attempts[0].Tick||Attempts[1].Tick))return false;
     for(int I=0;I<3;++I){
         const auto& M=Family.Members[I];
         if(I>=Family.Count){
@@ -66,8 +67,10 @@ bool FClip::Valid() const
             if(Child.Parent!=M.Id||M.Id>=Child.Id||M.Gen!=Child.Gen-1||
                M.Entered>Child.Birth||(M.Death&&M.Death<=Child.Birth))return false;
         }
-        for(int Age=0;Age<2;++Age){
-            const auto& G=Grips[I][Age];
+        for(int Slot=0;Slot<(I?2:4);++Slot){
+            const int Age=Slot%2;
+            const bool Attempt=Slot>=2;
+            const auto& G=Attempt?Attempts[Age]:Grips[I][Age];
             if(!G.Tick)continue;
             if(G.Tick<First||G.Tick>Through||G.Tick<M.Entered||(M.Parent&&G.Tick==M.Entered)||
                (M.Death&&G.Tick>=M.Death)||(G.Tick-M.Birth>=M.Maturity())!=bool(Age)||
@@ -76,14 +79,18 @@ bool FClip::Valid() const
                (Sea.Rules==LL_RULE_WORKING_SHORE_V1&&G.Pair!=1)||
                (G.Released&&(G.Released<=G.Tick||G.Released>Through||(M.Death&&G.Released>M.Death)))||
                (G.Cause&&(!G.Released||G.Cause<LL_SHORE_RELEASE_GRIP||G.Cause>LL_SHORE_RELEASE_DISABLED))||
-               !std::isfinite(G.Grasp)||!std::isfinite(G.Carry))return false;
+               !std::isfinite(G.Grasp)||!std::isfinite(G.Carry)||
+               (G.Pressure!=-2&&!(G.Pressure>=-1&&G.Pressure<=1)))return false;
+            if(Attempt&&(G.Released||G.Cause||G.Carry>0||Grips[I][Age].Tick==G.Tick||
+               (!G.Test.Donor&&G.Growth.Copy.Result==EResult::Unknown)))return false;
             const auto* Parent=I+1<Family.Count?&Family.Members[I+1]:nullptr;
-            if(!ValidTest(G.Test,M,Parent,false)||!ValidTest(G.Growth,M,nullptr,true))return false;
+            if(!ValidTest(G.Test,M,Parent,false,Attempt)||!ValidTest(G.Growth,M,nullptr,true,Attempt))return false;
             if(G.Test.Donor&&G.Growth.Copy.Result!=EResult::Unknown&&
                (!G.Test.A.Same(G.Growth.A)||!G.Test.B.Same(G.Growth.B)||
                 !G.Test.Shoulder.Same(G.Growth.Shoulder)||
                 !G.Test.Original.Hand.Same(G.Growth.Original.Hand)||
                 !G.Test.Original.Nearest.Same(G.Growth.Original.Nearest)||
+                G.Test.Original.Result!=G.Growth.Original.Result||
                 G.Test.Original.Radius!=G.Growth.Original.Radius||G.Test.Original.Gap!=G.Growth.Original.Gap))return false;
         }
         const auto& Young=Grips[I][0];
@@ -164,6 +171,20 @@ FGrip FPanel::Grip() const
     return {};
 }
 
+FGrip FPanel::Attempt() const
+{
+    if(!HasFrame()||Pose.Piece||Selected)return {};
+    for(const auto& G:Clip.Attempts)if(G.Tick&&G.Tick==At)return G;
+    return {};
+}
+
+FGrip FPanel::Measurement() const
+{
+    if(!HasFrame())return {};
+    const auto G=Pose.Piece?Grip():Attempt();
+    return G.Tick==At?G:FGrip{};
+}
+
 bool FPanel::Enabled(EKey Key) const
 {
     if(Leaving)return false;
@@ -182,8 +203,8 @@ bool FPanel::Enabled(EKey Key) const
     case EKey::Space:return !FamilyPage&&Replay&&Start()<Last()&&(Playing||At<Last());
     case EKey::R:return !FamilyPage&&HasFrame()&&Grip().Tick>0&&Piece()!=0;
     case EKey::V:return !FamilyPage&&HasFrame();
-    case EKey::C:return !FamilyPage&&HasFrame()&&Grip().Tick==At&&Grip().Test.Donor>0;
-    case EKey::G:return !FamilyPage&&HasFrame()&&Grip().Tick==At&&Grip().Growth.Copy.Result!=EResult::Unknown;
+    case EKey::C:return !FamilyPage&&Measurement().Test.Donor>0;
+    case EKey::G:return !FamilyPage&&Measurement().Growth.Copy.Result!=EResult::Unknown;
     default:return false;
     }
 }
@@ -290,24 +311,33 @@ bool FPanel::Present(const FSea& Source,const FLumeFrame& Scene)
     if(!P.Target.Finite()||!P.Hand.Finite())return false;
     const float Station=P.Pair&&G.pairs>1?1.f-2.f*(P.Pair-1)/(G.pairs-1):1.f;
     const float Hip=Body.radius*(.49f+.105f*B->Traits[0])*Station;
-    P.Shoulder={Body.x+Hip*std::cos(Body.angle),Body.y+Hip*std::sin(Body.angle)};
+    P.Shoulder={Body.x+Hip*ShaftSine(Body.angle+1.5707963f),Body.y+Hip*ShaftSine(Body.angle)};
     P.BodyZ=B->Position.Z*.1+.4*P.Radius;
     const auto Height=[&](FPoint Pt){return .1*Scene.Surface(10.*Pt.X,10.*Pt.Y)+.34*P.Radius;};
     P.HandZ=P.Bound?Height(P.Hand):P.BodyZ;
-    if(P.Piece){
-        if(P.Piece<1||P.Piece>Scene.Fronds.Num())return false;
-        const auto& R=Scene.Fronds[P.Piece-1];
-        if(R.Id!=P.Piece||R.Owner!=Id()||R.Born!=G.reed.born||R.Born<0||R.Born>R.HeldSince||
-           R.Revision<0||R.HeldSince<M.Entered||R.HeldSince>At||R.GrabOffset!=10*G.grabOffset||
+    const FGrip* Loose=nullptr;
+    if(!Selected)for(const auto& Free:Clip.Attempts)if(Free.Tick&&Free.Tick==At)Loose=&Free;
+    if(P.Piece||Loose){
+        const int Slot=Loose?Loose->Piece:P.Piece;
+        if(Slot<1||Slot>Scene.Fronds.Num())return false;
+        const auto& R=Scene.Fronds[Slot-1];
+        if(R.Id!=Slot||R.Revision<0||R.Born<0||R.Born>At||
            !(R.Half>=140&&R.Half<=270&&R.Width>=60&&R.Width<=100&&std::abs(R.GrabOffset)<=R.Half)||
            !std::isfinite(R.Angle)||!std::isfinite(R.Position.X)||!std::isfinite(R.Position.Y))return false;
-        P.Since=R.HeldSince;P.Revision=R.Revision;P.Born=R.Born;P.Width=R.Width*.1f;
+        if(Loose){
+            if(P.Piece||R.Owner==Id()||R.Born!=Loose->Born||R.Revision!=Loose->Revision||P.Pair!=Loose->Pair)return false;
+        }else{
+            if(R.Owner!=Id()||R.Born!=G.reed.born||R.Born>R.HeldSince||R.HeldSince<M.Entered||
+               R.HeldSince>At||R.GrabOffset!=10*G.grabOffset)return false;
+            P.Since=R.HeldSince;P.Revision=R.Revision;P.Born=R.Born;
+        }
+        P.Width=R.Width*.1f;
         const float C=ShaftSine(R.Angle+1.5707963f),D=ShaftSine(R.Angle);
         const auto Along=[&](float U){
             return FPoint{float(R.Position.X*.1)+C*U,float(R.Position.Y*.1)+D*U};
         };
         P.A=Along(-.1f*R.Half);P.B=Along(.1f*R.Half);
-        if(Distance(P.Hand,Along(G.grabOffset))>.001||!OnShaft(P.A,P.B,P.Hand))return false;
+        if(P.Piece&&(Distance(P.Hand,Along(G.grabOffset))>.001||!OnShaft(P.A,P.B,P.Hand)))return false;
         P.AZ=Height(P.A);P.BZ=Height(P.B);
     }
     if(!std::isfinite(P.HandZ+P.AZ+P.BZ))return false;
@@ -345,7 +375,7 @@ FShot FPanel::Camera(double Aspect) const
     };
     Fit(Pose.Centre,Pose.BodyZ,Pose.Radius*1.29);
     if(Pose.Bound)Fit(Pose.Hand,Pose.HandZ,.27*Pose.Radius);
-    if(Pose.Piece){
+    if(Pose.Piece||Attempt().Piece){
         Fit(Pose.A,Pose.AZ,Pose.Width*.5);
         Fit(Pose.B,Pose.BZ,Pose.Width*.5);
     }

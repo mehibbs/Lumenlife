@@ -44,7 +44,7 @@ FTest Measure(const LLShoreBody& Before,const LLShoreBody& After,const LLShoreHa
         const float A=DX-Offset*U,B=DY-Offset*V;
         Trial->Gap=std::sqrt(A*A+B*B)-Trial->Radius;
         Trial->Result=A*A+B*B<Trial->Radius*Trial->Radius?EResult::SameReed:EResult::Miss;
-        if(Original)assert(Trial->Result==EResult::SameReed&&Offset==H.grabOffset);
+        if(Original&&H.holder)assert(Trial->Result==EResult::SameReed&&Offset==H.grabOffset);
     }
     return T;
 }
@@ -67,8 +67,35 @@ FClip Recording(FLumeClock& Clock,TArray<FLifeRow>& Rows)
     LLShoreBody Prior[3]{};
     for(int Tick=Clip.First+1;Tick<=Clip.Through;++Tick){
         for(int I=0;I<3;I++)ll_shore_body(Data.GetData(),Clip.Family.Members[I].Id,&Prior[I]);
+        const int Loose=Tick==5302?68:Tick==5504?55:0;
+        const LLFrond Earlier=Loose?ll_materials(Data.GetData())->pieces[Loose-1]:LLFrond{};
         assert(ll_shore_step(Data.GetData(),Step.Get())&&Step->scope.complete&&Step->scope.tick==Tick);
         const auto& Materials=*ll_materials(Data.GetData());
+        if(Loose){
+            LLShoreBody Body;
+            assert(ll_shore_body(Data.GetData(),56,&Body)&&!Body.grip.activePair&&Body.grip.boundPair==1);
+            const auto& R=Materials.pieces[Loose-1];
+            assert(R.born==3852&&R.revision==0&&!R.owner&&!Earlier.owner&&Earlier.born==R.born&&
+                   Earlier.revision==R.revision&&Earlier.x==R.x&&Earlier.y==R.y&&Earlier.angle==R.angle);
+            LLShoreHaul Free{};
+            Free.before={R.x,R.y,R.angle};Free.half=R.half;
+            auto& G=Clip.Attempts[Tick==5504];
+            G.Tick=Tick;G.Piece=Loose;G.Born=R.born;G.Revision=R.revision;G.Pair=1;
+            G.Growth=Measure(Prior[0],Body,Free,Rows[55],nullptr);
+            G.Test=Measure(Prior[0],Body,Free,Rows[55],&Rows[50]);
+            auto Picture=MakeUnique<LLPicture>();
+            ll_view(Data.GetData(),Picture.Get());
+            for(int I=0;I<Picture->count;I++)if(Picture->actors[I].id==56)G.Pressure=Picture->actors[I].grip;
+            for(int J=0;J<Step->efforts;J++)if(Step->effort[J].id==56){
+                G.Grasp=Step->effort[J].grip;G.Carry=Step->effort[J].carry;
+            }
+            std::printf("#56 free at %d reed %d pressure %+.6f gap %+.6f parent %+.6f growth %+.6f\n",
+                Tick,Loose,G.Pressure,G.Test.Original.Gap,G.Test.Copy.Gap,G.Growth.Copy.Gap);
+            assert(G.Carry==0&&G.Grasp>=0&&G.Pressure>=-1);
+            if(Tick==5302)assert(G.Pressure<=.15f&&G.Test.Original.Result==EResult::SameReed);
+            else assert(G.Pressure>.15f&&G.Test.Original.Result==EResult::Miss&&
+                        G.Test.Copy.Result==EResult::SameReed&&G.Growth.Copy.Result==EResult::SameReed);
+        }
         for(int K=0;K<Step->hauls;K++){
             const auto& H=Step->haul[K];
             const auto& R=Materials.pieces[H.reed.slot-1];
@@ -177,9 +204,16 @@ void Watch(FLumeClock& Clock,const FClip& Clip)
         View.Handle(EKey::Left);
         assert(!View.HasFrame()&&!View.Camera(16./9.).Valid()&&!View.Grip().Tick);
         Project(Clock,View);
-        assert(!View.Piece()&&!View.Enabled(EKey::C)&&!View.Enabled(EKey::G));CheckShot(View);
+        assert(!View.Piece()&&View.Enabled(EKey::C)==(I==0)&&View.Enabled(EKey::G)==(I==0));
+        if(!I){
+            const auto Free=View.Attempt();
+            assert(Free.Piece==G.Piece&&Free.Tick==View.Tick()&&!Free.Released&&!View.Grip().Tick);
+            View.Handle(EKey::C);assert(View.Comparing()&&!View.Growing());
+            View.Handle(EKey::G);assert(View.Growing()&&!View.Grip().Tick);
+        }
+        CheckShot(View);
         View.Handle(EKey::Right);Project(Clock,View);
-        assert(View.Piece()==G.Piece&&View.Grip().Tick==G.Tick&&!View.Grip().Released);
+        assert(View.Piece()==G.Piece&&View.Grip().Tick==G.Tick&&!View.Grip().Released&&!View.Attempt().Tick&&!View.Comparing());
         for(bool Reduced:{false,true})for(float Scale:{1.f,2.f}){
             View.Reduced=Reduced;View.TextScale=Scale;
             CheckShot(View);View.Handle(EKey::V);CheckShot(View);View.Handle(EKey::V);
@@ -273,6 +307,8 @@ void Boundaries(const FClip& Clip,const TArray<FLifeRow>& Rows)
     Bad([](auto& C){C.Grips[0][1].Growth.Copy.Nearest.X+=1;});
     Bad([](auto& C){C.Grips[0][1].Growth.Original.Gap+=.1f;});
     Bad([](auto& C){C.Grips[0][1].Growth.Shoulder.X+=1;});
+    Bad([](auto& C){C.Attempts[0].Released=5303;});
+    Bad([](auto& C){C.Attempts[0].Pressure=-3;});
     Bad([](auto& C){C.Grips[0][1].Grasp=std::numeric_limits<float>::quiet_NaN();});
     Bad([](auto& C){C.LostAt=5303;});
     FPanel Pending;

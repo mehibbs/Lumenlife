@@ -36,8 +36,9 @@ struct FGrip
 {
     int Tick=0,Piece=0,Born=0,Revision=0,Pair=0,Tip=1;
     int Released=0,Cause=0; // optional, LL_SHORE_RELEASE_* at the end of this hold
-    float Grasp=-1,Carry=-1; // paid on the pickup tick, negative for unavailable
+    float Grasp=-1,Carry=-1; // paid on this tick, negative for unavailable
     FTest Test,Growth;
+    float Pressure=-2; // actual command in [-1,1], -2 if unrecorded
 };
 struct FClip
 {
@@ -46,6 +47,7 @@ struct FClip
     int First=0,Through=0,Initial=0,LostAt=0; // zero Initial opens at Through
     bool Archived=false,Verified=false,RecordOnly=false,Interrupted=false;
     FGrip Grips[3][2]{}; // first verified fresh grip in the window, young then mature
+    FGrip Attempts[2]{}; // independent free-hand readings for the selected life
     bool Valid() const;
 };
 
@@ -108,5 +110,7 @@ public:
     LumeBodies::FLine Family() const;
     int Observed(int Member,bool Adult) const;
     FGrip Grip() const;
+    FGrip Attempt() const;
+    FGrip Measurement() const; // only at the exact test tick
 };
 }
