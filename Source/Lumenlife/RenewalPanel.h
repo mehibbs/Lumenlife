@@ -40,7 +40,8 @@ struct FEvent
 
     bool IsRelease() const
     {
-        return Kind==EKind::Release||Kind==EKind::Join||Kind==EKind::Rejoin;
+        return Kind==EKind::Release||Kind==EKind::Join||Kind==EKind::Rejoin||
+            (Kind==EKind::Move&&Causes);
     }
     bool AtDeath() const
     {
@@ -116,8 +117,9 @@ public:
 
     bool Open(const FClip& C)
     {
-        if(!C.Valid()){*this=FPanel{};return false;}
-        Clip=C;Above=Leaving=false;
+        Above=Leaving=false;
+        if(!C.Valid()){Clip={};Choose(0);return false;}
+        Clip=C;
         for(int I=0;I<Clip.Count;I++){
             auto& E=Clip.Events[I];
             if(E.Actor.Died>E.Tick)E.Actor.Died=0;
@@ -187,7 +189,7 @@ public:
     bool Present(const FFrame& F)
     {
         if(!Active()||Leaving||!F.Verified||!Clip.Sea.Same(F.Sea)||F.Tick!=Tick()){
-            Sample={};return false;
+            Playing=false;Sample={};return false;
         }
         FFrame Next;
         Next.Sea=F.Sea;Next.Tick=Tick();Next.Verified=true;
@@ -201,12 +203,13 @@ public:
             const int Id=F.Holders[I];
             if((P.Slot!=Event().Piece&&P.Slot!=Event().Peer)||Id<0||
                (F.Pieces[1-I].Verified&&P.Slot==F.Pieces[1-I].Slot))continue;
-            // Flow's endpoint check is for loose material. A held sample
-            // additionally needs its actual holder and recorded grip tick.
-            if(Id&&(!P.GrabTick||P.Stationary||(Id==Life.Id&&!Next.HasActor)))continue;
-            if(Id)P.Stationary=true;
-            if(!P.Valid(Tick()))continue;
-            P.Stationary=!Id;
+            if(Id){
+                // A held frond has a moving spine and a real grip tick.
+                if(!P.Verified||P.Stationary||P.Slot<=0||P.Born<0||P.Revision<0||
+                   P.GrabTick<=0||P.GrabTick<P.Born||P.GrabTick>Tick()||
+                   !P.A.Valid()||!P.B.Valid()||(P.A.X==P.B.X&&P.A.Y==P.B.Y)||
+                   (Id==Life.Id&&!Next.HasActor))continue;
+            }else if(!P.Valid(Tick()))continue;
             if(!(P.Wear>=0&&P.Wear<=1))P.Wear=-1;
             Next.Pieces[I]=P;Next.Holders[I]=Id;
         }
@@ -233,7 +236,7 @@ public:
             const double X=P.X-S.X,Y=P.Y-S.Y,Z=P.Z-S.Z;
             const double Forward=X*C+Y*D,Depth=Forward*Along-Z*Rise;
             const double Extent=std::max(std::abs(Y*C-X*D)/Wide,std::abs(Forward*Rise+Z*Along)/Tall);
-            S.Distance=std::max(S.Distance,Extent*1.08-Depth);
+            S.Distance=std::max(S.Distance,Extent*1.08+1.-Depth);
         };
         if(Sample.HasActor)Fit(Sample.Position);
         for(const auto& P:Sample.Pieces)if(P.Verified){Fit(P.A);Fit(P.B);}
