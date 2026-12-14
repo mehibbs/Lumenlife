@@ -2,7 +2,7 @@
 param()
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$out=New-Item -ItemType Directory -Force -Path "$root/Saved/Shore100E"
+$out=New-Item -ItemType Directory -Force -Path "$root/Saved/Shore102E"
 $pf=[Environment]::GetFolderPath('ProgramFilesX86')
 $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if(!$vs){throw 'Install MSVC Desktop C++'}

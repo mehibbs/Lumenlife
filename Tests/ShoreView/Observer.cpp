@@ -6,6 +6,7 @@
 #include "Camera.h"
 #include "Preview.h"
 #include "Archive.h"
+#include "Attempts.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif
@@ -190,6 +191,7 @@ int main()
     FastForward();
     Visibility();Discontinuities();Attribution();Framing(Window,Move);
     Navigation(Window,Move,Meal());Controls(Window,Move);ReturnPath(Window,Move);
+    Attempts(Window,Move,Meal());
     Archive(709,10869,107,27,{270,10568,4},631505320u,1346826539u);
     Archive(71002,13315,122,63,{281,12353,8},2976901230u,1975200785u);
     Archive(71028,23838,302,51,{172,23526,18},3203702752u,522732108u);

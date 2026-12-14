@@ -1,12 +1,12 @@
 #pragma once
-#include "WithinReach.h"
+#include "WithinReachAttempts.h"
 #include <algorithm>
 
 namespace LumeReach
 {
 enum class EEntry { Home, FieldNotes };
 enum class EPage { Closed, Reed, Family, Places, Returning };
-enum class EKey { None, Left, Right, Space, One, Two, B, V, Tab, F5, F7, Escape, End };
+enum class EKey { None, Left, Right, Space, One, Two, B, V, Tab, F5, F7, Escape, End, PageUp, PageDown };
 
 // A preview owns its clock and one selected record. The host retains the
 // original sea, cursor, focus, lens, rate and UI unchanged. Hold live time,
@@ -16,6 +16,7 @@ class FPreview
     FWindow Window;
     FPass Pass;
     FFollow Follow;
+    FSubject Opportunity;
     double Position=0,Hold=0;
     int First=0,Last=0;
     EEntry Origin=EEntry::Home;
@@ -42,6 +43,19 @@ public:
         Page=EPage::Reed;Position=First;
         return true;
     }
+    bool OpenAttempt(EEntry From,const FWindow& W,const FAttempt& A,const FPass* Event,const FFollow* Outcome)
+    {
+        if(Active()||!A.Valid(W,Event))return false;
+        Origin=From;Window=W;Opportunity=A.Subject;
+        if(Event)Pass=*Event;
+        if(Outcome)Follow=*Outcome;
+        First=A.First-1;
+        Last=A.First+std::min(FollowTicks,W.Through-A.First);
+        Page=EPage::Reed;Position=First;
+        return true;
+    }
+    bool IsAttempt() const {return Opportunity.Holder.Id>0;}
+    bool AtEnd() const {return Active()&&Tick()==Last;}
     bool Active() const {return Page!=EPage::Closed;}
     EPage Current() const {return Page;}
     EEntry From() const {return Origin;}
@@ -55,13 +69,20 @@ public:
     bool Matches(const FSample& Sample) const
     {
         return Active()&&Page!=EPage::Returning&&Tick()==Sample.Tick&&Sample.Visible(Window)&&
-            Sample.Subject.Same(Pass.After.Subject)&&(Tick()!=Pass.After.Tick||Sample.Pose.Same(Pass.After.Pose));
+            Sample.Subject.Same(IsAttempt()?Opportunity:Pass.After.Subject)&&
+            (Tick()!=Pass.After.Tick||Sample.Pose.Same(Pass.After.Pose));
     }
     bool BeforePass(const FSample& Sample) const
     {
-        return Page==EPage::Reed&&Tick()==First&&First==Sample.Tick&&Sample.Subject.SameTarget(Pass.After.Subject);
+        if(Page!=EPage::Reed||Tick()!=Sample.Tick)return false;
+        if(IsAttempt())return Sample.Subject.SameTarget(Opportunity);
+        return Tick()==First&&Sample.Subject.SameTarget(Pass.After.Subject);
     }
-    FReading Facts() const {return Read(Window,Tick(),&Pass,&Follow);}
+    FReading Facts() const
+    {
+        if(IsAttempt())return AttemptFacts(Opportunity,First+1,Tick(),Follow,Read(Window,Tick(),&Pass));
+        return Read(Window,Tick(),&Pass,&Follow);
+    }
     FLife Selected() const
     {
         const FReading R=Facts();
@@ -75,12 +96,12 @@ public:
     {
         if(Page==EPage::Closed||Page==EPage::Returning||Key==EKey::None)return false;
         if(Key==EKey::End||Key==EKey::Escape)return true;
-        if(Key==EKey::F7)return Page!=EPage::Places&&Tick()>=Pass.After.Tick;
+        if(Key==EKey::F7)return Page!=EPage::Places&&Tick()>First;
         if(Page!=EPage::Reed)return false;
         switch(Key){
         case EKey::Left:return Tick()>First;
         case EKey::Right:return Tick()<Last;
-        case EKey::B:return Tick()>=Pass.After.Tick;
+        case EKey::B:return Pass.Kind!=EPass::Unknown&&Tick()>=Pass.After.Tick;
         case EKey::F5:return Selected().KnownAt(Tick());
         case EKey::Tab:{
             const auto R=Facts();
@@ -121,13 +142,18 @@ public:
             Hold-=Used;Seconds-=Used;
             if(Seconds<=0)return;
         }
-        if(Tick()==Last){Return();return;}
+        if(Tick()==Last){
+            if(IsAttempt())Playing=false;
+            else Return();
+            return;
+        }
         // Present both the pass and the last verified frame even on a hitch.
-        const bool Approaching=Tick()<Pass.After.Tick;
-        const int Limit=Approaching?Pass.After.Tick:Last;
+        const bool Approaching=Tick()==First;
+        const int Limit=Approaching?First+1:Last;
         MoveTo(std::min(double(Limit),Position+Seconds*double(LL_SHORE_HZ)*(Slow?.25:1.)));
         // A comparison through all 96 ticks first becomes visible at Last.
-        if(Tick()==Last)Hold=2.75;
+        if(Tick()==Last&&IsAttempt())Playing=false;
+        else if(Tick()==Last)Hold=2.75;
         else if(Approaching&&Tick()==Limit)Hold=1.75;
     }
 };
