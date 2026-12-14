@@ -82,20 +82,24 @@ namespace
             const auto Choice=SelectVisit(R.Book,105,10132);
             H.Build(R,Choice);
             assert(H.Open&&H.Complete&&H.First==First&&H.Through==T);
+            constexpr unsigned Flags=LL_RELEASE_AGE|LL_RELEASE_REJOIN;
             int Releases=0,Deaths=0,Guests=0;
             for(const auto& E:H.Entries){
                 assert(E.Tick>=First&&E.Tick<=T&&E.Released<=E.Tick&&E.MoverDied<=E.Tick);
                 assert(E.bCauseKnown==(E.Causes!=0));
                 if(E.Kind==EEntry::Repair&&E.Id==105&&E.Piece==118&&E.Tick==12585){
                     assert(E.Other==115&&E.Released==E.Tick&&E.MoverDied==E.Tick);
+                    assert(E.bCauseKnown&&E.Causes==Flags);
                     ++Releases;
                 }
                 if(E.Kind==EEntry::Death&&E.Id==105){
                     assert(E.Tick==12585&&E.Released==12585&&E.MoverDied==12585);
+                    assert(E.bCauseKnown&&E.Causes==Flags);
                     ++Deaths;
                 }
                 if(E.Kind==EEntry::Visit&&E.Id==148&&E.Tick==13894){
                     assert(E.Other==105&&E.Piece==118&&E.Released==12585&&E.MoverDied==12585);
+                    assert(E.bCauseKnown&&E.Causes==Flags);
                     ++Guests;
                 }
             }
@@ -108,7 +112,69 @@ namespace
             H.Build(R,Choice);
             assert(H.Open&&!H.Complete&&H.bCauseGap&&H.Entries.empty());
         }
-        std::printf("PASS 71003 clipped release and death at 12585, guest at 13894, gaps, %zu bytes per history row\n",sizeof(FEntry));
+        std::puts("PASS 71003 clipped age release, rejoin and death at 12585, guest at 13894, missing observations");
+    }
+
+    void Boundaries()
+    {
+        // Hold the guest tick fixed. Move the beginning of available history
+        // across the release, including a stamp exactly at the event.
+        constexpr int Released=12687,Visit=13216;
+        TArray<uint8> Stamp,Cursor;
+        Stamp.SetNumZeroed(ll_size());
+        ll_init_wild(Stamp.GetData(),71012);
+        ll_step(Stamp.GetData(),Released-1);
+        Cursor=Stamp;
+        auto Step=MakeUnique<LLRenewalTick>();
+        assert(ll_renewal_step(Cursor.GetData(),Step.Get())&&Step->scope.complete);
+        const auto* Begin=Step->release;
+        const auto* End=Begin+Step->releases;
+        const auto* M=std::find_if(Begin,End,[](const LLRelease& R){return R.mover==98;});
+        assert(M!=End&&M->reed.slot==130&&M->newRevision==6&&M->joins==1);
+        const auto& L=Step->link[M->firstLink];
+        assert(L.kind==LL_RENEWAL_JOIN&&L.peer.slot==45&&L.repair);
+        constexpr unsigned Flags=LL_RELEASE_MOTOR|LL_RELEASE_REJOIN;
+        assert(M->flags==Flags);
+        ll_step(Cursor.GetData(),Visit-Released-1);
+        assert(ll_renewal_step(Cursor.GetData(),Step.Get())&&Step->scope.complete);
+        int Guests=0;
+        for(int I=0;I<Step->shades;++I){
+            const auto& V=Step->shade[I];
+            if(V.user==124&&V.guest&&V.qualified){
+                assert(V.maker==98&&V.reed.slot==130&&V.revision==6&&V.increment>0&&V.accumulated>=.056f);
+                ++Guests;
+            }
+        }
+        assert(Guests==1);
+        for(int First:{Released-1,Released,Released+1}){
+            FReader R(Stamp.GetData(),Cursor.GetData(),71012,1,1,First);
+            while(!R.Failed&&!R.Book.Ready)R.Step(8);
+            assert(!R.Failed&&R.Book.Ready);
+            auto Choice=SelectVisit(R.Book,124,Visit);
+            FHistory H;
+            H.Build(R,Choice);
+            assert(H.Complete&&H.First==First&&H.Through==Visit);
+            const auto Guest=H.Entries[H.Selected];
+            assert(Guest.Piece==130&&Guest.Revision==6&&Guest.Other==98&&!Guest.MoverDied);
+            assert(Guest.Released==(First>Released?0:Released));
+            assert(Guest.bCauseKnown==(First<Released)&&Guest.Causes==(First<Released?Flags:0));
+            if(First>=Released)assert(H.bCauseGap);
+            else{
+                // Even the same slot and location cannot substitute another
+                // material, mover or placement for this particular visit.
+                auto Move=std::find_if(R.Events.Moves.begin(),R.Events.Moves.end(),
+                    [](const FPlacement& P){return P.Tick==12687&&P.Id==98;});
+                assert(Move!=R.Events.Moves.end());
+                for(int* Key:{&Move->Born,&Move->Revision,&Move->Id}){
+                    ++*Key;
+                    H.Build(R,Choice);
+                    assert(H.Complete&&H.bCauseGap&&!H.Entries[H.Selected].Released&&!H.Entries[H.Selected].bCauseKnown);
+                    --*Key;
+                }
+            }
+            ll_step(Stamp.GetData(),1);
+        }
+        std::puts("PASS 71012 motor release and rejoin at 12687, guest at 13216, stamp boundary and identity gaps");
     }
 
     void RuleIdentity()
@@ -175,5 +241,8 @@ int main()
     FCommandLine::Flags="-LumeProof";
     Project();
     History();
+    Boundaries();
     RuleIdentity();
+    std::printf("bytes scratch tick %zu, prior actor track %zu, flag %zu, history row %zu\n",
+        sizeof(LLRenewalTick),sizeof(FTrack),sizeof(unsigned),sizeof(FEntry));
 }
