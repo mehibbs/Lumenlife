@@ -1,4 +1,4 @@
-Lumenlife 12.2   /   A Ripple in the Light
+Lumenlife 12.3   /   A Bend in the Shore
 
 Watch movement, light and contact unfold on the water and beneath overlapping leaves.
 
@@ -98,5 +98,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds122. Open older worlds in the
+This version keeps its own saves in Worlds123. Open older worlds in the
 version that saved them.
