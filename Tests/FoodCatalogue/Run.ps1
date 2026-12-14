@@ -41,6 +41,10 @@ try {
         }
     }
     Write-Output 'PASS archived 10.1 counts, energy, RNG and component hashes at 1920'
+    & $compiler @flags /TP /std:c++17 /EHsc /W4 /WX /FeCatalogue.exe "$PSScriptRoot/Catalogue.cpp"
+    if($LASTEXITCODE){throw 'Catalogue reader compilation failed'}
+    & ./Catalogue.exe
+    if($LASTEXITCODE){throw 'Catalogue reader failed'}
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
