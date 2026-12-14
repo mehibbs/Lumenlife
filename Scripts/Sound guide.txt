@@ -1,4 +1,4 @@
-Lumenlife 11.0   /   The Living Blueprint
+Lumenlife 11.1   /   Happy Accidents
 
 Choose Home, then U. Step once for Fenn's first young grip. Press A for
 the adult grip and step left once. C tries the same reed with Kit's reach.
@@ -73,5 +73,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Bridge/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds110. Open older worlds in the
+This version keeps its own saves in Worlds111. Open older worlds in the
 version that saved them.

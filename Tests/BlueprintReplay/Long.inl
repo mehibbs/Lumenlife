@@ -55,7 +55,12 @@ void Long()
         const FManual Again(Cold);
         assert(Again.Item.Leaf!=Save.Item.Leaf&&Again.Json==Save.Json);
         assert(Save.Json.Len()==(Save.Item.Tick==9600?3476454:3476461));
-        assert(review_hash(*Save.Json,Save.Json.Len())==(Save.Item.Tick==9600?2441695306u:2522995410u));
+        // Normalize just the version fields for the original Forms hashes.
+        FString Historical=Save.Json;
+        assert(Historical.StartsWith("{\"format\":\"lumen-11.1\",\"schema\":111001,"));
+        Historical.replace(Historical.find("lumen-11.1"),10,"lumen-11.0");
+        Historical.replace(Historical.find("111001"),6,"110001");
+        assert(review_hash(*Historical,Historical.Len())==(Save.Item.Tick==9600?2441695306u:2522995410u));
         std::printf("PASS 709 Forms cold restore tick %d manual and re-export %d identical bytes json %u ring %zu\n",
                     Save.Item.Tick,Save.Json.Len(),review_hash(*Save.Json,Save.Json.Len()),Ring);
         C=MoveTemp(Cold);
