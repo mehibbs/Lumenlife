@@ -230,7 +230,7 @@ public:
         if(Drift&&F.HasFlow&&F.FlowAt.Valid()&&std::isfinite(F.DX)&&std::isfinite(F.DY)&&(F.DX!=0||F.DY!=0)){
             Shown.HasFlow=true;Shown.FlowAt=F.FlowAt;Shown.DX=F.DX;Shown.DY=F.DY;
         }
-        if(Drift&&F.ContactPiece>0&&F.Contact.Valid()&&F.Contact.Z>=0){
+        if(Drift&&Tick()>=Clip.Event&&F.ContactPiece>0&&F.Contact.Valid()&&F.Contact.Z>=0){
             for(const auto& Reed:Shown.Pieces)if(Reed.Slot==F.ContactPiece){
                 Shown.ContactPiece=Reed.Slot;Shown.Contact=F.Contact;
             }

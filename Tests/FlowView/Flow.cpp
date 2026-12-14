@@ -93,6 +93,8 @@ static void Evidence()
     assert(P.Present(Bad)&&!P.Frame().HasGap&&!P.Frame().ContactPiece&&P.Frame().Pieces[1].Verified);
     Bad=Original;Bad.Pieces[0].Born=101;
     assert(P.Present(Bad)&&!P.Frame().HasGap&&!P.Frame().ContactPiece);
+    Bad=Original;Bad.Contact.Z=-1;
+    assert(P.Present(Bad)&&!P.Frame().ContactPiece);
     Bad=Original;Bad.Pieces[1].Slot=12;
     assert(P.Present(Bad)&&!P.Frame().Pieces[0].Verified&&!P.Frame().HasGap);
     Bad=Original;Bad.Pieces[0].Wear=2;Bad.DX=Bad.DY=0;Bad.Opening=-1;
@@ -105,9 +107,19 @@ static void Evidence()
     assert(P.Present(Bad)&&P.Frame().Free.Guest&&!P.Frame().Free.TrailCount);
     Bad.Free.Eater=7;assert(P.Present(Bad)&&!P.Frame().Free.Guest);
     Bad.Actual.State=EState::Interrupted;Bad.Actual.EndTick=99;Bad.Actual.Eater=32;
-    assert(P.Present(Bad)&&!P.Frame().Actual.Eater&&!P.Frame().ContactPiece);
+    assert(P.Present(Bad)&&!P.Frame().Actual.Eater&&!P.Frame().ContactPiece&&!P.Frame().HasFlow);
     auto Clip=Example();Clip.Released=0;
     assert(P.Open(Clip)&&!P.HasMover());
+    Bad=Sample(P);Bad.ContactPiece=12;Bad.Contact={100,118,0};
+    Bad.Free.State=EState::Eaten;Bad.Free.EndTick=96;Bad.Free.Guest=true;Bad.Free.Eater=19;
+    assert(P.Present(Bad)&&!P.Frame().Free.Guest&&!P.Frame().ContactPiece);
+    Clip.Mover=0;Clip.Released=85;
+    assert(P.Open(Clip)&&!P.HasMover());
+    Clip.Mover=7;Clip.Released=98;
+    assert(P.Open(Clip)&&!P.HasMover());
+    P.Input(EKey::Right);P.Input(EKey::Right);
+    assert(P.HasMover());P.Input(EKey::Left);assert(!P.HasMover());
+    Clip.Sea.Rules=100;assert(!P.Open(Clip)&&!P.Active());
     std::puts("PASS scoped light, reused slot, released and replaced reeds, incomplete paths and unseen meals");
 }
 
@@ -193,6 +205,18 @@ static void Canvas()
     assert(P.Present(Sample(P)));
     Screen.Paint(P);
     assert(!Screen.Says(L"#13")&&!Screen.Says(L"Expired")&&!Screen.Says(L"ate it"));
+    P.Input(EKey::Space);P.Advance(1);P.Advance(100);
+    auto End=Sample(P);
+    End.Actual.State=EState::Uneaten;End.Actual.EndTick=P.Tick();
+    End.Free.State=EState::Expired;End.Free.EndTick=P.Tick()-8;
+    assert(P.Present(End)&&P.Frame().Actual.TrailCount==12&&!P.Frame().Free.TrailCount);
+    Screen.Paint(P);
+    assert(Screen.Says(L"Uneaten through tick 195")&&Screen.Says(L"Expired at tick 187"));
+    assert(!Screen.Has(Keys::Right)&&Screen.Has(Keys::Left)&&Screen.Says(L"Space Replay"));
+    P.Input(EKey::Space);
+    assert(P.Tick()==96&&!P.HasFrame());
+    Screen.Paint(P);
+    assert(!Screen.Says(L"Uneaten")&&!Screen.Says(L"Expired")&&!Screen.Says(L"Opening"));
     P.Input(EKey::Escape);Screen.Paint(P);
     assert(Screen.Controls.empty()&&Screen.Strokes.empty()&&Screen.Captions.empty());
     std::puts("PASS HUD, loading, pointer targets, overlay cutoffs, losses, reduced drawing, 720p–ultrawide and 100–200% text");
