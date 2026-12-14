@@ -163,7 +163,8 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
 }
 bool FLumeClock::ResetStudy(uint32 Seed,uint32 Rules)
 {
-    if((Rules!=LL_RULE_WORKING_SHORE_V1&&!FlowRule(Rules)&&!FootingRule(Rules))||
+    if((Rules!=LL_RULE_WILD&&Rules!=LL_RULE_SOCIAL&&Rules!=LL_RULE_WORKING_SHORE_V1&&
+        !FlowRule(Rules)&&!FootingRule(Rules))||
        (!Active.IsEmpty()&&!bStudy))return false;
     TArray<uint8> Fresh;
     Fresh.SetNumUninitialized(ll_size());
@@ -731,7 +732,7 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
     const int32 Tick=ll_tick(Image.GetData());
     const double CursorTime=bStudy?double(Tick):Footage?Review->Position:At;
     const bool NewSample=Tick!=LastTick||bPreview!=bLastPreview;
-    const bool Working=IsWorkingShore()||bStudy;
+    const bool Working=IsWorkingShore()||FlowRule(Frame.Rules)||FootingRule(Frame.Rules);
     const LLPicture* Following=bStudy?Now.Get():Next.Get();
     if(NewSample)
     {
