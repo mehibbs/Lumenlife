@@ -10,6 +10,10 @@ enum class EKeys
 };
 using FKey = EKeys;
 #include "FastForwardSession.h"
+#define UE_ARRAY_COUNT(A) std::size(A)
+#include "LumeNames.h"
+#include "BlueprintView.h"
+#include "../BlueprintView/Canvas.h"
 
 #ifdef NDEBUG
 #error Assertions required
@@ -98,6 +102,7 @@ void CheckRun(unsigned Seed, unsigned Rule, int Speed)
     }
     assert(Test.Saves == 1 && View.Reason == EReason::Finished);
     assert(View.Current.Tick == 9600 && Test.Clock.Frame.Tick == 9600);
+    assert(View.Current.RewindTicks == 4800);
     assert(View.Current.DeathTick == Selected.Death && Session.SelectedId() == Subject);
     assert(View.Current.Alive == Reference.Record().count);
     assert(View.Current.Births == Reference.Record().births && View.Current.Deaths == Reference.Record().deaths);
@@ -138,6 +143,7 @@ void CheckStops()
     Clock.Render();
     Session.Open(Clock, 99999);
     assert(!Session.SelectedId());
+    assert(View.Current.RewindTicks == 160);
     Test.Key(EKeys::H);
     assert(View.Span() == 57600);
     Test.Key(EKeys::D);
@@ -156,6 +162,12 @@ void CheckStops()
     assert(Action == EAction::Stopped && View.Reason == EReason::Interrupted);
     assert(Clock.Frame.Tick == 176 && Clock.Present() == 176);
     assert(Test.Key(EKeys::F5) == EAction::None && Test.Key(EKeys::Enter) == EAction::Closed);
+
+    Clock.Seek(176.75);
+    Session.Open(Clock, 1);
+    Test.Key(EKeys::Enter);
+    assert(Session.Interrupt(Clock, 0) == EAction::Stopped && Clock.Cursor() == 176.);
+    assert(Session.Interrupt(Clock, 0) == EAction::Closed && !Session.Active());
 
     Session.Open(Clock, 1);
     Test.Key(EKeys::Enter);
@@ -220,6 +232,8 @@ void CheckSaves()
     assert(std::abs(Test.Elapsed - .05f) < 1e-6f);
     std::puts("PASS failed manual save, failed autosave and stop during a save including its wall cost");
 }
+
+#include "Panel.inl"
 }
 
 int main()
@@ -231,4 +245,5 @@ int main()
     CheckSaves();
     CheckRun(91932, LL_RULE_WILD, 100);
     CheckRun(91638, LL_RULE_TASTE, 300);
+    CheckPanel();
 }

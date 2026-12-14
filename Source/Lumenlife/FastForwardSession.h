@@ -25,6 +25,7 @@ public:
         int32 Deaths = 0;
         int32 InLine = 0;
         int32 DeathTick = 0;
+        int32 RewindTicks = 0;
     };
 
     struct FReport
@@ -285,9 +286,11 @@ private:
     {
         const LLHistory& Record = Clock.Record();
         if (!Clock.Ledger.Complete() || Clock.Ledger.Num() != Record.serial
-            || Record.tick != Clock.Present() || Record.count != Record.serial - Record.deaths)
+            || Record.tick != Clock.Present() || Record.count != Record.serial - Record.deaths
+            || Record.count < 0 || Record.count > LL_LIVES_SLOTS)
             return false;
         FCounts Next{Record.tick, Record.epoch, Record.count, Record.births, Record.deaths};
+        Next.RewindTicks = Record.tick - Clock.Oldest();
         if (SelectedId())
         {
             FLifeRow Row;
