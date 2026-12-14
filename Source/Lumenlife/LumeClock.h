@@ -109,6 +109,7 @@ class FLumeClock
 {
     friend struct FReedSession;
     friend struct FShoreStudySession;
+    friend struct FCrossingSession;
     struct FStamp
     {
         int32 Tick=0;

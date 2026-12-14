@@ -38,7 +38,7 @@ namespace
         for(uint32 Rule:{LL_RULE_FLOW,LL_RULE_FLOW_CURRENT,LL_RULE_FLOW_UNTOUCHED}){
             assert(!Player.ResetRules(709,Rule)&&!Player.ResetStudy(709,Rule));
         }
-        assert(!Projector.ResetStudy(709,LL_RULE_WORKING_SHORE_V1));
+        assert(!Projector.ResetStudy(709,LL_RULE_WORKING_SHORE_V2));
         assert(Projector.ResetStudy(709,LL_RULE_FLOW_CURRENT));
         Observed.SetNumZeroed(ll_size());
         assert(ll_init_rules(Observed.GetData(),709,LL_RULE_FLOW_CURRENT));
@@ -186,6 +186,9 @@ namespace
             S.bMeal=S.bObstructed=S.bHasEndpoint=true;
             assert(!Read()&&!S.Scope.complete&&!S.bMeal&&!S.bObstructed&&!S.bHasEndpoint);
         };
+        Flow->scope.rules=Shore->scope.rules=LL_RULE_WORKING_SHORE_V1;
+        Reject();
+        Flow->scope.rules=Shore->scope.rules=LL_RULE_FLOW;
         assert(Read()&&!S.bHasDrift&&!S.bHasEndpoint&&!S.bExpired);
         Flow->count=Flow->shallow=Flow->singles=1;
         LLFlowPath& P=Flow->move[0];

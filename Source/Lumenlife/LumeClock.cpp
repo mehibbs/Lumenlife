@@ -10,7 +10,7 @@
 
 namespace
 {
-    bool StudyRule(uint32 Rules)
+    bool FlowRule(uint32 Rules)
     {
         return Rules==LL_RULE_FLOW||Rules==LL_RULE_FLOW_CURRENT||Rules==LL_RULE_FLOW_UNTOUCHED;
     }
@@ -159,7 +159,7 @@ bool FLumeClock::ResetRules(uint32 Seed,uint32 Rules)
 }
 bool FLumeClock::ResetStudy(uint32 Seed,uint32 Rules)
 {
-    if(!StudyRule(Rules)||(!Active.IsEmpty()&&!bStudy))return false;
+    if((Rules!=LL_RULE_WORKING_SHORE_V1&&!FlowRule(Rules))||(!Active.IsEmpty()&&!bStudy))return false;
     TArray<uint8> Fresh;
     Fresh.SetNumUninitialized(ll_size());
     if(!ll_init_rules(Fresh.GetData(),Seed,Rules)||ll_rules(Fresh.GetData())!=Rules)return false;
@@ -255,7 +255,7 @@ bool FLumeClock::ReadFlowSample(const LLFlowTick& Flow,const LLShoreTick& Shore,
     const auto& S=Flow.scope;
     const auto& H=Shore.scope;
     if(S.complete!=1||H.complete!=1||S.version!=LL_FLOW_ABI||H.version!=LL_SHORE_ABI||
-       !StudyRule(S.rules)||S.rules!=H.rules||S.seed!=H.seed||S.epoch<1||S.epoch!=H.epoch||
+       !FlowRule(S.rules)||S.rules!=H.rules||S.seed!=H.seed||S.epoch<1||S.epoch!=H.epoch||
        S.tick!=H.tick||S.tick<1||S.tick>2000000000||Key.slot<1||Key.slot>LL_FLOW_LIGHTS||
        !Key.generation||Key.born<0||Key.born>S.tick||Flow.count<0||Flow.count>Flow.shallow||
        Flow.shallow>Flow.singles||Flow.singles>LL_FLOW_LIGHTS||Flow.contacts<0||Flow.contacts>Flow.count||
@@ -778,6 +778,7 @@ FString FLumeClock::SnapshotJson(int32 Focus) const
 }
 FString FLumeClock::Export(bool Auto) const
 {
+    if(bStudy)return FString();
     const auto* Format=SaveFormat(Frame.Rules);
     if(!Format||Format->Shore()!=bShore||Format->Wild!=Frame.bWild||Source().Num()!=int32(ll_size())||
        Format->Social!=HasSocialMemory()||!Ledger.Complete()||Frame.Tick!=Record().tick||Frame.Tick!=LastTick||
