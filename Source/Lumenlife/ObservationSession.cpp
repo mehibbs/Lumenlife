@@ -37,10 +37,10 @@ FString FObservationSession::Caption() const
         if (Piece.Holder)
             return FString::Printf(TEXT("%s has held this frond since tick %d."),*AnimalName(Record,Piece.Holder),Piece.HeldSince);
         if (Piece.Visitor)
-            return FString::Printf(TEXT("%s used its shade at tick %d after %s moved it."),*AnimalName(Record,Piece.Visitor),
+            return FString::Printf(TEXT("%s used its shade at tick %d after %s placed it."),*AnimalName(Record,Piece.Visitor),
                 Piece.Visit,*AnimalName(Record,Piece.Maker));
         if (Piece.Maker)
-            return FString::Printf(TEXT("%s moved this frond into place at tick %d."),*AnimalName(Record,Piece.Maker),Piece.Placed);
+            return FString::Printf(TEXT("%s placed this frond at tick %d."),*AnimalName(Record,Piece.Maker),Piece.Placed);
         return TEXT("This frond is visible here. No placement or holder is verified in this era.");
     }
     if (!Record.Present)
@@ -158,7 +158,7 @@ TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClo
         {
             if (Piece.Holder) Add(EKeys::U,TEXT("Meet the holder"));
             if (Piece.Visitor) Add(EKeys::V,TEXT("Meet the visitor"));
-            if (Piece.Maker) Add(EKeys::M,TEXT("See who moved it"));
+            if (Piece.Maker) Add(EKeys::M,TEXT("See who placed it"));
         }
         else if (Piece.Frond.Piece)
             Add(EKeys::F,FString::Printf(TEXT("See frond #%d"),Piece.Frond.Piece));
