@@ -78,5 +78,26 @@ static void Attempts(const LumeReach::FWindow& W,const LumeReach::FPass& Move,Lu
     assert(Cut.OpenAttempt(Limited,A,nullptr,&Meal));
     Cut.View.Input(EKey::Space);Cut.View.Advance(1);Cut.View.Advance(100);
     assert(Cut.View.Tick()==102&&Cut.View.AtEnd()&&Cut.View.Facts().End==EEnd::Unknown);
+    FPanel Bare;
+    A.Subject.Piece=A.Subject.Born=A.Subject.Revision=0;
+    A.Start=EPossession::Unavailable;
+    for(auto& S:A.Steps)S.Possession=EPossession::Unavailable;
+    Meal.Subject=A.Subject;Meal.End=EEnd::Eaten;Meal.EndTick=A.First;Meal.Eater=A.Subject.Holder;
+    assert(!A.Valid(W,&Move)&&Bare.OpenAttempt(W,A,nullptr,&Meal));
+    auto& Scene=Bare.Scene;
+    Scene.Current.Subject=A.Subject;Scene.Current.Tick=Bare.View.Tick();Scene.LeadIn=true;
+    Scene.Current.Pose.Light=A.StartLight;
+    Scene.Centre={10,10};Scene.CentreZ=4;Scene.Radius=6;Scene.LightRadius=2;Scene.Z.Light=1;
+    assert(Bare.HasScene()&&!Bare.Enabled(EKey::B));
+    const auto Low=Bare.Camera(16./9.);
+    assert(Low.Valid()&&!Low.Subject.Piece&&Low.X==20&&Low.Y==11);
+    Bare.View.Input(EKey::V);
+    assert(Bare.Camera(3440./1440.).Altitude>1.3);
+    Scene.Z.Light=-1;assert(!Bare.HasScene());Scene.Z.Light=1;
+    ++Scene.Current.Subject.LightGeneration;assert(!Bare.HasScene());--Scene.Current.Subject.LightGeneration;
+    Bare.View.Input(EKey::Right);++Scene.Current.Tick;
+    assert(!Bare.HasScene()&&Bare.View.Facts().HolderAte()&&Bare.Camera(16./9.).Valid());
+    Bare.View.Input(EKey::Left);
+    assert(!Bare.View.Facts().Eater.Id&&!Bare.HasScene());
     std::printf("PASS attempt bounds, repeated push, delayed meal, no pickup, gap, interruption. Attempt %zu B\n",sizeof(A));
 }

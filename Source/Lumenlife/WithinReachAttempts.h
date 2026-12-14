@@ -40,10 +40,16 @@ struct FAttempt
     bool Valid(const FWindow& W,const FPass* Pass) const
     {
         if(Index<0||Index>=Count||First<=0||!W.Covers(Subject.Sea,First-1)||First>W.Through||
-           !Subject.PresentAt(First-1)||(HasGap&&!std::isfinite(Gap))||
+           (HasGap&&!std::isfinite(Gap))||
            (HasStartLight&&!StartLight.Finite()))return false;
+        if(!Subject.Piece){
+            return !Pass&&Start==EPossession::Unavailable&&!Subject.Pair&&!Subject.HeldSince&&
+                !Subject.Born&&!Subject.Revision&&Subject.Holder.KnownAt(First-1)&&
+                Subject.Light>0&&Subject.LightBorn>=0&&Subject.LightBorn<First&&Subject.LightGeneration;
+        }
+        if(!Subject.PresentAt(First-1))return false;
         if(Start==EPossession::Held&&!Subject.KnownAt(First-1))return false;
-        if(!Pass)return !Subject.Pair?!Subject.HeldSince:Subject.KnownAt(First);
+        if(!Pass)return Subject.Pair?Subject.KnownAt(First):!Subject.HeldSince;
         const auto R=Read(W,First,Pass);
         return R.HasOutline()&&R.Tick==First&&R.Subject.Same(Subject)&&
             (!HasStartLight||StartLight.Same(R.Before.Light));
@@ -51,7 +57,11 @@ struct FAttempt
 
     bool SameEpisode(const FAttempt& B) const
     {
-        return First>0&&B.First>0&&std::abs(First-B.First)<=FollowTicks&&Subject.Same(B.Subject);
+        const auto& Other=B.Subject;
+        return First>0&&B.First>0&&std::abs(First-B.First)<=FollowTicks&&
+            Subject.Sea.Same(Other.Sea)&&Subject.Holder.Same(Other.Holder)&&
+            Subject.Light==Other.Light&&Subject.LightBorn==Other.LightBorn&&
+            Subject.LightGeneration==Other.LightGeneration;
     }
 
     // The displayed endpoint is also the limit for the totals. Missing

@@ -29,18 +29,32 @@ struct FPanel
 
     bool HasScene() const
     {
-        if(!Scene.Valid(View.VisibleWindow()))return false;
         if(View.IsAttempt()){
             const auto R=View.Facts();
             if(R.Death||R.End!=EEnd::Unknown)return false;
             const auto& Z=Scene.Z;
-            if(!(Z.A>=0&&Z.B>=0&&Z.Light>=0&&(Scene.LeadIn||Z.Grip>=0)))return false;
+            if(!(Z.Light>=0&&std::isfinite(Z.Light)))return false;
+            if(!Attempt.Subject.Piece){
+                const auto& S=Scene.Current;
+                return Scene.LeadIn&&!S.HeldAndVerified&&!S.Subject.Pair&&!S.Subject.HeldSince&&
+                    S.Tick==View.Tick()&&S.Subject.SameTarget(Attempt.Subject)&&S.Pose.Light.Finite()&&
+                    Scene.Centre.Finite()&&std::isfinite(Scene.CentreZ)&&
+                    Scene.Radius>0&&std::isfinite(Scene.Radius)&&Scene.LightRadius>0&&std::isfinite(Scene.LightRadius);
+            }
+            if(!(Z.A>=0&&Z.B>=0&&(Scene.LeadIn||Z.Grip>=0)))return false;
             const auto State=Progress().Possession;
             if(Scene.LeadIn?State!=EPossession::Loose:State!=EPossession::Held)return false;
         }
+        if(!Scene.Valid(View.VisibleWindow()))return false;
         if(Scene.LeadIn)return View.BeforePass(Scene.Current);
         const auto R=View.Facts();
         return View.Matches(Scene.Current)&&!R.Death&&R.End==EEnd::Unknown;
+    }
+    bool CanTrace() const
+    {
+        if(!View.IsAttempt())return true;
+        return BeforeZ.A>=0&&BeforeZ.B>=0&&BeforeZ.Light>=0&&BeforeZ.Grip>=0&&
+            std::isfinite(BeforeZ.A+BeforeZ.B+BeforeZ.Light+BeforeZ.Grip);
     }
     bool ShowOffMeal() const
     {
@@ -72,13 +86,18 @@ struct FPanel
         if(HasScene()){
             // Frame both outlines before toggling the trace. Anchors must
             // stay still while comparing the two positions of the light.
-            const FReading* Outline=R.HasOutline()&&R.Tick==View.Tick()?&R:nullptr;
+            const FReading* Outline=R.HasOutline()&&R.Tick==View.Tick()&&CanTrace()?&R:nullptr;
             const double Safe=.63-.25*(Scale()-1.);
             const auto W=View.VisibleWindow();
-            Close=Frame(W,Scene,Aspect,Safe,false,&Close,Outline,&BeforeZ);
-            Above=Frame(W,Scene,Aspect,Safe,true,&Above,Outline,&BeforeZ);
-        }else if(!R.HasOutline()||!Close.Subject.Same(R.Subject)||Close.Tick>View.Tick()||
-                 (R.End==EEnd::Unknown&&!R.Death)){
+            if(View.IsAttempt()&&!Attempt.Subject.Piece){
+                Close=LightShot(Aspect,Safe,false);
+                Above=LightShot(Aspect,Safe,true);
+            }else{
+                Close=Frame(W,Scene,Aspect,Safe,false,&Close,Outline,&BeforeZ);
+                Above=Frame(W,Scene,Aspect,Safe,true,&Above,Outline,&BeforeZ);
+            }
+        }else if(Close.Tick>View.Tick()||(View.IsAttempt()?!Close.Subject.SameTarget(Attempt.Subject):
+                 (!R.HasOutline()||!Close.Subject.Same(R.Subject)||(R.End==EEnd::Unknown&&!R.Death)))){
             return {};
         }
         // Once the light is gone keep only the lens. Never draw a ghost
@@ -87,5 +106,26 @@ struct FPanel
     }
 private:
     FShot Close,Above;
+    // A loose light and the selected Lume define this shot. There is no
+    // proxy shaft, contact point or invented material ID in a free approach.
+    FShot LightShot(double Aspect,double Safe,bool High) const
+    {
+        if(!(Aspect>0&&std::isfinite(Aspect)))return {};
+        const auto& P=Scene.Current.Pose.Light;
+        const double DX=P.X-double(Scene.Centre.X),DY=P.Y-double(Scene.Centre.Y);
+        const double DZ=Scene.Z.Light-double(Scene.CentreZ);
+        FShot S;
+        S.Subject=Attempt.Subject;S.Tick=View.Tick();
+        S.X=Scene.Centre.X+DX*.5;S.Y=Scene.Centre.Y+DY*.5;S.Z=Scene.CentreZ+DZ*.5;
+        S.Altitude=High?1.4:.44;S.Fov=.91;
+        S.Heading=std::atan2(DX,-DY);
+        const double R=std::max(Scene.Radius,Scene.LightRadius);
+        const double Wide=.88*std::tan(.5*S.Fov);
+        const double Width=.5*std::hypot(DX,DY)+R;
+        const double Height=.5*std::abs(DZ)*std::cos(S.Altitude)+R;
+        const double Depth=.5*std::abs(DZ)*std::sin(S.Altitude)+R;
+        S.Distance=(Depth+std::max(Width,Height*Aspect/Safe)/Wide)*(High?1.2:1.);
+        return S.Valid()?S:FShot{};
+    }
 };
 }
