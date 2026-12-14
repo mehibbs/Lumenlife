@@ -9,6 +9,7 @@
 
 class SWidget;
 namespace LumeSiblings {struct FGroup;}
+namespace LumeBodies {struct FRecord;}
 
 struct FLifeFilter
 {
@@ -25,7 +26,7 @@ struct FLifePage
     int32 Tick=0, Selected=0, Compare=0, Sort=0, Page=0;
     int32 SiblingPage=0,ChildPage=0,FocusRegion=0;
     int32 ComparisonPage=0;
-    bool bSiblings=false;
+    bool bSiblings=false,bBodies=false,bBodyMatched=false;
     int32 Pane=0,GraphPane=0; // body sections at large type sizes
     int32 Trait=0, Line=0, ChartPage=0;
     int32 LinePage=0,ChartCursor=-1;
@@ -53,6 +54,8 @@ struct FLifeExplorer
     TSet<int32> Tracked;
     TArray<FLifePage> Stack;
     TSharedPtr<LumeSiblings::FGroup> Siblings;
+    TSharedPtr<LumeBodies::FRecord> Bodies;
+    bool bShowBodies=false;
     uint32 Seed=0;
     int32 Zoom=0; // 100%, 150%, 200%
     int32 Entry=0, Oldest=0;
