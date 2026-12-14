@@ -130,12 +130,12 @@ void RotationAndDamage(FLumeClock& C)
             Other.Frame.Focus=Other.Frame.Bodies[0].Id;
             const auto Auto=Other.Export(true);
             assert(!Auto.IsEmpty());
-            if(Other.IsBlueprint())assert(FPaths::GetCleanFilename(Auto).StartsWith("Lumenlife-111FormsAuto-71038-"));
+            if(Other.IsBlueprint())assert(FPaths::GetCleanFilename(Auto).StartsWith("Lumenlife-112FormsAuto-71038-"));
         }
         if(Other.IsBlueprint()){
             const FManual Save(Other);
             Manual=Save.Item;Json=Save.Json;
-            assert(Manual.Leaf.StartsWith("Lumenlife-111Forms-71038-160-"));
+            assert(Manual.Leaf.StartsWith("Lumenlife-112Forms-71038-160-"));
         }
     }
     IFileManager::Get().FailMove=true;
@@ -155,7 +155,7 @@ void RotationAndDamage(FLumeClock& C)
     auto Reject=[&](const FString& Text){
         auto Bad=Manual;
         const auto Nonce=FGuid::NewGuid().ToString().Left(8);
-        Bad.Leaf=SaveLeaf("Lumenlife-111Forms-",Bad.Seed,Bad.Tick,Bad.Focus,Nonce,Text);
+        Bad.Leaf=SaveLeaf("Lumenlife-112Forms-",Bad.Seed,Bad.Tick,Bad.Focus,Nonce,Text);
         const auto File=FPaths::Combine(SaveFolder(),Bad.Leaf);
         assert(!FS::exists(*File)&&FFileHelper::SaveStringToFile(Text,*File,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM));
         assert(!C.Restore(Bad));
