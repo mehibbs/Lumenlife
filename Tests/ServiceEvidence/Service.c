@@ -21,6 +21,8 @@ static float noWear[MAT_MAX];
 static double effort[MAT_MAX];
 static int born[PEOPLE],dead[PEOPLE],seen[PEOPLE],parent[PEOPLE],generation[PEOPLE],start[PEOPLE];
 static FILE *life,*pieces,*edges,*moves,*payments,*loss,*matches,*vacancy,*hashes;
+static LLRenewalTick view,independent;
+static int releaseCount,bondCount,incrementCount;
 typedef struct {
     int id,winner,visited;
     float x,y,base,effort,high,other,credit,wear,motor[4];
@@ -39,7 +41,7 @@ static void open_tables(void){
     life=table("Life.csv","id,birth,gen,parent,death");
     pieces=table("Pieces.csv","piece,born,revision,placed,maker,grab,owner,x,y,angle,half,width,wet,wear,l1,l2,l3");
     edges=table("Edges.csv","seq,kind,id,p,bp,rp,q,bq,rq,wp,wq,afterP,afterQ");
-    moves=table("Moves.csv","seq,id,p,born,grab,previous,revision,placed,grip,strain,depleted,aged,effort,distance,liftX,liftY,liftAngle,x,y,angle");
+    moves=table("Moves.csv","seq,id,p,born,grab,previous,revision,placed,grip,strain,depleted,aged,effort,distance,liftX,liftY,liftAngle,x,y,angle,decision,energy");
     payments=table("Visits.csv","first,id,p,born,revision,maker,placed,saved,x,y");
     loss=table("Opportunities.csv","id,p,inside,nearby,x,y,cost,winner,observed,credit,reference,alternative,intact,added");
     matches=table("Probes.csv","mode,id,p,x,y,winner,base,effort,raw,nextBest,credit,focal,wear,energy,visit,changed");
@@ -66,10 +68,15 @@ static void capture_release(Mote *a,int i){
     int depleted=a->energy<=0,aged=s.tick-a->birth>=a->ageLimit;
     assert(grip||strain||depleted||aged);
     int placed=d2(p->liftX,p->liftY,p->x,p->y)>=sq(10.f);
+    assert(independent.releases<MAT_MAX);
+    LLRelease *event=independent.release+independent.releases++;
+    *event=(LLRelease){{i+1,p->born},a->id,a->birth,p->grabTick,1,p->maker,p->revision,p->revision+placed,
+        (unsigned)(grip+2*strain+4*depleted+8*aged),a->palm.decisions?a->think-6:0};
     prefix(moves);
-    fprintf(moves,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.12g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g\n",
+    fprintf(moves,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.12g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%d,%.9g\n",
         ++seq,a->id,i+1,p->born,p->grabTick,p->maker,p->revision+placed,placed,grip,strain,depleted,aged,
-        effort[i],hypot(p->liftX-p->x,p->liftY-p->y),p->liftX,p->liftY,p->liftAngle,p->x,p->y,p->angle);
+        effort[i],hypot(p->liftX-p->x,p->liftY-p->y),p->liftX,p->liftY,p->liftAngle,p->x,p->y,p->angle,
+        event->decisionTick,a->energy);
     if(s.tick==trial->work&&placed&&(a->id==(trial->seed==71003?105:98)||i+1==98||i+1==130||i+1==45)){
         assert(!focus);
         focus=i+1;
@@ -80,6 +87,15 @@ static void capture_edge(int i,int j,Mote *a,int kind,float wp,float wq){
     if(mode)return;
     LLFrond *p=s.materials.pieces+i,*q=s.materials.pieces+j;
     assert(has(p,j+1)&&has(q,i+1));
+    assert(independent.links<576);
+    independent.link[independent.links++]=(LLRenewalLink){kind?LL_RENEWAL_JOIN:LL_RENEWAL_BREAK,
+        {i+1,p->born},{j+1,q->born},p->revision,q->revision,a?a->id:0,a?a->birth:0,kind==2,
+        kind?wp:p->wear,kind?wq:q->wear,p->wear,q->wear};
+    if(kind==2){
+        LLRelease *r=independent.release+independent.releases-1;
+        assert(independent.releases&&r->mover==a->id&&r->reed.slot==i+1);
+        r->flags|=LL_RELEASE_REJOIN;
+    }
     prefix(edges);
     fprintf(edges,"%d,%d,%d,%d,%d,%d,%d,%d,%d,%.9g,%.9g,%.9g,%.9g\n",++seq,kind,a?a->id:0,
         i+1,p->born,p->revision,j+1,q->born,q->revision,kind?wp:p->wear,kind?wq:q->wear,p->wear,q->wear);
@@ -111,6 +127,12 @@ static LLFrond *cover_at(Mote *a,int i){
 }
 static void capture_shade(Mote *a,float base,float charge,int best,float high,float other){
     LLExposure *v=s.materials.visits+slot(a);
+    if(!mode&&a->assist>0){
+        assert(best>=0&&independent.shades<256);
+        const LLFrond *p=s.materials.pieces+best;
+        independent.shade[independent.shades++]=(LLRenewalShade){{best+1,p->born},p->revision,p->maker,
+            a->id,a->birth,p->maker!=a->id,v->visitTick==s.tick,a->x,a->y,base-base*(1-high),a->assist,v->energy};
+    }
     if(a->id==trial->user&&s.tick>trial->end-96){
         receipt=(Receipt){a->id,best+1,v->visitTick==s.tick,a->x,a->y,base,charge,high,other,a->assist,
             focus?s.materials.pieces[focus-1].wear:0};
@@ -136,6 +158,18 @@ static void capture_shade(Mote *a,float base,float charge,int best,float high,fl
             inside,nearby,a->x,a->y,base,best+1,base*high,best==i?a->assist:0,base*restored,base*alt,
             restoredCredit>.00001f?restoredCredit:0,added>.00001f?added:0);
     }
+}
+static void check_observer(void){
+    assert(view.scope.version==LL_RENEWAL_ABI&&view.scope.complete&&view.scope.tick==s.tick&&
+        view.scope.seed==actual.seed&&view.scope.rules==ll_rules(&actual)&&view.scope.epoch==s.epoch);
+    assert(view.releases==independent.releases&&view.shades==independent.shades&&view.links==independent.links);
+    assert(!memcmp(view.shade,independent.shade,view.shades*sizeof *view.shade));
+    assert(!memcmp(view.link,independent.link,view.links*sizeof *view.link));
+    for(int i=0;i<view.releases;i++){
+        const LLRelease *a=view.release+i,*b=independent.release+i;
+        assert(!memcmp(a,b,offsetof(LLRelease,initial)));
+    }
+    releaseCount+=view.releases;bondCount+=view.links;incrementCount+=view.shades;
 }
 static int shape_change(const LLFrond *p,const LLFrond *q){
     return p->born!=q->born||p->revision!=q->revision||p->owner!=q->owner||p->maker!=q->maker||
@@ -258,6 +292,7 @@ static void probes(const float *priorWear){
 }
 static void run(const Study *test){
     trial=test;mode=seq=changed=0;focus=test->social?65:0;
+    releaseCount=bondCount=incrementCount=0;
     memset(last,0,sizeof last);memset(reference,0,sizeof reference);
     memset(effort,0,sizeof effort);memset(serial,0,sizeof serial);
     memset(repaired,0,sizeof repaired);memset(survivor,0,sizeof survivor);
@@ -270,7 +305,9 @@ static void run(const Study *test){
         float before[MAT_MAX];
         if(measure){prior=actual;memcpy(before,noWear,sizeof before);}
         receipt=(Receipt){0};
-        ll_step(&actual,1);
+        independent.releases=independent.links=independent.shades=0;
+        assert(ll_renewal_step(&actual,&view));
+        check_observer();
         assert(activeContext==&actual&&s.tick==t&&s.epoch==1);
         family();follow_members();advance_survivors();
         if(test->social){
@@ -291,6 +328,7 @@ static void run(const Study *test){
     }
     printf("PASS %d social %d through %d, frond %d, change %d, world %u tide %u social %u\n",
         test->seed,test->social,s.tick,focus,changed,ll_hash(&actual),ll_tide_hash(&actual),ll_social_hash(&actual));
+    printf("PASS %d releases, %d ordered changes and %d shade increments\n",releaseCount,bondCount,incrementCount);
     fflush(stdout);
 }
 int main(void){
