@@ -182,11 +182,15 @@ Ordinary wild is the default. The guided recordings run on separate copies. Olde
 
 ### A Taste for Light
 
+![Bram just before the first grain, with the two food counts on the left and the family and decision panel on the right.](Notes/Images/Lumenlife-112-Bram.png)
+
 Start **Meet Bram.cmd**. One tick from now, Bram will eat a grain. Press **Space** to watch. The inspection panel (**I**) shows what he keeps from grains and flecks. **Home → J** starts a new experimental Two Lights sea with a different seed.
 
 In **Home → F**, follow one light from its arrival to a swimmer’s mouth. Press **M**, then **C**. These [recordings](Notes/MealRecord.md) use copies of earlier meals. **Tab** switches lights. The same digestive change gives Bram more from a grain and less from a fleck.
 
 The sea seed assigns profiles to existing lights. There’s no extra food and feeding is automatic. The [48-sea study](Notes/MealField.md) found the trade-off in every sea. Population effects remain uncertain, including a possible loss of shared shade. Ordinary wild remains the default.
+
+Two Lights can run less smoothly in some seas. The [Windows checks](Notes/Performance112.md) found slower frames in Sea 91638 at all four speeds. The simulation kept pace in every live 10× test.
 
 ### Happy Accidents
 
