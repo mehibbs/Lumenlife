@@ -7,7 +7,7 @@ const crypto = require('node:crypto');
 const root = path.join(__dirname, '../../Notes/Data');
 const horizons = [1920, 9600, 11520, 28800];
 const blocks = [[71001,24],[71025,24],[71001,48]];
-const fixtures = new Map([[71001,4800],[71013,7900],[71038,5600]]);
+const fixtures = new Map([[71001,4800],[71013,7900],[71038,9600]]);
 const arms = [3,100,10101,10102,101];
 const reference = {
     '10.0/Field': '7d35d4a03ff83d0a84150ecf266cfd5b7911b408fa493c4f6ed0cb50b71cb4ff',
