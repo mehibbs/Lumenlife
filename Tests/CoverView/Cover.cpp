@@ -1,4 +1,5 @@
 #include "Native.h"
+#include "Projection.h"
 
 namespace
 {
@@ -148,6 +149,9 @@ void Assembly()
     assert(Settled.Settle==1&&Settled.Spine(.5f).Z>Arch.Spine(.5f).Z+50);
     assert((Settled.Spine(.5f)-Arch.Spine(.5f)).SizeSquared2D()==0);
     std::puts("PASS sparse water, ordinary release, death, reciprocal tie and fixed centre");
+    const auto Visit=Sea.At(13887);
+    assert(Sea.World==1710992687u&&Sea.Tide==241831406u);
+    Canopy(Visit);
 }
 
 void Body()

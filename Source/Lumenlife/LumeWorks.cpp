@@ -346,6 +346,45 @@ static void Signature(FPass& Wood,const FReed& R,int32 Detail)
     },Colour,5,3,.018f*R.Breadth,.004f*R.Breadth);
 }
 
+// Each blade has four primary veins on each side. Follow their actual
+// sweep at every detail, with translucent windows between thicker folds.
+static float VeinAt(float Root,float Side,float T)
+{
+    return Root+T*(.12f+.018f*Side)*(1.35f-.35f*T);
+}
+
+static void LeafFans(FPass& Wood,const FReed& R,int32 Detail)
+{
+    // Only the visible folds cast onto the bank and other leaves. Their
+    // separation admits the habitat light directly, including at low sun.
+    const int32 Rows=Detail==2?7:Detail?4:2;
+    const FLinearColor Wax=Mix(R.Petal,FLinearColor(.16f,.49f,.32f),.38f*R.Damp);
+    const FLinearColor Lip=Mix(Wax,R.Tip,.47f);
+    for(float Side:{-1.f,1.f}){
+        for(int32 I=0;I<4;++I){
+            const float Root=.065f+.20f*I+.021f*Side;
+            const float Phase=R.ColourKey*Tau+I*2.4f+Side;
+            const float Reach=.84f+.10f*FMath::Sin(Phase);
+            const float Width=.039f+.009f*FMath::Cos(Phase);
+            for(int32 J=0;J<=Rows;++J){
+                const float T=Side>0.f?float(J)/Rows:float(Rows-J)/Rows;
+                const float V=Side*T*Reach;
+                const float U=VeinAt(Root,Side,T*Reach);
+                const float Fold=FMath::Sin(.5f*Tau*T);
+                const float Half=Width*(.07f+.93f*Fold);
+                const FVector A=R.Edge(U-Half,V);
+                const FVector B=R.Edge(U+Half,V);
+                const FVector Across=R.Side+Up*(V*.58f);
+                const FVector Normal=FVector::CrossProduct(B-A,Across).GetSafeNormal();
+                const float Lift=R.Breadth*(.008f+.032f*Fold);
+                const int32 K=Wood.V(A+Normal*Lift,Normal,Mix(Wax,R.Stem,.36f),U-Half,T);
+                Wood.V(B+Normal*(Lift*.5f),Normal,Mix(Lip,Wax,.44f*T),U+Half,T);
+                if(J)Wood.Strip(K-2,2);
+            }
+        }
+    }
+}
+
 static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Detail,bool Veiled)
 {
     // Preserve the same translucent film at every distance. Background
@@ -377,6 +416,14 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
             C=Mix(C,R.Tip,.09f*Grain*R.Fresh);
             C=Mix(C,FLinearColor(.024f,.013f,.027f),.74f*Pad*(1.f-Border));
             C.A=R.Petal.A*(.75f+.18f*Border+.07f*FMath::Sin(6.f*Tau*U))*(Detail?1.f:.82f);
+            if(R.Degree){
+                // Thin film between the ribs transmits the view through
+                // successive layers. Let the thicker rim keep its outline.
+                const float Window=4.f*Border*(1.f-Border);
+                const float Light=Window*R.World.Daylight;
+                C=Mix(C,FLinearColor(.37f,.67f,.41f,C.A),.25f*Light*R.Fresh);
+                C.A*=1.f-.42f*Window;
+            }
             const int32 K=Glass.V(R.Edge(U,V),Normal,C,U,.5f+.5f*V);
             if(I&&J){
                 const int32 A=K-Cuts-2;
@@ -402,6 +449,7 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
         }
     }
     Signature(Wood,R,Detail);
+    if(R.Degree)LeafFans(Wood,R,Detail);
     if(!Detail)return;
     for(const float Side:{-1.f,1.f}){
         Fibre(Wood,[&](float U){return R.Edge(U,Side);},R.Tip,Steps,Detail==2?5:3,.022f*W,.009f*W,true,Stations.Along);
@@ -412,7 +460,7 @@ static void Blade(FPass& Wood,FPass& Glass,FPass& Glow,const FReed& R,int32 Deta
             const float Start=.065f+J*(.80f/Ribs)+.021f*Side;
             const float Sweep=.12f+.018f*Side;
             const auto Ray=[&](float T){
-                return R.Edge(Start+T*Sweep*(1.35f-.35f*T),T*Side)+Up*(.008f*W);
+                return R.Edge(VeinAt(Start,Side,T),T*Side)+Up*(.008f*W);
             };
             Fibre(Wood,Ray,Mix(R.Stem,R.Tip,.38f+J*.047f),Detail==2?7:4,3,.019f*W,.005f*W);
             if(Detail==2&&R.Fresh>.25f&&J%2==0){
