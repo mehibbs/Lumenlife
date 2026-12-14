@@ -20,7 +20,7 @@ try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX `
-        "/I$root/Source/ThirdParty/Lumen" /FeMeal.exe "$PSScriptRoot/View.cpp"
+        "/I$root/Source/ThirdParty/Lumen" /FeMeal.exe "$root/Source/Lumenlife/MealView.cpp" "$PSScriptRoot/View.cpp"
     if($LASTEXITCODE){throw 'Meal view compilation failed'}
     & ./Meal.exe
     if($LASTEXITCODE){throw 'Meal view regression'}
