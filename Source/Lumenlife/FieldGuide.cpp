@@ -1,6 +1,15 @@
 #include "FieldGuide.h"
 #include "FieldGuideStorage.h"
 #include <chrono>
+#include <map>
+#if defined(_WIN32)
+#if __has_include("Windows/WindowsHWrapper.h")
+#include "Windows/WindowsHWrapper.h"
+#else
+#define NOMINMAX
+#include <windows.h>
+#endif
+#endif
 
 namespace LumeGuide
 {
@@ -81,6 +90,93 @@ bool Matches(const FPage& Page, const FQuery& Query)
                 return true;
     }
     return false;
+}
+
+// Reject aliases before deletion. Windows can open a different spelling
+// of a leaf and has reparse points other than ordinary symbolic links.
+bool ManagedPath(const FPath& Path)
+{
+#if defined(_WIN32)
+    WIN32_FIND_DATAW Data{};
+    const auto Handle = FindFirstFileW(Path.c_str(), &Data);
+    if (Handle == INVALID_HANDLE_VALUE)
+        return false;
+    FindClose(Handle);
+    return !(Data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) && Path.filename() == Data.cFileName;
+#else
+    std::error_code Error;
+    return !fs::is_symlink(fs::symlink_status(Path, Error)) && !Error;
+#endif
+}
+
+EResult RemovalSlot(const FPath& Path, unsigned Schema, FPage& Page)
+{
+    std::error_code Error;
+    const auto Status = fs::symlink_status(Path, Error);
+    if (Status.type() == fs::file_type::not_found)
+        return EResult::Missing;
+    if (Error || !fs::is_regular_file(Status) || !ManagedPath(Path))
+        return EResult::Corrupt;
+    FBytes Bytes;
+    auto Result = ReadFileBytes(Path, MaxManifest, Bytes);
+    if (Result != EResult::Ok)
+        return Result;
+    Result = DecodePage(Bytes, Page);
+    if (Result != EResult::Ok)
+        return Result;
+    if (Path != Slot(Path.parent_path(), Page.Id, Page.Revision))
+        return EResult::Corrupt;
+    return Page.World.Schema == Schema ? EResult::Ok : EResult::Incompatible;
+}
+
+void ReclaimPhotos(const FPath& Root, const FPage& Latest, const FPage& Earlier)
+{
+    // At most two pages of candidates. Never collect unreferenced files
+    // by listing images, which could include unrelated or imported photos.
+    std::map<FHash, FPicture> Candidates;
+    for (const auto* Page : {&Latest, &Earlier})
+    {
+        for (const auto& Entry : Page->Entries)
+        {
+            const auto& Image = Entry.Picture;
+            if (Image.Digest == FHash{})
+                continue;
+            const auto& Known = Candidates.emplace(Image.Digest, Image).first->second;
+            if (Known.Width != Image.Width || Known.Height != Image.Height)
+                return;
+        }
+    }
+    if (Candidates.empty() || !Directory(Root) || !ManagedPath(Root))
+        return;
+
+    // Load() would hide a damaged generation or a recoverable older
+    // reference. Inspect every slot, including archived and hidden pages.
+    std::error_code Error;
+    for (fs::directory_iterator It(Root, Error), End; !Error && It != End; It.increment(Error))
+    {
+        const auto& Path = It->path();
+        auto Extension = Path.extension().native();
+        for (auto& Letter : Extension)
+            if (Letter >= 'A' && Letter <= 'Z')
+                Letter += 'a' - 'A';
+        if (Extension != FPath(".page").native() && Extension != FPath(".prior").native())
+            continue;
+        FPage Page;
+        if (RemovalSlot(Path, Latest.World.Schema, Page) != EResult::Ok)
+            return;
+        for (const auto& Entry : Page.Entries)
+            Candidates.erase(Entry.Picture.Digest);
+        if (Candidates.empty())
+            return;
+    }
+    if (Error)
+        return;
+    for (const auto& Candidate : Candidates)
+    {
+        const auto Path = Root / (Hex(Candidate.first) + ".bmp");
+        if (ManagedPath(Path) && VerifiedPhoto(Root, Candidate.second))
+            fs::remove(Path, Error);
+    }
 }
 }
 
@@ -328,18 +424,33 @@ EResult FGuide::Remove(FId Id, bool Confirmed)
 {
     if (!Confirmed)
         return EResult::Cancelled;
+    if (Id == FId{})
+        return EResult::Invalid;
+    if (!ManagedPath(Root.parent_path()) || !Directory(Root) || !ManagedPath(Root))
+        return EResult::Missing;
     FPage Page;
-    const auto Result = Load(Id, Page);
-    if (Result != EResult::Ok)
-        return Result;
+    FPage Fallback;
+    const auto Odd = RemovalSlot(Slot(Root, Id, 1), Version, Page);
+    const auto Even = RemovalSlot(Slot(Root, Id, 0), Version, Fallback);
+    for (const auto Result : {Odd, Even})
+        if (Result != EResult::Ok && Result != EResult::Missing)
+            return Result;
+    if (Fallback.Revision > Page.Revision)
+        std::swap(Page, Fallback);
+    if (!Page.Revision)
+        return EResult::Missing;
+    if (Fallback.Revision && (!Fallback.World.Same(Page.World) || Fallback.Revision != Page.Revision - 1))
+        return EResult::Corrupt;
     std::error_code Error;
     // Remove the fallback first, so interruption cannot revive an old page.
-    fs::remove(Slot(Root, Id, Page.Revision + 1), Error);
-    if (Error || !fs::remove(Slot(Root, Id, Page.Revision), Error))
+    if (Fallback.Revision && !fs::remove(Slot(Root, Id, Fallback.Revision), Error))
+        return EResult::Unsaved;
+    if (!fs::remove(Slot(Root, Id, Page.Revision), Error))
         return EResult::Unsaved;
     if (Pending.Page == Id)
         Cancel();
     Stop(Id);
+    ReclaimPhotos(Root, Page, Fallback);
     return EResult::Ok;
 }
 
