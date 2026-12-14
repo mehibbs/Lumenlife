@@ -13,6 +13,9 @@ const directory=mode==='Archive'?folder:process.cwd();
 const input=name=>path.join(directory,name+'.csv');
 const short=['Pilot','Seal','Verify'].includes(mode);
 const checkpoints=read(input('Stops'));
+assert.equal(digest(text(path.join(folder,'Reference.csv'))),
+    '1fef02f87de09078335ebe9fc5e9e3f8fb8994693e276c10f54e76ba7269dec6');
+if (!short) assert.equal(digest(text(input('Stops'))),'43b8d454b7fbd7d2cd857140c7280247bd1739fc8f139213ba399774c1e16759');
 const get=index(checkpoints,['seed','tick']);
 const original=index(read(path.join(field,'Stops.csv')),['seed','tick']);
 const budgets=index(read(path.join(field,'Budget.csv')),['seed','tick','source']);

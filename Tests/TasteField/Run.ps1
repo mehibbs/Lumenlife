@@ -64,13 +64,18 @@ try {
     if($LASTEXITCODE){throw 'Digest fixture build failed'}
     & ./Fixture.exe
     if($LASTEXITCODE){throw 'Constructed digest fixture failed'}
+    & $compiler @flags /wd4244 "/I$root" /FeReplay.exe "$PSScriptRoot/Replay.c" "$PSScriptRoot/Digest.c" /link bcrypt.lib
+    if($LASTEXITCODE){throw 'Production comparison build failed'}
+    & ./Replay.exe Pilot
+    if($LASTEXITCODE){throw 'Production pilot failed'}
     if($Phase -eq 'Pilot'){
-        & $compiler @flags /wd4244 "/I$root" /FeReplay.exe "$PSScriptRoot/Replay.c" "$PSScriptRoot/Digest.c" /link bcrypt.lib
-        if($LASTEXITCODE){throw 'Production comparison build failed'}
-        & ./Replay.exe Pilot
-        if($LASTEXITCODE){throw 'Production pilot failed'}
         & node "$PSScriptRoot/Check.cjs" Seal
         if($LASTEXITCODE){throw 'Pilot comparison failed'}
+    } else {
+        & node "$PSScriptRoot/Check.cjs" Pilot
+        if($LASTEXITCODE){throw 'Pilot comparison failed'}
+        & node "$PSScriptRoot/Check.cjs" Archive
+        if($LASTEXITCODE){throw 'Stored production results failed'}
     }
 } finally {
     $env:INCLUDE=$oldInc
