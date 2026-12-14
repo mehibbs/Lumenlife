@@ -1,5 +1,6 @@
 #ifndef LL_SHORE_BODY_H
 #define LL_SHORE_BODY_H
+#include "growth.h"
 // Internal to the native core, after brain.h and mat_degree. Use a live
 // Mote from the active context. These are derived views, never checkpoint data.
 enum { SHORE_BODY_VERSION=1, SHORE_BODY_PAIRS=4, SHORE_FRONT_PAIR=1 };
@@ -13,6 +14,18 @@ typedef struct {
     ShoreBodyHip hip[SHORE_BODY_PAIRS];  // index = key - 1
     float radius,pickupRadius,targetX,targetY;  // native XY and lengths
 } ShoreBodyMap;
+
+static float blueprint_d(const Mote *a){
+    if(activeContext->shore.rules!=LL_RULE_BLUEPRINT)return 0;
+    return blueprint_applied(activeContext,(int)(a-s.life))*(1.f/LL_BLUEPRINT_DENOMINATOR);
+}
+static float blueprint_stage(const Mote *a){
+    return mn(1.f,(float)(s.tick-a->birth)/maturity((Mote*)a));
+}
+static int blueprint_tip(const Mote *a,const ShoreBodyMap *map,float reach,float d,LLGrowthTip *tip){
+    return ll_growth_tip(a->x,a->y,cs(a->angle),sn(a->angle),map->radius,map->hip[0].forward,
+                         reach,blueprint_stage(a),d,tip);
+}
 
 static int shore_body_map(const Mote *a,int pair,ShoreBodyMap *out){
     if(!out)return 0;
@@ -34,6 +47,14 @@ static int shore_body_map(const Mote *a,int pair,ShoreBodyMap *out){
         out->hip[i].side=.53f+.07f*(1-station*station);
     }
     out->radius=rBody((Mote*)a);
+    float d=blueprint_d(a);
+    if(d!=0&&pair==SHORE_FRONT_PAIR){
+        LLGrowthTip tip;
+        if(!blueprint_tip(a,out,a->reach,d,&tip))return 0;
+        out->targetX=tip.targetX;out->targetY=tip.targetY;
+        out->pickupRadius=tip.pickupRadius;
+        return 1;
+    }
     out->pickupRadius=6.f+9.f*a->reach;
     // Keep mat_hand's evaluation order for the ordinary front grasp. Rebinding
     // moves the single target with the hips, preserving extension from them.
