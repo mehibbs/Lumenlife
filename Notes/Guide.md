@@ -16,7 +16,7 @@ The first two paths finish 9.20 units apart. Nobody eats the light on either pat
 
 In the fifth scene, switch to the overhead view. At tick 17,968 the light passes between reeds #98 and #42. The wet opening is 23.80 units wide, but the light clears one edge by only 0.39 units. In the last scene, follow light #80 in Sea 71024. The visitor downstream gets a meal only in the matched copy. Removing the first contact alone would have left the light uneaten on both paths.
 
-The current belongs to these experimental recordings. An ordinary wild sea, Second Nature, Working Shore and the Body study retain their existing food rules.
+The current belongs to these experimental recordings. In the [48-sea study](Flow.md), 12 visitors ate while a moved reed still held the light back. Every one got the same meal in the other copy. An ordinary wild sea, Second Nature, Working Shore and the Body study retain their existing food rules.
 
 ## A second try
 

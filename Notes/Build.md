@@ -202,6 +202,7 @@ Use [Home → G](Guide.md#where-food-gathers) to check the six archived sites. `
 ./Tests/Screens/Run.ps1
 ./Tests/FlowCore/Run.ps1
 ./Tests/FlowEvidence/Run.ps1
+./Tests/FlowEvidence/Run.ps1 -Phase Check
 ./Tests/ShoreReplay/Run.ps1 -Flow
 ./Tests/FlowView/Run.ps1
 ./Tests/DriftStudy/Run.ps1
