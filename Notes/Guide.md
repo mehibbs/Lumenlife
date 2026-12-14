@@ -1,5 +1,13 @@
 # Lumenlife 12.6 · A Life in Moments
 
+## A Life in Moments
+
+Press **0**, open a page and choose **More → Make a film**. Start with a photograph. Add an earlier sighting and a later entry without a picture. Play the result and watch the dates. A missing picture gets a dated card. The editor keeps the observations in order, even when you change the cover.
+
+You can replace a shot, change how long it stays on screen and add a title or personal caption. **Remember** collects observations of one Lume from this page. Keep the edit to 12 shots and one minute. The film plays silently.
+
+Choose **Export picture story** to review the pictures, identities and words that will leave the page. The seed and rule are optional. Private questions and page notes stay behind. **Confirm and save HTML** creates a local file in `Films1` under Saved. Open that file in a browser to read the story and transcript offline. Anyone with a copy can see the included pictures and captions.
+
 ## My Field Guide
 
 Press **0** in a live sea or choose **Field Guide** in Worlds. Select a subject with **B** and choose **Keep** to create a local page. From **Look closer**, **K** opens the guide for the life, piece or recorded encounter you were inspecting. **Z** keeps a temporary session entry.

@@ -1,5 +1,11 @@
 # Build, test and capture Lumenlife 12.6
 
+## A Life in Moments verification
+
+Run `./Tests/GuideFilm/Run.ps1` and `./Tests/GuideShelf/Run.ps1`. Use `./Tests/GuideFilm/Verify.ps1 -Phase Run -Tag StoryA` with a compiled editor. For Shipping add `-Executable` with the absolute path to the archived inner Win64 executable. Use a fresh tag for each run.
+
+Check the return to tick 309, two real pictures and one dated record. Inspect the three frames and open `Saved/Film/StoryA/Offline/Story.html` in isolation. The portable story contains its pictures and transcript. It requires neither the sea nor a player installation.
+
 ## My Field Guide verification
 
 Use `./Tests/FieldGuide/Run.ps1` for storage, save identity, recovery and coverage, and `./Tests/GuideShelf/Run.ps1` for shelf actions and layouts. Compile the game and run `./Tests/GuideShelf/Verify.ps1 -Phase Run -Tag Guide125` with a new tag. Supply `-Windows $Windows` to run on a package. The test checks picture ownership, editing and reopening a linked manual save in a dedicated proof profile.

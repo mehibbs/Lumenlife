@@ -1,5 +1,7 @@
 Lumenlife 12.6   /   A Life in Moments
 
+Turn a page into a silent sequence of photographs and dated cards, then export a local picture story.
+
 Open the Field Guide with 0 to keep a dated observation, question or photograph.
 
 Use Look closer to move between a visitor, the frond it used and its family.

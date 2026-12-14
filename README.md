@@ -443,5 +443,6 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 | `v12.3` | [A Bend in the Shore](Notes/Guide.md#a-bend-in-the-shore) | Mark a place with 6 and press the period key to compare it later. |
 | `v12.4` | [Look Closer](Notes/Guide.md#look-closer) | Use Look closer to move between a visitor, the frond it used and its family. |
 | `v12.5` | [My Field Guide](Notes/Guide.md#my-field-guide) | Open the Field Guide with 0 to keep a dated observation, question or photograph. |
+| `v12.6` | [A Life in Moments](Notes/Guide.md#a-life-in-moments) | Turn a page into a silent sequence of photographs and dated cards, then export a local picture story. |
 
 </details>
