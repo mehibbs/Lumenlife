@@ -30,7 +30,8 @@ struct FWindow
     bool Verified=false;
     bool Covers(const FSea& Source,int Tick) const
     {
-        return Verified&&Sea.Rules==LL_RULE_WORKING_SHORE_V1&&Sea.Same(Source)&&First>=0&&First<=Tick&&Tick<=Through;
+        const bool Working=Sea.Rules==LL_RULE_WORKING_SHORE_V1||Sea.Rules==LL_RULE_WORKING_SHORE_V2;
+        return Verified&&Working&&Sea.Same(Source)&&First>=0&&First<=Tick&&Tick<=Through;
     }
 };
 

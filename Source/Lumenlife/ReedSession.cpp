@@ -83,6 +83,7 @@ struct FReedSession
     float Fov=0,Aperture=0,Bias=0,Gain=1;
     bool Paused=false,Cancel=false;
     int32 Example=0,Until=0,Focus=0,LastFrame=-1;
+    uint32 Rules=LL_RULE_WORKING_SHORE_V1;
 
     bool Prepare(const FLumeClock& Game,bool Archive,int Index)
     {
@@ -93,6 +94,7 @@ struct FReedSession
             Scan.SetNumUninitialized(ll_size());
             return ll_init_rules(Scan.GetData(),Case.Seed,LL_RULE_WORKING_SHORE_V1)!=0;
         }
+        Rules=Game.Frame.Rules;
         Focus=Game.Frame.Focus;
         Until=Game.Frame.Tick;
         Case.Seed=Game.Frame.Seed;
@@ -132,7 +134,7 @@ struct FReedSession
         if(!ll_shore_light(Scan.GetData(),Case.Light.slot,&Original,&Old.X,&Old.Y)||
            !ReedArchive::Same(Case.Light,Original))return false;
         if(!ll_shore_step(Scan.GetData(),Tick.Get())||!Tick->scope.complete||
-           Tick->scope.epoch!=1||Tick->scope.tick!=Case.Tick||Tick->scope.seed!=Case.Seed)return false;
+           Tick->scope.rules!=Rules||Tick->scope.epoch!=1||Tick->scope.tick!=Case.Tick||Tick->scope.seed!=Case.Seed)return false;
         if(Panel.Archived&&(ll_hash(Scan.GetData())!=Case.World||ll_tide_hash(Scan.GetData())!=Case.Tide))return false;
         const LLShoreHaul* Haul=nullptr;
         for(int I=0;I<Tick->hauls;I++)if(Tick->haul[I].reed.slot==Case.Piece)Haul=&Tick->haul[I];
@@ -155,7 +157,7 @@ struct FReedSession
         const LLFrond& Reed=Picture->materials.pieces[Case.Piece-1];
         Panel.Parent=Body->parent;Panel.Generation=Body->gen;
         const FGuid Run=FGuid::NewGuid();
-        const FSea Sea={{Run.A,Run.B,Run.C,Run.D},Case.Seed,LL_RULE_WORKING_SHORE_V1,1};
+        const FSea Sea={{Run.A,Run.B,Run.C,Run.D},Case.Seed,Rules,1};
         const FSubject Subject={Sea,ReedArchive::Life(*Body),Case.Piece,Reed.born,Reed.revision,
             Reed.grabTick,Haul->pair,Current.slot,Current.born,Current.generation};
         Pass.Before={Subject,Case.Tick,ReedArchive::Pose(Haul->before,*Haul,Old),true};
@@ -166,7 +168,7 @@ struct FReedSession
         Follow.Subject=Subject;Follow.PassTick=Case.Tick;Follow.Through=Last;
         if(!Case.Miss&&!Compare(Effect,Panel,Follow))return false;
         if(!Observe(Follow))return false;
-        if(!Projector.ResetRules(Case.Seed,LL_RULE_WORKING_SHORE_V1))return false;
+        if(!Projector.ResetRules(Case.Seed,Rules))return false;
         Scan.Reset();
         Panel.CanSwitch=Panel.Archived&&UE_ARRAY_COUNT(ReedArchive::Examples)>1;
         return Panel.View.Open(Panel.Archived?EEntry::Home:EEntry::FieldNotes,

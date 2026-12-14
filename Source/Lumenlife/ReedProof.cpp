@@ -120,7 +120,7 @@ void ALumeStage::ReedTest()
             if(Reach||!bLibrary||!Unchanged()||!bFreeze||!CameraPose.Equals(Lens->GetComponentTransform()))
                 return Fail(TEXT("Return to library"));
             if(!Click(EKeys::W)||!Simulation.IsWorkingShore())return Fail(TEXT("Working Shore entry"));
-            BeginWild(709,false,true);
+            BeginWild(709,false,LL_RULE_WORKING_SHORE_V1);
             Simulation.Seek(10872.25);Simulation.Render();Choose(107);bFreeze=true;
             Act(EKeys::B);Snap(TEXT("Notes"));break;
         case 18:

@@ -53,7 +53,9 @@ static void Visibility()
     assert(Read(W,105,&Move,&F).Pass==EPass::Unknown);
     W=Window;W.Sea.Run[3]++;
     assert(Read(W,105,&Move,&F).Pass==EPass::Unknown);
-    for(const unsigned OtherRule:{0u,1u,2u,3u,4u,101u}){
+    W=Window;W.Sea.Rules=LL_RULE_WORKING_SHORE_V2;
+    assert(W.Covers(W.Sea,100)&&!W.Covers(Window.Sea,100));
+    for(const unsigned OtherRule:{0u,1u,2u,3u,4u,10101u,10102u}){
         W=Window;W.Sea.Rules=OtherRule;
         assert(!W.Covers(W.Sea,100));
     }

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Test,[switch]$Survey,[switch]$CheckEndpoints)
+param([switch]$Test,[switch]$Survey,[switch]$CheckEndpoints,[switch]$Carry)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 $finder=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -23,6 +23,12 @@ try{
  & "$bin\lib.exe" /NOLOGO /OUT:Source\ThirdParty\Lumen\LumenCore.lib Intermediate\Native\Simulation.obj
  if($LASTEXITCODE){throw "Library failed"}
  Write-Output "MSVC $ver + SDK $sdk built LumenCore.lib"
+ if($Carry){
+  & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Carry101.obj /FeIntermediate\Native\Carry101.exe Tests\Carry101.c /link Source\ThirdParty\Lumen\LumenCore.lib
+  if($LASTEXITCODE){throw "Carry reader compilation failed"}
+  & .\Intermediate\Native\Carry101.exe
+  if($LASTEXITCODE){throw "Carry verification failed"}
+ }
  if($CheckEndpoints){
   # Compile the reader against this checkout, never a previous timing build.
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /I. /FoIntermediate\Native\Endpoints.obj /FeIntermediate\Native\Endpoints.exe Tests\Performance97\Native.c

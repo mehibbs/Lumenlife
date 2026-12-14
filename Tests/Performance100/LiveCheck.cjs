@@ -124,9 +124,10 @@ function checkFiles(dir,job,build){
     assert.equal(files.length,readback?2:0,'unexpected saves');
     const pending=new Set([9600,115200]);
     for(const name of files){
-        assert.equal(path.basename(path.dirname(name)),'ProofWorlds100');
         const save=JSON.parse(text(path.join(dir,name)));
-        assert(save.seed===709&&save.rules===job.rule&&save.schema===100001&&pending.delete(save.tick),'readback save');
+        assert([100001,101001].includes(save.schema),'unknown save schema');
+        assert.equal(path.basename(path.dirname(name)),'ProofWorlds'+Math.floor(save.schema/1000));
+        assert(save.seed===709&&save.rules===job.rule&&pending.delete(save.tick),'readback save');
     }
     const [load,...rest]=read(path.join(dir,'Load.csv'));
     assert(!rest.length&&load.sha256===build.probe&&load.build===job.build&&load.options===job.options,'launch identity');

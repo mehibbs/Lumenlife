@@ -227,8 +227,10 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     void Note(const FString& Value);
-    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false,bool Social=false,bool Working=false);
-    void BeginWild(uint32 Seed,bool Social=false,bool Working=false);
+    uint32 LaunchShore(bool WildStart,bool Social) const;
+    bool VisitCarrier(bool MiddlePair);
+    void Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild=false,bool Social=false,uint32 WorkingRules=0);
+    void BeginWild(uint32 Seed,bool Social=false,uint32 WorkingRules=0);
     void HuntStory();
     void Restored();
     bool LibraryInput(FKey Button);

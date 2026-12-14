@@ -6,7 +6,8 @@ if(A->bLibrary){
     Box(X,Y,808,630,Panel);Box(X,Y,808,2,Mint);
     if(A->ReplaceAction.IsValid()){
         const FKey Action=A->ReplaceAction;
-        const TCHAR* Goal=Action==EKeys::W?TEXT("start a new Working Shore sea"):
+        const TCHAR* Goal=Action==EKeys::P?TEXT("start an experimental body study"):
+            Action==EKeys::W?TEXT("start a new Working Shore sea"):
             Action==EKeys::B?TEXT("start a new Second Nature sea"):
             Action==EKeys::Enter?TEXT("load the selected world"):Action==EKeys::N?TEXT("start a new sea"):
             Action==EKeys::R?TEXT("restart this seed"):Action==EKeys::T?TEXT("watch First Tide"):TEXT("watch Civilisation");
@@ -34,12 +35,13 @@ if(A->bLibrary){
     Button(TEXT("R   Same seed"),X+32*K,Y+122*K,181,EKeys::R);
     Button(TEXT("T   First Tide"),X+219*K,Y+122*K,181,EKeys::T);
     Button(TEXT("D   Civilisation"),X+406*K,Y+122*K,181,EKeys::D);
-    Fit(F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Now   /   Working Shore v2"):
-        F.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Now   /   Working Shore v1"):Sim.HasSocialMemory()?TEXT("Now   /   Second Nature"):
-        F.bWild?TEXT("Now   /   Wild"):TEXT("Now   /   Classic"),X+776*K,Y+131*K,16,183,Gray,1);
-    Fit(TEXT("Working Shore is experimental. A held reed can push food closer or farther away."),
+    Button(TEXT("P   Body study"),X+593*K,Y+122*K,183,EKeys::P);
+    Fit(F.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
+        F.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Working Shore"):Sim.HasSocialMemory()?TEXT("Second Nature"):
+        F.bWild?TEXT("Wild"):TEXT("Classic"),X+520*K,Y+36*K,17,184,Gray,1);
+    Fit(TEXT("W lets reeds push food. V replays a recorded push and keeps this sea."),
         X+32*K,Y+173*K,17,744,Mint);
-    Fit(TEXT("V follows a recorded v1 encounter and returns you to this moment."),X+32*K,Y+194*K,15,560,Gray);
+    Fit(TEXT("P tests inherited limbs. In this experiment Lumes shared less shade."),X+32*K,Y+194*K,16,735,Gold);
     const int32 Count=A->Seas.Num(),FirstRow=A->SeaIndex/A->SeaRows*A->SeaRows;
     Label(TEXT("SAVED WORLDS"),X+32*K,Y+221*K,15,Gold);
     if(!Count){
@@ -58,8 +60,8 @@ if(A->bLibrary){
         const bool Active=FirstRow+I==A->SeaIndex;
         Box(X+32*K,RowY,744,48,Active||Hover?Petrol:Navy);
         Label(FString::FromInt(I+1),X+45*K,RowY+12*K,18,Mint);
-        const TCHAR* Rules=Sea.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Shore v2"):
-            Sea.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Shore v1"):
+        const TCHAR* Rules=Sea.Rules==LL_RULE_WORKING_SHORE_V2?TEXT("Body study"):
+            Sea.Rules==LL_RULE_WORKING_SHORE_V1?TEXT("Shore"):
             Sea.bSocial?TEXT("Social"):Sea.bWild?TEXT("Wild"):TEXT("Classic");
         Fit(FString::Printf(TEXT("%s   %u"),Rules,Sea.Seed),X+82*K,RowY+12*K,18,163,White);
         Fit(Sea.Focus?FString::Printf(TEXT("%s #%d"),*LumeName(Sea.Focus,Sea.Seed),Sea.Focus):FString(TEXT("Open water")),

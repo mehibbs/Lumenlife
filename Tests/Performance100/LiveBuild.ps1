@@ -44,7 +44,8 @@ int32 Num() const{return Rows.Num();}
 Edit-Once "$module/LumeClock.h" 'int32 Present() const{return ll_tick(Active.GetData());}' @'
 int32 Present() const{return ll_tick(Active.GetData());}
     const void* ProbeSource100() const{return Source().GetData();}
-    uint64 ProbePortraits100() const{return Portraits.GetAllocatedSize();}
+    // From 10.1 the ledger supplies ancestors without a portrait cache.
+    uint64 ProbePortraits100() const{return 0;}
     uint64 ProbeRewind100() const{
         uint64 Bytes=Rewind.GetAllocatedSize();
         for(const auto& Stamp:Rewind)Bytes+=Stamp.Data.GetAllocatedSize()+sizeof(LLHistory);
@@ -57,9 +58,9 @@ Edit-Once $stage '#include "UnrealClient.h"' @'
 #include "HAL/PlatformMemory.h"
 #include "LiveTrace.h"
 '@
-Edit-Once $stage 'Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic,Social,Working&&!Classic);' @'
+Edit-Once $stage 'Visit(ExplicitSeed?Seed:Classic?306u:709u,9600,false,!Classic,Social,Classic?0u:Working);' @'
 const int32 Initial100=ExplicitSeed&&Seed==71028u&&FParse::Param(FCommandLine::Get(),TEXT("LumeLiveCheck"))?21438:9600;
-        Visit(ExplicitSeed?Seed:Classic?306u:709u,Initial100,false,!Classic,Social,Working&&!Classic);
+        Visit(ExplicitSeed?Seed:Classic?306u:709u,Initial100,false,!Classic,Social,Classic?0u:Working);
 '@
 Edit-Once $stage 'const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);' @'
 const float Dt=FMath::Clamp(DeltaSeconds,.0001f,.25f);
