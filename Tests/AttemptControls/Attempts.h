@@ -7,13 +7,15 @@ typedef struct {
     int epoch,holder,holderBirth,piece,born,grabTick;
     LLShoreLight light;
 } AttemptKey;
-enum { GAP=1, REDIRECTED=2, UNRESOLVED=4, LOST=8 };
+enum { GAP=1, REDIRECTED=2, UNRESOLVED=4, LOST=8, NO_PRIOR_LIGHT=16 };
 typedef struct {
     AttemptKey key;
     int first,last,pushes,runs,decisions,release,freeChoice;
     int through,habitat,eater,meal,expired,death,births,flags;
     float startGap,initial,absorbed;
     double grip,carry,delta,singles;
+    double heldGrip,heldCarry;
+    int heldTicks;
 } AttemptWindow;
 
 static int same_light(LLShoreLight a,LLShoreLight b){
@@ -30,17 +32,17 @@ static int same_event(const AttemptKey *a,const AttemptKey *b){
     return same_grip(a,b)&&same_light(a->light,b->light);
 }
 static int complete(const AttemptWindow *w){
-    return !(w->flags&GAP)&&w->through==w->first+LL_SHORE_OUTCOME_TICKS;
+    return !(w->flags&(GAP|NO_PRIOR_LIGHT))&&w->through==w->first+LL_SHORE_OUTCOME_TICKS;
 }
 static int distinct(const AttemptWindow *a,const AttemptWindow *b){
-    return complete(a)&&complete(b)&&!a->flags&&!b->flags&&same_life(&a->key,&b->key)&&
+    return a->pushes&&b->pushes&&complete(a)&&complete(b)&&!a->flags&&!b->flags&&same_life(&a->key,&b->key)&&
            !same_light(a->key.light,b->key.light)&&a->through<b->first&&
            a->release>a->first&&a->freeChoice>a->release&&a->freeChoice<=b->key.grabTick;
 }
 // The only intake eligible for a descriptive association is the exact
 // instance on a fully observed path. Never count one meal per push.
 static float associated(const AttemptWindow *w){
-    return complete(w)&&!w->flags&&w->meal?w->absorbed:0;
+    return complete(w)&&!w->flags&&w->pushes&&w->meal?w->absorbed:0;
 }
 
 typedef struct {int id,birth,holding,think,kids;float x,y,radius,energy;} PriorLife;
@@ -53,7 +55,7 @@ typedef struct {
 } Prior;
 static Prior prior;
 static Charge payments[MAX];
-static int charges,observing;
+static int charges,observing,verified;
 static AttemptWindow windows[256];
 static int count;
 static LLShoreTick recordTick;
@@ -90,6 +92,16 @@ static const Charge *charge(int id){
     for(int i=0;i<charges;i++)if(payments[i].id==id)return payments+i;
     return NULL;
 }
+static void check_charges(void){
+    assert(recordTick.efforts==charges);
+    for(int i=0;i<charges;i++){
+        const LLShoreEffort *reported=recordTick.effort+i;
+        const Charge *q=payments+i;
+        assert(reported->id==q->id&&reported->piece==q->piece&&reported->pair==!!q->piece);
+        assert(reported->grip==q->grip&&reported->carry==q->carry);
+        verified++;
+    }
+}
 static void snapshot(void){
     prior.tick=s.tick;prior.epoch=s.epoch;prior.n=s.n;prior.level=coast();
     for(int i=0;i<s.n;i++){
@@ -125,13 +137,13 @@ static void push(const LLShoreEffect *e){
         w=windows+count++;
         *w=(AttemptWindow){.key=key,.first=s.tick,.through=prior.tick,.initial=a->energy};
         // Retain an excluded key so its second push cannot become an onset.
-        if(!existed(e->light)){w->flags|=GAP;return;}
+        if(!existed(e->light)){w->flags|=NO_PRIOR_LIGHT;return;}
         const Light *p=prior.lights+e->light.slot-1;
         assert(p->x==e->fromX&&p->y==e->fromY);
         w->startGap=root(d2(a->x,a->y,p->x,p->y))-a->radius;
         w->habitat=reed_band(elevation(p->x,p->y)-prior.level);
     }
-    if(w->flags&GAP||s.tick>w->first+LL_SHORE_OUTCOME_TICKS)return;
+    if((w->flags&(GAP|NO_PRIOR_LIGHT))||s.tick>w->first+LL_SHORE_OUTCOME_TICKS)return;
     assert(w->last<s.tick&&!w->release&&!w->meal&&!w->expired);
     if(!w->last||s.tick!=w->last+1)w->runs++;
     w->last=s.tick;w->pushes++;
@@ -142,7 +154,7 @@ static void push(const LLShoreEffect *e){
 static void observe(AttemptWindow *w){
     const AttemptKey *k=&w->key;
     int t=recordTick.scope.tick;
-    if(w->flags&GAP)return;
+    if(w->flags&(GAP|NO_PRIOR_LIGHT))return;
     if(recordTick.scope.epoch!=k->epoch||!recordTick.scope.complete){
         if(!complete(w))w->flags|=GAP;
         return;
@@ -162,6 +174,9 @@ static void observe(AttemptWindow *w){
         const Charge *q=charge(k->holder);
         if(!a||a->birth!=k->holderBirth||!q){w->flags|=GAP;return;}
         w->grip+=q->grip;w->carry+=q->carry;
+        if(k->piece&&q->piece==k->piece&&q->born==k->born&&q->grabTick==k->grabTick){
+            w->heldGrip+=q->grip;w->heldCarry+=q->carry;w->heldTicks++;
+        }
         if(t<=w->last)w->decisions+=a->think<=t;
         const Mote *now=living(k->holder);
         if(!now)w->death=t;
@@ -194,6 +209,7 @@ static void read_tick(LLContext *world){
     const LLShoreScope *scope=&recordTick.scope;
     assert(scope->version==LL_SHORE_ABI&&scope->rules==LL_RULE_WORKING_SHORE_V1&&scope->seed==world->seed);
     assert(scope->complete&&scope->tick==prior.tick+1&&scope->tick==s.tick);
+    check_charges();
     if(scope->epoch==prior.epoch)
         for(int i=0;i<recordTick.effects;i++)push(recordTick.effect+i);
     for(int i=0;i<count;i++)observe(windows+i);
