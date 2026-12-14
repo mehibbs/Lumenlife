@@ -35,6 +35,12 @@ try {
         throw 'Rule 110 mismatch with the archived growth audit'
     }
     Write-Output 'PASS 12 archived rule 110 checkpoints'
+    Import-Csv Examples.csv | Sort-Object { [int]$_.admitted },{ [int]$_.seed },{ [int]$_.id } |
+        Export-Csv Transcript.csv -NoTypeInformation -UseQuotes Never
+    $actual=(Get-Content -LiteralPath Transcript.csv) -join "`n"
+    $expected=(Get-Content -LiteralPath "$PSScriptRoot/Transcript.csv") -join "`n"
+    if($actual -cne $expected){throw 'Projected birth transcript changed'}
+    Write-Output 'PASS dated projected study transcript'
 } finally {
     $env:INCLUDE=$oldInc
     $env:LIB=$oldLib
