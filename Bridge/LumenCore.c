@@ -127,6 +127,37 @@ static LLShoreBirth shore_entry(const LLContext *c,int i){
     }
     return entry;
 }
+// Re-evaluate the completed pose for observation. Movement used the same
+// model at the beginning of the step, before separation and the haul.
+static int shore_project(Mote *a,const ShoreLoadBody *model,LLShoreBody *out){
+    ShoreLoadPose pose;
+    if(!mat_balance(a,model,&pose))return 0;
+    out->appliedBias=mat_bias(a);
+    out->supportCount=pose.supportPairs;
+    out->support=pose.support;out->slip=pose.slip;out->tilt=pose.tilt;
+    out->load=pose.load;out->propulsion=a->holding?pose.propulsion:1.f;
+    for(int i=0;i<model->pairs;i++){
+        const ShoreLoadPair *hand=model->pair+i;
+        const ShoreLoadFoot *foot=pose.foot+i;
+        LLShorePair *p=out->pair+i;
+        p->capacity=hand->share;p->span=hand->span;p->power=hand->strength;
+        p->targetX=hand->targetX;p->targetY=hand->targetY;p->pickupRadius=hand->pickupRadius;
+        for(int j=0;j<2;j++){
+            if(i+1==out->grip.activePair){
+                p->contact[j]=LL_SHORE_GRASP;
+                p->x[j]=out->grip.loadedX;p->y[j]=out->grip.loadedY;
+                continue;
+            }
+            float side=j?-foot->side:foot->side;
+            p->x[j]=model->x+model->radius*(foot->forward*model->fx-side*model->fy);
+            p->y[j]=model->y+model->radius*(foot->forward*model->fy+side*model->fx);
+            p->support[j]=.5f*foot->support;p->stroke[j]=.5f*foot->stroke;
+            p->contact[j]=foot->support>=foot->stroke?LL_SHORE_FOOT:LL_SHORE_PADDLE;
+        }
+    }
+    out->poseValid=1;
+    return 1;
+}
 static int shore_read(void *ctx,int id,LLShoreGrip *out,LLShoreBody *body){
     LLContext *c=ctx;
     uint rules=ll_rules(c);
@@ -137,15 +168,26 @@ static int shore_read(void *ctx,int id,LLShoreGrip *out,LLShoreBody *body){
     for(int i=0;i<s.n;i++)if(s.life[i].id==id){
         ShoreBodyPose p;
         Mote *a=s.life+i;
-        if(!(c->shore.bias[i]>=-1&&c->shore.bias[i]<=1)||!shore_body_pose(a,c->shore.pair[i],&p))break;
-        *out=(LLShoreGrip){id,a->birth,p.map.pairs,p.map.gripPair,p.activePair,
-            {p.piece,p.born},p.map.targetX,p.map.targetY,p.x,p.y,p.offset,p.slipX,p.slipY};
+        int key=c->shore.pair[i];
+        if(!key&&(a->holding||!shore_v2(rules)))break;
+        if(!(c->shore.bias[i]>=-1&&c->shore.bias[i]<=1)||
+           !shore_body_pose(a,key?key:SHORE_FRONT_PAIR,&p))break;
+        ShoreLoadBody model;
+        float hx=p.map.targetX,hy=p.map.targetY;
+        if(shore_v2(rules)){
+            if(!mat_body(a,&model))break;
+            hx=key?model.pair[key-1].targetX:0;
+            hy=key?model.pair[key-1].targetY:0;
+        }
+        *out=(LLShoreGrip){id,a->birth,p.map.pairs,key,p.activePair,
+            {p.piece,p.born},hx,hy,p.x,p.y,p.offset,p.slipX,p.slipY};
         if(body){
             body->scope=(LLShoreScope){LL_SHORE_BODY_ABI,rules,c->seed,s.epoch,s.tick,1};
             body->birth=shore_entry(c,i);
             body->radius=p.map.radius;
             body->x=a->x;body->y=a->y;body->angle=a->angle;
             body->growth=mn(1,(float)(s.tick-a->birth)/maturity(a));
+            if(shore_v2(rules)&&!shore_project(a,&model,body))memset(body,0,sizeof *body);
         }
         break;
     }
