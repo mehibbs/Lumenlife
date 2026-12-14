@@ -222,10 +222,13 @@ namespace
         const double Free2=FlowDistance2(P.x0,P.y0,P.freeX,P.freeY);
         const double Actual2=FlowDistance2(P.x0,P.y0,P.x1,P.y1);
         if(Free2<=0||Free2>FMath::Square(3./LL_SHORE_HZ)||Actual2>Free2)return false;
-        if(!P.reed.slot)return P.x1==P.freeX&&P.y1==P.freeY&&!P.kind&&!P.contenders&&!P.limit;
+        if(!P.reed.slot)return P.x1==P.freeX&&P.y1==P.freeY&&!P.reed.born&&!P.revision&&!P.grabTick&&
+            !P.kind&&!P.contenders&&!P.limit&&!P.maker&&!P.placed;
         if(S.rules==LL_RULE_FLOW_CURRENT||(S.rules==LL_RULE_FLOW_UNTOUCHED&&P.kind!=LL_FLOW_UNTOUCHED))return false;
+        if(P.kind==LL_FLOW_PLACED&&(!P.revision||!P.maker||!P.placed||P.grabTick>P.placed))return false;
         return P.reed.slot>0&&P.reed.slot<=MAT_MAX&&P.reed.born>=0&&P.reed.born<=S.tick&&P.revision>=0&&
             (!P.grabTick||(P.grabTick>=P.reed.born&&P.grabTick<=S.tick))&&
+            P.maker>=0&&(!P.placed||(P.placed>=P.reed.born&&P.placed<=S.tick))&&
             P.kind>=LL_FLOW_UNTOUCHED&&P.kind<=LL_FLOW_PLACED&&P.contenders>=1&&P.contenders<=MAT_MAX&&
             P.limit>=LL_FLOW_CLEAR&&P.limit<=LL_FLOW_ROUNDING&&(!P.limit||Actual2==0)&&
             P.fraction>=0&&P.fraction<=1&&std::isfinite(P.contactX)&&std::isfinite(P.contactY)&&
@@ -251,11 +254,13 @@ bool FLumeClock::ReadFlowSample(const LLFlowTick& Flow,const LLShoreTick& Shore,
     Out={};
     const auto& S=Flow.scope;
     const auto& H=Shore.scope;
-    if(!S.complete||!H.complete||S.version!=LL_FLOW_ABI||H.version!=LL_SHORE_ABI||
+    if(S.complete!=1||H.complete!=1||S.version!=LL_FLOW_ABI||H.version!=LL_SHORE_ABI||
        !StudyRule(S.rules)||S.rules!=H.rules||S.seed!=H.seed||S.epoch<1||S.epoch!=H.epoch||
        S.tick!=H.tick||S.tick<1||S.tick>2000000000||Key.slot<1||Key.slot>LL_FLOW_LIGHTS||
        !Key.generation||Key.born<0||Key.born>S.tick||Flow.count<0||Flow.count>Flow.shallow||
        Flow.shallow>Flow.singles||Flow.singles>LL_FLOW_LIGHTS||Flow.contacts<0||Flow.contacts>Flow.count||
+       Flow.reeds<0||Flow.reeds>MAT_MAX||Flow.stalled<0||Flow.stalled>Flow.contacts||
+       Flow.jams<0||Flow.jams>Flow.stalled||Flow.masked<0||Flow.masked>1||Shore.unresolved<0||
        Shore.hauls<0||Shore.hauls>MAT_MAX||Shore.meals<0||Shore.meals>LL_FLOW_LIGHTS||
        Shore.effects<0||Shore.effects>LL_FLOW_LIGHTS)return false;
     FFlowSample Sample;
@@ -295,7 +300,10 @@ bool FLumeClock::ReadFlowSample(const LLFlowTick& Flow,const LLShoreTick& Shore,
         if(Sample.bExpired||Sample.bMeal||Sample.bHeldMove||!SameSingle(E.light,Key)||
            !FlowPoint(E.fromX,E.fromY)||!FlowPoint(E.toX,E.toY)||D2<=0||D2>4||
            (Sample.bHasDrift&&(E.fromX!=Sample.DriftX||E.fromY!=Sample.DriftY))||
-           !Haul||Haul->release!=LL_SHORE_HELD||E.holder<1||E.pair<1||E.pair!=Haul->pair||
+           !Haul||Haul->release!=LL_SHORE_HELD||E.holder<1||E.pair<1||E.pair>LL_SHORE_PAIRS||E.pair!=Haul->pair||
+           E.reed.slot<1||E.reed.slot>MAT_MAX||E.reed.born<0||E.reed.born>S.tick||E.revision<0||
+           E.contenders<1||E.contenders>MAT_MAX||!(E.fraction>=0&&E.fraction<=1)||
+           !std::isfinite(E.contactX)||!std::isfinite(E.contactY)||
            E.reed.slot!=Haul->reed.slot||E.reed.born!=Haul->reed.born||E.revision!=Haul->revision)return false;
         Sample.HeldMove=E;Sample.bHeldMove=Sample.bHasEndpoint=Sample.bAmbiguous=true;
         Sample.EndX=E.toX;Sample.EndY=E.toY;
