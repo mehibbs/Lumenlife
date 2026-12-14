@@ -1,6 +1,6 @@
 # Serial native play and offline checks. Keep frames and state copies in scratch.
 [CmdletBinding()]
-param([ValidateSet('Smoke','First','Others','Report','Check','Build')][string]$Phase='Check',
+param([ValidateSet('Smoke','First','Others','Report','Check','Build','Controls')][string]$Phase='Check',
     [switch]$Verify)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
@@ -9,7 +9,7 @@ $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $dir
 try {
-    if($Phase -in 'Smoke','Build'){
+    if($Phase -in 'Smoke','Build','Controls'){
         $pf=[Environment]::GetFolderPath('ProgramFilesX86')
         $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
         if(!$vs){throw 'Install MSVC Desktop C++'}
@@ -21,6 +21,15 @@ try {
         if(!$sdk){throw 'Install Windows SDK'}
         $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
         $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
+        if($Phase -eq 'Controls'){
+            & node "$PSScriptRoot/Selection.cjs"
+            if($LASTEXITCODE){throw 'Location selection failed'}
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /FoControls.obj /FeControls.exe "$PSScriptRoot/Controls.c"
+            if($LASTEXITCODE){throw 'Control compilation failed'}
+            & ./Controls.exe
+            if($LASTEXITCODE){throw 'Control matching failed'}
+            return
+        }
         & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /FoTracks.obj /FeTracks.exe "$PSScriptRoot/Tracks.c"
         if($LASTEXITCODE){throw 'Trace compilation failed'}
         if($Phase -eq 'Build'){return}
