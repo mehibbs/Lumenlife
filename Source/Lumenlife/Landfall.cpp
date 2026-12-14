@@ -130,6 +130,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
 {
     Observer=Controller;
     AddTickPrerequisiteActor(Controller);
+    OnEndPlay.AddDynamic(this, &ALumeStage::EndFastTravel);
     bAudioProof=FParse::Param(FCommandLine::Get(),TEXT("LumeAudioProof"));
     bWatch=FParse::Param(FCommandLine::Get(),TEXT("LumeWatch"));
     bWatchViewProof = FParse::Param(FCommandLine::Get(), TEXT("LumeProof"))
@@ -137,6 +138,7 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bDawnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeDawnProof"));
     bLearnProof=FParse::Param(FCommandLine::Get(),TEXT("LumeLearnProof"));
     bProof=bWatch||bDawnProof||bLearnProof||FParse::Param(FCommandLine::Get(),TEXT("LumeProof"));
+    bFrondProof = bProof && FParse::Param(FCommandLine::Get(), TEXT("LumeFrondProof"));
     bPlaceProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumePlacesProof"));
     bReedProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeReachProof"));
     bFlowProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeFlowProof"));
@@ -195,7 +197,19 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||
+    if (FParse::Param(FCommandLine::Get(), TEXT("LumeFastForwardProof")))
+    {
+        BeginFastForwardProof(Seed);
+        if (!TravelProof)
+            return;
+    }
+    else if (bFrondProof)
+    {
+        Visit(71003, 12584, false, true);
+        Shot = 0;
+        bFreeze = true;
+    }
+    else if(bReedProof||bFlowProof||bCrossingProof||bRenewalProof||bDistrictProof||bBlueprintProof||
        bFormsProof||bTipProof||bMealProof||bTasteProof){
         BeginWild(709u);bFreeze=true;
     }else if(bPlaceProof){
@@ -314,6 +328,13 @@ void ALumeStage::Choose(int32 Id)
 }
 void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool Social,uint32 WorkingRules)
 {
+    if (FastTravel.Active())
+    {
+        if (FastTravel.Running())
+            Simulation.Render();
+        RestoreTravelViewport();
+        FastTravel.Reset();
+    }
     if(Explorer)CloseExplorer();
     LastKeep=-1;
     AutoSave();
@@ -429,7 +450,7 @@ void ALumeStage::LeaveFilm(bool bFinish)
 }
 void ALumeStage::Advance(float DeltaSeconds)
 {
-    if (JustNow)
+    if (JustNow || FrondPicker || FastTravel.Active())
         return;
     if(Simulation.Review)return;
     if(Wild.Open){WildAdvance(DeltaSeconds);return;}
@@ -594,6 +615,18 @@ void ALumeStage::Inputs(float DeltaSeconds)
             JustNowInput(Button);
         return;
     }
+    if (FastTravel.Active())
+    {
+        if (!Fullscreen && !TravelLostFocus())
+            HandleFastTravel(FastTravel.Input(Simulation, Key, TravelNowUs()));
+        return;
+    }
+    if (FrondPicker)
+    {
+        if (!Fullscreen)
+            FrondInput(Button);
+        return;
+    }
     if(Meals){MealInput(Button);return;}
     if(Tips){TipInput(Button);return;}
     if(Blueprint){BlueprintInput(Button);return;}
@@ -612,6 +645,11 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if (Key(EKeys::F8))
     {
         Photograph();
+        return;
+    }
+    if (Key(EKeys::Eight) && !Key(EKeys::Enter) && CanFastTravel())
+    {
+        OpenFastTravel();
         return;
     }
     if(Simulation.Review){LessonInput(Button);return;}
@@ -673,6 +711,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         else if(bHiddenUI)bHiddenUI=false;
         else if(bPanel||bJournal||bWorks){bWorks=bPanel=bJournal=bFamily=false;}
         else if(WatchMode()!=LumeWatch::EMode::FreeRoam || bOrbiting)WatchAction(EKeys::Escape);
+        else if (FrondSelected()) ReturnFromFrond();
         else if(Shot==3)WatchPreset(false);
         else OpenSettings();
         return;
@@ -722,6 +761,16 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Key(EKeys::K)){Visit(101,8480,false);return;}
     if(Key(EKeys::N)){BeginWild(FGuid::NewGuid().A);return;}
     if(Film>=0.)return;
+    if (Key(EKeys::Nine))
+    {
+        BrowseFronds();
+        return;
+    }
+    if (FrondSelected() && Key(EKeys::BackSpace))
+    {
+        ReturnFromFrond();
+        return;
+    }
     if (Key(EKeys::Enter) && !Fullscreen)
     {
         OpenJustNow();
@@ -774,7 +823,9 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     for (const FKey& Action : {EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::C})
     {
-        if (Key(Action))
+        if (Action == EKeys::Five && Key(Action) && FrondSelected() && WatchMode() != LumeWatch::EMode::Follow)
+            FollowFrond();
+        else if (Key(Action))
             WatchAction(Action);
     }
     if (Key(EKeys::V))
@@ -789,27 +840,14 @@ void ALumeStage::Inputs(float DeltaSeconds)
         const int32 Index=F.Bodies.IndexOfByPredicate([&](const FLumeBody& B){return B.Id==F.Focus;});
         InspectLife(F.Bodies[(Index+1)%F.Bodies.Num()].Id);
     }
-    if(Key(EKeys::LeftMouseButton)){
-        float X=0.f,Y=0.f;
-        if(PC->GetMousePosition(X,Y)){
-            double Nearest=1.e20;int32 Id=0;
-            for(const FLumeBody& Body:F.Bodies){
-                FVector2D Screen,Edge;
-                const FVector Centre=Body.Position+FVector::UpVector*Body.Radius*(.37f+.63f*Body.Ground);
-                if(PC->ProjectWorldLocationToScreen(Centre,Screen)&&PC->ProjectWorldLocationToScreen(Centre+Lens->GetRightVector()*Body.Radius,Edge)){
-                    const double Dist=FVector2D::Distance(Screen,FVector2D(X,Y));
-                    if(Dist<FMath::Max(18.,FVector2D::Distance(Screen,Edge)*1.45)&&Dist<Nearest){Nearest=Dist;Id=Body.Id;}
-                }
-            }
-            if (Id)
-            {
-                InspectLife(Id);
-                bPanel = !bHiddenUI;
-                bWorks = false;
-                bJournal = false;
-                bFamily = false;
-            }
-        }
+    if (Key(EKeys::LeftMouseButton))
+    {
+        float X = 0.f;
+        float Y = 0.f;
+        if (PC->GetMousePosition(X, Y))
+            PickSubject(X, Y);
+        if (FrondPicker)
+            return;
     }
     if (Button.IsValid())
         return;
@@ -853,6 +891,9 @@ void ALumeStage::Camera(float DeltaSeconds)
     const bool Playback = Wild.Playback || (Simulation.Review && Simulation.Review->Showing >= 0);
     if (Genesis < 0. && Film < 0. && AgeFilm < 0. && !Playback && !bGallery && !bAutoCamera)
     {
+        if (FrondSelected() && WatchMode() == LumeWatch::EMode::Follow && DeltaSeconds > 0.f
+            && !bFrameChoice && !bLibrary && !Wild.Open && !Simulation.Review)
+            UpdateFrond();
         PlayerCamera(DeltaSeconds, Ocean);
         return;
     }
@@ -1049,7 +1090,15 @@ void ALumeStage::ApplyQuality()
 void ALumeStage::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
-    if(!Observer)return;
+    if (!Observer)
+    {
+        if (FastTravel.Active())
+        {
+            RestoreTravelViewport();
+            FastTravel.Reset();
+        }
+        return;
+    }
     bPhoto=false;
     const double FrameStart=FPlatformTime::Seconds();
     const bool WasFast=Rate==10.&&!bFreeze&&!Simulation.InPast();
@@ -1061,10 +1110,11 @@ void ALumeStage::Tick(float DeltaSeconds)
     const bool ShoreFrame=Studying();
     const bool Reading=Learning()||Mapping()||SettingsMenu.IsValid()||ShoreFrame;
     if(SettingsMenu)UpdateSettings();
-    if(!Reading && !JustNow){
+    if(!Reading && !JustNow && !FrondPicker){
         FlashTime-=Dt;Hints-=Dt;ExitWindow-=Dt;Welcome=FMath::Max(0.f,Welcome-Dt);
     }
     const bool MenuFrame=Exploring();
+    const bool WasTravelling = FastTravel.Active();
     const bool OpeningFrame=Genesis>=0.;
     const bool BorrowedView = Wild.Open || Simulation.Review || AgeFilm >= 0. || Film >= 0.;
     if(MenuFrame)UpdateExplorer();
@@ -1075,13 +1125,20 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    const bool TravelFrame = WasTravelling || FastTravel.Active();
+    if (TravelFrame)
+    {
+        UpdateFastTravel();
+        if (FastTravel.Running())
+            return;
+    }
     if (bOrbiting && (Reading || Learning() || Mapping() || SettingsMenu || Studying() || Exploring()
         || Wild.Open || Simulation.Review || bLibrary || bMixOpen || bHelp || AgeFilm >= 0. || Film >= 0.))
         bOrbiting = false;
     if (JustNow)
         UpdateJustNow(Dt);
     const bool ContinuousFast=WasFast&&Rate==10.&&!bFreeze&&!bBench&&!bProof&&!bWalkthrough&&
-        !BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
+        !TravelFrame&&!BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
         Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
     SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
@@ -1110,7 +1167,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         return;
     }
     const bool ReturnedView = BorrowedView && !Wild.Open && !Simulation.Review && AgeFilm < 0. && Film < 0.;
-    const bool QuietReturn = MenuFrame || bRefreshSea || ReturnedView || JustNow.IsValid();
+    const bool QuietReturn = TravelFrame || MenuFrame || bRefreshSea || ReturnedView || JustNow.IsValid() || FrondPicker.IsValid();
     bRefreshSea=false;
     Simulation.DevelopReview(Dt);
     if(PrimeLeft>0){
@@ -1120,7 +1177,9 @@ void ALumeStage::Tick(float DeltaSeconds)
         --PrimeLeft;
     }else if(!bProof&&!bWalkthrough&&!bBench&&!QuietReturn&&(!OpeningFrame||Genesis>=0.))Advance(SeaStep);
     ApplyQuality();
-    if(!Exploring() && !JustNow)Camera(QuietReturn||bDawnProof?0.f:Dt);
+    if(!Exploring() && !JustNow && !FrondPicker)Camera(QuietReturn||bDawnProof?0.f:Dt);
+    if (BeforeFrond && !FrondSelected())
+        BeforeFrond.Reset();
     const FVector Eye=Lens->GetComponentLocation();
     if(!bProof&&!bWalkthrough&&(!bBench||bLiveTrial)&&!QuietReturn)HearContact(Dt);
     if (!JustNow)
@@ -1138,7 +1197,14 @@ void ALumeStage::Tick(float DeltaSeconds)
     }
     Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
     Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads());
-    Works.Draw(Simulation.Frame,Eye,QualityTier,Featured,Wild.Playback?&Wild.Choices[Wild.Index]:nullptr);
+    const auto* Piece = FrondSelected() && !Wild.Playback && !Simulation.Review && Film < 0. && AgeFilm < 0.
+        ? SelectedFrond() : nullptr;
+    if (Piece)
+        Works.Draw(Simulation.Frame, Eye, QualityTier, Piece->Id);
+    else
+    {
+        Works.Draw(Simulation.Frame,Eye,QualityTier,Featured,Wild.Playback?&Wild.Choices[Wild.Index]:nullptr);
+    }
 }
 
 // Draw representative views behind the opening title. This lets the driver
@@ -1221,6 +1287,16 @@ void ALumeStage::GalleryFrame()
 void ALumeStage::TestFrame(float DeltaSeconds)
 {
     ++Draws;
+    if (bFrondProof)
+    {
+        FrondTest();
+        return;
+    }
+    if (TravelProof)
+    {
+        FastForwardTest();
+        return;
+    }
     if (bWatchViewProof)
     {
         WatchViewTest();

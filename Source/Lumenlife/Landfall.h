@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "LumeClock.h"
 #include "FastClock.h"
+#include "FastForwardSession.h"
 #include "LumeHabitat.h"
 #include "LumeShoal.h"
 #include "LumeWorks.h"
@@ -23,6 +24,10 @@ struct FObserverHit
 };
 
 class UCameraComponent;
+class UGameViewportClient;
+struct FFrondPicker;
+struct FFrondReturn;
+struct FLumeFastForwardProof;
 class UAudioComponent;
 class USoundWave;
 struct FLumeAudioProof;
@@ -87,6 +92,8 @@ public:
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
     FLumeFastClock FastClock;
+    FLumeFastForwardSession FastTravel;
+    bool CanFastTravel() const;
     FWildlife Wild;
     bool WildInput(FKey Button);
     void StartClip(int32 Index);
@@ -205,6 +212,10 @@ public:
     TSharedPtr<struct FJustNowSession> JustNow;
     LumeWatch::EMode WatchMode() const { return PlayerView.State().Mode; }
     bool Orbiting() const { return bOrbiting; }
+    TSharedPtr<FFrondPicker> FrondPicker;
+    bool FrondSelected() const { return PlayerView.State().Material.Id > 0; }
+    const FLumeFrond* SelectedFrond() const;
+    FString FrondStatus(const FLumeFrond& Piece) const;
     void LessonTest();
     void LessonInput(FKey Button);
     bool bLessonQA=false;
@@ -313,6 +324,40 @@ private:
     FVector PreviousAim=FVector::ZeroVector;
     bool bCut=true;
     LumeWatch::TCamera<FTransform> PlayerView;
+    TSharedPtr<FFrondReturn> BeforeFrond;
+    LumeWatch::FRun FrondRun() const;
+    void PickSubject(float X, float Y);
+    void BrowseFronds();
+    void ShowFrondPicker(const TSharedPtr<FFrondPicker>& Picker);
+    void FrondInput(FKey Button);
+    void SelectFrond(LumeWatch::FMaterial Key);
+    void FollowFrond();
+    void ReturnFromFrond();
+    void UpdateFrond();
+    bool bFrondProof = false;
+    void FrondTest();
+    LumeWatch::TCamera<FTransform>::FSnapshot TravelView;
+    TWeakObjectPtr<UGameViewportClient> TravelViewport;
+    FDelegateHandle TravelActivation;
+    FDelegateHandle TravelBackground;
+    TSharedPtr<FLumeFastForwardProof> TravelProof;
+    double TravelRate = 1.;
+    int64 TravelInterruptedUs = 0;
+    int64 TravelStoppedUs = 0;
+    bool bTravelPaused = false;
+    bool bTravelHidden = false;
+    bool bTravelWorldDisabled = false;
+    static int64 TravelNowUs();
+    void OpenFastTravel();
+    void HandleFastTravel(FLumeFastForwardSession::EAction Action);
+    void UpdateFastTravel();
+    void RestoreTravelViewport();
+    void InterruptFastTravel();
+    bool TravelLostFocus() const;
+    UFUNCTION()
+    void EndFastTravel(AActor* Actor, EEndPlayReason::Type Reason);
+    void BeginFastForwardProof(uint32 Seed);
+    void FastForwardTest();
     LumeWatch::FView CloseView;
     bool bFrameChoice=false;
     bool bOrbiting=false;
