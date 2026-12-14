@@ -3,7 +3,7 @@
 #include "../../Source/Lumenlife/LifeLedger.cpp"
 #include "../../Source/Lumenlife/LessonMemory.cpp"
 #include "../../Source/Lumenlife/SiteMemory.cpp"
-#include "../../Source/Lumenlife/FamilyPosture.h"
+#include "../../Source/Lumenlife/FamilyBodyReader.h"
 #include "LumeLives.h"
 #include "LumeShore.h"
 #include <cassert>
@@ -134,8 +134,11 @@ static void Penn()
     TArray<FLifeRow> Rows;
     Clock.Ledger.ReadAt(9600,Rows);
     LumeBodies::FRecord R;
-    assert(R.Build(Rows.GetData(),Rows.Num(),119,9600,709,Clock.Frame.Rules));
-    assert(R.Count==3&&R.Members[0].Id==119&&!R.MissingParent&&R.Observe(Clock.Sample(),Clock.Frame.Rules));
+    assert(!LumeBodies::ReadFamily(Clock,Rows,119,9601,R));
+    assert(LumeBodies::ReadFamily(Clock,Rows,119,9600,R));
+    assert(R.Count==3&&R.Members[0].Id==119&&!R.MissingParent&&R.Response.Observed);
+    assert(!R.Current.Valid()&&!R.Earlier.Valid());
+    for(const auto& M:R.Members)assert(M.HasBody&&!M.HasBias);
     assert(R.Members[1].Id==R.Members[0].Parent&&R.Members[2].Id==R.Members[1].Parent);
     assert(R.Stage(0,false)==R.Stage(1,true)&&R.Stage(1,false)>R.Stage(1,true));
     assert(R.Radius(0,false)==R.Radius(0,true)&&R.Radius(1,false)>R.Radius(1,true));
@@ -143,6 +146,12 @@ static void Penn()
     assert(Clock.StateHash()==3312381551u&&Clock.TideHash()==3506400662u);
     std::printf("PASS Penn #119, parent #%d radius %.4f actual / %.4f matched, grandparent #%d, cursor 9600.75\n",
         R.Members[1].Id,R.Radius(1,false),R.Radius(1,true),R.Members[2].Id);
+    const int Birth=R.Members[0].Birth;
+    assert(!LumeBodies::ReadFamily(Clock,Rows,119,Birth-1,R)&&!R.Count&&!R.Response.Observed);
+    assert(LumeBodies::ReadFamily(Clock,Rows,119,Birth,R)&&R.Members[0].AgeTicks==0&&!R.Response.Observed);
+    assert(LumeBodies::ReadFamily(Clock,Rows,62,8734,R)&&!R.Members[0].Death);
+    assert(LumeBodies::ReadFamily(Clock,Rows,62,8735,R)&&R.Members[0].Death==8735);
+    assert(Clock.Cursor()==9600.75&&Clock.Frame.Focus==119&&Clock.Ledger.RunId()==Run);
 }
 
 static void Poses()
@@ -177,6 +186,26 @@ static void Poses()
     assert(R.Current.Valid()&&R.Current.Pair==2&&R.Current.Supports==1&&R.Current.Stroke==.2f);
     assert(R.Earlier.Valid()&&!R.Earlier.Pair&&R.Earlier.Stroke==.4f);
     assert(R.Current.Marks[0].Side==-8&&R.Current.Marks[1].Side==8);
+    FLumeBody Actor;
+    Actor.Id=1;Actor.Birth=-4;Actor.Pairs=2;
+    Actor.bHasShoreBody=true;Actor.ShoreBody=Free;
+    FLumeFrame Frame;
+    Frame.Rules=Free.scope.rules;Frame.Epoch=1;Frame.Seed=709;Frame.Tick=24;Frame.Time=1.5f;
+    FLumeFrond Reed;
+    Reed.Id=27;Reed.Born=4;Reed.Owner=1;
+    const auto Hand=[&](){return LumeReach::HandFor(Actor,Actor.Holding?&Reed:nullptr,Frame);};
+    const auto Pose=[&](){return LumeReach::PoseFor(Actor,Frame,Hand());};
+    assert(Pose()&&!Hand().Loaded&&!Hand().Pair&&!Actor.bHasShoreGrip);
+    Actor.ShoreBody=Held;Actor.ShoreGrip=Held.grip;Actor.Holding=27;Actor.bHasShoreGrip=true;
+    assert(!Pose()); // stale tick
+    Frame.Tick=25;Frame.Time=25.f/16;
+    assert(Pose()&&Hand().Pair==2&&Hand().Loaded&&Hand().UseSample);
+    Frame.Time+=.5f/16;assert(!Hand().UseSample&&Pose());
+    ++Reed.Born;assert(!Hand().Loaded&&!Pose());--Reed.Born;
+    Reed.Owner=0;assert(!Hand().Loaded&&!Pose());Reed.Owner=1;
+    Actor.ShoreGrip.activePair=0;assert(!Hand().Loaded&&!Pose());
+    Actor.ShoreGrip=Held.grip;Frame.Rules=LL_RULE_WORKING_SHORE_V1;
+    assert(Hand().Pair==2&&Hand().Loaded&&!Pose());
     Free.scope.tick=26;R.ReadPosture(Clock);assert(!R.Earlier.Valid());
     Free.scope.tick=7;R.ReadPosture(Clock);assert(!R.Earlier.Valid());
     Free.scope.tick=24;Free.scope.epoch=2;R.ReadPosture(Clock);assert(!R.Earlier.Valid());

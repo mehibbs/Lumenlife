@@ -68,4 +68,19 @@ FHand HandFor(const Body& B,const Frond* Reed,const Frame& F)
     // completed samples follow that pose's grip offset, never a stale XY.
     return {G.boundPair,true,G.loadedX,G.loadedY,F.Time*float(LL_SHORE_HZ)==float(F.Tick)};
 }
+
+// An unoccupied pair can contribute to stance or swimming even when no
+// material is currently bound to the sensor. Check the body independently.
+template<class Body,class Frame>
+const LLShoreBody* PoseFor(const Body& B,const Frame& F,const FHand& Hand)
+{
+    if(!B.bHasShoreBody||!HasLoadModel(F.Rules))return nullptr;
+    const auto& P=B.ShoreBody;
+    if(!SameBody(P,F.Seed,F.Rules,F.Epoch,F.Tick,B.Id,B.Birth,B.Pairs)||
+       P.grip.reed.slot!=B.Holding||bool(P.grip.activePair)!=Hand.Loaded||
+       !(P.radius>0&&std::isfinite(P.radius)&&std::isfinite(P.angle)&&std::isfinite(P.tilt)&&
+         std::isfinite(P.x)&&std::isfinite(P.y)&&P.slip>=0&&P.slip<=1))return nullptr;
+    if(Hand.Loaded&&(P.grip.activePair!=Hand.Pair||P.grip.reed.born!=B.ShoreGrip.reed.born))return nullptr;
+    return &P;
+}
 }

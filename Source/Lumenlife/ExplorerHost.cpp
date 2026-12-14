@@ -1,6 +1,6 @@
 #include "ExplorerHost.h"
 #include "SiblingComparison.h"
-#include "FamilyPosture.h"
+#include "FamilyBodyReader.h"
 #include "Landfall.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/GameViewportClient.h"
@@ -59,11 +59,8 @@ namespace
         else if(!M.Bodies||M.Bodies->Tick!=P.Tick||M.Bodies->Members[0].Id!=P.Selected){
             M.Bodies.Reset();
             auto Record=MakeShared<LumeBodies::FRecord>();
-            if(M.bComplete&&P.Tick<=M.Entry&&Record->Build(M.Rows.GetData(),M.Rows.Num(),
-                P.Selected,P.Tick,M.Seed,Clock.Frame.Rules)){
-                if(P.Tick==Clock.Frame.Tick)Record->Observe(Clock.Sample(),Clock.Frame.Rules);
+            if(M.bComplete&&P.Tick<=M.Entry&&LumeBodies::ReadFamily(Clock,M.Rows,P.Selected,P.Tick,*Record))
                 M.Bodies=Record;
-            }
         }
         if(!P.bSiblings||P.bPopulation){M.Siblings.Reset();return;}
         // The host has already checked the run token. Page and type-size
@@ -97,7 +94,7 @@ void ALumeStage::OpenExplorer(int32 SubjectId,bool Population)
     S.ReturnFocus=FSlateApplication::Get().GetKeyboardFocusedWidget();
     FLifeExplorer& M=*S.Model;
     M.Seed=Frame.Seed;M.bWild=Frame.bWild;M.bSocial=Simulation.HasSocialMemory();M.Tracked=TrackedLives;
-    M.bShowBodies=Frame.bWild;
+    M.bShowBodies=Simulation.Ledger.Complete();
     M.bComplete=Simulation.Ledger.Complete();M.Entry=M.State.Tick=Frame.Tick;
     M.Oldest=Simulation.Oldest();M.State.Selected=SubjectId;
     M.State.Page=-1;
