@@ -154,7 +154,9 @@ private:
     template<class Action>
     TSharedRef<SWidget> Button(const FString& Text, Action Press, bool Enabled = true)
     {
-        return SNew(SButton).ContentPadding(FMargin(12, 8)).IsEnabled(Enabled)
+        // Let the wrap box move the whole button to the next row.
+        return SNew(SButton).ContentPadding(FMargin(8, 8)).IsEnabled(Enabled)
+            .HAlign(HAlign_Center)
             .PressedSoundOverride(FSlateSound()).ClickedSoundOverride(FSlateSound()).HoveredSoundOverride(FSlateSound())
             .ButtonColorAndOpacity(FLinearColor(.025f, .16f, .18f))
             .OnClicked_Lambda([Press]()
@@ -162,7 +164,12 @@ private:
                 Press();
                 return FReply::Handled();
             })
-            [Line(Text, 15)];
+            [
+                SNew(SScaleBox).Stretch(EStretch::ScaleToFit).StretchDirection(EStretchDirection::DownOnly)
+                [
+                    SNew(STextBlock).Text(FText::FromString(Text)).ColorAndOpacity(Paper).Font(Font(15))
+                ]
+            ];
     }
 
     void Leave()
