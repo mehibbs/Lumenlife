@@ -1,16 +1,22 @@
 # No project files or historical tests are edited. The three limited
 # histories and their one-step controls run serially in local scratch.
 [CmdletBinding()]
-param([ValidateSet('Fixtures','Cases','Check','Report','Build')][string]$Phase='Fixtures',
-    [switch]$Verify)
+param([ValidateSet('Fixtures','Cases','Check','Report','Build','Compare')][string]$Phase='Fixtures',
+    [switch]$Verify,[string]$PeerSource,[string]$PeerData)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $dir=(New-Item -ItemType Directory -Force -Path "$root/Saved/Service105F").FullName
+if($Phase -eq 'Compare'){
+    if(!$PeerSource){$PeerSource="$root/Tests/Renewal/Placement.c"}
+    if(!$PeerData){$PeerData="$root/Notes/Data/10.5/Renewal"}
+    $PeerSource=(Resolve-Path -LiteralPath $PeerSource).Path
+    $PeerData=(Resolve-Path -LiteralPath $PeerData).Path
+}
 $oldInc=$env:INCLUDE
 $oldLib=$env:LIB
 Push-Location -LiteralPath $dir
 try {
-    if($Phase -in 'Cases','Build','Fixtures'){
+    if($Phase -in 'Cases','Build','Fixtures','Compare'){
         $pf=[Environment]::GetFolderPath('ProgramFilesX86')
         $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
         if(!$vs){throw 'Install MSVC Desktop C++'}
@@ -22,6 +28,15 @@ try {
         if(!$sdk){throw 'Install Windows SDK'}
         $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
         $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
+        if($Phase -eq 'Compare'){
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX "/I$PSScriptRoot" /FoRepeat.obj /FeRepeat.exe $PeerSource
+            if($LASTEXITCODE){throw 'Independent placement replay compilation failed'}
+            & ./Repeat.exe
+            if($LASTEXITCODE){throw 'Independent placement replay failed'}
+            & node "$PSScriptRoot/Compare.cjs" $PeerData
+            if($LASTEXITCODE){throw 'Placement comparison failed'}
+            return
+        }
         & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /FoRotation.obj /FeRotation.exe "$PSScriptRoot/Rotation.c"
         if($LASTEXITCODE){throw 'Rotation fixture compilation failed'}
         & ./Rotation.exe

@@ -222,6 +222,11 @@ function facts(c,data,totals){
         for(const t of [19592,21713,21885])assert.deepEqual(signature(t),signature(19553));
         assert.equal(one(group(21886),r=>r.piece===91).owner,233);
         assert.deepEqual(signature(21946).map(r=>r.slice(0,3)),signature(19553).map(r=>r.slice(0,3)));
+        const links=t=>group(t).flatMap(r=>edges(r).filter(j=>j>r.piece).map(j=>[r.piece,j]));
+        assert.equal(links(19553).length,9);
+        assert.deepEqual(links(21946),links(19553));
+        assert.equal(count(links(19553),([a,b])=>changes.findLast(e=>e.tick<=19553&&
+            ((e.p===a&&e.q===b)||(e.p===b&&e.q===a))).tick<=10839),6);
         assert.equal(life(234).parent,214);
         assert(life(214).death===21482&&life(234).birth===20596&&used.placed===9540);
         const circles=part('Vacancies');
