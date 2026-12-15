@@ -32,13 +32,17 @@ if(phase==='Credit'||phase==='All'){
         ['for(int k=0;k<8;k++)for(int j=0;j<8;j++)','for(int k=0;k<8;k++)for(int j=0;j<(int)(sizeof arms/sizeof *arms);j++)']
     ]));
     // Hidden traces still use lab.retention. Scope the two switches to the exercise.
-    write('Bridge/Core/brain.h',edit(read('Bridge/Core/brain.h'),[
-        ['#define TRACE_DECAY lab.retention',
-         '#define TRACE_DECAY lab.retention\n#ifdef CREDIT_TEST\nstatic float actionRetention, actionStep;\n#endif'],
-        ['float scale=rate*delta;', 'float scale=rate*delta;\n#ifdef CREDIT_TEST\n  scale*=actionStep;\n#endif'],
-        ['el[i]=TRACE_DECAY*el[i]+direction*f[i];',
-         '#ifdef CREDIT_TEST\n      el[i]=actionRetention*el[i]+direction*f[i];\n#else\n      el[i]=TRACE_DECAY*el[i]+direction*f[i];\n#endif']
-    ]));
+    const brain=read('Bridge/Core/brain.h');
+    for(const site of ['#ifdef LL_TEST_SCALE','#ifndef LL_TEST_ACTION_DECAY'])
+        assert.equal(brain.split(site).length,2,site);
+    write('Bridge/Core/brain.h',[
+        '#ifdef CREDIT_TEST',
+        'static float actionRetention, actionStep;',
+        '#define LL_TEST_SCALE(scale) (scale) *= actionStep',
+        '#define LL_TEST_ACTION_DECAY(decay) actionRetention',
+        '#endif',
+        brain
+    ].join('\n'));
     const credit=path.join(dest,'Tests/Credit.c');
     fs.writeFileSync(credit,'#define CREDIT_TEST 1\n'+fs.readFileSync(credit,'utf8'));
 }

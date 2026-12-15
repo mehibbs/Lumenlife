@@ -69,10 +69,10 @@ static void heading_applied(Mote *a, int walking);
   float foot=a->gene[5],swift='
         })
         Write-HabitSource 'Core/brain.h' ([ordered]@{
-            'LLRemains *remains=tide_scent(a,closest[0]);' = 'LLRemains *remains=tide_scent(a,closest[0]);
-    sensed(a,idx[0],remains!=NULL,vision,closest[0],teacher);'
-            'float prior=dot(a->base[k],origin);' = 'if (!k) exploration(SIGMA * eps);
-    float prior=dot(a->base[k],origin);'
+            '#ifdef LL_TEST_FOOD_CUE' = '#define LL_TEST_FOOD_CUE(actor,index,remains,cue,vision,distance,demo) sensed(actor,index,remains!=NULL,vision,distance,demo)
+#ifdef LL_TEST_FOOD_CUE'
+            '#ifdef LL_TEST_EXPLORATION' = '#define LL_TEST_EXPLORATION(axis,draw) if(!(axis)) exploration(draw)
+#ifdef LL_TEST_EXPLORATION'
         })
         & $compiler @flags @native /FeCapture.exe "$PSScriptRoot/Capture.c"
         if ($LASTEXITCODE) { throw 'Capture compilation failed' }

@@ -68,7 +68,8 @@ try {
         'if(shoreRecord)shoreRecord->mouth['='note_mouth(slot(a),radius+7);if(shoreRecord)shoreRecord->mouth['
     })
     Set-RecordSites "$root/Bridge/Core/brain.h" 'Core/brain.h' @{
-        'if(remains)receptor(f+2,'='note_decision(slot(a),vision,idx[0],remains!=NULL);if(remains)receptor(f+2,'
+        '#ifdef LL_TEST_FOOD_CUE'='#define LL_TEST_FOOD_CUE(actor,index,remains,cue,vision,distance,demo) note_decision(slot(actor),vision,index,remains!=NULL)
+#ifdef LL_TEST_FOOD_CUE'
     }
     Set-RecordSites "$root/Tests/LightMeals/Pilot.c" 'Observed.c' @{
         'for(int tick=1;tick<=9600;tick++){'='note_tick();for(int tick=1;tick<=9600;tick++){'

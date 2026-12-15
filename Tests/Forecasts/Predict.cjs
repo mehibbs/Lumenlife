@@ -12,7 +12,9 @@ static void terminal(const Mote *);`);
         replace('/* TEST:before-tide-death */','terminal(a);');
     }
     if(file==='Bridge/Core/brain.h'){
-        replace('Mote *teacher=sense(a,sensors);','Mote *teacher=sense(a,sensors);upcoming(a,sensors);');
-        replace('a->prior[k]=sat(prior);','if(!k)mu+=extra_turn(a,rate*delta,direction,eps);\n    a->prior[k]=sat(prior);');
+        const after='#ifdef LL_TEST_AFTER_SENSE';
+        const turn='#ifdef LL_TEST_TURN';
+        replace(after,'#define LL_TEST_AFTER_SENSE(actor,inputs) upcoming(actor,inputs)\n'+after);
+        replace(turn,'#define LL_TEST_TURN(actor,axis,mean,step,score,noise) if(!(axis)) (mean)+=extra_turn(actor,step,score,noise)\n'+turn);
     }
 };

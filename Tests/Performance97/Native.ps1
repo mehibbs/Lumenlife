@@ -26,8 +26,16 @@ try {
             $flags+='/DPHASES'
             $brain="$out/Bridge/Core/brain.h"
             $engine="$out/Bridge/Core/engine.c"
-            Edit-Once $brain 'Mote *teacher=sense(a,sensors);' 'long long mark=stamp(); Mote *teacher=sense(a,sensors); sensing+=stamp()-mark; choices++;'
-            Edit-Once $brain 'respond(a,sensors,teacher);' 'mark=stamp(); respond(a,sensors,teacher); learning+=stamp()-mark;'
+            $hooks=@{
+                BEFORE_SENSE = '() long long mark=stamp()'
+                AFTER_SENSE = '(actor,inputs) sensing+=stamp()-mark; choices++'
+                BEFORE_RESPONSE = '(actor,inputs,demo) mark=stamp()'
+                AFTER_RESPONSE = '(actor) learning+=stamp()-mark'
+            }
+            foreach($name in $hooks.Keys){
+                $site="#ifdef LL_TEST_$name"
+                Edit-Once $brain $site ("#define LL_TEST_$name"+$hooks[$name]+[char]10+$site)
+            }
             Edit-Once $engine '/* TEST:before-grid */' 'long long stage=stamp();'
             Edit-Once $engine '/* TEST:after-grid */' 'gridTime+=stamp()-stage;'
             Edit-Once $engine '/* TEST:before-contacts */' 'stage=stamp();'
