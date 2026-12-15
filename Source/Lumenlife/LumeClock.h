@@ -119,6 +119,7 @@ struct FFlowSample
 // between neighbouring real ticks, including over wraps and slot compaction.
 class FLumeClock
 {
+    friend struct FDeepVisit;
     friend struct FReedSession;
     friend struct FShoreStudySession;
     friend struct FCrossingSession;

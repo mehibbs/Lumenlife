@@ -291,6 +291,7 @@ void ALumeStage::CloseExplorer(bool Teardown)
 
 void ALumeStage::EndPlay(const EEndPlayReason::Type Reason)
 {
+    ReturnToDesk();
     CloseExplorer(true);
     Super::EndPlay(Reason);
 }

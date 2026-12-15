@@ -100,6 +100,10 @@ public:
     bool Exploring() const{return Explorer.IsValid()&&!bExplorerClip&&!Blueprint.IsValid();}
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
+    TSharedPtr<struct FDeepVisit> DeskVisit;
+    bool EnterDesk(const FString& Ticket);
+    void ReturnToDesk();
+    bool DeskInput();
     FLumeFastClock FastClock;
     FLumeFastForwardSession FastTravel;
     bool CanFastTravel() const;

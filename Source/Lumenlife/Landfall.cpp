@@ -203,7 +203,17 @@ void ALumeStage::Enter(ALandfallController* Controller)
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
     bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    if (FParse::Param(FCommandLine::Get(), TEXT("LumeGuideProof")))
+    FString DeskTicket;
+    if (FParse::Value(FCommandLine::Get(), TEXT("LumeDesk="), DeskTicket))
+    {
+        if (!EnterDesk(DeskTicket))
+        {
+            SetActorTickEnabled(false);
+            FPlatformMisc::RequestExitWithStatus(false, 14);
+            return;
+        }
+    }
+    else if (FParse::Param(FCommandLine::Get(), TEXT("LumeGuideProof")))
     {
         BeginGuideProof(Seed);
         if (!GuideProof)
@@ -530,7 +540,8 @@ void ALumeStage::Advance(float DeltaSeconds)
     }
     else
     {
-        Simulation.Seek(Simulation.Cursor()+DeltaSeconds*Rate*16.);
+        const double Target = Simulation.Cursor()+DeltaSeconds*Rate*16.;
+        Simulation.Seek(DeskVisit ? FMath::Min(Target, double(FLumeClock::MaxReplayTicks)) : Target);
     }
     Simulation.Render();
     if (Film >= 0.)
@@ -652,6 +663,13 @@ void ALumeStage::Inputs(float DeltaSeconds)
     };
     const bool Fullscreen = !Button.IsValid() && Key(EKeys::Enter)
         && (PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt));
+    if (DeskVisit && !Exploring() && !Learning() && !SettingsMenu && !GuideOpen()
+        && (Key(EKeys::Home) || Key(EKeys::N) || Key(EKeys::O) || Key(EKeys::K)
+            || Key(EKeys::D) || Key(EKeys::L) || Key(EKeys::S) || Key(EKeys::Eight)))
+    {
+        Note(TEXT("F11   Return to Simulate to save or change seas"));
+        return;
+    }
     if (GuideOpen())
     {
         if (!Fullscreen)
@@ -1222,6 +1240,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         }
         return;
     }
+    if (DeskVisit && DeskInput()) return;
     bPhoto=false;
     const double FrameStart=FPlatformTime::Seconds();
     const bool WasFast=Rate==10.&&!bFreeze&&!Simulation.InPast();
