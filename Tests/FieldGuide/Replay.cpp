@@ -422,7 +422,7 @@ void Saves()
     FSave Link;
     assert(Book.Lookup(Leaf, Link) == EResult::Ok);
     const auto Digest = Link.Digest;
-    const auto Original = Saved / ("ProofWorlds" + std::to_string(Schema / 1000)) / Leaf;
+    const auto Original = Saved / "ProofWorlds130" / Leaf;
     assert(Player.Lookup(Leaf, Link) == EResult::Missing);
     FPage Read;
     assert(Player.Read(Page, nullptr, Read) == EResult::Missing);

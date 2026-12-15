@@ -1,5 +1,6 @@
 #include "FieldGuide.h"
 #include "FieldGuideStorage.h"
+#include "WorldFolders.h"
 #include <chrono>
 #include <map>
 #if defined(_WIN32)
@@ -196,7 +197,7 @@ const FEntry* FPage::Find(FId Entry) const
 
 FGuide::FGuide(FPath Saved, bool Proof, unsigned Schema, std::uint64_t MaxMedia)
     : Root(Saved / (Proof ? "ProofFieldGuide1" : "FieldGuide1")),
-      Worlds(Saved / ((Proof ? "ProofWorlds" : "Worlds") + std::to_string(Schema / 1000))),
+      Worlds(Saved / ((Proof ? "ProofWorlds" : "Worlds") + std::to_string(LumeWorlds::FolderVersion))),
       Version(Schema), Budget(std::min(MediaLimit, MaxMedia))
 {
 }
