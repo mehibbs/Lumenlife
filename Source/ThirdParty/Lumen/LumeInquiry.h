@@ -44,9 +44,18 @@ typedef struct {
     LL6Gain lastGain;
     LL6Moment moment;
 } LL6Trial;
+// Returned by value. Check version and bytes against LL6_ABI and sizeof(LL6Layout),
+// contextBytes against ll_size(), and trialBytes against sizeof(LL6Trial).
 LL6Layout ll6_layout(void);
-// Use on disposable copies only. Start at or before tick-32 to retain gain provenance.
+// Start reads a matched context and history before the lesson and initialises
+// the trial. Start at or before tick-32 to retain gain provenance. key.shore
+// stores the living-shore flag. sequence counts from the start
+// of the journal, even when that event will occupy a reused ring slot.
 int ll6_start(const void *ctx,const LLHistory *h,LL6Trial *out,LL6Key key,int omit);
+// Advance disposable context and history copies one tick per call, reusing
+// the same trial through key.tick + LL6_POST. Copy moment before the next
+// step. A failed event match can be detected after stepping. Discard the
+// rejected branch instead of retrying from its possibly advanced state.
 int ll6_step(void *copy,LLHistory *h,LL6Trial *trial);
 #ifdef __cplusplus
 }
