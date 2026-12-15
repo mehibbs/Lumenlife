@@ -1,4 +1,4 @@
-# Lumenlife 13.5 · Lucky Thirteen
+# Lumenlife 13.6 · Lucky Thirteen
 
 ## The Long Return
 
@@ -520,7 +520,7 @@ Opal Deep is a repeatable study, using seed 306. At 03:38.75 on the simulation c
 | Esc | Close a panel, skip a film or open Settings. Press Q twice in Settings to quit. |
 | Alt + Enter | Toggle fullscreen |
 
-The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds135`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 12.9 uses `Worlds129`, 12.8 uses `Worlds128`, 12.7 uses `Worlds127`, 12.6 uses `Worlds126`, 12.5 uses `Worlds125`, 12.4 uses `Worlds124`, 12.3 uses `Worlds123`, 12.2 uses `Worlds122`, 12.1 uses `Worlds121`, 12.0 uses `Worlds120`, 11.2 uses `Worlds112`, 11.1 uses `Worlds111`, 11.0 uses `Worlds110`, 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
+The packaged game normally writes to `%LOCALAPPDATA%\Lumenlife\Saved\Worlds136`. Leave each filename intact. Loading reconstructs the original rules, world and family record from the seed. It verifies the full base state, the ecology checksum and separate checksums for social memory, rules, gripping pairs and light identities. Press Space to resume. Long histories can take time to reconstruct. Version 12.9 uses `Worlds129`, 12.8 uses `Worlds128`, 12.7 uses `Worlds127`, 12.6 uses `Worlds126`, 12.5 uses `Worlds125`, 12.4 uses `Worlds124`, 12.3 uses `Worlds123`, 12.2 uses `Worlds122`, 12.1 uses `Worlds121`, 12.0 uses `Worlds120`, 11.2 uses `Worlds112`, 11.1 uses `Worlds111`, 11.0 uses `Worlds110`, 10.6 keeps its saves in `Worlds106`, 10.5 in `Worlds105`, 10.4 in `Worlds104`, 10.3 in `Worlds103`, 10.2 in `Worlds102`, 10.1 in `Worlds101`, 10.0 in `Worlds100`, 9.6 in `Worlds96`, 9.0 in `Worlds90` and 8.3 uses `Worlds83`. Use the corresponding earlier build to read older saves.
 
 Native resume supports up to seven simulated days. Beyond that point S writes a separate archival snapshot and preserves your latest resumable file. The 13.x builds keep the 12.9 save format and filenames. Each build reads its own folder. To revisit a 12.9 world in 13.x, copy its manual save into the new folder and keep the original. No migration happens at launch.
 
