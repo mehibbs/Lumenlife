@@ -164,11 +164,11 @@ Open **Listen to the sea.cmd** in the Windows folder or start the game with `-Lu
 
 ### Rebuild the audio
 
-The [four performances](../Bridge/Audio/Score.md) and [nineteen effects](../Bridge/Audio/LifeSounds.md) come with local Node.js renderers. These checks compare the renders in memory with the shipped source masters.
+The [four performances](../Tools/Audio/Score.md) and [nineteen effects](../Tools/Audio/LifeSounds.md) come with local Node.js renderers. These checks compare the renders in memory with the shipped source masters.
 
 ```powershell
-node Bridge/Audio/render-life.cjs --check
-node Bridge/Audio/render-score.cjs --check
+node Tools/Audio/render-life.cjs --check
+node Tools/Audio/render-score.cjs --check
 node Tests/Audio.cjs --self-test
 ```
 
@@ -689,13 +689,13 @@ The C core and neural controller are under Bridge/Core. The classic World byte l
 
 FirstTide handles the planet, descent, discovery captions and the lens handoff. The orbit and the bioluminescent water column use M_Orbit and M_Current8. M_Stratus8 forms the cloud banks. The older M_Deep material remains available for comparison. TideType.h draws the engraved wordmark from the 3.0 contours. LumeClock drives simulation and replay. Bridge/History.inc mirrors the observation data at each tick alongside every checkpoint. LivingJournal.cpp chooses brief notices from that record. Landfall handles the camera, controls and capture. LumeShoal batches animated meshes. LumeHabitat builds the landscape, sea, lighting and sky. LumeHUD renders the observer controls. All geometry uses the simulation’s coordinate space. The shoreline material reads signed water depth from the displaced mesh. Clocks, camera motion, plant geometry and particle lighting never consume the simulation random stream.
 
-See Bridge/Audio/README.md, Weave.md and FirstTide.md for the public-domain editions, existing performances, cue timing and effects. Unreal Engine and its build tools are separate from this project archive.
+See Tools/Audio/README.md, Weave.md and FirstTide.md for the public-domain editions, existing performances, cue timing and effects. Unreal Engine and its build tools are separate from this project archive.
 
 ## GitHub Actions on main
 
 [Windows build](../.github/workflows/main.yml) runs on pushes to main only. The hosted Windows job checks script and project syntax, builds the native library and runs the core, replay, probe, wild, hunt, study, research figure and audio checks. To repeat the syntax checks locally, run `./Scripts/Lint.ps1` with PowerShell 7, Python 3 and Node.js on PATH. The other commands are in the workflow. Long studies and performance benchmarks stay manual.
 
-Use Node.js 24.24.0 on Windows x64 for the byte-for-byte [score check](../Bridge/Audio/Score.md). The hosted job pins this version because numerical differences between runtimes can change individual audio samples.
+Use Node.js 24.24.0 on Windows x64 for the byte-for-byte [score check](../Tools/Audio/Score.md). The hosted job pins this version because numerical differences between runtimes can change individual audio samples.
 
 ### Enable Windows Shipping
 

@@ -13,7 +13,7 @@ $mix='[2:a]asplit=2[wash][depth];[wash]volume=0.64,afade=t=in:st=0:d=2:curve=hsi
     '[depth]volume=0.78,afade=t=in:st=22.9:d=2.8:curve=hsin[sea];[1:a]adelay=15000:all=1[film];'+
     '[film][orbit][sea]amix=inputs=3:normalize=0,afade=t=out:'+$fade+'[score]'
 $inputArgs=@('-hide_banner','-loglevel','error','-nostdin','-y','-framerate','30','-start_number','0',
-    '-i',"$Reel\frame-%04d.png",'-i',"$root\Bridge\Audio\S_FirstTide.wav",'-stream_loop','-1','-i',"$root\Bridge\Audio\S_Sea.wav",
+    '-i',"$Reel\frame-%04d.png",'-i',"$root\Tools\Audio\S_FirstTide.wav",'-stream_loop','-1','-i',"$root\Tools\Audio\S_Sea.wav",
     '-filter_complex',$mix,'-map','0:v:0','-map','[score]','-t',$duration,'-c:v','libx264','-crf','15','-preset','fast',
     '-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-colorspace','bt709','-color_primaries','bt709',
     '-color_trc','bt709','-c:a','aac','-b:a','256k')

@@ -110,7 +110,7 @@ The music
 
 These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
-under Bridge/Audio. The recordings and effects work offline.
+under Tools/Audio. The recordings and effects work offline.
 
 This version keeps its own saves in Worlds133. Open older worlds in the
 version that saved them.

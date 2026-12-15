@@ -9,7 +9,7 @@ import wave
 import unreal as ue
 
 DEST = "/Game/Lumen"
-SOURCE = os.path.join(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()), "Bridge", "Audio")
+SOURCE = os.path.join(ue.Paths.convert_relative_path_to_full(ue.Paths.project_dir()), "Tools", "Audio")
 LIB = ue.EditorAssetLibrary
 
 

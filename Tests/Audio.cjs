@@ -48,7 +48,7 @@ function checkAssets(assets) {
     assert.deepEqual([...assets.keys()].sort(),names.slice().sort());
     for(const name of names){
         const [channels,loop,seconds] = assets.get(name);
-        const file=path.resolve(__dirname,'../Bridge/Audio',name+'.wav');
+        const file=path.resolve(__dirname,'../Tools/Audio',name+'.wav');
         const fd=fs.openSync(file,'r'), h=Buffer.alloc(44);
         try{assert.equal(fs.readSync(fd,h,0,44,0),44)}finally{fs.closeSync(fd)}
         const src=header(h,fs.statSync(file).size);

@@ -323,7 +323,7 @@ Press **F9** to adjust the mix. With the mix open during live play, press **Ente
 - **Listen for Mara.** Open **Explore the Tide.cmd**, find the birth in the highlights and listen for a soft intake and a second wet release. A single tick contains the meal and the birth.
 - **Hear both sides.** Open **Watch Tara and Eos.cmd** and press **F3**. A pursuit and a return drain can land on the same tick. Listen for the sharp contact against the rush from the other side.
 
-[Sound controls](Notes/Guide.md#audio) · [Performances and historical scores](Bridge/Audio/Score.md) · [Creature and habitat sounds](Bridge/Audio/LifeSounds.md)
+[Sound controls](Notes/Guide.md#audio) · [Performances and historical scores](Tools/Audio/Score.md) · [Creature and habitat sounds](Tools/Audio/LifeSounds.md)
 
 </details>
 

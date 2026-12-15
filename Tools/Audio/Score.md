@@ -15,7 +15,7 @@ The four stereo masters are electronic performances of three public-domain score
 
 ## Reproducing the performances
 
-From the project root run `node Bridge/Audio/render-score.cjs --check` to render in memory and compare all four WAVs byte for byte with the included masters. Omit `--check` to replace the four source WAVs. No installation beyond Node.js is required. The comparison was tested with Node.js 24.24.0 on Windows x64. A change of numerical runtime can affect the last bit of PCM conversion. The packaged game uses the imported SoundWaves.
+From the project root run `node Tools/Audio/render-score.cjs --check` to render in memory and compare all four WAVs byte for byte with the included masters. Omit `--check` to replace the four source WAVs. No installation beyond Node.js is required. The comparison was tested with Node.js 24.24.0 on Windows x64. A change of numerical runtime can affect the last bit of PCM conversion. The packaged game uses the imported SoundWaves.
 
 The [renderer](render-score.cjs) assigns each player a seat, spectral envelope and small independent changes in tuning and vibrato. Struck sounds have partials with separate decays. Early reflections feed into a stereo field with eight recirculating paths. Each cue has its own fixed random seed. The game clock and simulation supply no random numbers to these files.
 

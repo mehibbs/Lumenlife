@@ -1,4 +1,4 @@
-// Run node render-weave.cjs in Bridge/Audio. No downloads or audio devices.
+// Run node render-weave.cjs in Tools/Audio. No downloads or audio devices.
 // The only pitched source is the project's own Beethoven rendering in
 // S_FirstTide.wav. See Weave.md for the 1802 edition and camera cues.
 'use strict';

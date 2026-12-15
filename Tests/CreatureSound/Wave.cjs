@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const names = ['Feed','Share','Give','Take','Bud','Loss','Scavenge','Pursuit'];
-const bank = path.resolve(__dirname,'../../Bridge/Audio');
+const bank = path.resolve(__dirname,'../../Tools/Audio');
 const frames = require(path.join(bank,'LifeSounds.json'));
 const envelopes = fs.readFileSync('Envelope.csv','utf8').trim().split(/\r?\n/);
 assert.equal(envelopes.length,names.length);
