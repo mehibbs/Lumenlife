@@ -11,10 +11,27 @@ internal sealed partial class Dashboard
 {
     ListBox worlds;
 
+    void LayoutLibrary(bool compact)
+    {
+        bool populated = worlds.Items.Count > 0;
+        Show("LibraryHead", !compact && populated);
+        Show("LoadHint", populated);
+        Show("Open", populated);
+        Element("Browser").Margin = new Thickness(compact ? 18 : 40);
+        foreach (ListBoxItem item in worlds.Items)
+        {
+            var content = (Grid)item.Content;
+            content.Children[0].Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            content.Children[1].Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
     void BindLibrary()
     {
         worlds = (ListBox)Element("Worlds");
         Click("Load", Browse);
+        Click("EmptyNew", () => StartWorld(true));
+        Click("EmptyQuick", () => StartWorld(false));
         Click("Back", () => Page("Home", "Load"));
         Click("Open", OpenSelected);
         worlds.MouseDoubleClick += delegate(object sender, MouseButtonEventArgs args) {
@@ -45,8 +62,17 @@ internal sealed partial class Dashboard
                 Foreground = row.Children.Count == 0 ? Surface.Mint : Surface.White
             });
         }
-        var item = new ListBoxItem { Content = row, Tag = world.Id };
-        AutomationProperties.SetName(item, String.Join(", ", fields));
+        var content = new Grid();
+        content.Children.Add(row);
+        string details = String.Format("Age {1}   ·   Population {2}   ·   Deepest generation {3}\nLast played {4}", fields);
+        var compact = new StackPanel();
+        compact.Children.Add(new TextBlock { Text = fields[0], Foreground = Surface.Mint,
+            FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        compact.Children.Add(new TextBlock { Text = details, Foreground = Surface.White,
+            TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(compact);
+        var item = new ListBoxItem { Content = content, Tag = world.Id };
+        AutomationProperties.SetName(item, fields[0] + ", " + details);
         return item;
     }
 
@@ -115,6 +141,7 @@ internal sealed partial class Dashboard
         preferences = value;
         double zoom = value.Zoom ? 1.25 : 1;
         Element("ContentArea").LayoutTransform = new ScaleTransform(zoom, zoom);
+        Element("ClosingChoice").LayoutTransform = new ScaleTransform(zoom, zoom);
         FitPage();
     }
 

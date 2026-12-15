@@ -59,6 +59,8 @@ internal sealed partial class Dashboard
         else
         {
             Option("Remember").IsChecked = false;
+            T("CloseMessage").Text = status.Name + (status.Speed == 0 ? " will stay paused" : " will keep running") +
+                " in the background. Use the Lumenlife icon in the notification area to return.";
             Overlay("ClosingChoice");
         }
     }

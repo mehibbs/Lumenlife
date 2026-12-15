@@ -23,9 +23,57 @@ internal sealed partial class Dashboard
     int[] lastEvents;
     bool recent;
     DateTime manualSave;
+    int missingLume;
+
+    // Keep commands above the scrollable observations. On a narrow desktop,
+    // put the selectable sea first and give each graph the full width.
+    void LayoutLive(double width)
+    {
+        bool splitHeader = width < 810;
+        DockPanel.SetDock(Element("Actions"), splitHeader ? Dock.Bottom : Dock.Right);
+        Element("Actions").Margin = new Thickness(0, splitHeader ? 8 : 0, 0, 0);
+        DockPanel.SetDock(Element("Clock"), splitHeader ? Dock.Top : Dock.Left);
+        Element("Clock").Margin = new Thickness(0, 0, 0, splitHeader ? 5 : 0);
+        DockPanel.SetDock(Element("LastSave"), splitHeader ? Dock.Top : Dock.Right);
+        bool stack = width < 950;
+        var rows = ((Grid)Element("Panels")).RowDefinitions;
+        rows[0].Height = new GridLength(stack ? 126 : 76);
+        rows[2].MinHeight = stack ? Math.Min(435, width * .55 + 50) : 256;
+        rows[4].MinHeight = stack ? 277 : 190;
+        rows[5].Height = new GridLength(stack ? 208 : 0);
+        rows[6].Height = new GridLength(stack ? 196 : 0);
+        PlacePanel("Trends", stack ? 4 : 2, 0, stack);
+        PlacePanel("SeaPanel", 2, stack ? 0 : 2, stack);
+        PlacePanel("Details", stack ? 5 : 4, 0, stack);
+        PlacePanel("Journal", stack ? 6 : 4, stack ? 0 : 2, stack);
+        draws["Stats"].Stacked = stack;
+        draws["Stats"].InvalidateVisual();
+        SizePanels();
+    }
+
+    void SizePanels()
+    {
+        // Bound the journal before measuring it. A long list of milestones
+        // should scroll inside its card without stretching its neighbours.
+        var panels = (Grid)Element("Panels");
+        double minimum = panels.RowDefinitions.Sum(row =>
+            row.Height.IsAbsolute ? row.Height.Value : row.MinHeight);
+        panels.Height = Math.Max(minimum, Element("Observations").ActualHeight);
+    }
+
+    void PlacePanel(string name, int row, int column, bool fullWidth)
+    {
+        var item = Element(name);
+        Grid.SetRow(item, row);
+        Grid.SetColumn(item, column);
+        Grid.SetColumnSpan(item, fullWidth ? 3 : 1);
+        item.Margin = new Thickness(0, row > 4 ? 10 : 0, 0, 0);
+    }
 
     void BindLive()
     {
+        Element("Observations").SizeChanged += delegate { SizePanels(); };
+        Element("Observations").PreviewMouseWheel += ScrollPanels;
         foreach (string item in new[] { "Stats", "Genes", "Builds", "Chart", "Map" })
         {
             draws[item] = new Surface(frame, item);
@@ -39,6 +87,7 @@ internal sealed partial class Dashboard
                 Display();
             });
         Click("Pause", TogglePause);
+        Click("Clear", () => { Select(0); Element("Map").Focus(); });
         Click("Save", Save);
         Click("Recent", () => Range(true));
         Click("All", () => Range(false));
@@ -50,20 +99,22 @@ internal sealed partial class Dashboard
         map.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs args) {
             map.Focus();
             var picture = draws["Map"];
-            Point position = args.GetPosition(picture);
-            double nearest = 18 * 18;
-            int selected = 0;
-            for (int i = 0; i < frame.Visible; ++i)
-            {
-                double dx = frame.Points[i * 6] * picture.ActualWidth / 1800 - position.X;
-                double dy = frame.Points[i * 6 + 1] * picture.ActualHeight / 1170 - position.Y;
-                double distance = dx * dx + dy * dy;
-                if (distance >= nearest) continue;
-                nearest = distance;
-                selected = (int)frame.Points[i * 6 + 2];
-            }
-            Select(selected);
+            Select(picture.NearestLume(args.GetPosition(picture)));
         };
+    }
+
+    // WPF swallows wheel events at the ends of nested scroll viewers.
+    // Let the parent continue when the journal has reached its limit.
+    void ScrollPanels(object sender, MouseWheelEventArgs args)
+    {
+        var notes = (ScrollViewer)Element("NoteList");
+        if (notes.IsMouseOver && (args.Delta < 0 ? notes.VerticalOffset < notes.ScrollableHeight :
+                                                   notes.VerticalOffset > 0)) return;
+        var panels = (ScrollViewer)Element("Observations");
+        var target = panels.ScrollableHeight > 0 ? panels : (ScrollViewer)Element("Viewport");
+        if (target.ScrollableHeight == 0) return;
+        target.ScrollToVerticalOffset(target.VerticalOffset - args.Delta * .75);
+        args.Handled = true;
     }
 
     void MapKeys(object sender, KeyEventArgs args)
@@ -83,10 +134,9 @@ internal sealed partial class Dashboard
     {
         Run(null, async () => {
             if (id != 0 && status.Speed != 0) Accept(await Call("Pace", "", 0));
+            missingLume = 0;
             frame.Selected = id;
             await ReadFrame();
-            if (id != 0 && frame.Selected == 0)
-                Inform("That Lume is no longer on the map. Choose another to follow.");
         });
     }
 
@@ -132,6 +182,8 @@ internal sealed partial class Dashboard
     void ResetDisplay()
     {
         frame.Selected = 0;
+        missingLume = 0;
+        ((ScrollViewer)Element("Observations")).ScrollToHome();
         requested = 100;
         lastEvents = null;
         recent = retryIntro = false;
@@ -144,7 +196,9 @@ internal sealed partial class Dashboard
     {
         Reply view = await Call("Frame", "", recent ? 1 : 0);
         Accept(view);
+        int following = frame.Selected;
         frame.Read(view);
+        if (following != 0 && frame.Selected == 0) missingLume = following;
         Display();
     }
 
@@ -188,20 +242,28 @@ internal sealed partial class Dashboard
         B("Pause").Content = running ? "Ⅱ   Pause" : "▶   Run";
         T("Activity").Text = status.Extinct ? "Extinct" : running ? "Running" : "Paused";
         T("Activity").Foreground = running && !status.Extinct ? Surface.Mint : Surface.Gold;
+        ((Border)Element("Lamp")).Background = running && !status.Extinct ? RunningLamp : PausedLamp;
         T("Time").Text = Frame.Time(frame.Tick);
         T("Era").Text = "Era " + frame.Value(Metric.Era);
         MeasurePace();
 
         int selected = frame.SelectedIndex();
+        T("SeaTitle").Text = selected < 0 ? "Your sea" : "Following #" + frame.Selected;
+        T("SeaTitle").Foreground = selected < 0 ? Surface.White : Surface.Gold;
+        Show("Clear", selected >= 0 || missingLume != 0);
+        B("Explore").ToolTip = selected < 0 ? "Pause and explore the current sea (F11)" :
+            "Pause and visit Lume #" + frame.Selected + " in 3D (F11)";
         T("MapLabel").Text = (frame.Visible < frame.Value(Metric.Living) ? frame.Visible + " shown   ·   " : "") +
                              frame.Value(Metric.Ashore) + " on land";
         string description = frame.Visible == 0 ? "No living Lumes" :
-            "Largest line #" + frame.Value(Metric.Root) + "   ·   " + frame.Value(Metric.Family) + " living   ·   Select a Lume";
+            "Click a Lume to pause and follow   ·   Largest line #" + frame.Value(Metric.Root) +
+            " (" + frame.Value(Metric.Family) + ")";
+        if (missingLume != 0) description = "Lume #" + missingLume + " is no longer on the map.";
         if (selected >= 0)
-            description = "Lume #" + frame.Selected + "   ·   Gen " + frame.Points[selected * 6 + 3] +
-                          "   ·   Line #" + frame.Points[selected * 6 + 4];
+            description = "Gen " + frame.Points[selected * 6 + 3] + "   ·   Line #" + frame.Points[selected * 6 + 4] +
+                (frame.Points[selected * 6 + 5] > 0 ? "   ·   Holding a frond" : "") + "   ·   F11 to visit";
         T("MapInfo").ToolTip = T("MapInfo").Text = description;
-        AutomationProperties.SetItemStatus(Element("Map"), description);
+        AutomationProperties.SetItemStatus(Element("Map"), T("SeaTitle").Text + ". " + description);
         AutomationProperties.SetName(Element("Stats"), String.Format(
             "Population {0}, deepest generation {1}, founding lines {2}, births {3}, deaths {4}, lessons {5}",
             frame.Values[1], frame.Values[3], frame.Values[2], frame.Values[5], frame.Values[6], frame.Values[7]));
@@ -215,6 +277,8 @@ internal sealed partial class Dashboard
         T("Disk").Text = (status.DiskBytes / 1048576.0).ToString("0.00") + " MiB";
         Notes();
     }
+
+    static readonly Brush RunningLamp = Surface.Paint("#20463E"), PausedLamp = Surface.Paint("#423424");
 
     void Notes()
     {
