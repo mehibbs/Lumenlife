@@ -37,7 +37,7 @@ if($record.LastWriteTimeUtc -lt $start -or (Get-Content -Raw $record.FullName) -
     throw 'Incomplete Within Reach proof'
 }
 $saves=@(Get-ChildItem -LiteralPath $dest -Filter '*.lumen' -File -Recurse)
-if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds130' -or
+if($saves.Count -ne 1 -or $saves[0].Directory.Name -cne 'ProofWorlds131' -or
    $saves[0].Name -notlike 'Lumenlife-129Reach-709-10869-107-*'){throw 'Unexpected save after preview'}
 $json=Get-Content -Raw -LiteralPath $saves[0].FullName | ConvertFrom-Json
 if($json.schema -ne 129001 -or $json.rules -ne 100 -or $json.checksum -ne 631505320 -or
