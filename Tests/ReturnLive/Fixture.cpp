@@ -59,7 +59,8 @@ struct FFixture
         const float Dt = FMath::Clamp(DeltaSeconds, .0001f, .25f);
         constexpr int ReturnFirst = 980;
         constexpr double ReturnSeconds = .25;
-#include "LiveProbe.inl"
+// Use the versioned export on the include path, bypassing the local template.
+#include <LiveProbe.inl>
         SeaStep = FastClock.Step(FrameStart, Dt, !bBench && Rate == 10.);
         if (!bBench)
         {

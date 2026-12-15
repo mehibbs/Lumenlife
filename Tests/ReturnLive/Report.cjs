@@ -24,15 +24,25 @@ function schedule() {
     return jobs;
 }
 
-function autosaves(dir, profile, seed) {
+function readRuntime(out) {
+    const runtime = json(path.join(out, 'Runtime.json'));
+    assert.match(runtime.release, /^[0-9a-f]{40}$/);
+    assert([128, 129].includes(runtime.version));
+    assert.equal(runtime.receipt, runtime.version === 128 ? 'LUMEN_RETURN_128' : 'LUMEN_RETURN_129_' + runtime.release);
+    return runtime;
+}
+
+function autosaves(dir, profile, seed, version) {
     const files = fs.readdirSync(dir, {recursive: true}).filter(f => /\.lumen(?:\.part)?$/i.test(f));
     return files.map(file => {
-        assert.equal(path.dirname(file), path.join(profile, 'ProofWorlds128'), 'save isolation');
+        assert.equal(path.dirname(file), path.join(profile, 'ProofWorlds' + version), 'save isolation');
         const data = json(path.join(dir, file));
-        assert(data.format === 'lumen-12.8' && data.schema === 128001 && data.seed === seed);
+        assert.equal(data.format, version === 129 ? 'lumen-12.9' : 'lumen-12.8');
+        assert.equal(data.schema, version * 1000 + 1);
+        assert.equal(data.seed, seed);
         assert(data.rules === 112 && data.hz === 16 && data.shore === 1 && data.wild === 1);
         const leaf = path.basename(file);
-        assert(leaf.startsWith('Lumenlife-128TasteAuto-' + seed + '-' + data.tick + '-' + data.focus + '-'));
+        assert(leaf.startsWith('Lumenlife-' + version + 'TasteAuto-' + seed + '-' + data.tick + '-' + data.focus + '-'));
         assert.match(leaf, /-[0-9A-F]{8}-[0-9A-F]{8}\.lumen$/i);
         const bytes = Buffer.from(data.origin, 'base64');
         assert(bytes.length === 2607084 && bytes.readInt32LE() === data.tick);
@@ -125,6 +135,7 @@ function verify(job, first, states, frames, native, saves) {
 }
 
 function fixtures(out) {
+    const runtime = readRuntime(out);
     const jobs = schedule();
     assert.equal(jobs.filter(j => j.speed === 10 && j.seconds === 30).length, 10);
     assert.equal(jobs.filter(j => j.seconds === 300 && j.seed === 91638 && j.rule === 112).length, 1);
@@ -135,7 +146,7 @@ function fixtures(out) {
         const native = read(path.join(dir, 'Native.csv'));
         const states = read(path.join(dir, 'ReplayFixture', 'LiveState.csv'));
         const frames = read(path.join(dir, 'ReplayFixture', 'LiveFrames.csv'));
-        assert.equal(text(path.join(dir, 'ReplayFixture', 'LiveDone.txt')), 'LUMEN_RETURN_128');
+        assert.equal(text(path.join(dir, 'ReplayFixture', 'LiveDone.txt')), runtime.receipt);
         const review = () => verify(job, 980, states, frames, native, []);
         const result = review();
         assert(result.pass && result.last === 1020 && result.decisions > 0);
@@ -165,29 +176,34 @@ function fixtures(out) {
     const frames = read(path.join(stall, 'ReplayFixture', 'LiveFrames.csv'));
     const result = verify({seed: 71038, rule: 112, speed: 10, seconds: .25}, 980, states, frames, native, []);
     assert(result.pass && result.clamps === 1 && result.recovered === 1 && result.ticks === 65);
-    const saved = autosaves(stall, 'ReplayFixture', 71038);
+    assert.equal(text(path.join(stall, 'ReplayFixture', 'LiveDone.txt')), runtime.receipt);
+    const saved = autosaves(stall, 'ReplayFixture', 71038, runtime.version);
     assert.equal(saved.length, 1);
     same(saved[0], native.at(-1), ['tick', ...hashes.filter(k => k !== 'history')]);
-    assert.throws(() => autosaves(stall, 'Saved', 71038), /save isolation/);
-    assert.throws(() => autosaves(stall, 'ReplayFixture', 91638));
+    assert.throws(() => autosaves(stall, 'Saved', 71038, runtime.version), /save isolation/);
+    assert.throws(() => autosaves(stall, 'ReplayFixture', 71038, runtime.version === 128 ? 129 : 128), /save isolation/);
+    assert.throws(() => autosaves(stall, 'ReplayFixture', 91638, runtime.version));
     console.log('PASS synthetic stall recovery, native step order, proof save and wrong profile refusals');
     write(path.join(out, 'Fixture.csv'), rows);
     console.log('PASS 7 real clock fixtures, independent native replay, corrupted order, ticks, RNG, history and elapsed misses');
 }
 
 function report(out) {
+    const runtime = readRuntime(out);
     const jobs = schedule();
     assert.deepEqual(json(path.join(out, 'Plan.json')), jobs);
-    const digest = json(path.join(out, 'Build.json')).shipping;
+    const build = json(path.join(out, 'Build.json'));
+    assert.equal(build.release, runtime.release);
+    const digest = build.shipping;
     validDigest(digest);
     const states = [], saves = [];
     const rows = collect(path.join(out, 'Live'), jobs, 1, (job, dir, attempt) => {
         const info = load(dir, job, attempt, digest, ['LiveFrames.csv', 'LiveState.csv', 'LiveDone.txt']);
         const saved = path.join(dir, 'Saved');
-        assert.equal(text(path.join(saved, 'LiveDone.txt')), 'LUMEN_RETURN_128');
+        assert.equal(text(path.join(saved, 'LiveDone.txt')), runtime.receipt);
         assert(!fs.existsSync(path.join(saved, 'LiveFailure.txt')));
         const samples = read(path.join(saved, 'LiveState.csv'));
-        const autos = autosaves(dir, 'Saved', job.seed);
+        const autos = autosaves(dir, 'Saved', job.seed, runtime.version);
         assert.deepEqual(autos.map(s => s.sha256).sort(), json(path.join(dir, 'Saves.json')).sort(), 'changed save');
         const file = path.join(dir, 'Native.csv');
         assert.equal(sha(file), text(path.join(dir, 'Native.sha256')));
