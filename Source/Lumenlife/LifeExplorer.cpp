@@ -307,6 +307,11 @@ public:
     virtual FReply OnPreviewKeyDown(const FGeometry&,const FKeyEvent& Event) override
     {
         const FKey K=Event.GetKey();
+        if (Model->bEngineView && K == EKeys::F11)
+        {
+            if (!Event.IsRepeat()) Model->Send(ELifeAction::Simulate);
+            return FReply::Handled();
+        }
         if(Model->Social){
             if(K==EKeys::F10||K==EKeys::F12)return FReply::Handled();
             if(!bShowingHelp&&!Event.IsRepeat()&&Model->SocialKey(K))return FReply::Handled();

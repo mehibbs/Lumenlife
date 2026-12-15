@@ -1,153 +1,268 @@
 #include "Landfall.h"
-#include "DeepTime.h"
-#include "Windows/WindowsHWrapper.h"
+#include "Async/Async.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "ExplorePipe.h"
 
-// Only the dashboard owns the durable world. A visit borrows an immutable
-// starting state and returns the live endpoint for independent verification.
+using LumeExplore::ECommand;
+
 struct FDeepVisit
 {
-    DeepTime::Packet* Packet = nullptr;
-    FGuid Run;
-    int32 ProofFrames = 0;
+    LumeExplore::FChannel Channel;
+    TFuture<TUniquePtr<LumeExplore::FReply>> Pending;
+    int32 Speed = 0;
+    double NextRead = 0.;
+    double Received = 0.;
+    bool Blending = false;
+    bool NeedPausedFrame = false;
+    bool Leaving = false;
     bool Test = false;
+    int32 ProofFrames = 0;
+    int32 Start = 0;
+    uint32 FirstHash = 0;
 
-    ~FDeepVisit()
+    bool Accept(FLumeClock& Clock, TUniquePtr<LumeExplore::FReply> Reply)
     {
-        if (Packet) ::UnmapViewOfFile(Packet);
-    }
-
-    bool Connect(const FString& Ticket)
-    {
-        FGuid Id;
-        if (!FGuid::ParseExact(Ticket, EGuidFormats::Digits, Id)) return false;
-        const FString Name = TEXT("Local\\Lume140-") + Ticket;
-        HANDLE Mapping = ::OpenFileMappingW(FILE_MAP_WRITE, false, *Name);
-        if (!Mapping) return false;
-        Packet = static_cast<DeepTime::Packet*>(::MapViewOfFile(Mapping, FILE_MAP_WRITE, 0, 0, DeepTime::MapBytes));
-        ::CloseHandle(Mapping);
-        return Packet && FPlatformAtomics::InterlockedCompareExchange(&Packet->Status,
-            DeepTime::Opening, DeepTime::Offered) == DeepTime::Offered;
-    }
-
-    bool Restore(FLumeClock& Clock)
-    {
-        auto& P = *Packet;
-        const LLHistory& H = P.History;
-        if (P.Schema != DeepTime::Version || P.ContextBytes != ll_size() || P.ContextBytes > 3000000 ||
-            P.Seed != Clock.Frame.Seed || P.Start < 0 || P.Start > DeepTime::MaxTicks ||
-            H.tick != P.Start || H.count < 0 || H.count > LL_LIVES_SLOTS ||
-            H.serial < H.count || H.serial > DeepTime::MaxLives || H.deaths != H.serial - H.count ||
-            P.Watch.count != H.count || P.Watch.serial != H.serial) return false;
-        FMemory::Memcpy(Clock.Active.GetData(), P.Context(), P.ContextBytes);
-        if (Clock.Present() != P.Start || ll_rules(Clock.Active.GetData()) != LL_RULE_WILD ||
-            !ll_valid(Clock.Active.GetData())) return false;
-        auto& Ledger = Clock.Ledger;
-        Ledger.Rows.Empty();
-        for (int32 Index = 0; Index < H.serial; ++Index)
+        if (!Reply || !Reply->Observation) return false;
+        if (Reply->Observation->NeedsFullLedger(Clock))
         {
-            const auto& Life = P.Lives()[Index];
-            if (Life.Parent < 0 || Life.Parent > Index || Life.Root < 1 || Life.Root > Index + 1 ||
-                Life.Entered < 0 || Life.Entered > P.Start || Life.Death > P.Start) return false;
-            FLifeRow Row;
-            Row.Id = Index + 1;
-            Row.Parent = Life.Parent;
-            Row.Root = Life.Root;
-            Row.Era = Life.Era;
-            Row.Gen = Life.Gen;
-            Row.Entered = Life.Entered;
-            Row.Birth = Life.Birth;
-            Row.Death = Life.Death;
-            Row.Clan = Life.Clan;
-            Row.Pairs = Life.Pairs;
-            Row.Hue = Life.Hue;
-            FMemory::Memcpy(Row.Gene, Life.Gene, sizeof Row.Gene);
-            FMemory::Memcpy(Row.Wild, Life.Wild, sizeof Row.Wild);
-            Row.bHasBody = Life.Reach >= .03f && Life.Reach <= .97f &&
-                           Life.Power >= .03f && Life.Power <= .97f;
-            if (Row.bHasBody)
-            {
-                Row.Reach = Life.Reach;
-                Row.Power = Life.Power;
-            }
-            Ledger.Rows.AddElement(Row);
+            Reply = Channel.Call(ECommand::Observe);
+            if (!Reply || !Reply->Observation) return false;
         }
-        Ledger.Watch = P.Watch;
-        *Clock.LiveNotes = H;
-        Clock.At = P.Start;
-        Clock.LastTick = INDEX_NONE;
-        Clock.Rewind.Reset();
-        Clock.Store();
-        Clock.Render();
-        if (Clock.Now->seed != P.Seed || Clock.Now->count != H.count) return false;
-        for (int32 Index = 0; Index < H.count; ++Index)
+        Speed = Reply->Speed;
+        if (Speed != 0 && Speed != 1 && Speed != -2) return false;
+        const int32 Before = Clock.Frame.Tick;
+        if (!Reply->Observation->Apply(Clock, Speed != 0)) return false;
+        if (Clock.Frame.Tick != Before)
         {
-            const int32 Id = Clock.Now->actors[Index].id;
-            if (Id != H.people[Index].id || Id != P.Watch.ids[Index] || Id < 1 ||
-                Id > H.serial || Ledger.Rows[Id-1].Death) return false;
+            Received = FPlatformTime::Seconds();
+            Blending = Speed && Clock.Frame.Tick - Before == 1;
         }
-        Clock.Frame.Focus = Clock.Frame.Get(P.Focus) ? P.Focus : H.count ? H.people[0].id : 0;
-        Run = Ledger.RunId();
-        FPlatformAtomics::InterlockedExchange(&P.Status, DeepTime::Exploring);
         return true;
     }
 
-    void Finish(const FLumeClock& Clock)
+    void FinishRead()
     {
-        if (Clock.Ledger.RunId() != Run || !Clock.Ledger.Complete() ||
-            Clock.Present() < Packet->Start || Clock.Present() > DeepTime::MaxTicks ||
-            Clock.Ledger.Num() > DeepTime::MaxLives || Clock.LiveNotes->tick != Clock.Present())
+        // A picture requested before a control change can carry the old pace.
+        if (Pending.IsValid())
         {
-            FPlatformAtomics::InterlockedExchange(&Packet->Status, DeepTime::Rejected);
-            return;
+            Pending.Wait();
+            Pending = {};
         }
-        Packet->History = *Clock.LiveNotes;
-        Packet->Watch = Clock.Ledger.Watch;
-        FMemory::Memcpy(Packet->Context(), Clock.Active.GetData(), ll_size());
-        FPlatformAtomics::InterlockedExchange(&Packet->Status, DeepTime::Returned);
+    }
+
+    bool Pace(int32 Requested)
+    {
+        FinishRead();
+        auto Reply = Channel.Call(ECommand::Pace, Requested);
+        if (!Reply || Reply->Error[0] || Reply->Speed != Requested) return false;
+        Speed = Reply->Speed;
+        NextRead = 0.;
+        NeedPausedFrame = Speed == 0;
+        return true;
+    }
+
+    bool Refresh(FLumeClock& Clock)
+    {
+        return Accept(Clock, Channel.Call(ECommand::Observe, Clock.Ledger.Num()));
+    }
+
+    bool Poll(FLumeClock& Clock)
+    {
+        if (Pending.IsReady() && !Accept(Clock, Pending.Consume())) return false;
+        const double Now = FPlatformTime::Seconds();
+        if (Speed && !Pending.IsValid() && Now >= NextRead)
+        {
+            // At most one outstanding observation. The worker owns its copy
+            // of the channel and never touches the stage or native queries.
+            Pending = Async(EAsyncExecution::ThreadPool, [Pipe = Channel, From = Clock.Ledger.Num()]()
+            {
+                return Pipe.Call(ECommand::Observe, From);
+            });
+            NextRead = Now + (Speed == -2 ? 1. / 12. : 1. / 32.);
+        }
+        if (Blending)
+        {
+            const double TicksPerSecond = Speed == -2 ? 4. : 16.;
+            const float Previous = FMath::Clamp(float(1. - (Now - Received) * TicksPerSecond), 0.f, 1.f);
+            FEngineObservation::Blend(Clock, Previous);
+            Blending = Previous > 0.f;
+        }
+        return true;
+    }
+
+    bool Check(FLumeClock& Clock)
+    {
+        constexpr int32 Steps = 159;
+        constexpr int32 PausedFrames = 20;
+        constexpr int32 ChangedFrames = 8;
+        ++ProofFrames;
+        if (ProofFrames == PausedFrames)
+        {
+            if (Speed || Clock.Frame.Tick != Start || Clock.Present() != Start ||
+                Clock.StateHash() != FirstHash)
+                return false;
+            auto Reply = Channel.Call(ECommand::Step, Steps);
+            if (!Reply || Reply->Error[0] || Reply->Speed || !Refresh(Clock)) return false;
+        }
+        if (ProofFrames < PausedFrames + ChangedFrames) return true;
+        const uint32 Hash = Clock.StateHash();
+        if (Speed || Clock.Frame.Tick - Start != Steps || Clock.Present() != Clock.Frame.Tick ||
+            Clock.Record().tick != Clock.Frame.Tick || FirstHash == Hash)
+            return false;
+        UE_LOG(LogTemp, Display, TEXT("LUMEN_ENGINE_CHECK seed=%u start=%d tick=%d before=%u state=%u focus=%d alive=%d lives=%d deaths=%d"),
+            Clock.Frame.Seed, Start, Clock.Frame.Tick, FirstHash, Hash, Clock.Frame.Focus,
+            Clock.Frame.Bodies.Num(), Clock.Ledger.Num(), Clock.Record().deaths);
+        Leaving = true;
+        return true;
     }
 };
 
-bool ALumeStage::EnterDesk(const FString& Ticket)
+bool ALumeStage::EnterDesk(const FString& PipeName)
 {
+    const TCHAR* Args = FCommandLine::Get();
+    FString Session;
+    FGuid Id;
+    if (PipeName.IsEmpty() || PipeName.Len() > 240 || PipeName.Contains(TEXT("\\")) ||
+        PipeName.Contains(TEXT("/")) || !FParse::Value(Args, TEXT("LumeSession="), Session) ||
+        Session.Len() != 32 || !FGuid::ParseExact(Session, EGuidFormats::Digits, Id))
+        return false;
+
     auto VisitState = MakeShared<FDeepVisit>();
-    if (!VisitState->Connect(Ticket)) return false;
-    BeginWild(VisitState->Packet->Seed);
-    if (!VisitState->Restore(Simulation)) return false;
-    VisitState->Test = FParse::Param(FCommandLine::Get(), TEXT("LumeDeskCheck")) &&
-        FParse::Param(FCommandLine::Get(), TEXT("RenderOffscreen"));
+    auto& Pipe = VisitState->Channel;
+    Pipe.Path = std::wstring(L"\\\\.\\pipe\\") + *PipeName;
+    Pipe.ContextSize = ll_size();
+    for (int32 Index = 0; Index < 32; ++Index) Pipe.Session.Session[Index] = char(Session[Index]);
+    if (!VisitState->Refresh(Simulation) || VisitState->Speed) return false;
+
     DeskVisit = MoveTemp(VisitState);
+    auto& Frame = Simulation.Frame;
+    int32 Focus = 0;
+    FParse::Value(Args, TEXT("LumeFocus="), Focus);
+    Frame.Focus = Frame.Get(Focus) ? Focus : Frame.Bodies.IsEmpty() ? 0 : Frame.Bodies[0].Id;
     Restored();
-    Note(TEXT("Your sea is paused    /    Space   Play    /    F11   Return to Simulate"));
+    WorldLabel = FString::Printf(TEXT("Sea %u"), Frame.Seed);
+    if (Focus && Frame.Focus == Focus) WatchAction(EKeys::Five);
+    DeskVisit->Test = FParse::Param(Args, TEXT("LumeEngineCheck")) &&
+        FParse::Param(Args, TEXT("RenderOffscreen"));
+    DeskVisit->Start = Frame.Tick;
+    if (DeskVisit->Test) DeskVisit->FirstHash = Simulation.StateHash();
+    UE_LOG(LogTemp, Display, TEXT("LUMEN_ENGINE_READY seed=%u tick=%d focus=%d alive=%d"),
+        Frame.Seed, Frame.Tick, Frame.Focus, Frame.Bodies.Num());
+    if (!DeskVisit->Test && FParse::Param(Args, TEXT("LumeIntro")))
+    {
+        FlashTime = 0.;
+        bFreeze = false;
+        BeginTide(true, Frame.Seed);
+    }
+    else
+    {
+        Note(Frame.Bodies.IsEmpty() ? TEXT("Life has ended in this sea    /    F11   Simulate")
+            : TEXT("Your sea is paused    /    Space   Play    /    F11   Return to Simulate"));
+    }
     return true;
 }
 
-void ALumeStage::ReturnToDesk()
+void ALumeStage::ReturnToDesk(bool Failed)
 {
     if (!DeskVisit) return;
-    DeskVisit->Finish(Simulation);
+    auto& View = *DeskVisit;
+    View.Leaving = true;
+    View.FinishRead();
+    if (!Failed && View.Speed) Failed = !View.Pace(0);
+    SetActorTickEnabled(false);
+    if (Failed)
+    {
+        UE_LOG(LogTemp, Error, TEXT("LUMEN_ENGINE_FAILED tick=%d"), Simulation.Frame.Tick);
+        FPlatformMisc::RequestExitWithStatus(false, 14);
+    }
+    else FPlatformMisc::RequestExit(false);
+}
+
+void ALumeStage::DisconnectDesk()
+{
+    if (!DeskVisit) return;
+    // Closing the OS window bypasses F11. Never send a second command on
+    // an uncertain result, or replace the failure exit code in EndPlay.
+    if (!DeskVisit->Leaving)
+    {
+        DeskVisit->FinishRead();
+        if (DeskVisit->Speed) DeskVisit->Pace(0);
+    }
     DeskVisit.Reset();
 }
 
-bool ALumeStage::DeskInput()
+void ALumeStage::SaveAtDesk()
 {
-    if (DeskVisit->Test)
+    DeskVisit->FinishRead();
+    const auto Reply = DeskVisit->Channel.Call(ECommand::Save);
+    if (!Reply)
     {
-        if (++DeskVisit->ProofFrames < 20) return false;
-        if (bFreeze && Simulation.Present() == DeskVisit->Packet->Start &&
-            Simulation.Frame.Tick == Simulation.Present())
+        ReturnToDesk(true);
+        return;
+    }
+    if (Reply->Error[0]) Note(FString(TEXT("Save failed    /    ")) + UTF8_TO_TCHAR(Reply->Error));
+    else Note(TEXT("World saved"));
+}
+
+bool ALumeStage::UpdateDesk()
+{
+    auto& View = *DeskVisit;
+    if (View.Leaving) return false;
+    const int32 Before = Simulation.Frame.Tick;
+    if (View.Test)
+    {
+        const bool Passed = View.Check(Simulation);
+        if (!Passed || View.Leaving)
         {
-            Simulation.Seek(Simulation.Present() + 159);
-            Simulation.Render();
+            ReturnToDesk(!Passed);
+            return false;
         }
     }
-    else if (!Observer->WasInputKeyJustPressed(EKeys::F11))
+    else
     {
-        // Keep the final present available for inspection at the spike ceiling.
-        if (Simulation.Present() >= DeepTime::MaxTicks || Simulation.Ledger.Num() >= DeepTime::MaxLives-16384)
-            bFreeze = true;
-        return false;
+        // Modal readers retain exactly the picture they opened on. Pause the
+        // engine too, then collect its acknowledged endpoint on dismissal.
+        const bool Reading = Exploring() || JustNow || Investigation || FrondPicker || Revisit ||
+            Learning() || SettingsMenu;
+        const int32 Wanted = Reading || bFreeze ? 0 : Rate < 1. ? -2 : 1;
+        if (Wanted != View.Speed && !View.Pace(Wanted))
+        {
+            ReturnToDesk(true);
+            return false;
+        }
+        if (Reading) return true;
+        if (Wanted)
+        {
+            if (!View.Poll(Simulation))
+            {
+                ReturnToDesk(true);
+                return false;
+            }
+            if (!View.Speed)
+            {
+                bFreeze = true;
+                Sound();
+                Note(TEXT("The engine has paused this world    /    F11   Simulate"));
+            }
+        }
+        else if (View.NeedPausedFrame)
+        {
+            if (!View.Refresh(Simulation) || View.Speed)
+            {
+                ReturnToDesk(true);
+                return false;
+            }
+            FEngineObservation::Blend(Simulation, 0.f);
+            View.Blending = false;
+            View.NeedPausedFrame = false;
+        }
     }
-    ReturnToDesk();
-    FPlatformMisc::RequestExit(false);
+    if (Before != Simulation.Frame.Tick)
+    {
+        Landing = Simulation.Frame.FirstLanding;
+        Hero = Simulation.Frame.Pioneer;
+        if (Genesis < 0.) CheckLiveFocus(Simulation.Frame.Focus);
+    }
     return true;
 }

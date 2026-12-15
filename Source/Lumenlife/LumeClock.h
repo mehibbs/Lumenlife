@@ -115,11 +115,11 @@ struct FFlowSample
     LLShoreEffect HeldMove{}; // subsequent sweep, only with bHeldMove
 };
 
-// All mutation is single-threaded on the game clock. Bodies are interpolated
-// between neighbouring real ticks, including over wraps and slot compaction.
+// Only the game thread projects pictures. In Explore the clock is a read-only
+// projector. Local stepping and rewind are confined to standalone diagnostics.
 class FLumeClock
 {
-    friend struct FDeepVisit;
+    friend struct FEngineObservation;
     friend struct FReedSession;
     friend struct FShoreStudySession;
     friend struct FCrossingSession;
@@ -146,16 +146,17 @@ class FLumeClock
     TUniquePtr<LLHistory> LiveNotes, PastNotes;
     TArray<uint8> Active, Preview, LookAhead;
     TUniquePtr<LLPicture> Now, Next;
-    int32 Neighbours[256]{};
+    int32 Neighbours[LL_LIVES_SLOTS]{};
     int32 LastTick=INDEX_NONE;
     bool bLastPreview=false;
     void Store();
-    void RenderPicture(FLessonClip::FBranch* Footage,bool bPrepared);
+    void RenderPicture(FLessonClip::FBranch* Footage,bool bPrepared,
+                       const LLPicture* Previous=nullptr,float PreviousWeight=0.f);
     FString SnapshotJson(int32 Focus) const;
     const TArray<uint8>& Source() const {return bPreview?Preview:Active;}
     bool bPreview=false;
     bool bShore=true;
-    bool bStudy=false;
+    bool bStudy=false; // Supplied pictures only, including the standalone engine's observations.
     FGuid DistrictRun{};
     double At=0;
 public:
@@ -190,6 +191,7 @@ public:
     void Render(FLessonClip::FBranch* Footage=nullptr);
     void LeaveFootage();
     bool InPast() const{return bPreview;}
+    bool IsProjection() const{return bStudy;}
     double Cursor() const{return At;}
     int32 Present() const{return ll_tick(Active.GetData());}
     int32 Oldest() const{return bStudy?Present():FMath::Max(Rewind[0].Tick,Present()-4800);}

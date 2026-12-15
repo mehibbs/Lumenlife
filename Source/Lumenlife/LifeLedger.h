@@ -18,7 +18,7 @@ struct FLifeRow
 
 class FLifeLedger
 {
-    friend struct FDeepVisit;
+    friend struct FEngineObservation;
     TChunkedArray<FLifeRow,1024*sizeof(FLifeRow)> Rows;
     // Allocated only for playable growth rules. Store the rule once per
     // run. Identity and admission dates already live in Rows.

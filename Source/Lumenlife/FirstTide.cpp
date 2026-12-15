@@ -75,10 +75,13 @@ void ALumeStage::UpdateOpeningView(float Fov)
 
 void ALumeStage::BeginTide(bool bUseWild,uint32 Seed)
 {
-    const bool Social=bUseWild&&!bAudioProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
-    Visit(Seed,0,false,bUseWild,Social,LaunchShore(bUseWild,Social));
+    if (!DeskVisit)
+    {
+        const bool Social=bUseWild&&!bAudioProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
+        Visit(Seed,0,false,bUseWild,Social,LaunchShore(bUseWild,Social));
+    }
     Shot=0;bHiddenUI=false;Hints=0.;Genesis=0.;PrimeLeft=0;
-    // Visit has already chosen the wild founder. Only the classic Opal
+    // The opening already has a selected founder. Only the classic Opal
     // Deep story needs Sorrel, the parent in the first observed birth.
     if(!bUseWild)Choose(6);
     SampleTide(0.);
@@ -90,8 +93,13 @@ void ALumeStage::SampleTide(double ScreenTime)
 {
     Genesis=ScreenTime;
     if(TideTime()<0.)return;
-    Simulation.Seek(FirstTide::WorldTick(TideTime()));
-    Simulation.Render();
+    // The film sets the camera's timing only. The attached world keeps
+    // running at its own pace, including during the orbital sequence.
+    if (!DeskVisit)
+    {
+        Simulation.Seek(FirstTide::WorldTick(TideTime()));
+        Simulation.Render();
+    }
     FLumeFrame& F=Simulation.Frame;
     if(!F.Get(F.Focus)){
         // Use the oldest surviving ID so a skip and a full descent agree
@@ -126,6 +134,12 @@ void ALumeStage::EndTide(bool bSkip)
     }
     BeginWatch(true);
     Idle = 0.f;
+    if (DeskVisit)
+    {
+        bTideChoice = true;
+        bHiddenUI = false;
+        Hits.Reset();
+    }
     DisplayGain = bSkip ? 1.f : 0.f;
     UE_LOG(LogTemp,Display,TEXT("LUMEN_TIDE_HANDOFF tick=%d focus=%d state=%u"),Simulation.Frame.Tick,Simulation.Frame.Focus,Simulation.StateHash());
 }
@@ -149,7 +163,7 @@ void ALumeStage::ShowDiscovery(const FString& Title,const FString& Detail)
 }
 void ALumeStage::ObserveOcean(float Dt)
 {
-    if(Genesis>=0.||Film>=0.||AgeFilm>=0.||bFreeze||bHelp)return;
+    if(Genesis>=0.||Film>=0.||AgeFilm>=0.||bFreeze||bHelp||bTideChoice)return;
     if(DiscoveryLeft>0.f)DiscoveryLeft-=Dt;
     if(ObserveStories(Dt)||DiscoveryLeft>0.f)return;
     if(Simulation.InPast()||bHiddenUI||bPanel||bJournal||bWorks||Shot>=2||Simulation.Frame.Time>205.f)return;

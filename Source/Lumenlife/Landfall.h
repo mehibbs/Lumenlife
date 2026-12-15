@@ -101,9 +101,13 @@ public:
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
     TSharedPtr<struct FDeepVisit> DeskVisit;
-    bool EnterDesk(const FString& Ticket);
-    void ReturnToDesk();
-    bool DeskInput();
+    bool EnterDesk(const FString& PipeName);
+    void ReturnToDesk(bool Failed = false);
+    void DisconnectDesk();
+    bool UpdateDesk();
+    void SaveAtDesk();
+    void CheckLiveFocus(int32 Prior);
+    bool bTideChoice = false;
     FLumeFastClock FastClock;
     FLumeFastForwardSession FastTravel;
     bool CanFastTravel() const;

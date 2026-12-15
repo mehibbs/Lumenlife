@@ -96,9 +96,11 @@ namespace
 struct FObservationMenu
 {
     TArray<FObservationSession::FAction>& Items;
+    bool LiveOnly;
 
     void Add(FKey Key, const FString& Label)
     {
+        if (LiveOnly && (Key == EKeys::K || Key == EKeys::F7 || Key == EKeys::A)) return;
         Items.Add(FObservationSession::FAction{Key, Label});
     }
 
@@ -207,7 +209,7 @@ struct FObservationMenu
 TArray<FObservationSession::FAction> FObservationSession::Actions(const FLumeClock& Clock, const FJustNow& Clip) const
 {
     TArray<FAction> Items;
-    FObservationMenu Menu{Items};
+    FObservationMenu Menu{Items, Clock.IsProjection()};
     switch (Route.Page.Panel)
     {
     case EPanel::Card: Menu.AddCard(Clock, *this); break;

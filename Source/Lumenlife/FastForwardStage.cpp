@@ -13,7 +13,7 @@ int64 ALumeStage::TravelNowUs()
 
 bool ALumeStage::CanFastTravel() const
 {
-    return (!bProof || TravelProof.IsValid()) && !bBench && !bWalkthrough && !bGallery && !bAudioProof
+    return !DeskVisit && (!bProof || TravelProof.IsValid()) && !bBench && !bWalkthrough && !bGallery && !bAudioProof
         && !FastTravel.Active() && !JustNow && !bPhoto && !bRefreshSea && !PrimeLeft
         && Genesis < 0. && Film < 0. && AgeFilm < 0.
         && !bLibrary && !bHelp && !bMixOpen && !bJournal && !bWorks && !Wild.Open && !Wild.Playback

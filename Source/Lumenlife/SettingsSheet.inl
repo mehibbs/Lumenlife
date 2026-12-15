@@ -13,10 +13,11 @@ if(A->SettingsMenu){
     Box(X(34),Y(273),600,1,Alpha(Gray,.26f));
 
     if(A->ExitWindow>0.f){
-        Label(TEXT("Quit Lumenlife?"),X(34),Y(65),37,White);
-        Label(TEXT("Return to the menu to save your sea before leaving."),X(34),Y(146),21,Gray);
+        Label(A->DeskVisit?TEXT("Return to Simulate?"):TEXT("Quit Lumenlife?"),X(34),Y(65),37,White);
+        Label(A->DeskVisit?TEXT("Your world will stay paused in Simulate."):
+            TEXT("Return to the menu to save your sea before leaving."),X(34),Y(146),21,Gray);
         Button(TEXT("Esc    Back"),X(34),Y(296),160,EKeys::Escape,true);
-        Button(TEXT("Q    Confirm quit"),X(444),Y(296),190,EKeys::Q);
+        Button(A->DeskVisit?TEXT("Q    Return"):TEXT("Q    Confirm quit"),X(444),Y(296),190,EKeys::Q);
         return;
     }
 
@@ -50,6 +51,6 @@ if(A->SettingsMenu){
 
     Button(TEXT("Esc    Back"),X(34),Y(296),160,EKeys::Escape);
     Button(TEXT("S    Save sea"),X(203),Y(296),165,EKeys::S);
-    Button(TEXT("Q    Quit…"),X(482),Y(296),152,EKeys::Q);
+    Button(A->DeskVisit?TEXT("F11    Simulate"):TEXT("Q    Quit…"),X(482),Y(296),152,A->DeskVisit?EKeys::F11:EKeys::Q);
     return;
 }

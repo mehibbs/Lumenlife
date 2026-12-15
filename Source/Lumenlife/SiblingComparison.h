@@ -64,7 +64,8 @@ namespace LumeSiblings
         {
             for(auto& M:Members){M.Observed=false;M.Decisions=M.Lessons=0;M.Preference=M.Command=0;}
             if(Picture.seed!=Seed||Picture.tick!=Tick||Picture.epoch!=Era||
-               bool(Picture.wild)!=Wild||IsSocial!=Social||Picture.count<0||Picture.count>256)return false;
+               bool(Picture.wild)!=Wild||IsSocial!=Social||Picture.count<0||
+               Picture.count>int(sizeof Picture.actors / sizeof Picture.actors[0]))return false;
             for(auto& M:Members){
                 if(M.Death)continue;
                 for(int I=0;I<Picture.count;I++){

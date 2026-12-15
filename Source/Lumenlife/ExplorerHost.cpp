@@ -41,7 +41,7 @@ namespace
             }
             Clock.Ledger.ReadAt(P.Tick,M.Rows);
             M.Beats.Reset();
-            if(P.Tick==M.Entry){
+            if(P.Tick==M.Entry&&!Clock.IsProjection()){
                 for(const auto& Beat:Clock.Frame.Beats){
                     if(Beat.Tick<=P.Tick&&Beat.Tick>=M.Oldest)M.Beats.Add(Beat);
                 }
@@ -91,6 +91,7 @@ void ALumeStage::OpenExplorer(int32 SubjectId,bool Population)
     S.Aperture=Lens->PostProcessSettings.DepthOfFieldFstop;
     S.ReturnFocus=FSlateApplication::Get().GetKeyboardFocusedWidget();
     FLifeExplorer& M=*S.Model;
+    M.bEngineView = DeskVisit.IsValid();
     M.Seed=Frame.Seed;M.bWild=Frame.bWild;M.bSocial=Simulation.HasSocialMemory();M.Tracked=TrackedLives;
     M.bShowBodies=Simulation.Ledger.Complete();
     M.bShowGrips=M.bShowBodies&&(Frame.Rules==LL_RULE_WORKING_SHORE_V1||Simulation.IsBlueprint());
@@ -122,6 +123,9 @@ void ALumeStage::UpdateExplorer()
     if(!Viewport||TrackedRun!=Simulation.Ledger.RunId()){CloseExplorer();return;}
     TOptional<FLifePosition> ReturnTo;
     switch(Action){
+    case ELifeAction::Simulate:
+        if (DeskVisit) ReturnToDesk();
+        return;
     case ELifeAction::Blueprint:{
         if(S.bHelp||!S.Window||!M.bShowGrips||!M.State.bBodies||M.State.Tick>M.Entry||
            M.State.Selected!=Value||!M.Find(Value)||M.Find(Value)->Entered>M.State.Tick)return;
@@ -291,7 +295,7 @@ void ALumeStage::CloseExplorer(bool Teardown)
 
 void ALumeStage::EndPlay(const EEndPlayReason::Type Reason)
 {
-    ReturnToDesk();
+    DisconnectDesk();
     CloseExplorer(true);
     Super::EndPlay(Reason);
 }
