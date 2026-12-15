@@ -9,7 +9,7 @@ $pin = Import-PowerShellDataFile "$rules/LLVM.psd1"
 $llvm = "$root/Saved/CChecks/$($pin.Version)"
 
 # Admit individual files only after checking for source-sensitive probes.
-$files = @('Bridge/Core/growth.h')
+$files = @('Bridge/Core/growth.h', 'Bridge/Core/brain.h', 'Bridge/Core/engine.c')
 if ($PSBoundParameters.ContainsKey('WholeFile')) {
     if (!$Apply -or $WholeFile -cnotin $files) { throw 'WholeFile requires -Apply and an exact opted-in path' }
     $files = @($WholeFile)

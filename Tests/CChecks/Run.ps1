@@ -55,7 +55,8 @@ if ($env:GIT_DIR -or $env:GIT_WORK_TREE -or $env:GIT_INDEX_FILE) { throw 'Run ou
 $scratch = (New-Item -ItemType Directory -Path "$root/Saved/CChecks/test-$([guid]::NewGuid())").FullName
 Write-Output "Scratch checkout $scratch"
 $pilot = 'Bridge/Core/growth.h'
-$other = 'Bridge/Core/brain.h'
+$protected = 'Bridge/Core/brain.h', 'Bridge/Core/engine.c'
+$other = 'Bridge/Core/signals.h'
 $header = (Get-FileHash "$root/$pilot").Hash
 Push-Location -LiteralPath $scratch
 try {
@@ -83,12 +84,14 @@ try {
     if ($LASTEXITCODE) { throw 'Scratch repository init failed' }
     git config --local core.autocrlf false
     if ($LASTEXITCODE) { throw 'Scratch line-ending setup failed' }
-    git add -- $pilot $other
+    git add -- $pilot $other @protected
     if ($LASTEXITCODE) { throw 'Scratch staging failed' }
     git -c user.name=CChecks -c user.email=cchecks@users.noreply.github.com commit -qm 'Scratch formatting inputs'
     if ($LASTEXITCODE) { throw 'Scratch commit failed' }
 
-    ./Scripts/CChecks.ps1 -Apply -WholeFile $pilot
+    foreach ($file in @($pilot) + $protected) {
+        ./Scripts/CChecks.ps1 -Apply -WholeFile $file
+    }
     $formatted = (Get-FileHash $pilot).Hash
     Write-Output "Pilot SHA-256 $formatted"
     ./Scripts/CChecks.ps1 -Apply
