@@ -41,9 +41,11 @@ try {
     foreach($hook in @(
         @($engine,'/* TEST:light-declarations */','static void arrival(Light *p);'),
         @($engine,'/* TEST:light-added */','arrival(s.lights+i);'),
-        @($material,'static float materials_cost(Mote *a,float cost){','static int exclude(Mote*,LLFrond*,float*);static void measure_cost(Mote*,float,float,float);static float materials_cost(Mote *a,float cost){float workedHigh=0;'),
-        @($material,'if((m->controls&MAT_WILD_COVER)&&p->revision)continue;','if(exclude(a,p,&workedHigh)||((m->controls&MAT_WILD_COVER)&&p->revision))continue;'),
-        @($material,'return cost*(1-high)+effort;','measure_cost(a,cost,high,workedHigh);return cost*(1-high)+effort;')
+        @($material,'/* TEST:material-declarations */','static int exclude(Mote*,LLFrond*,float*);
+static void measure_cost(Mote*,float,float,float);'),
+        @($material,'/* TEST:cost-declarations */','float workedHigh=0;'),
+        @($material,'/* TEST:shade-filter */','if(exclude(a,p,&workedHigh))continue;'),
+        @($material,'/* TEST:shade-resolved */','measure_cost(a,cost,high,workedHigh);')
     )){
         $file,$key,$replacement=$hook
         $text=Get-Content -LiteralPath $file -Raw

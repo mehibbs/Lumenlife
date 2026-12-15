@@ -24,10 +24,16 @@ try {
     Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination .
     Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination Core
     $source=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/materials.h"
-    $anchor='static void mat_hand('
-    if([regex]::Matches($source,[regex]::Escape($anchor)).Count -ne 1){throw 'Check the native hand definition'}
-    $hook="static void mat_hand(const Mote *,float *,float *);`nstatic void reference_hand("
-    Set-Content -LiteralPath Core/materials.h -Encoding utf8 -Value ($source.Replace($anchor,$hook))
+    $hooks=[ordered]@{
+        '/* TEST:hand-definition */'='static void mat_hand(const Mote *,float *,float *);
+#define mat_hand reference_hand'
+        '/* TEST:hand-defined */'='#undef mat_hand'
+    }
+    foreach($anchor in $hooks.Keys){
+        if([regex]::Matches($source,[regex]::Escape($anchor)).Count -ne 1){throw "Check hand fixture at $anchor"}
+        $source=$source.Replace($anchor,$hooks[$anchor])
+    }
+    Set-Content -LiteralPath Core/materials.h -Encoding utf8 -Value $source
     & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /I. "/I$root/LumenCore" "/I$root/LumenCore/Core" /FoBody.obj /FeBody.exe "$PSScriptRoot/Body.c"
     if($LASTEXITCODE){throw 'Body fixture compilation failed'}
     & ./Body.exe

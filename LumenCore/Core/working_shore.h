@@ -117,6 +117,7 @@ static void shore_end(void){
             {m->light,m->birth,m->generation},{m->piece,m->born},
             s.materials.pieces[m->piece-1].revision,m->holder,pair[m->piece-1],m->contenders,
             (float)m->time,m->contactX,m->contactY,m->x0,m->y0,m->x1,m->y1};
+        /* TEST:light-pushed */
     }
 }
 #endif

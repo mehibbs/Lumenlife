@@ -59,6 +59,7 @@ static float tide_nutrition(Mote *a,Light *p,float base){
   float *g=tide_body(a)->genes;
   float h=elevation(p->x,p->y)-coast();
   float habitat=h < -24 ? 1+.24f*night : h<=8 ? 1.16f : h<=32 ? 1.09f : .94f;
+  /* TEST:before-food-traits */
   return base*habitat*(1.21f-.31f*g[TIDE_FANG]-.083f*g[TIDE_ROT]);
 }
 static float tide_draw(Mote *a,Mote *b,float raw){
@@ -79,10 +80,18 @@ static int tide_visible(Mote *target,float distance2,float vision){
   float glow=limit(__builtin_fabsf(target->calls[3])+target->flash,0,1);
   float slow=mx(0,1-(sq(target->vx)+sq(target->vy))/sq(55));
   float height=elevation(target->x,target->y)-coast();
-  float cover=height>=-24&&height<=8?.16f:0;
+#ifndef LL_TEST_COVER_BONUS
+#define LL_TEST_COVER_BONUS() .16f
+#endif
+  float cover=height>=-24&&height<=8?LL_TEST_COVER_BONUS():0;
+#undef LL_TEST_COVER_BONUS
   float conceal=tide_body(target)->genes[TIDE_VEIL]*(.09f+.32f*slow+cover);
   float range=vision*(1-(.32f*night+conceal)*(1-glow));
+#ifdef LL_TEST_VISIBILITY
+  return LL_TEST_VISIBILITY(height,distance2,range);
+#else
   return distance2<sq(range);
+#endif
 }
 
 // A pursuit is a retrospective observation, never an action or reward.

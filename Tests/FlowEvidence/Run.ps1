@@ -95,8 +95,9 @@ try {
     # Import only the historical counters. Keep its original test entry
     # point and the shared sources untouched in the checkout.
     $prior=Get-Content -Raw -LiteralPath "$root/Tests/WorkingShore/Field.c"
-    $entry=$prior.IndexOf('int main(int argc,char **argv)')
-    if($entry -lt 1){throw 'Check historical field reader'}
+    $marker='/* TEST:field-main */'
+    $entry=$prior.IndexOf($marker,[StringComparison]::Ordinal)
+    if($entry -lt 1 -or $entry -ne $prior.LastIndexOf($marker,[StringComparison]::Ordinal)){throw 'Check historical field reader'}
     Set-Content -LiteralPath src/Tests/Social/FieldReader.h -Encoding utf8 -Value $prior.Substring(0,$entry)
     $engine='src/LumenCore/Core/engine.c'
     $habitat='src/LumenCore/Core/habitat.h'
@@ -105,7 +106,8 @@ try {
         @($engine,'/* TEST:light-offered */','audit.offered++;'),
         @($engine,'/* TEST:light-generation */','supply_added(i);'),
         @($engine,'/* TEST:before-flow */','before_flow();'),
-        @($habitat,'habitat_sample(x,y,type==2?.28f:.12f);','float initial[HAB_COUNT];memcpy(initial,s.fertility,sizeof initial);habitat_sample(x,y,type==2?.28f:.12f);feeding_cost(x,y,type,initial);')
+        @($habitat,'/* TEST:before-habitat-use */','float initial[HAB_COUNT];memcpy(initial,s.fertility,sizeof initial);'),
+        @($habitat,'/* TEST:after-habitat-use */','feeding_cost(x,y,type,initial);')
     )){
         $path,$key,$replacement=$hook
         $body=Get-Content -Raw -LiteralPath $path

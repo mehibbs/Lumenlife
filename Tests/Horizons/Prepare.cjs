@@ -29,7 +29,9 @@ function copy(dir,filename){
         assert.equal(text.match(/\bLL_TEST_RETENTION\s*\(/g)?.length,3,'Check both inheritance sites and default');
         text='#define LL_TEST_RETENTION(rate) ((rate)*factor)\n'+text;
     }
-    if(!bearing&&filename==='LumenCore/Core/palm.h')add('.6f*(p->palm.policy','.6f*factor*(p->palm.policy');
+    // palm.h follows brain.h and uses the same coefficient hook.
+    if(!bearing&&filename==='LumenCore/Core/palm.h')
+        assert.equal(text.match(/\bLL_TEST_RETENTION\s*\(/g)?.length,1,'Check hand inheritance');
     const target=path.join(stage,filename);
     fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,text);
 }

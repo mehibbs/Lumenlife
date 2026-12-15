@@ -13,7 +13,9 @@ function copy(file) {
         replace('/* TEST:before-signals */',[
             'static void admit(Mote *), emission(void), observe(Mote *,Mote *,Mote *,float *);',
             'static void acted(Mote *), learned(Mote *,Mote *), display(Mote *,int);',
-            'static float received(Mote *,Mote *);'].join('\n'));
+            'static float received(Mote *,Mote *);',
+            // The same receiver intervention applies to the bands and nearest peer.
+            '#define LL_TEST_PULSE(actor,peer,pulse) received(actor,peer)'].join('\n'));
         replace('/* TEST:generation-recorded */', 'admit(a);');
         replace('/* TEST:traces-ready */', 'emission();');
         replace('/* TEST:display-ready */', 'display(a,kind);');
@@ -22,13 +24,12 @@ function copy(file) {
         for (const site of ['#ifndef LL_TEST_PULSE','#ifdef LL_TEST_SCENE','#ifdef LL_TEST_TAUGHT'])
             assert.equal(body.split(site).length, 2, 'Check instrumentation at '+site);
         body = [
-            '#define LL_TEST_PULSE(actor,peer,pulse) received(actor,peer)',
             '#define LL_TEST_SCENE(actor,peer,teacher,inputs) observe(actor,peer,teacher,inputs)',
             '#define LL_TEST_TAUGHT(actor,teacher) learned(actor,teacher)',
             body
         ].join('\n');
     } else if (file === 'LumenCore/Core/signals.h') {
-        replace('float p=b->calls[3];', 'float p=received(a,b);');
+        assert.equal(body.split('#ifdef LL_TEST_PULSE').length,2,'Check band reception');
     }
     const dest=path.join(out,file);
     fs.mkdirSync(path.dirname(dest), {recursive:true});

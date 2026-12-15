@@ -13,20 +13,11 @@ function copy(file){
         code=code.replace(from,()=>to);
     }
     if(file==='Tests/Social/Survey.c'){
-        replace('static void survey(', '#include "../Measure.h"\nstatic void survey(');
-        replace('begin(seed,social);\n    memset(lives','study_begin(seed,social);\n    begin(seed,social);\n    memset(lives');
-        replace('exposure+=s.n;', 'study_before();exposure+=s.n;');
-        replace('if(prior!=s.serial)admitted();','if(prior!=s.serial)admitted();study_after();');
-        replace('%.9f\\n",\n            m->firstSite','%.9f",\n            m->firstSite');
-        replace('magnitude);','magnitude);study_row();');
-        replace('motorL1");','motorL1," EXTRA_FIELDS);');
-        replace('int main(int argc,char **argv){\n    assert(argc==3);','static void header(void){');
-        const cut=code.indexOf('    unsigned seed=(unsigned)strtoul');
-        const heading=code.indexOf('    puts("seed,social');
-        const end=code.indexOf('    survey(seed,social);');
-        assert(cut>0&&heading>cut&&end>heading,'Review survey header');
-        code=code.slice(0,cut)+code.slice(heading,end)+'}\n#endif\n';
-        code=code.replaceAll('printf(','fprintf(worlds,').replace('puts("seed,social','fprintf(worlds,"seed,social').replace('EXTRA_FIELDS);','EXTRA_FIELDS "\\n");');
+        replace('/* TEST:survey-declarations */','#define LL_FORECAST_STUDY 1\n#include "../Measure.h"');
+        replace('/* TEST:survey-before-init */','study_begin(seed,social);');
+        replace('/* TEST:survey-before-exposure */','study_before();');
+        replace('/* TEST:survey-after-admissions */','study_after();');
+        replace('/* TEST:survey-extra-fields */','study_row();');
     }
     if(eco){
         if(file==='LumenCore/Core/engine.c'){
@@ -38,8 +29,9 @@ function copy(file){
             replace('/* TEST:after-tide-cost */','charge(a,&cost);');
         }
         if(file==='LumenCore/Core/wild.h'){
-            replace('height<=8?.16f:0;','height<=8?cover_bonus():0;');
-            replace('return distance2<sq(range);','return visibility(height,distance2,range);');
+            for(const site of ['#ifndef LL_TEST_COVER_BONUS','#ifdef LL_TEST_VISIBILITY'])
+                assert.equal(code.split(site).length,2,site);
+            code='#define LL_TEST_COVER_BONUS cover_bonus\n#define LL_TEST_VISIBILITY visibility\n'+code;
         }
     }else if(file.startsWith('LumenCore/Core/')){
         require('./Predict.cjs')(file,replace);

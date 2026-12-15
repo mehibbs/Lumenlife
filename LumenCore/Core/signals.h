@@ -36,6 +36,7 @@ static void signals_step(Mote *a){
   a->reward-=cost;
 #ifdef LL_LAB
   lab.light+=cost;
+  /* TEST:signal-cost */
 #endif
 }
 
@@ -48,7 +49,11 @@ static void signals_receive(Mote *a,float *f){
   for(int x=mx(0,z%15-2);x<=mn(14,z%15+2);x++)
     for(int i=bodyHead[y*15+x];i>=0;i=bodyNext[i]){
       Mote *b=&s.life[i];
+#ifdef LL_TEST_PULSE
+      float p=LL_TEST_PULSE(a,b,b->calls[3]);
+#else
       float p=b->calls[3];
+#endif
       if(!p||b==a||b->energy<=0)continue;
       float gain=1-d2(a->x,a->y,b->x,b->y)*inv;
       if(gain<=0)continue;

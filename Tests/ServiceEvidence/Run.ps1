@@ -54,20 +54,17 @@ try {
         $src=(Get-Content -LiteralPath $file -Raw).Replace([string][char]13,'')
         $decl=Get-Content -Raw -LiteralPath "$PSScriptRoot/Taps.h"
         foreach($hook in @(
-            @('#define LL_MATERIALS_H',('#define LL_MATERIALS_H'+[char]10+$decl)),
-            @('v->tick=s.tick;v->energy+=saving;','capture_increment(a,i,saving,v);v->tick=s.tick;v->energy+=saving;'),
-            @('if(m->controls&MAT_NO_COVER)return cost+effort;','capture_effort(a,effort);if(m->controls&MAT_NO_COVER)return cost+effort;'),
-            @(("LLFrond *p=m->pieces+i;"+[char]10+'        if(p->owner||d2(p->x,p->y,a->x,a->y)>sq(72.f))continue;'),
-              'LLFrond *p=cover_at(a,i);if(!p||p->owner||d2(p->x,p->y,a->x,a->y)>sq(72.f))continue;'),
-            @(("LLFrond *p=m->pieces+best;"+[char]10+'        if(p->maker&&p->placed&&s.tick>p->placed){'),
-              'LLFrond *p=cover_at(a,best);if(p->maker&&p->placed&&s.tick>p->placed){'),
-            @('return cost*(1-high)+effort;','capture_shade(a,cost,effort,best,high,other);return cost*(1-high)+effort;'),
-            @('static void mat_unlink(int a,int b){','static void mat_unlink(int a,int b){capture_edge(a,b,0,0,0,0);'),
-            @('++m->joins;++m->links;','++m->joins;++m->links;float oldP=p->wear,oldQ=q->wear;'),
-            @('p->wear*=.79f;q->wear*=.79f;','p->wear*=.79f;q->wear*=.79f;capture_edge(index,j,a,2,oldP,oldQ);'),
-            @(("        }"+[char]10+"    }"+[char]10+"}"+[char]10+'static void mat_release('),
-              ('        }else capture_edge(index,j,a,1,oldP,oldQ);'+[char]10+"    }"+[char]10+"}"+[char]10+'static void mat_release(')),
-            @('p->owner=0;a->holding=0;p->torque=p->slipX=p->slipY=0;','capture_release(a,i);p->owner=0;a->holding=0;p->torque=p->slipX=p->slipY=0;')
+            @('/* TEST:material-declarations */',$decl),
+            @('/* TEST:before-visit-credit */','capture_increment(a,i,saving,v);'),
+            @('/* TEST:material-effort */','capture_effort(a,effort);'),
+            @('/* TEST:shade-candidate */','p=cover_at(a,i); if(!p)continue;'),
+            @('/* TEST:shade-winner */','p=cover_at(a,best);'),
+            @('/* TEST:shade-resolved */','capture_shade(a,cost,effort,best,high,other);'),
+            @('/* TEST:before-unlink */','capture_edge(a,b,0,0,0,0);'),
+            @('/* TEST:link-added */','float oldP=p->wear,oldQ=q->wear;'),
+            @('/* TEST:after-repair-wear */','capture_edge(index,j,a,2,oldP,oldQ);'),
+            @('/* TEST:join-without-repair */','else capture_edge(index,j,a,1,oldP,oldQ);'),
+            @('/* TEST:before-release */','capture_release(a,i);')
         )){
             $key,$replacement=$hook
             if([regex]::Matches($src,[regex]::Escape($key)).Count -ne 1){throw "Check observer anchor $key"}

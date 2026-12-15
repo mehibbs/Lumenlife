@@ -47,12 +47,12 @@ static void shade_at(Mote *,float,float,int);
 '@
         $materials='src/LumenCore/Core/materials.h'
         foreach($hook in @(
-            @($materials,'#define LL_MATERIALS_H',("#define LL_MATERIALS_H"+[char]10+$decl)),
-            @($materials,'*p=(LLFrond){0};','before_return(p,index);*p=(LLFrond){0};'),
-            @($materials,'p->born=s.tick;','p->born=s.tick;after_return(p,index);'),
-            @($materials,'if(!m->count||m->controls&MAT_NO_GRIP)return 1;', 'if(!m->count||m->controls&MAT_NO_GRIP)return 1;access_at(a);'),
-            @($materials,'p->grabOffset=offset;', 'on_grab(a,piece);p->grabOffset=offset;'),
-            @($materials,'return cost*(1-high)+effort;','shade_at(a,cost,high,best);return cost*(1-high)+effort;'),
+            @($materials,'/* TEST:material-declarations */',$decl),
+            @($materials,'/* TEST:before-regrowth */','before_return(p,index);'),
+            @($materials,'/* TEST:after-regrowth */','after_return(p,index);'),
+            @($materials,'/* TEST:grip-enabled */','access_at(a);'),
+            @($materials,'/* TEST:before-grab */','on_grab(a,piece);'),
+            @($materials,'/* TEST:shade-resolved */','shade_at(a,cost,high,best);'),
             @('src/LumenCore/Core/engine.c','/* TEST:after-upkeep */','after_upkeep();')
         )){
             $file,$key,$replacement=$hook

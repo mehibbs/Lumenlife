@@ -7,13 +7,12 @@ assert.equal(path.dirname(path.dirname(scratch)),path.join(root,'Saved','Practic
 fs.mkdirSync(scratch);
 const changes={
     'LumenCore/Core/engine.c':[['/* TEST:extra-palm-inputs */','+1']],
-    'LumenCore/Core/shore_body.h':[['PALM_INPUTS==22','PALM_INPUTS==23']],
+    'LumenCore/Core/shore_body.h':[['/* TEST:shore-extra-inputs */','+1']],
     'LumenCore/Core/palm.h':[
         // Spawn clears all weights. Preserve the original founder draws for
         // each axis, leaving the appended policy, origin and trace at zero.
-        ['for(int j=0;j<PALM_AXES;j++)for(int i=0;i<PALM_INPUTS;i++){',
-         'for(int j=0;j<PALM_AXES;j++)for(int i=0;i<22;i++){'],
-        ['float strength=mx(z[0],z[5]);','z[22]=contactInput;\n  float strength=mx(z[0],z[5]);']
+        ['/* TEST:palm-inheritance-width */','-1'],
+        ['/* TEST:palm-extra-input */','z[PALM_INPUTS-1]=contactInput;']
     ]
 };
 const copied=new Set();

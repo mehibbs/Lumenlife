@@ -95,10 +95,12 @@ try {
         Copy-Item -LiteralPath "$root/Tests/Lab.h" -Destination src/Tests
         Copy-Item -LiteralPath "$PSScriptRoot/Taps.h","$PSScriptRoot/Control.h" -Destination src/LumenCore/Core
         $prior=Get-Content -Raw -LiteralPath "$root/Tests/WorkingShore/Field.c"
-        $entry=$prior.IndexOf('int main(int argc,char **argv)')
-        $header=$prior.IndexOf('puts("seed,rules,tick,hash')
-        $end=$prior.IndexOf('for(int t=1;t<=DURATION;t++)')
-        if($entry -lt 1 -or $header -lt $entry -or $end -lt $header){throw 'Check historical field reader'}
+        $entry,$header,$end=foreach($marker in '/* TEST:field-main */','/* TEST:field-columns */','/* TEST:field-columns-end */'){
+            $index=$prior.IndexOf($marker,[StringComparison]::Ordinal)
+            if($index -lt 1 -or $index -ne $prior.LastIndexOf($marker,[StringComparison]::Ordinal)){throw "Check field reader at $marker"}
+            $index
+        }
+        if($header -le $entry -or $end -le $header){throw 'Check field reader marker order'}
         $reader=$prior.Substring(0,$entry)+'static void print_fields(void){'+$prior.Substring($header,$end-$header)+'}'
         Set-Content -LiteralPath src/Tests/Social/FieldReader.h -Encoding utf8 -Value $reader
         $engine='src/LumenCore/Core/engine.c'
@@ -110,7 +112,7 @@ try {
             @($engine,'/* TEST:before-tick */','start_taps();'),
             @($engine,'/* TEST:after-upkeep */','capture_control();'),
             @($engine,'/* TEST:before-motion */','memcpy(taps.motor[slot(a)],a->motor,sizeof a->motor);'),
-            @('src/LumenCore/Core/signals.h','  lab.light+=cost;','  lab.light+=cost;taps.signal[a-s.life]=cost;')
+            @('src/LumenCore/Core/signals.h','/* TEST:signal-cost */','taps.signal[a-s.life]=cost;')
         )){
             $path,$key,$replacement=$hook
             $body=Get-Content -Raw -LiteralPath $path

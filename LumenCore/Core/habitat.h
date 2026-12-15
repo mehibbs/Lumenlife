@@ -58,7 +58,9 @@ static float habitat_sample(float x,float y,float cost){
 }
 
 static void habitat_used(float x,float y,int type){
+  /* TEST:before-habitat-use */
   habitat_sample(x,y,type==2?.28f:.12f);
+  /* TEST:after-habitat-use */
 }
 
 static void habitat_site(float *x,float *y){

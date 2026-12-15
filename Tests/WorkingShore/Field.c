@@ -91,6 +91,7 @@ static void checkpoint(void){
         lab.solo+lab.paired,intake,lab.given,lab.cost+lab.light,lab.light,gripCost,loadCost,energy,
         live[last/10],live[last/2],live[9*last/10]);
 }
+/* TEST:field-main */
 int main(int argc,char **argv){
     assert(argc==3);
     unsigned seed=(unsigned)strtoul(argv[1],NULL,10),rules=(unsigned)strtoul(argv[2],NULL,10);
@@ -99,11 +100,13 @@ int main(int argc,char **argv){
     configure("active");
     assert(ll_init_rules(&sea,seed,rules)&&ll_rules(&sea)==rules);
     admitted();
+    /* TEST:field-columns */
     puts("seed,rules,tick,hash,tideHash,socialHash,ruleHash,bodyHash,lightHash,rng,"
          "epoch,population,births,deaths,bodyTicks,firstEmpty,emptyTicks,longestQuietTicks,lines,effective,"
          "eligible60,survived60,turnTicks,overlapTicks,gifts,firstSite,shared,decisions,grips,placements,held,"
          "peakHeld,topCarrier,topHeld,singles,zeroMeals,food,singleEnergy,giftEnergy,cost,signalCost,gripCost,loadCost,"
          "energy,energy10,energy50,energy90");
+    /* TEST:field-columns-end */
     for(int t=1;t<=DURATION;t++){
         int prior=s.serial,head=sea.tide.head;
         assert(prior+MAX<MAX_IDS);

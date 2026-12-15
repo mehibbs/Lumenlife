@@ -93,7 +93,8 @@ static void heading_applied(Mote *a, int walking);'
             '/* TEST:before-palm */' = 'static float recordedLocal[8];'
         })
         Write-HabitSource 'Core/palm.h' ([ordered]@{
-            'materials_sense(a,z);' = 'memcpy(z,recordedLocal,sizeof recordedLocal);'
+            '#ifdef LL_TEST_PALM_SENSE' = '#define LL_TEST_PALM_SENSE(actor,inputs) memcpy(inputs,recordedLocal,sizeof recordedLocal)
+#ifdef LL_TEST_PALM_SENSE'
         })
         & $compiler @flags @native /FeReview.exe "$PSScriptRoot/Review.c"
         if ($LASTEXITCODE) { throw 'Review compilation failed' }

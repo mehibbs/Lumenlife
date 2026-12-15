@@ -25,12 +25,13 @@ for(const folder of ['LumenCore','LumenCore/Core','Source/ThirdParty/Lumen']){
 for(const file of ['Lab.h','HuntFork.c'])write('Tests/'+file,read('Tests/'+file));
 if(phase==='Credit'||phase==='All'){
     const probe=read('Tests/Probe.c');
-    write('Tests/Credit.c',edit(probe,[
-        ['configure(arm);','configure_credit(arm);'],
-        ['static LLContext ctx;',fs.readFileSync(path.join(__dirname,'Credit.h'),'utf8')+'\nstatic LLContext ctx;'],
-        ['"norm","cap","bounded","slow"','"hidden94","action94","step63","scaled94","action88","step88","scaled88"'],
-        ['for(int k=0;k<8;k++)for(int j=0;j<8;j++)','for(int k=0;k<8;k++)for(int j=0;j<(int)(sizeof arms/sizeof *arms);j++)']
-    ]));
+    const setup=[
+        '#include "Credit.h"',
+        '#define LL_TEST_PROBE_CONFIGURE configure_credit',
+        '#define LL_TEST_PROBE_ARMS "hidden94","action94","step63","scaled94","action88","step88","scaled88"'
+    ].join('\n');
+    write('Tests/Credit.h',read('Tests/Balance/Credit.h'));
+    write('Tests/Credit.c','#define CREDIT_TEST 1\n'+edit(probe,[['/* TEST:probe-declarations */',setup]]));
     // Hidden traces still use lab.retention. Scope the two switches to the exercise.
     const brain=read('LumenCore/Core/brain.h');
     for(const site of ['#ifdef LL_TEST_SCALE','#ifndef LL_TEST_ACTION_DECAY'])
@@ -43,8 +44,6 @@ if(phase==='Credit'||phase==='All'){
         '#endif',
         brain
     ].join('\n'));
-    const credit=path.join(dest,'Tests/Credit.c');
-    fs.writeFileSync(credit,'#define CREDIT_TEST 1\n'+fs.readFileSync(credit,'utf8'));
 }
 if(phase!=='Credit'){
     for(const file of ['Field.c','Recorder.h'])write('Tests/'+file,fs.readFileSync(path.join(__dirname,file),'utf8'));

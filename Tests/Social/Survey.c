@@ -64,8 +64,18 @@ static int occupancy(int tick){
     assert(!left&&!right);
     return overlap;
 }
+// The forecast study appends its own fields to this exact counter pass.
+/* TEST:survey-declarations */
+#ifdef LL_FORECAST_STUDY
+#define SURVEY_ROW(...) fprintf(worlds,__VA_ARGS__)
+#define SURVEY_EOL ""
+#else
+#define SURVEY_ROW printf
+#define SURVEY_EOL "\n"
+#endif
 static void survey(unsigned seed,int social){
     configure("active"); // normal learner, with the existing lab counters
+    /* TEST:survey-before-init */
     begin(seed,social);
     memset(lives,0,sizeof lives);admitted();
     int exposure=0,empty=0,firstEmpty=0,turns=0,quiet=0,longest=0;
@@ -74,11 +84,13 @@ static void survey(unsigned seed,int social){
     double pursuitEnergy=0,magnitude=0;
     for(int t=1;t<=DURATION;t++){
         int prior=s.serial,head=sea.tide.head;
+        /* TEST:survey-before-exposure */
         exposure+=s.n; // match the start-of-tick convention of Tests/Hunt.c
         assert(prior+MAX<MAX_IDS);
         ll_history_step(&sea,&observer,1);
         assert(observer.tick==t&&observer.count==s.n&&s.serial-s.deaths==s.n);
         if(prior!=s.serial)admitted();
+        /* TEST:survey-after-admissions */
         if(!s.n){empty++;if(!firstEmpty)firstEmpty=t;}
         quiet=head==sea.tide.head?quiet+1:0;
         if(quiet>longest)longest=quiet;
@@ -141,30 +153,41 @@ static void survey(unsigned seed,int social){
         for(int j=1;j<=30;j++){lines+=families[j]>0;squares+=families[j]*families[j];}
         const LLMaterials *m=&s.materials;
         unsigned extra=ll_social_hash(&sea);
-        printf("%u,%d,%d,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.9g,%d,%d,",
+        SURVEY_ROW("%u,%d,%d,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.9g,%d,%d,",
             seed,social,t,ll_hash(&sea),ll_tide_hash(&sea),extra,s.epoch,s.n,s.record,
             s.births,s.deaths,exposure,firstEmpty,empty,longest,lines,squares?original*original/squares:0,eligible,survived);
-        printf("%.9f,%.9f,%d,%.9f,%d,%d,%.9f,%.9f,%d,%d,%.9f,%d,%d,%d,%d,",
+        SURVEY_ROW("%.9f,%.9f,%d,%.9f,%d,%d,%.9f,%.9f,%d,%d,%.9f,%d,%d,%d,%d,",
             lab.solo+lab.paired,lab.paired,gifts,lab.given,pearls,drains,lab.taken,lab.drain,
             pursuits,paid,pursuitEnergy,final,occupancy(t),turns,s.lessons);
-        printf("%d,%d,%d,%d,%.9g,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.9f\n",
+        SURVEY_ROW("%d,%d,%d,%d,%.9g,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.9f" SURVEY_EOL,
             m->firstSite,m->uses,m->shared,m->returns,m->saved,lab.decisions,
             inspected,visible,remembered,drive,cues[LL_FAMILIAR],cues[LL_RECEIVED],
             cues[LL_LOST],cues[LL_TOGETHER],magnitude);
+        /* TEST:survey-extra-fields */
     }
 }
+#undef SURVEY_ROW
+#undef SURVEY_EOL
+static const char surveyColumns[] =
+    "seed,social,tick,hash,tideHash,socialHash,epoch,population,generation,births,deaths,bodyTicks,firstEmpty,emptyTicks,longestQuietTicks,lines,effective,eligible60,survived60,"
+    "food,pearlEnergy,gifts,giftEnergy,pearls,drains,removed,absorbed,pursuits,paid,pursuitEnergy,finalDrains,overlapTicks,turnTicks,lessons,"
+    "firstSite,uses,shared,returns,saved,decisions,observed,visible,remembered,drive,familiar,received,lost,together,motorL1";
+#ifdef LL_FORECAST_STUDY
+static void header(void){
+    fprintf(worlds,"%s," EXTRA_FIELDS "\n",surveyColumns);
+}
+#else
 int main(int argc,char **argv){
     assert(argc==3);
     unsigned seed=(unsigned)strtoul(argv[1],NULL,10);
     int social=atoi(argv[2]);
     assert(seed>0&&(social==0||social==1));
     SetPriorityClass(GetCurrentProcess(),BELOW_NORMAL_PRIORITY_CLASS);
-    puts("seed,social,tick,hash,tideHash,socialHash,epoch,population,generation,births,deaths,bodyTicks,firstEmpty,emptyTicks,longestQuietTicks,lines,effective,eligible60,survived60,"
-        "food,pearlEnergy,gifts,giftEnergy,pearls,drains,removed,absorbed,pursuits,paid,pursuitEnergy,finalDrains,overlapTicks,turnTicks,lessons,"
-        "firstSite,uses,shared,returns,saved,decisions,observed,visible,remembered,drive,familiar,received,lost,together,motorL1");
+    puts(surveyColumns);
     survey(seed,social);
     return 0;
 }
+#endif
 #else
 // The production integrator and observer, without lab counters. Check the
 // instrumented trajectory first. Time the two live camera seeds and three
