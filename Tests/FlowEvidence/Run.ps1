@@ -101,10 +101,10 @@ try {
     $engine='src/Bridge/Core/engine.c'
     $habitat='src/Bridge/Core/habitat.h'
     foreach($hook in @(
-        @($engine,'#include "habitat.h"',('#include "Capture.h"'+[char]10+'#include "habitat.h"')),
-        @($engine,'static void spawnLight(int type,float x,float y){','static void spawnLight(int type,float x,float y){audit.offered++;'),
-        @($engine,'if(activeContext->shore.rules)activeContext->shore.generation[i]++;','if(activeContext->shore.rules)activeContext->shore.generation[i]++;supply_added(i);'),
-        @($engine,'if(flow_rule(activeContext->shore.rules))drift_lights();','before_flow();if(flow_rule(activeContext->shore.rules))drift_lights();'),
+        @($engine,'/* TEST:before-habitat */','#include "Capture.h"'),
+        @($engine,'/* TEST:light-offered */','audit.offered++;'),
+        @($engine,'/* TEST:light-generation */','supply_added(i);'),
+        @($engine,'/* TEST:before-flow */','before_flow();'),
         @($habitat,'habitat_sample(x,y,type==2?.28f:.12f);','float initial[HAB_COUNT];memcpy(initial,s.fertility,sizeof initial);habitat_sample(x,y,type==2?.28f:.12f);feeding_cost(x,y,type,initial);')
     )){
         $path,$key,$replacement=$hook

@@ -1,5 +1,7 @@
 // Lumenlife. Deterministic 16 Hz simulation. All persistent state is one flat,
 // pointer-free object so a replay bookmark is an exact byte copy.
+// TEST markers name observation points in disposable test copies. Keep each
+// unique and on the same side of the operation when editing a phase.
 typedef unsigned int uint;
 typedef unsigned char byte;
 #ifdef LL_DESKTOP
@@ -65,7 +67,7 @@ enum {START=1,BORN,DIED,PAIR,DRAIN,TAUGHT,GIFT,TRUCE,LAND,ASHORE,EXTINCT,FEUD,BR
 typedef struct {int type,start,end;float x,y;} Zone;
 typedef struct {int id; float value;} Trust;
 typedef struct {float x,y; int type,birth;} Light;
-enum { PALM_INPUTS=22, PALM_AXES=3 };
+enum { PALM_INPUTS=22 /* TEST:extra-palm-inputs */, PALM_AXES=3 };
 typedef struct {
   float policy[PALM_AXES][PALM_INPUTS],origin[PALM_AXES][PALM_INPUTS],elig[PALM_AXES][PALM_INPUTS];
   float shown[PALM_AXES],atBirth,now,distance,retained,local[8];
@@ -378,32 +380,43 @@ static void senseGrid(void){
     lightNext[i]=lightHead[z];lightHead[z]=i;
   }
 }
+/* TEST:before-habitat */
 #include "habitat.h"
 #include "night.h"
 #ifdef LL_DESKTOP
+/* TEST:before-wild */
 #include "wild.h"
 #include "taste.h"
 #endif
+/* TEST:before-signals */
 #include "signals.h"
 #include "traces.h"
+/* TEST:light-declarations */
 static void spawnLight(int type,float x,float y){
+  /* TEST:light-offered */
 #ifdef LL_LAB
   if(lab.switching)return; // the lab offers a fixed, counterbalanced schedule
 #endif
+  /* TEST:before-light-search */
   int i=pick(FOOD);
   for(int k=0;k<FOOD;k++,i=(i+1)%FOOD)if(!s.lights[i].type){
     if(x<0){
+      /* TEST:random-light */
       x=32+rnd()*(W-64);y=32+rnd()*(H-64);
       if(rnd()<.26f && !land(x,y)){x=32+rnd()*(W-64);y=32+rnd()*(H-64);}
       habitat_site(&x,&y);
+      /* TEST:light-site */
     }
     s.lights[i]=(Light){x,y,type,s.tick};
+    /* TEST:light-added */
 #ifdef LL_DESKTOP
     if(activeContext->shore.rules)activeContext->shore.generation[i]++;
+    /* TEST:light-generation */
     if(activeContext->shore.rules==LL_RULE_TASTE)taste_arrive(i);
 #endif
     return;
   }
+  /* TEST:light-rejected */
 }
 #include "influence.h"
 static float affinity(Mote *a,int id){
@@ -428,9 +441,12 @@ static void relate(Mote *a,Mote *b,float dv){
 #ifdef LL_DESKTOP
 #include "social.h"
 #endif
+/* TEST:before-brain */
 #include "brain.h"
 static void materials_sense(Mote *a,float *f);
+/* TEST:before-palm */
 #include "palm.h"
+/* TEST:after-palm */
 static void spawn(Mote *a,Mote *p,int clan){
   memset(a,0,sizeof *a);
   a->id=++s.serial;a->clan=clan;a->gen=1;a->act=0;
@@ -478,23 +494,33 @@ static void spawn(Mote *a,Mote *p,int clan){
   if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
 #ifdef LL_DESKTOP
   tide_birth(a,p);
+  /* TEST:after-tide-birth */
   if(activeContext->shore.rules)shore_birth(a,p);
   if(activeContext->shore.rules==LL_RULE_TASTE)taste_birth(a,p);
   if(activeContext->social.enabled)social_birth(a,p);
 #endif
-  signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
+  /* TEST:before-signals-birth */
+  signals_birth(a,p);
+  /* TEST:before-inherit */
+  inherit(a,p);palm_inherit(a,p);
+  /* TEST:after-inherit */
   if(a->gen>s.record)s.record=a->gen;
+  /* TEST:generation-recorded */
   a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
+  /* TEST:age-assigned */
   a->breed=s.tick+mx(0,maturity(a)-(s.tick-a->birth));
   for(int j=0;j<PATH;j++){a->trail[j][0]=a->x;a->trail[j][1]=a->y;}
 }
 
+/* TEST:gain-definition */
 static float gain(Mote *a,float amount,int kind,int partnerId){
   amount=mn(amount,122-a->energy);if(amount<=0)return 0;
   a->energy=mn(122,a->energy+amount);
+  /* TEST:before-reward */
   a->reward+=amount;a->flash=1;
   a->demo=s.tick+HZ*2;memcpy(a->shown,a->motor,sizeof a->shown);a->show=amount;
   if(s.materials.count)a->palm.shown[0]=a->grip;
+  /* TEST:display-ready */
 #ifdef LL_DESKTOP
   TideBody *v=tide_body(a);
   if(kind==LL6_DRAIN)v->stolen+=amount;
@@ -514,10 +540,13 @@ static float gain(Mote *a,float amount,int kind,int partnerId){
   }
 #endif
 #ifdef LL_LAB
+  /* TEST:before-lab-gain */
   lab_gain(a,amount,kind);
+  /* TEST:after-lab-gain */
 #endif
   return amount;
 }
+/* TEST:after-gain-definition */
 #ifdef LL_DESKTOP
 static void tide_scavenge(Mote *a,float radius){
   Tide *t=&activeContext->tide;
@@ -528,6 +557,7 @@ static void tide_scavenge(Mote *a,float radius){
     TideBody *v=tide_body(a);
     float amount=gain(a,fall->mass*(.22f+.73f*v->genes[TIDE_ROT]),LL6_REMAINS,r->id);
     if(amount<=0)return;
+    /* TEST:remains-paid */
     tide_beat(LL_SCAVENGE,a,r->id,r->x,r->y,amount);
     v->scavenges++;
     tide_return(fall,fall->mass-amount);
@@ -615,7 +645,9 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
   if(a->think<=s.tick){
     int seen=a->lessons;
     decide(a);
+    /* TEST:decision-made */
     if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);
+    /* TEST:motors-ready */
 #ifdef LL_DESKTOP
     if(watch6&&watch6->decision.tick==s.tick&&a->id==watch6->key.pupil){
       LL6Decision *d=&watch6->decision;
@@ -623,6 +655,7 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
     }
 #endif
   }
+  /* TEST:before-motion */
   float x=a->x,y=a->y,pace=.93f+.67f*a->motor[1];
   float support=bearing?sampledDry:(frontier()?dryArea(a):(float)land(x,y));
   int on=a->walking?support>.36f:support>=.74f;
@@ -635,6 +668,7 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
   if((y<=23 && sn(a->angle)<0)||(y>=H-23 && sn(a->angle)>0)){
     a->angle=-a->angle;a->vy*=-.85f;
   }
+  /* TEST:heading-applied */
   float foot=a->gene[5],swift=a->gene[0],bulk=a->gene[2];
   float freeSpeed=(28+38*swift)*(1.08f-.19f*bulk)*pace;
 #ifdef LL_DESKTOP
@@ -663,12 +697,15 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
       (on?(frontier()?.094f:.33f)*(1-foot):.064f*foot)+(.094f*sq(a->motor[2])))/HZ;
 #ifdef LL_DESKTOP
   if(wild_sea())cost+=tide_cost(a);
+  /* TEST:after-tide-cost */
 #endif
   if(frontier())cost*=1-0.24f*a->stance;
   cost*=1-.68f*influenceAt(a->x,a->y,2);
   cost+=2.75f*influenceAt(a->x,a->y,3)/HZ;
   if(s.materials.count)cost=materials_cost(a,cost);
+  /* TEST:movement-charge */
   a->energy-=cost;a->reward-=cost;
+  /* TEST:movement-charged */
 #ifdef LL_DESKTOP
   if(footingRecord){
     LLFootingActor *row=footingRecord->actor+slot(a);
@@ -694,6 +731,7 @@ static void move(Mote *a){move_sample(a,0,0);}
 #include "footing_step.h"
 #endif
 static void meet(Mote *a,Mote *b){
+  /* TEST:meet */
   if(a->cool>s.tick||b->guard>s.tick||b->energy<=0)return;
   float tap=a->motor[2];
   float q;
@@ -704,15 +742,19 @@ static void meet(Mote *a,Mote *b){
 #ifdef LL_DESKTOP
     if(wild_sea()){
       draw=tide_draw(a,b,draw);
+      /* TEST:drain-offer */
       conversion=tide_conversion(a);
     }
 #endif
     q=mn(b->energy,draw);
     if(q<.01f)return;
+    /* TEST:before-drain */
     b->energy-=q;b->reward-=q;b->alarm=1;b->injury=1;
     float credited=gain(a,q*conversion,3,b->id);
 #ifdef LL_DESKTOP
+    /* TEST:drain-paid */
     tide_attack(a,b,credited);
+    /* TEST:attack-recorded */
     if(activeContext->social.enabled)social_exchange(a,b,q,0);
     if(watchFaces)ll_face_event(LL_FACE_DRAIN,a->id,b->id,credited,q);
 #endif
@@ -726,14 +768,17 @@ static void meet(Mote *a,Mote *b){
   }else if(tap<-.28f){
     q=mn(mn(122-b->energy,a->energy-1),-9*tap);
     if(q<1)return;
+    /* TEST:before-gift */
     a->energy-=q;a->reward-=q;b->energy+=q;b->reward+=q;
 #ifdef LL_LAB
+    /* TEST:gift-paid */
     lab.given+=q;
 #endif
     a->cool=s.tick+HZ*5;b->guard=s.tick+HZ;
     b->flash=1;a->gifts++;s.gifts++;
 #ifdef LL_DESKTOP
     tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);
+    /* TEST:gift-recorded */
     if(activeContext->social.enabled)social_exchange(a,b,q,1);
     if(watchFaces)ll_face_event(LL_FACE_GIFT,a->id,b->id,q,q);
 #endif
@@ -771,6 +816,7 @@ static void contact(Mote *a){
     }
   }
 #ifdef LL_DESKTOP
+  /* TEST:mouth */
   if(shoreRecord)shoreRecord->mouth[shoreRecord->mouths++]=(LLShoreMouth){a->id,a->x,a->y,radius+7};
 #endif
   for(int cy=mx(0,cell/15-1);cy<=mn(9,cell/15+1);cy++)
@@ -779,6 +825,7 @@ static void contact(Mote *a){
       Light *p=&s.lights[i];if(!p->type)continue;
       float d=d2(a->x,a->y,p->x,p->y);
       if(p->type==1 && d<sq(radius+7)){
+        /* TEST:solo-begin */
         habitat_used(p->x,p->y,1);
         float nutrition=land(p->x,p->y)?(frontier()?15:13):10;
 #ifdef LL_LAB
@@ -789,14 +836,19 @@ static void contact(Mote *a){
         nutrition=tide_nutrition(a,p,nutrition);
         if(activeContext->shore.rules==LL_RULE_TASTE)nutrition=taste_offer(a,i,tasteGross,nutrition);
 #endif
-        float value=gain(a,nutrition,1,0);a->meals++;p->type=0;
+        /* TEST:solo-offer */
+        float value=gain(a,nutrition,1,0);
+        /* TEST:solo-paid */
+        a->meals++;p->type=0;
 #ifdef LL_DESKTOP
         if(activeContext->shore.rules==LL_RULE_TASTE)taste_paid(a,i,value);
         tide_beat(LL_FEED,a,0,p->x,p->y,value);
         if(shoreRecord)shoreRecord->meal[shoreRecord->meals++]=(LLShoreMeal){
             {i+1,p->birth,activeContext->shore.generation[i]},a->id,p->x,p->y,value};
 #endif
+        /* TEST:solo-end */
       }else if(p->type==2 && d<sq(radius+21) && (near=partner(a,p,near))){
+        /* TEST:pair-begin */
         habitat_used(p->x,p->y,2);
         float left=13,right=13;
 #ifdef LL_DESKTOP
@@ -804,6 +856,7 @@ static void contact(Mote *a){
 #endif
         float value=gain(a,left,2,near->id);
         float otherValue=gain(near,right,2,a->id);
+        /* TEST:pair-paid */
 #ifdef LL_DESKTOP
         if(activeContext->social.enabled){
           social_meal(a,near,value);
@@ -814,6 +867,7 @@ static void contact(Mote *a){
 #endif
         a->boost=near->boost=1;a->joins++;near->joins++;s.joins++;
         relate(a,near,.43f);relate(near,a,.43f);
+        /* TEST:pair-consumed */
         p->type=0;record(PAIR,a,near,13);
 #ifdef LL_DESKTOP
         if(activeContext->shore.rules==LL_RULE_TASTE)taste_clear(i);
@@ -831,18 +885,24 @@ static void populate(int count){
   for(int i=0;i<58;i++)spawnLight(i%9?1:2,-1,0);
   record(START,0,0,s.epoch);
 }
+/* TEST:step-declarations */
 static void step(void){
-  s.tick++;night=darkness();zone_step();
+  /* TEST:before-tick */
+  s.tick++;/* TEST:tick-advanced */night=darkness();zone_step();
   if(!s.n && s.tick>=s.wipe)populate(30);
   if(s.tick==180*HZ)record(LAND,0,0,0);
   // Independent energy input. No survivor selection or species quota.
   float phase=(s.tick%(116*HZ))*(TAU/(116*HZ))-PI;
+  /* TEST:before-rain-accrual */
   s.rain+=(1.96f+.54f*sn(phase))/HZ;
   if(frontier())s.rain+=0.8f*limit((s.tick-s.firstLand)/(45.f*HZ),0,1)/HZ;
+  /* TEST:before-rain */
   while(s.rain>=1){s.rain--;spawnLight(rnd()<.086f?2:1,-1,0);}
+  /* TEST:after-rain */
   if(!(s.tick%HZ))for(int i=0;i<FOOD;i++){
     Light *p=&s.lights[i];
-    if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;
+    if(s.tick-p->birth>HZ*(p->type==2?112:86))
+      /* TEST:light-expiring */ p->type=0; /* TEST:light-expired */
 #ifdef LL_DESKTOP
     if(activeContext->shore.rules==LL_RULE_TASTE&&!p->type)taste_clear(i);
 #endif
@@ -854,18 +914,26 @@ static void step(void){
 #endif
   }
 #ifdef LL_DESKTOP
+  /* TEST:before-flow */
   if(flow_rule(activeContext->shore.rules))drift_lights();
 #endif
+  /* TEST:before-grid */
   senseGrid();
+  /* TEST:after-grid */
   for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
   traces_step();
+  /* TEST:traces-ready */
   materials_begin();
+  /* TEST:after-upkeep */
 #ifdef LL_DESKTOP
   if(footing_rule(activeContext->shore.rules)&&(footingRecord||s.materials.links))footing_move();
   else
 #endif
+  /* TEST:ordinary-move */
   for(int i=0;i<s.n;i++)move(&s.life[i]);
+  /* TEST:before-contacts */
   int offset=s.n?pick(s.n):0;
+  /* TEST:contact-order */
   for(int k=0;k<s.n;k++){
     Mote *a=&s.life[(k+offset)%s.n];
     if(a->energy>0)contact(a);
@@ -873,7 +941,9 @@ static void step(void){
       int t=a->trailN++%PATH;a->trail[t][0]=a->x;a->trail[t][1]=a->y;
     }
   }
+  /* TEST:after-contacts */
   if(s.materials.count)materials_end();
+  /* TEST:after-haul */
   for(int i=s.n-1;i>=0;i--){
     Mote *a=&s.life[i];
 #ifdef LL_DESKTOP
@@ -886,8 +956,11 @@ static void step(void){
     if(a->energy<=0 || s.tick-a->birth>=a->ageLimit){
       record(DIED,a,0,a->energy<=0?0:1);s.deaths++;
 #ifdef LL_DESKTOP
+      /* TEST:before-tide-death */
       tide_death(a);
+      /* TEST:before-tide-remove */
       tide_remove(i,s.n-1);
+      /* TEST:after-tide-remove */
       if(activeContext->shore.rules)shore_remove(i,s.n-1);
       if(activeContext->shore.rules==LL_RULE_TASTE)taste_remove(i,s.n-1);
       if(activeContext->social.enabled)social_remove(i,s.n-1);

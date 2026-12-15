@@ -39,8 +39,8 @@ try {
     $engine='src/Bridge/Core/engine.c'
     $material='src/Bridge/Core/materials.h'
     foreach($hook in @(
-        @($engine,'static void spawnLight(int type,float x,float y){','static void arrival(Light *p);static void spawnLight(int type,float x,float y){'),
-        @($engine,'s.lights[i]=(Light){x,y,type,s.tick};','s.lights[i]=(Light){x,y,type,s.tick};arrival(s.lights+i);'),
+        @($engine,'/* TEST:light-declarations */','static void arrival(Light *p);'),
+        @($engine,'/* TEST:light-added */','arrival(s.lights+i);'),
         @($material,'static float materials_cost(Mote *a,float cost){','static int exclude(Mote*,LLFrond*,float*);static void measure_cost(Mote*,float,float,float);static float materials_cost(Mote *a,float cost){float workedHigh=0;'),
         @($material,'if((m->controls&MAT_WILD_COVER)&&p->revision)continue;','if(exclude(a,p,&workedHigh)||((m->controls&MAT_WILD_COVER)&&p->revision))continue;'),
         @($material,'return cost*(1-high)+effort;','measure_cost(a,cost,high,workedHigh);return cost*(1-high)+effort;')

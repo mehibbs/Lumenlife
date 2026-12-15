@@ -32,30 +32,34 @@ if(phase==='Credit'||phase==='All'){
         ['for(int k=0;k<8;k++)for(int j=0;j<8;j++)','for(int k=0;k<8;k++)for(int j=0;j<(int)(sizeof arms/sizeof *arms);j++)']
     ]));
     // Hidden traces still use lab.retention. Scope the two switches to the exercise.
-    write('Bridge/Core/brain.h',edit(read('Bridge/Core/brain.h'),[
-        ['#define TRACE_DECAY lab.retention',
-         '#define TRACE_DECAY lab.retention\n#ifdef CREDIT_TEST\nstatic float actionRetention, actionStep;\n#endif'],
-        ['float scale=rate*delta;', 'float scale=rate*delta;\n#ifdef CREDIT_TEST\n  scale*=actionStep;\n#endif'],
-        ['el[i]=TRACE_DECAY*el[i]+direction*f[i];',
-         '#ifdef CREDIT_TEST\n      el[i]=actionRetention*el[i]+direction*f[i];\n#else\n      el[i]=TRACE_DECAY*el[i]+direction*f[i];\n#endif']
-    ]));
+    const brain=read('Bridge/Core/brain.h');
+    for(const site of ['#ifdef LL_TEST_SCALE','#ifndef LL_TEST_ACTION_DECAY'])
+        assert.equal(brain.split(site).length,2,site);
+    write('Bridge/Core/brain.h',[
+        '#ifdef CREDIT_TEST',
+        'static float actionRetention, actionStep;',
+        '#define LL_TEST_SCALE(scale) (scale) *= actionStep',
+        '#define LL_TEST_ACTION_DECAY(decay) actionRetention',
+        '#endif',
+        brain
+    ].join('\n'));
     const credit=path.join(dest,'Tests/Credit.c');
     fs.writeFileSync(credit,'#define CREDIT_TEST 1\n'+fs.readFileSync(credit,'utf8'));
 }
 if(phase!=='Credit'){
     for(const file of ['Field.c','Recorder.h'])write('Tests/'+file,fs.readFileSync(path.join(__dirname,file),'utf8'));
     const hooks=[
-        ['a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);','a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);\n#ifdef FIELD_TEST\n  if(recording)admit(a,p);\n#endif'],
-        ['lab_gain(a,amount,kind);','lab_gain(a,amount,kind);\n#ifdef FIELD_TEST\n  if(recording&&kind!=LL6_DRAIN)book[a->id].now.food+=amount;\n#endif'],
-        ['#include "palm.h"','#include "palm.h"\n#ifdef FIELD_TEST\n#include "../../Tests/Recorder.h"\n#endif'],
-        ['signals_birth(a,p);inherit(a,p);','signals_birth(a,p);\n#ifdef FIELD_TEST\n  if(p)alternate_birth(a,p);\n#endif\n  inherit(a,p);'],
-        ['a->energy-=cost;a->reward-=cost;', 'a->energy-=cost;a->reward-=cost;\n#ifdef FIELD_TEST\n  if(recording)observe_cost(a,cost);\n#endif'],
-        ['static void meet(Mote *a,Mote *b){','static void meet(Mote *a,Mote *b){\n#ifdef FIELD_TEST\n  if(recording)touch(a,b);\n#endif'],
-        ['b->energy-=q;b->reward-=q;', '#ifdef FIELD_TEST\n    if(suppressed(a,b))return;\n#endif\n    b->energy-=q;b->reward-=q;'],
-        ['tide_attack(a,b,credited);','tide_attack(a,b,credited);\n#ifdef FIELD_TEST\n    if(recording)exchange(a,b,q,conversion,credited);\n#endif'],
-        ['tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);','tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);\n#ifdef FIELD_TEST\n    if(recording)gift(a,b,q);\n#endif'],
-        ['int offset=s.n?pick(s.n):0;', '#ifdef FIELD_TEST\n  if(recording)observe_courses();\n#endif\n  int offset=s.n?pick(s.n):0;'],
-        ['tide_death(a);','tide_death(a);\n#ifdef FIELD_TEST\n      if(recording)finish_life(a);\n#endif']
-    ];
+        ['/* TEST:after-palm */','#include "../../Tests/Recorder.h"'],
+        ['/* TEST:before-inherit */','if(p)alternate_birth(a,p);'],
+        ['/* TEST:age-assigned */','if(recording)admit(a,p);'],
+        ['/* TEST:after-lab-gain */','if(recording&&kind!=LL6_DRAIN)book[a->id].now.food+=amount;'],
+        ['/* TEST:movement-charged */','if(recording)observe_cost(a,cost);'],
+        ['/* TEST:meet */','if(recording)touch(a,b);'],
+        ['/* TEST:before-drain */','if(suppressed(a,b))return;'],
+        ['/* TEST:attack-recorded */','if(recording)exchange(a,b,q,conversion,credited);'],
+        ['/* TEST:gift-recorded */','if(recording)gift(a,b,q);'],
+        ['/* TEST:before-contacts */','if(recording)observe_courses();'],
+        ['/* TEST:before-tide-remove */','if(recording)finish_life(a);']
+    ].map(([site,code])=>[site,'#ifdef FIELD_TEST\n'+code+'\n#endif']);
     write('Bridge/Core/engine.c',edit(read('Bridge/Core/engine.c'),hooks));
 }

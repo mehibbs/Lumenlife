@@ -124,8 +124,8 @@ static void supplied(float x,float y,int type);
                 @($material,("if(i>=0){`n            LLFrond *p=m->pieces+i;"), 'if(i>=0&&!omit_grab(a,i)){ LLFrond *p=m->pieces+i;'),
                 @($material,'return cost*(1-high)+effort;', 'cost_at(a,best,cost,high);return cost*(1-high)+effort;'),
                 @($material,'p->wear=mat_unit(p->wear+(.00049f+', 'weather(i,p->wet,n);p->wear=mat_unit(p->wear+(.00049f+'),
-                @('src/Bridge/Core/engine.c','static void spawnLight(int type,float x,float y){','static void supplied(float x,float y,int type);static void spawnLight(int type,float x,float y){'),
-                @('src/Bridge/Core/engine.c','s.lights[i]=(Light){x,y,type,s.tick};','s.lights[i]=(Light){x,y,type,s.tick};supplied(x,y,type);')
+                @('src/Bridge/Core/engine.c','/* TEST:light-declarations */','static void supplied(float x,float y,int type);'),
+                @('src/Bridge/Core/engine.c','/* TEST:light-added */','supplied(x,y,type);')
             )){
                 $file,$key,$replacement=$hook
                 $body=Get-Content -LiteralPath $file -Raw
@@ -150,8 +150,8 @@ static void supplied(float x,float y,int type);
             foreach($hook in @(
                 @($material,'#define LL_MATERIALS_H',("#define LL_MATERIALS_H"+[char]10+'static int suppress(Mote *a,LLFrond *p);')),
                 @($material,'if((m->controls&MAT_WILD_COVER)&&p->revision)continue;', 'if(suppress(a,p)||((m->controls&MAT_WILD_COVER)&&p->revision))continue;'),
-                @('src/Bridge/Core/engine.c','static void spawnLight(int type,float x,float y){','static void supply(Light *l);static void spawnLight(int type,float x,float y){'),
-                @('src/Bridge/Core/engine.c','s.lights[i]=(Light){x,y,type,s.tick};','s.lights[i]=(Light){x,y,type,s.tick};supply(s.lights+i);')
+                @('src/Bridge/Core/engine.c','/* TEST:light-declarations */','static void supply(Light *l);'),
+                @('src/Bridge/Core/engine.c','/* TEST:light-added */','supply(s.lights+i);')
             )){
                 $file,$key,$replacement=$hook
                 $body=Get-Content -LiteralPath $file -Raw

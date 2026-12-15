@@ -53,7 +53,7 @@ static void shade_at(Mote *,float,float,int);
             @($materials,'if(!m->count||m->controls&MAT_NO_GRIP)return 1;', 'if(!m->count||m->controls&MAT_NO_GRIP)return 1;access_at(a);'),
             @($materials,'p->grabOffset=offset;', 'on_grab(a,piece);p->grabOffset=offset;'),
             @($materials,'return cost*(1-high)+effort;','shade_at(a,cost,high,best);return cost*(1-high)+effort;'),
-            @('src/Bridge/Core/engine.c','materials_begin();','materials_begin();after_upkeep();')
+            @('src/Bridge/Core/engine.c','/* TEST:after-upkeep */','after_upkeep();')
         )){
             $file,$key,$replacement=$hook
             $content=Get-Content -LiteralPath $file -Raw
