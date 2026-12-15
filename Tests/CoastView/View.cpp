@@ -32,6 +32,18 @@ static void Inspect(FLumeFrame Frame,FVector Camera)
     FPatch Floating;
     const int Food=Drift(Floating,Frame,Camera);
     Validate(Floating);
+    FPatch Fast;
+    assert(Drift(Fast, Frame, Camera, true) == Food);
+    Validate(Fast);
+    assert(Fast.P.Num() <= Floating.P.Num());
+    for (int Vertex = 0; Vertex < Fast.P.Num(); ++Vertex)
+    {
+        assert((Fast.P[Vertex] - Floating.P[Vertex]).Size() == 0.);
+        const auto& Colour = Fast.Colours[Vertex];
+        const auto& Original = Floating.Colours[Vertex];
+        assert(Colour.R == Original.R && Colour.G == Original.G);
+        assert(Colour.B == Original.B && Colour.A == Original.A);
+    }
     FPatch Fringe;
     int NearWater=0;
     int MaxFringe=0;

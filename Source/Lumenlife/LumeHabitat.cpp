@@ -725,7 +725,8 @@ static void Weather(FPatch& M,const FSquall& S,const FLumeFrame& F,const FVector
     }
 }
 
-static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
+static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera,
+                   [[maybe_unused]] bool bFastView=false)
 {
     M.Reset();
     for(const FLumeFood& Food:F.Food)
@@ -812,7 +813,11 @@ static int32 Drift(FPatch& M,const FLumeFrame& F,const FVector& Camera)
     }
     FRandomStream RNG(static_cast<int32>(F.Seed^0x76ac8143u));
     // Keep drifting pollen sparse beside the bright cores of real food.
-    for(int32 I=0;I<784;++I)
+    // At 10x keep a fixed subset of the same paths. Never trim food or
+    // change particle membership as the lens pans across the shore.
+    constexpr int32 PollenCount = 784;
+    const int32 VisiblePollen = bFastView ? PollenCount / 4 : PollenCount;
+    for (int32 I = 0; I < VisiblePollen; ++I)
     {
         const float A=RNG.FRand()*Tau;
         const float X=RNG.FRand()*FLumeFrame::Width,Y=RNG.FRand()*FLumeFrame::Depth;
@@ -871,6 +876,7 @@ struct FLumeCoastStage
     LumeCoast::FPatch Floating;
     int32 LastTide=INDEX_NONE;
     int32 LastParticles=INDEX_NONE;
+    bool bLastFastView = false;
     int32 LastFoodVertices=INDEX_NONE;
     uint32 LastRules=LL_RULE_UNKNOWN;
     float LastDay=-1.f;
@@ -1001,7 +1007,7 @@ void FLumeHabitat::Init(AActor* Owner)
 }
 
 void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector& Look,double Film,bool bCalm,
-                        TConstArrayView<FVector4> Pads)
+                        TConstArrayView<FVector4> Pads, bool bFastView)
 {
     using namespace LumeCoast;
     if(!Stage||!Stage->Holder.IsValid()||F.Height.Num()!=181*118)return;
@@ -1133,13 +1139,14 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
     S.Stars->SetRelativeLocation(Camera);
     S.Clouds->SetRelativeLocation(Camera);
     if(S.Clouds->IsVisible()!=(F.Time>=154.f))S.Clouds->SetVisibility(F.Time>=154.f);
-    if(!bAdvance&&S.LastCamera.Equals(Camera,.01))return;
+    if (!bAdvance && bFastView == S.bLastFastView && S.LastCamera.Equals(Camera,.01)) return;
+    S.bLastFastView = bFastView;
     S.LastRules=F.Rules;
     S.LastCamera=Camera;
     S.LastTime=F.Time;
     // A seek can trade eight 21-vertex food discs for 21 eight-vertex
     // spores. Reuse indices only if the boundary between them also matches.
-    const int32 FoodVertices=Drift(S.Floating,F,Camera);
+    const int32 FoodVertices=Drift(S.Floating,F,Camera,bFastView);
     S.Floating.Publish(S.Particles,S.LastParticles==S.Floating.P.Num()&&S.LastFoodVertices==FoodVertices);
     S.LastFoodVertices=FoodVertices;
     S.LastParticles=S.Floating.P.Num();

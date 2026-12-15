@@ -1184,13 +1184,24 @@ void ALumeStage::FinishCamera()
         Observer->PlayerCameraManager->SetGameCameraCutThisFrame();
     bCut = false;
 }
+namespace
+{
+constexpr int32 FastViewTier = 2;
+}
+
 void ALumeStage::ApplyQuality()
 {
     // Time changes the rendering cost, never the physics, training frequency
     // or number of visible agents. Slow play and all films are native.
-    const int32 Wanted=(bNative||bFreeze||Genesis>=0.||Film>=0.||AgeFilm>=0.||Rate<=1.)?0:Rate<=3.?1:2;
+    const int32 Wanted=(bNative||bFreeze||Genesis>=0.||Film>=0.||AgeFilm>=0.||Rate<=1.)?0:Rate<=3.?1:FastViewTier;
     if(QualityTier==Wanted)return;
     QualityTier=Wanted;
+    // Keep the 10x reflection pass local to this lens. Pausing, full
+    // detail and normal play all restore the project lighting settings.
+    auto& Post = Lens->PostProcessSettings;
+    Post.bOverride_ReflectionMethod = Wanted == FastViewTier;
+    if (Post.bOverride_ReflectionMethod)
+        Post.ReflectionMethod = EReflectionMethod::ScreenSpace;
     const int32 Scale=Wanted==0?100:Wanted==1?87:75;
     if(IConsoleVariable* Screen=IConsoleManager::Get().FindConsoleVariable(TEXT("r.ScreenPercentage"))){
         if(Screen->GetInt()!=Scale)Screen->Set(Scale,ECVF_SetByCode);
@@ -1334,7 +1345,8 @@ void ALumeStage::Tick(float DeltaSeconds)
         }
     }
     Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
-    Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads());
+    Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads(),
+                 QualityTier == FastViewTier);
     const auto* Piece = FrondSelected() && !Revisit && !Wild.Playback && !Simulation.Review && Film < 0. && AgeFilm < 0.
         ? SelectedFrond() : nullptr;
     if (Piece)
