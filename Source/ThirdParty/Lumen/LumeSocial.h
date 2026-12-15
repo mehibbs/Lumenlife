@@ -31,8 +31,12 @@ typedef struct {
 
 // Only new wild seas use social memory. Historical seas stay reproducible.
 void ll_init_social(void *ctx,unsigned int seed);
+// Select by live serial ID. The returned peers[0..count) are copied records
+// and can include a peer that has since died. A failed read clears *out.
 int ll_social(const void *ctx,int id,LLSocialView *out);
 int ll_is_social(const void *ctx);
+// Zero outside the social rule. Two Lights uses the same internal storage
+// for a different record and has its own ll_taste_hash.
 unsigned int ll_social_hash(const void *ctx);
 #ifdef __cplusplus
 }

@@ -29,9 +29,12 @@ typedef struct {
     LLFacePair peers[LL_SOCIAL_SLOTS];
 } LLFaceHistory;
 
-// Supply ll_size() bytes of separate scratch. The checkpoint and viewed
-// decision must belong to this same run. Only ticks (after, view.tick]
-// are eligible. The call is synchronous like all other native stepping.
+// Supply ll_size() bytes of separate scratch. The checkpoint and ll_social
+// snapshot must belong to the same run. Choose a checkpoint between ticks
+// after-159 and after inclusive. Only ticks in (after, view.tick] in the
+// selected epoch are eligible, spanning at most LL_FACE_TICKS ticks.
+// Replay writes scratch and verifies the reconstructed social view. A
+// failure clears the report but may already have overwritten scratch.
 int ll_faces(const void *checkpoint,void *scratch,int after,const LLSocialView *view,LLFaceHistory *out);
 #ifdef __cplusplus
 }

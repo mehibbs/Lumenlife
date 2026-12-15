@@ -22,7 +22,7 @@ typedef struct {
 } LLBlueprintBirth;
 
 // Query an admitted living actor, including from its life sink callback.
-// Only blueprint rules have these instructions. Failure clears the output.
+// The blueprint rules and Two Lights carry instructions. Failure clears *out.
 int ll_blueprint_birth(const void *ctx,int id,LLBlueprintBirth *out);
 // Additional to the world, tide, social and shore hashes. Zero when disabled.
 // A false return means invalid state, even if the output is zero.
@@ -38,8 +38,9 @@ typedef struct {
     float reach,power,d,scale,extension,pickupRadius,targetX,targetY;
 } LLBlueprintBody;
 
-// Completed pose on Working Shore v1 and the three blueprint rules.
-// A v1 body has d=0 and no corresponding blueprint birth record.
+// Read a completed pose on Working Shore v1, the three blueprint rules
+// or Two Lights. A v1 body has d=0 and no blueprint birth record.
+// The caller owns the result. A failed read clears it.
 int ll_blueprint_body(void *ctx,int id,LLBlueprintBody *out);
 
 enum { LL_BLUEPRINT_REACH=1, LL_BLUEPRINT_GROWTH=2 };

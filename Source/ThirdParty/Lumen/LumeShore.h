@@ -33,8 +33,11 @@ typedef struct { unsigned int rules,body,lights; } LLShoreHashes;
 int ll_shore_hashes(const void *ctx,LLShoreHashes *out);
 
 // Keep each record with its completed tick and the caller's run identity.
-// Seed alone cannot distinguish restarted or diverging runs. Zero version or
-// complete=0 withholds the observation. Never bridge a gap or a change of era.
+// Seed alone cannot distinguish restarted or diverging runs. Check version
+// against the expected record ABI and rules against the chosen ecology,
+// then verify seed, epoch and tick. Reject version zero.
+// A successful step with complete=0 still consumes the tick. Discard the
+// observation. Never bridge a gap or a change of era.
 typedef struct {
     unsigned int version,rules,seed;
     int epoch,tick,complete;
@@ -149,7 +152,11 @@ typedef struct {
 
 // Advance a Working Shore copy by exactly one tick. Only entries below
 // each count are defined. A consumer must check scope.complete as well.
+// When another step API takes an optional shore output, it records that
+// same step. Calling both step functions would advance twice.
 int ll_shore_step(void *ctx,LLShoreTick *out);
+// Read the completed pose by living ID. This does not advance the copy.
+// Failure clears the grip. A successful read can describe an empty hand.
 int ll_shore_grip(void *ctx,int id,LLShoreGrip *out);
 
 // Read one live single in its native one-based slot at the completed tick.

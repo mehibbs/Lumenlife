@@ -23,9 +23,14 @@ typedef struct {
     int count,serial,ids[LL_LIVES_SLOTS];
 } LLLifeWatch;
 
-// Use only with freshly initialised worlds. The regular ll_history_step
-// remains available for replay, previews and counterfactual branches.
-// Zero reports an incomplete ledger. Start a fresh watch before collecting again.
+// ll_lives_init initialises the history and watch at tick zero and emits
+// founder entries synchronously. Keep both buffers with this forward run.
+// The sink runs during collection, before history reconciliation on a step.
+// Do not advance or reset a world inside it. ll_blueprint_birth can read
+// the admitted actor during the callback. No entry pointer survives it.
+// A zero result means the ledger is incomplete, even if the requested
+// ticks and history advanced. Rebuild from genesis or use ll_history_step
+// without the ledger. Rewind on copies must not append to the live ledger.
 int ll_lives_init(void *ctx,LLHistory *h,LLLifeWatch *watch,LLLifeSink sink,void *user);
 int ll_lives_step(void *ctx,LLHistory *h,int ticks,LLLifeWatch *watch,LLLifeSink sink,void *user);
 

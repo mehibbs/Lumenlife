@@ -41,8 +41,12 @@ typedef struct {
     LLMemory events[LL_HISTORY_CAP];
 } LLHistory;
 
-// Initialise on a fresh world, immediately after ll_init[_shore].
-// Use ll_history_step in place of ll_step whenever this observer advances.
+// Initialise immediately after world creation, before the first step.
+// A later scan cannot recover past roots, first meals or expired events.
+// ll_history_step advances both buffers, consuming each tick's native events
+// in order before adding first meals. total is cumulative even after wrap.
+// For rewind copy context and history from the same completed tick and
+// advance the copies together. Never apply the elapsed ticks twice.
 void ll_history_init(void *ctx,LLHistory *h);
 void ll_history_step(void *ctx,LLHistory *h,int ticks);
 // Returns a living ID and optionally a LL_BOND_* reason. Zero means no match.
