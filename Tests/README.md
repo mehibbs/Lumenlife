@@ -1,0 +1,7 @@
+# Choosing a check
+
+Start with `./Scripts/BuildCore.ps1 -Test` in PowerShell 7 from the repository root. It builds the C library and runs [Check.c](Check.c) along with the native regression suite. For byte comparisons against the archived simulation, follow the [parity instructions](Parity/README.md).
+
+To check the observer without opening Unreal, run `./Tests/Observation/Run.ps1`. The [observation fixture](Observation/Observe.cpp) follows a birth into replay, returns to a fractional tick and checks that the live world and history stayed intact.
+
+For the full game, follow the [build and package steps](../Scripts/README.md) through the observation check on the Windows archive.
