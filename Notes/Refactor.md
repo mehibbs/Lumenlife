@@ -7,6 +7,7 @@ The reference is the final **12.9 Long Return** release at `9d9700c0d2064f18b799
 Use Windows x64, MSVC 14.44.35207, SDK 10.0.26100.0 and the repository's C11 `/O2 /fp:strict /MD` build. Keep floating-point evaluation order and every random draw. Preserve the original reference files on failure. Compare the first differing tick before looking at later behaviour.
 
 ```powershell
+./Tests/Parity/Run.ps1
 ./Scripts/BuildCore.ps1 -Test -CheckEndpoints
 ./Scripts/Intelligence.ps1 -Test Replay
 ./Scripts/Intelligence.ps1 -Test Probe
@@ -18,6 +19,8 @@ node Tests/ReturnFrames/CheckReview.cjs
 ```
 
 Compare Zora's two branches and the isolated lessons with the [recorded trials](Data/6.0/). Compare fixed-seed Wild and social encounters, then all six live rules for seeds 91932 and 91638. Check native state **and** history, including the 159-tick reconstruction. A matching classic world hash alone misses some of the later sensors and records. Use the [Windows checks](Build.md#checks) with a fresh user directory for every packaged proof. Keep the ordinary world, its autosaves and the observer's pages apart from the test data.
+
+The [native comparison](../Tests/Parity/README.md) checks every tick through 11,760 against a separately compiled 12.9 reader. It records 216 checkpoints across 27 cases and includes a deliberate one-bit error. The original Windows release also passed 13 cold restores across rules 2, 3, 4 and 112. Each re-export matched the original bytes. The save point, a 159-tick rewind, the return and a further 480 ticks matched uninterrupted simulation in all 52 comparisons.
 
 ## Repeat the native measurement
 
@@ -36,6 +39,12 @@ $pair = @{
 The [original benchmark](../Tests/ReturnNative/README.md) uses 112 and 128 as fixed arm identifiers. In comparison mode those columns mean 12.9 and the requested candidate. Read the actual revisions from `Saved/ReturnNative/<tag>/Bin/Build.json`. Each independent DLL comes from a Git export. Only the folder name in the temporary candidate export is adapted for the historical compiler includes.
 
 Run alone on an idle powered machine. Retain the 12.9 threshold from the [two earlier runs](Data/12.9/). Investigate any paired median increase above 20% over eight alternating rounds per rule and seed. Keep maxima and both orders. A single slow sample warrants inspection even when typical costs agree. Compare the job's peak working set and private bytes separately. The clock seek includes copying and replay. These measures cannot establish a frame rate.
+
+### Baseline variability
+
+The [12.9 self-comparison](Data/13.0/Native.csv) ran 192 measured arms on a Ryzen 7 7735HS under Windows 10.0.26300. The first attempt had no detected overlap or power change. Peak working set was 246,890,496 bytes and maximum sampled private memory was 242,188,288 bytes for the combined process.
+
+In the [paired summary](Data/13.0/Summary.csv), the largest median increases were 1.49% for raw simulation, 1.86% with history, 5.89% for p95 tick time and 14.81% for p99. Four maximum-tick comparisons exceeded 20% despite identical source. The largest was 72.04% in Body study at 91932. Preserve these observations and check repeatability before attributing a peak to a change. Recalculate with `node Tests/ReturnNative/Check.cjs report Notes/Data/13.0/Native.csv`.
 
 ## Source-sensitive studies at 12.9
 
