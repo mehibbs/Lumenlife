@@ -48,6 +48,8 @@ jobs:
           ./Tests/Parity/Run.ps1
           node Tests/ReturnFrames/CheckReview.cjs
           if ($LASTEXITCODE) { exit 1 }
+          node Tests/CheckRefactor.cjs
+          if ($LASTEXITCODE) { exit 1 }
       - name: Verify encounter histories and recorded journeys
         run: |
           ./Tests/FamiliarFaces.ps1

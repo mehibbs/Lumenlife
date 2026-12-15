@@ -2,6 +2,8 @@
 
 ## Lucky Thirteen verification
 
+Run `node Tests/CheckRefactor.cjs` to recheck the [13.8 performance comparisons](Review138.md) from the archived measurements without launching the game.
+
 Keep the original 12.9 commit in local history. The [comparison protocol](Refactor.md) covers the paired native run and the [C checks](CChecks.md) describe the pinned tools. From a full checkout, run the following checks in PowerShell 7.
 
 ```powershell

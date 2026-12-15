@@ -1,0 +1,3 @@
+cell,pass,round,order,attempt,reverse,accepted,arm,overlap,frame,ms,previousMs,nextMs
+3-91932-1,1,1,AB,1,0,1,B,0,92,48.7722,10.2355,12.7666
+3-91932-1,1,4,BA,1,0,1,B,0,192,39.3915,11.2613,10.1245
