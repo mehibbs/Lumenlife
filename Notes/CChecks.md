@@ -12,7 +12,8 @@ Git hook or system installation changes are needed.
 ./Scripts/CChecks.ps1         # Check formatting and lint, as in CI
 ```
 
-Only [growth.h](../Bridge/Core/growth.h) is opted into formatting. Apply uses
+Formatting covers [growth.h](../Bridge/Core/growth.h), [brain.h](../Bridge/Core/brain.h)
+and [engine.c](../Bridge/Core/engine.c). Apply uses
 unstaged Git hunks and skips deletions. Clang can extend a range to the enclosing
 statement. Review `git diff`. The command refuses staged changes in the file.
 Read-only checks cover the whole opted-in file and never apply lint fixes.
@@ -24,6 +25,12 @@ pass only, supply the exact path of a clean file, as in
 `./Scripts/CChecks.ps1 -Apply -WholeFile Bridge/Core/growth.h`.
 Keep generated code, third-party files, historical fixtures and
 Unreal C++ outside this list.
+
+The learner supplies named `LL_TEST_*` hooks to instrumented studies. The world
+uses unique `/* TEST:... */` comments that scripts replace in scratch copies.
+Keep those sites on the same side of the operation they observe. After a move,
+rerun the affected studies and the [12.9 comparison](Refactor.md). Formatting
+checks alone cannot detect an observation taken a tick early.
 
 The [lint rules](../Scripts/CChecks/.clang-tidy) run on LumenCore.c, Probe.c and
 BlueprintField/Reader.c with their real includes and lab defines. Suspicious
