@@ -38,7 +38,7 @@ if(A->SettingsMenu){
     }
 
     Label(TEXT("Settings"),X(34),Y(52),37,White);
-    Label(TEXT("All seas on this device"),X(634),Y(67),18,Gray,1);
+    Label(A->DeskVisit ? TEXT("This visit") : TEXT("All seas on this device"),X(634),Y(67),18,Gray,1);
     Box(X(34),Y(123),600,67,Alpha(Petrol,.67f));
     Label(TEXT("Resolution"),X(51),Y(142),23,White);
     Button(TEXT("←"),X(266),Y(137),46,EKeys::Left);

@@ -141,6 +141,7 @@ internal sealed partial class Dashboard
     ProcessStartInfo LaunchInfo(bool intro)
     {
         string arguments = "-LumeEngine=" + client.PipeName + " -LumeSession=" + status.Session +
+            " -LumeWorld=\"" + status.Name + "\"" +
             " -LumeFocus=" + frame.Selected.ToString(CultureInfo.InvariantCulture) +
             (intro ? " -LumeIntro" : "") + " -UserDir=\"" + Path.Combine(folder, "Explore") +
             "\" -NoSplash -windowed " + DisplayArguments[Array.IndexOf(Sizes, preferences.Size)];

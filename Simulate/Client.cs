@@ -22,7 +22,7 @@ internal sealed class Reply
 {
     internal string Session = "", Warning = "", Name = "", Id = "";
     internal long Tick, SavedTick, DiskBytes;
-    internal int Speed;
+    internal int Speed, Focus;
     internal bool Awake, Extinct;
     internal uint Seed, Hash;
     internal WorldInfo[] Worlds = new WorldInfo[0];
@@ -192,6 +192,7 @@ internal static class EngineWire
         output.Write(reply.SavedTick);
         output.Write(reply.DiskBytes);
         output.Write(reply.Speed);
+        output.Write(reply.Focus);
         output.Write(reply.Awake);
         output.Write(reply.Extinct);
         output.Write(reply.Seed);
@@ -228,6 +229,7 @@ internal static class EngineWire
         reply.SavedTick = input.ReadInt64();
         reply.DiskBytes = input.ReadInt64();
         reply.Speed = input.ReadInt32();
+        reply.Focus = input.ReadInt32();
         reply.Awake = input.ReadBoolean();
         reply.Extinct = input.ReadBoolean();
         reply.Seed = input.ReadUInt32();
@@ -274,7 +276,7 @@ internal static class EngineWire
         Guid id;
         if (!Guid.TryParseExact(session, "N", out id)) throw new InvalidDataException("Invalid session.");
         int command = input.ReadInt32();
-        string[] verbs = { "", "Observe", "Pace", "Save", "Step" };
+        string[] verbs = { "", "Observe", "Pace", "Save", "Step", "ViewStatus", "Focus" };
         if (command < 1 || command >= verbs.Length) throw new InvalidDataException("Unknown command.");
         return new Request { Session = session, Verb = verbs[command], Value = "", Number = input.ReadInt32() };
     }
@@ -297,6 +299,7 @@ internal static class EngineWire
         {
             reply = execute(request);
             if (kind == Explore && request.Verb == "Observe") payload = observe(request.Number);
+            if (kind == Explore && request.Verb == "ViewStatus") payload = BitConverter.GetBytes(reply.Tick);
         }
         catch (Exception error)
         {
@@ -311,12 +314,14 @@ internal static class EngineWire
         }
         using (TimeoutAfter(pipe, 10000))
         {
-            output.Write(1);
+            bool hasWarning = kind == Explore && !String.IsNullOrEmpty(reply.Warning);
+            output.Write(hasWarning ? 2 : 1);
             if (kind == Desktop) WriteReply(output, reply);
             else
             {
                 output.Write(reply.Speed);
                 output.Write(payload == null ? 0 : payload.Length);
+                if (hasWarning) Put(output, reply.Warning);
                 if (payload != null) output.Write(payload);
             }
             output.Flush();

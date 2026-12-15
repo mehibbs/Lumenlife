@@ -426,9 +426,13 @@ private:
         Line(TEXT("Population"),TEXT("Choose a founder to compare a line with the whole sea. Select a trait bar for the exact list of living Lumes in that interval."));
         Line(TEXT("Siblings"),TEXT("Press S on a branch or life card. Compare children of the same parent through the selected tick. Left and Right page through siblings. Page Up and Page Down scroll."));
         if(M->bShowBodies)Line(TEXT("Bodies"),TEXT("Press B on a life card to compare three generations. M matches growth to the selected Lume or restores actual ages. The recorded poses keep their own dates."));
-        Line(TEXT("Time"),TEXT("The slider changes the record without moving the sea. Enter a tick for a precise view. The last five minutes can be revisited. Recent recordings have a separate limit."));
+        Line(TEXT("Time"), M->bEngineView
+            ? TEXT("The slider changes the family record. The sea stays paused at the present.")
+            : TEXT("The slider changes the record without moving the sea. Enter a tick for a precise view. The last five minutes can be revisited. Recent recordings have a separate limit."));
         Line(TEXT("Keyboard"),TEXT("Tab moves between controls. Enter or Space activates a button. Esc takes you back one step. F5 closes the explorer."));
-        Line(TEXT("Return"),TEXT("Follow a living Lume or visit a moment on pause. Close restores your earlier view. Press End in play to return to live time."));
+        Line(TEXT("Return"), M->bEngineView
+            ? TEXT("Follow a living Lume or close the explorer to see the sea again. F11 returns to Simulate.")
+            : TEXT("Follow a living Lume or visit a moment on pause. Close restores your earlier view. Press End in play to return to live time."));
         List->AddSlot().AutoHeight().Padding(0,12).HAlign(HAlign_Left)[ExplorerButton(
             M->bReduced?TEXT("Reduced motion on"):TEXT("Reduced motion off"),
             [M]{M->Send(ELifeAction::Motion);},M->bReduced)];

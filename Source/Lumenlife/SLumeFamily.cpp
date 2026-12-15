@@ -1096,7 +1096,8 @@ namespace LumeFamily
             if(Related.IsEmpty()){
                 const bool InRange=Model->State.Tick>=Model->Oldest;
                 List->AddSlot().AutoHeight()
-                [Note(!InRange?TEXT("This time is outside the five-minute rewind."):
+                [Note(Model->bEngineView ? TEXT("No encounter details are available for this date.") :
+                    !InRange?TEXT("This time is outside the five-minute rewind."):
                     Model->State.Tick!=Model->Entry?TEXT("Open this moment in the sea to inspect its encounters."):
                     TEXT("No encounters remain in the available recording."))];
                 return;

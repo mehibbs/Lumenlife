@@ -62,6 +62,7 @@ internal static class Check
             reader.ReadInt32();
             int length = reader.ReadInt32();
             Require(length > 0 && length < 64000000, "Invalid observation length");
+            if (result == 2) EngineWire.Get(reader);
             byte[] bytes = reader.ReadBytes(length);
             if (result == 0) throw new IOException(Encoding.UTF8.GetString(bytes));
             Require(bytes.Length == length, "Incomplete observation");
@@ -72,10 +73,10 @@ internal static class Check
     static void Visit(Reply before, bool intro)
     {
         var args = "-LumeEngine=" + client.PipeName + " -LumeSession=" + before.Session +
-            " -LumeFocus=" + (int)before.Points[2] + " -LumeEngineCheck -RenderOffscreen" +
+            " -LumeFocus=" + (int)before.Points[before.Values[1] > 1 ? 8 : 2] + " -RenderOffscreen" +
             " -NoSound -Unattended -NoCrashDialog -NoSplash -windowed -ResX=1280 -ResY=720" +
             " -UserDir=\"" + Path.Combine(profile, "Visit" + before.Tick) + "\"" +
-            (intro ? " -LumeIntro" : "");
+            (intro ? " -LumeIntro -LumeOpeningCheck" : " -LumeEngineCheck");
         var info = new ProcessStartInfo(game, args);
         info.WorkingDirectory = Path.GetDirectoryName(game);
         info.UseShellExecute = false;
@@ -93,7 +94,8 @@ internal static class Check
         }
         Reply after = client.Call("Frame");
         Require(before.Session == after.Session && before.Id == after.Id, "Engine session changed");
-        Require(after.Tick == before.Tick + 159 && after.Speed == 0, "Offscreen visit did not complete");
+        Require(after.Speed == 0 && (intro ? after.Tick > before.Tick : after.Tick == before.Tick + 159),
+            "Offscreen visit did not complete");
         Console.WriteLine("Engine still connected after 3D visit at {0}", after.Tick);
     }
 
@@ -117,6 +119,21 @@ internal static class Check
         Console.WriteLine("Damaged checkpoint recovered at " + previous.Tick);
     }
 
+    static void CheckExtinction()
+    {
+        client.Call("Menu");
+        client.Call("New", "71029");
+        Reply last = Step(4723);
+        Require(last.Extinct && last.Speed == 0, "Expected final death");
+        client.Call("Menu");
+        Reply loaded = client.Call("Load", last.Id);
+        Require(loaded.Extinct && loaded.Tick == last.Tick && loaded.Hash == last.Hash,
+            "Reopened world lost its final state");
+        ExpectRefusal(delegate { client.Call("Pace", "", 1); });
+        Require(client.Call("Frame").Values[1] == 0, "Repopulated extinct world");
+        Console.WriteLine("Extinction persists across reopening at " + last.Tick);
+    }
+
     static void CheckRetry()
     {
         Reply saved = client.Call("Save");
@@ -134,6 +151,7 @@ internal static class Check
             } while (String.IsNullOrEmpty(running.Warning) && wait.ElapsedMilliseconds < 6000);
             Require(!String.IsNullOrEmpty(running.Warning) && running.Speed == 10 &&
                 running.Tick > saved.Tick && running.SavedTick == saved.Tick, "Failed autosave handling");
+            CheckViewStatus(running, true);
             during = running.Tick;
             Thread.Sleep(1200);
             Require(client.Call("Status").Tick > during, "Simulation stopped after failed write");
@@ -146,8 +164,27 @@ internal static class Check
             resumed = client.Call("Status");
         } while (resumed.SavedTick <= during && retry.ElapsedMilliseconds < 15000);
         Require(resumed.SavedTick > during && String.IsNullOrEmpty(resumed.Warning), "Retry failed");
-        client.Call("Pace", "", 0);
+        CheckViewStatus(client.Call("Pace", "", 0), false);
         Console.WriteLine("Autosave retried after write failure at " + resumed.SavedTick);
+    }
+
+    static void CheckViewStatus(Reply current, bool warning)
+    {
+        using (var pipe = new NamedPipeClientStream(".", client.PipeName, PipeDirection.InOut))
+        {
+            pipe.Connect(5000);
+            var writer = new BinaryWriter(pipe);
+            writer.Write(0x31454c4c);
+            writer.Write(Encoding.ASCII.GetBytes(current.Session));
+            writer.Write(5);
+            writer.Write(0);
+            writer.Flush();
+            var reader = new BinaryReader(pipe);
+            Require(reader.ReadInt32() == (warning ? 2 : 1), "3D save warning state");
+            Require(reader.ReadInt32() == current.Speed && reader.ReadInt32() == 8, "3D status");
+            if (warning) Require(EngineWire.Get(reader) == current.Warning, "Missing warning text");
+            Require(reader.ReadInt64() >= current.Tick, "Stale view");
+        }
     }
 
     static void Exercise(string phase, uint seed)
@@ -157,7 +194,8 @@ internal static class Check
             "Fresh profile should show an empty menu");
         Require(client.Call("Awake", "", 0).Awake == false, "Could not turn off idle sleep request");
         client.Call("New", seed.ToString());
-        Step(9600);
+        if (phase == "intro") Visit(client.Call("Frame"), true);
+        Step(checked(9600 - (int)client.Call("Status").Tick));
         Reply initial = client.Call("Frame");
         if (seed == 91638) Require(initial.Hash == 4226322384u, "Wild 91638 parity");
         if (seed == 91932) Require(initial.Hash == 3813859632u, "Wild 91932 parity");
@@ -169,6 +207,9 @@ internal static class Check
         var returning = new EngineClient(profile);
         Require(returning.Connect().Tick == 9637, "Reconnection lost unsaved progress");
         Reply live = client.Call("Frame");
+        int selected = (int)live.Points[live.Values[1] > 1 ? 8 : 2];
+        client.Call("Focus", "", selected);
+        Require(new EngineClient(profile).Connect().Focus == selected, "Lost selection on reconnect");
         var snapshot = Observe(live.Session, 0);
         Require(BitConverter.ToInt32(snapshot, 16) == live.Tick &&
             BitConverter.ToUInt32(snapshot, 12) == seed, "Wrong 3D observation");
@@ -192,7 +233,7 @@ internal static class Check
         client.Call("New", seed == 91638 ? "91932" : "91638");
         Step(128);
         Reply other = client.Call("Frame");
-        Require(other.Id != saved.Id && other.Session != saved.Session, "World identity reused");
+        Require(other.Id != saved.Id && other.Session != saved.Session && other.Focus == 0, "World identity reused");
         ExpectRefusal(delegate { Observe(saved.Session, 0); });
         client.Call("Menu");
         WorldInfo[] worlds = client.Call("List").Worlds;
@@ -229,6 +270,7 @@ internal static class Check
         Console.WriteLine("Timed save at {0}, paused at {1}", paused.SavedTick, paused.Tick);
         CheckRecovery();
         CheckRetry();
+        CheckExtinction();
     }
 
     static int Main(string[] args)

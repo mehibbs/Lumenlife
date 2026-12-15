@@ -36,8 +36,8 @@ struct Record
 constexpr int ObservationPrefix = sizeof(Packet) + ContextSize;
 constexpr int CheckpointPrefix = sizeof(Record) + ObservationPrefix;
 constexpr int FixedBytes = CheckpointPrefix + sizeof(unsigned);
-// Leave space for the managed byte array header and alignment below 2 GiB.
-constexpr int ManagedBufferBytes = INT_MAX - 64;
+// Match Checkpoint.CheckedLength so the final permitted tick can be saved.
+constexpr int ManagedBufferBytes = 0x7fefffff;
 constexpr int EncodableRows = (ManagedBufferBytes - FixedBytes) / sizeof(Life);
 
 int CheckpointBytes(int rows)
@@ -435,7 +435,7 @@ try
 catch (const std::bad_alloc&)
 {
     // Allocation precedes the tick. The last completed tick is still intact.
-    return -1;
+    return 0;
 }
 
 DESK int SeaTick() { return Sea ? Sea->Header.History.tick : 0; }
@@ -493,7 +493,8 @@ try
 }
 catch (const std::bad_alloc&)
 {
-    return 0;
+    // Memory pressure says nothing about the integrity of this checkpoint.
+    return -1;
 }
 
 DESK void ReadSea(double* panel, double* points, int* events, unsigned char* height)

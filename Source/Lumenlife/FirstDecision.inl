@@ -46,5 +46,5 @@ if(A->bFreeze){
     }else Label(TEXT("PAUSED        SPACE    Resume        ENTER    Skip"),W*.5f,24*K,16,White,.5f);
 }else{
     const float Hint=Reveal(12.2f,13.f,19.52f,20.35f);
-    if(Hint>.001f)Label(TEXT("SPACE    Inspect decision"),W-31*K,H-42*K,16,Alpha(White,.84f*Hint),1.f);
+    if(Hint>.001f)Label(TEXT("SPACE    Inspect decision"),W-(A->DeskVisit?188:31)*K,H-42*K,16,Alpha(White,.84f*Hint),1.f);
 }

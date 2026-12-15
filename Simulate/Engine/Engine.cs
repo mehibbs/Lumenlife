@@ -36,6 +36,7 @@ internal sealed partial class Engine : IDisposable
     readonly bool testing = Environment.GetEnvironmentVariable("LUMENLIFE_TEST") == "1";
     volatile bool stopping;
     string session = "";
+    int focus;
     string menuWarning = "";
     WorldFiles files;
     Checkpoint saved;
@@ -172,6 +173,10 @@ internal sealed partial class Engine : IDisposable
                     case "ViewStatus":
                     case "Observe":
                         return Status();
+                    case "Focus":
+                        if (request.Number < 0) throw new InvalidDataException("Invalid selection.");
+                        focus = request.Number;
+                        return Status();
                     case "Step":
                         if (!testing || speed != 0 || request.Number < 0 || stopped)
                             throw new InvalidOperationException("Exact steps require a paused test world.");
@@ -226,6 +231,7 @@ internal sealed partial class Engine : IDisposable
                 saved.World.Tick + ". Progress after that save was lost.";
         files = null;
         saved = null;
+        focus = 0;
         session = "";
         stopped = broken = false;
     }
@@ -245,6 +251,7 @@ internal sealed partial class Engine : IDisposable
             return reply;
         }
         reply.Id = saved.World.Id;
+        reply.Focus = focus;
         reply.Name = saved.World.Name;
         reply.Tick = tick;
         reply.Seed = saved.Seed;

@@ -50,7 +50,8 @@ internal sealed partial class Engine
                 hash = initial.Hash;
                 files = world;
                 saved = initial;
-                stopped = broken = false;
+                stopped = extinct;
+                broken = false;
                 menuWarning = saveWarning = "";
                 session = Guid.NewGuid().ToString("N");
             }

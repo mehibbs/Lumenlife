@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([string]$Windows="$PSScriptRoot/../../Saved/DeepTime140/Windows",
-    [ValidateSet('transport','engine','view','pair','stress')][string]$Phase='engine',
+    [ValidateSet('transport','engine','view','pair','intro','stress')][string]$Phase='engine',
     [uint32]$Seed=91638,
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Tag=[guid]::NewGuid().ToString('N'))
 $ErrorActionPreference='Stop'
@@ -21,7 +21,7 @@ if($Phase -ne 'transport'){
     Copy-Item -LiteralPath "$Windows/Engine.exe","$Windows/Sea140.dll" -Destination "$folder/bin"
     if($Phase -eq 'view'){Copy-Item -LiteralPath "$Windows/Lumenlife.exe" -Destination "$folder/bin"}
     $game="$Windows\Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe"
-    if($Phase -eq 'pair' -and !(Test-Path -LiteralPath $game)){throw 'Missing Shipping view'}
+    if($Phase -in 'pair','intro' -and !(Test-Path -LiteralPath $game)){throw 'Missing Shipping view'}
 }
 & "$folder\bin\Check.exe" "$folder\profile" $Phase $Seed $game
 if($LASTEXITCODE){throw "Simulation $Phase failed"}

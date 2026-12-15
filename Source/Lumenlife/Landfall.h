@@ -101,6 +101,7 @@ public:
     bool IsLifeClip() const{return bExplorerClip;}
     FLumeClock Simulation;
     TSharedPtr<struct FDeepVisit> DeskVisit;
+    FString EngineWarning;
     bool EnterDesk(const FString& PipeName);
     void ReturnToDesk(bool Failed = false);
     void DisconnectDesk();

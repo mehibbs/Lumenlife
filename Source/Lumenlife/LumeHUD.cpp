@@ -509,12 +509,17 @@ void ALandfallHUD::DrawHUD()
                 Button(TEXT("9   Fronds"), 208 * K, 74 * K, 137, EKeys::Nine, Frond != nullptr);
             const float Mid=W*.5f-365*K,At=Top+5*K;
             Bar(Mid,At,570);
-            RailButton(A->bFreeze?TEXT("Play"):TEXT("Pause"),Mid,At,74,EKeys::SpaceBar,A->bFreeze);
+            const bool Ended = A->DeskVisit.IsValid() && F.Bodies.IsEmpty();
+            if (Ended) Label(TEXT("Ended"), Mid + 37 * K, At + 8 * K, 17, Gold, .5f);
+            else RailButton(A->bFreeze?TEXT("Play"):TEXT("Pause"),Mid,At,74,EKeys::SpaceBar,A->bFreeze);
             Fit((Past?FString(TEXT("Past  ")):FString())+Clock(F.Tick/16),Mid+135*K,At+8*K,19,116,Past?Gold:White,.5f);
             if (A->DeskVisit)
             {
-                RailButton(TEXT("1   ¼×"), Mid + 196 * K, At, 69, EKeys::One, !A->bFreeze && A->Rate < 1.);
-                RailButton(TEXT("2   1×"), Mid + 265 * K, At, 69, EKeys::Two, !A->bFreeze && A->Rate == 1.);
+                if (!Ended)
+                {
+                    RailButton(TEXT("1   ¼×"), Mid + 196 * K, At, 69, EKeys::One, !A->bFreeze && A->Rate < 1.);
+                    RailButton(TEXT("2   1×"), Mid + 265 * K, At, 69, EKeys::Two, !A->bFreeze && A->Rate == 1.);
+                }
                 RailButton(TEXT("F11   Return to Simulate"), Mid + 342 * K, At, 228, EKeys::F11);
             }
             else
@@ -864,7 +869,12 @@ void ALandfallHUD::DrawHUD()
             RailButton(TEXT("H   Hide"),End-212*K,Dock,106,EKeys::H);
             RailButton(TEXT("S   Save"),End-318*K,Dock,106,EKeys::S);
         }
-        if(A->FlashTime>0.){
+        if (!A->EngineWarning.IsEmpty())
+        {
+            Box(W * .5f - 430 * K, Dock - 59 * K, 860, 42, Navy);
+            Fit(A->EngineWarning, W * .5f, Dock - 49 * K, 18, 836, Gold, .5f);
+        }
+        else if(A->FlashTime>0.){
             const float BW=FMath::Min(TextWidth(A->Flash,18)+40.f,590.f);
             Box(W*.5f-BW*.5f*K,Dock-59*K,BW,42,Navy);
             Fit(A->Flash,W*.5f,Dock-49*K,18,BW-28,Gold,.5f);

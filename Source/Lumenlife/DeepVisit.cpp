@@ -12,11 +12,14 @@ struct FDeepVisit
     TFuture<TUniquePtr<LumeExplore::FReply>> Pending;
     int32 Speed = 0;
     double NextRead = 0.;
+    double NextStatus = 0.;
+    FString Warning;
     double Received = 0.;
     bool Blending = false;
     bool NeedPausedFrame = false;
     bool Leaving = false;
     bool Test = false;
+    bool CheckOpening = false;
     int32 ProofFrames = 0;
     int32 Start = 0;
     uint32 FirstHash = 0;
@@ -30,6 +33,7 @@ struct FDeepVisit
             if (!Reply || !Reply->Observation) return false;
         }
         Speed = Reply->Speed;
+        Warning = Reply->Warning;
         if (Speed != 0 && Speed != 1 && Speed != -2) return false;
         const int32 Before = Clock.Frame.Tick;
         if (!Reply->Observation->Apply(Clock, Speed != 0)) return false;
@@ -142,9 +146,15 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
     Frame.Focus = Frame.Get(Focus) ? Focus : Frame.Bodies.IsEmpty() ? 0 : Frame.Bodies[0].Id;
     Restored();
     WorldLabel = FString::Printf(TEXT("Sea %u"), Frame.Seed);
+    FString Name;
+    if (FParse::Value(Args, TEXT("LumeWorld="), Name) && !Name.IsEmpty() && Name.Len() <= 64)
+        WorldLabel = Name;
     if (Focus && Frame.Focus == Focus) WatchAction(EKeys::Five);
     DeskVisit->Test = FParse::Param(Args, TEXT("LumeEngineCheck")) &&
         FParse::Param(Args, TEXT("RenderOffscreen"));
+    if (DeskVisit->Test && Focus && Frame.Focus != Focus) return false;
+    DeskVisit->CheckOpening = FParse::Param(Args, TEXT("LumeOpeningCheck")) &&
+        FParse::Param(Args, TEXT("LumeIntro")) && FParse::Param(Args, TEXT("RenderOffscreen"));
     DeskVisit->Start = Frame.Tick;
     if (DeskVisit->Test) DeskVisit->FirstHash = Simulation.StateHash();
     UE_LOG(LogTemp, Display, TEXT("LUMEN_ENGINE_READY seed=%u tick=%d focus=%d alive=%d"),
@@ -170,6 +180,11 @@ void ALumeStage::ReturnToDesk(bool Failed)
     View.Leaving = true;
     View.FinishRead();
     if (!Failed && View.Speed) Failed = !View.Pace(0);
+    if (!Failed)
+    {
+        const auto Selection = View.Channel.Call(ECommand::Focus, FMath::Max(0, Simulation.Frame.Focus));
+        Failed = !Selection || Selection->Error[0];
+    }
     SetActorTickEnabled(false);
     if (Failed)
     {
@@ -221,6 +236,11 @@ bool ALumeStage::UpdateDesk()
     }
     else
     {
+        if (Simulation.Frame.Bodies.IsEmpty() && !bFreeze)
+        {
+            bFreeze = true;
+            Note(TEXT("Life has ended in this sea    /    F11   Simulate"));
+        }
         // Modal readers retain exactly the picture they opened on. Pause the
         // engine too, then collect its acknowledged endpoint on dismissal.
         const bool Reading = Exploring() || JustNow || Investigation || FrondPicker || Revisit ||
@@ -230,6 +250,20 @@ bool ALumeStage::UpdateDesk()
         {
             ReturnToDesk(true);
             return false;
+        }
+        // A paused view has no stream of frames. Check its session without
+        // repeatedly copying the world, including while the player reads.
+        if (!Wanted && FPlatformTime::Seconds() >= View.NextStatus)
+        {
+            const auto Status = View.Channel.Call(ECommand::ViewStatus);
+            if (!Status || Status->Error[0] || Status->Speed)
+            {
+                ReturnToDesk(true);
+                return false;
+            }
+            View.Warning = Status->Warning;
+            if (Status->Tick != Simulation.Frame.Tick) View.NeedPausedFrame = true;
+            View.NextStatus = FPlatformTime::Seconds() + 2.;
         }
         if (Reading) return true;
         if (Wanted)
@@ -258,11 +292,21 @@ bool ALumeStage::UpdateDesk()
             View.NeedPausedFrame = false;
         }
     }
+    EngineWarning = View.Warning;
     if (Before != Simulation.Frame.Tick)
     {
         Landing = Simulation.Frame.FirstLanding;
         Hero = Simulation.Frame.Pioneer;
         if (Genesis < 0.) CheckLiveFocus(Simulation.Frame.Focus);
+    }
+    // Exercise the actual camera sequence and live updates, then allow the
+    // choice to be displayed for several frames before returning.
+    if (View.CheckOpening && bTideChoice && ++View.ProofFrames == 15)
+    {
+        const bool Advanced = View.Speed == 1 && Simulation.Frame.Tick > View.Start &&
+            Simulation.Frame.Tick == Simulation.Present();
+        ReturnToDesk(!Advanced);
+        return false;
     }
     return true;
 }

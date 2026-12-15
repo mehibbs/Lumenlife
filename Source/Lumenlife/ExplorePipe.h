@@ -6,7 +6,7 @@
 
 namespace LumeExplore
 {
-enum class ECommand : int32 { Observe = 1, Pace = 2, Save = 3, Step = 4 };
+enum class ECommand : int32 { Observe = 1, Pace = 2, Save = 3, Step = 4, ViewStatus = 5, Focus = 6 };
 
 struct FRequest
 {
@@ -20,7 +20,9 @@ static_assert(sizeof(FRequest) == 44);
 struct FReply
 {
     int32 Speed = 0;
+    int64 Tick = 0;
     char Error[1025]{};
+    FString Warning;
     TUniquePtr<FEngineObservation> Observation;
 };
 
@@ -126,7 +128,16 @@ struct FChannel
             }
             return Reply;
         }
-        if (Response[0] != 1 || Bytes < 0) return nullptr;
+        if (Response[0] == 2)
+        {
+            int32 Length = 0;
+            char Text[2049]{};
+            if (!Connection.Read(&Length, sizeof Length) || Length < 1 || Length >= int32(sizeof Text) ||
+                !Connection.Read(Text, Length)) return nullptr;
+            Reply->Warning = UTF8_TO_TCHAR(Text);
+        }
+        else if (Response[0] != 1) return nullptr;
+        if (Bytes < 0) return nullptr;
         if (Command == ECommand::Observe)
         {
             Reply->Observation = MakeUnique<FEngineObservation>();
@@ -140,6 +151,10 @@ struct FChannel
             Frame.Lives.SetNumUninitialized(Frame.Header.History.serial - Number);
             if (!Connection.Read(Frame.Lives.GetData(), DWORD(Frame.Lives.Num() * sizeof(DeepTime::Life))))
                 return nullptr;
+        }
+        else if (Command == ECommand::ViewStatus)
+        {
+            if (Bytes != int32(sizeof(Reply->Tick)) || !Connection.Read(&Reply->Tick, Bytes)) return nullptr;
         }
         else if (Bytes != 0) return nullptr;
         return Reply;
