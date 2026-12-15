@@ -51,11 +51,15 @@ internal sealed partial class Engine
                 files = world;
                 saved = initial;
                 stopped = broken = false;
-                saveWarning = "";
+                menuWarning = saveWarning = "";
                 session = Guid.NewGuid().ToString("N");
             }
         }
         catch (InvalidDataException) { throw; }
+        catch (OutOfMemoryException)
+        {
+            throw new IOException("The engine ran out of memory opening the world. Free some memory and try again. Your saves were kept.");
+        }
         catch (Exception)
         {
             throw new IOException(create
@@ -92,7 +96,9 @@ internal sealed partial class Engine
     {
         lock (native)
         {
-            if (Core.LoadSea(state, state.Length) != 1 || Core.SeaTick() != candidate.World.Tick ||
+            int result = Core.LoadSea(state, state.Length);
+            if (result < 0) throw new OutOfMemoryException();
+            if (result != 1 || Core.SeaTick() != candidate.World.Tick ||
                 Core.SeaHash() != candidate.Hash || Core.SeaBytes() != state.Length) return false;
             var panel = new Reply();
             ReadPanel(panel);

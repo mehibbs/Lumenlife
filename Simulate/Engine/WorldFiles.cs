@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 
 internal sealed class WorldFiles
 {
     readonly string folder, present, previous;
     internal readonly string Id;
+    byte[] rejectedPresent;
 
     // Resolve only local drive paths. The launcher may append a final "\.".
     internal static string Profile(string argument)
@@ -74,25 +76,41 @@ internal sealed class WorldFiles
         return Exists(path, false) ? new FileInfo(path).Length : 0;
     }
 
+    static byte[] Fingerprint(FileStream file)
+    {
+        // A larger file cannot be a Framework checkpoint. Never scan or
+        // replace it automatically, even when the other slot is usable.
+        if (file.Length > Int32.MaxValue) return null;
+        file.Position = 0;
+        using (var sha = SHA256.Create()) return sha.ComputeHash(file);
+    }
+
     Checkpoint Read(string path, Func<Checkpoint, byte[], bool> restore)
     {
         if (!Exists(path, false)) return null;
-        try
+        using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                return Checkpoint.Read(file, Id, restore);
+            try
+            {
+                Checkpoint valid = Checkpoint.Read(file, Id, restore);
+                if (valid != null) return valid;
+            }
+            catch (EndOfStreamException) { }
+            catch (InvalidDataException) { }
+            catch (CryptographicException) { }
+            catch (ArgumentOutOfRangeException) { }
+            // A sealed file can still fail native validation. Record the
+            // exact bytes rejected on this handle before trying the backup.
+            // Sharing failures, out of memory and other I/O errors propagate.
+            if (restore != null && path == present) rejectedPresent = Fingerprint(file);
+            return null;
         }
-        catch (EndOfStreamException) { return null; }
-        catch (InvalidDataException) { return null; }
-        catch (CryptographicException) { return null; }
-        catch (ArgumentOutOfRangeException) { return null; }
-        // Sharing violations and permission errors are temporary. Never
-        // roll a player back and replace the newest save because it was busy.
     }
 
     internal Checkpoint Open(Func<Checkpoint, byte[], bool> restore)
     {
         CheckPath(folder);
+        rejectedPresent = null;
         long bytes = checked(Size(present) + Size(previous));
         Checkpoint save = Read(present, restore);
         if (save == null)
@@ -177,9 +195,14 @@ internal sealed class WorldFiles
                 if (!Exists(present, false)) File.Move(temp, present);
                 else
                 {
-                    if (Read(present, null) != null)
-                        throw new IOException("A newer checkpoint is present.");
-                    File.Replace(temp, present, damaged);
+                    using (var file = new FileStream(present, FileMode.Open, FileAccess.Read,
+                        FileShare.Read | FileShare.Delete))
+                    {
+                        byte[] current = Fingerprint(file);
+                        if (current == null || rejectedPresent == null || !current.SequenceEqual(rejectedPresent))
+                            throw new IOException("The rejected checkpoint changed outside the engine.");
+                        File.Replace(temp, present, damaged);
+                    }
                 }
             }
             else
