@@ -1582,6 +1582,8 @@ struct FLumeShoal::FBuffers
     TArray<FLumeBeat> LastEvents;
     TArray<FLumeRemains> LastRemains;
     bool bLastWild=false;
+    bool bNextLiveCrowd=false;
+    bool bLastLiveCrowd=false;
     FVector LastCamera=FVector::ZeroVector, LastLook=FVector::ZeroVector;
     bool bCull=!FParse::Param(FCommandLine::Get(),TEXT("LumeFullGeometry"));
     uint32 LastSeed=0;
@@ -1649,10 +1651,22 @@ void FLumeShoal::Init(AActor* Owner)
     Buffers->BioLight=Light;
 }
 
+void FLumeShoal::SetLiveCrowdDetail(bool Enabled)
+{
+    if (Buffers)
+        Buffers->bNextLiveCrowd = Enabled;
+}
+
 void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVector& Look,int32 Tier)
 {
     if (!Buffers.IsValid()) return;
     FBuffers& B=*Buffers;
+    const bool Crowd = B.bNextLiveCrowd && B.bCull && Frame.Time >= 180.f && Frame.Bodies.Num() > 20;
+    B.bNextLiveCrowd = false;
+    // A pause or photo can change detail without advancing the clock.
+    if (B.bLastLiveCrowd != Crowd)
+        B.LastTier = INDEX_NONE;
+    B.bLastLiveCrowd = Crowd;
     if (B.AlreadyDrawn(Frame,Camera,Look,Tier)) return;
     if(UMaterialInstanceDynamic* Film=B.Film.Get())
     {
@@ -1705,10 +1719,10 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     // angular cutoff and the number of detailed background subjects.
     const int32 NearBudget=Tier==0?2:1;
     const bool FastView = Tier == 2;
-    const int32 Budget = Tier == 0 ? 10 : Tier == 1 ? 6 : 2;
-    const int32 KinBudget = FastView ? 3 : 8;
+    const int32 Budget = Crowd ? 4 : Tier == 0 ? 10 : Tier == 1 ? 6 : 2;
+    const int32 KinBudget = Crowd ? 5 : FastView ? 3 : 8;
     const double MaxSize = (Frame.Time < 155.f ? 55. : 44.) * (Tier == 0 ? 1. : Tier == 1 ? .82 : .5);
-    const double KinRange = FastView ? 32. : 76.;
+    const double KinRange = Crowd ? 44. : FastView ? 32. : 76.;
     int32 Close=0, Mid=0;
     // Keep the other participant detailed while the transfer is visible.
     // Spend a close slot rather than growing the geometry budget. A replay
@@ -1739,10 +1753,12 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     for (FEntry& Item : Entries)
     {
         if (Item.Detail==2) continue;
-        // Distances are in body radii. At 10x spend the extra close slot
+        // Distances are in body radii. In a crowd, spend the extra close slots
         // on a real grip or a large foreground body. The chosen subject
         // and a participant in its transfer always keep their full mesh.
-        const double CloseRange = Tier == 0 ? 16. : (FastView && !Item.Body->Holding ? 5. : 12.);
+        double CloseRange = Tier == 0 ? 16. : 12.;
+        if (!Item.Body->Holding && (Crowd || FastView))
+            CloseRange = Crowd ? 7. : 5.;
         if (Item.Body->Id == Frame.Focus)
             Item.Detail = 2;
         else if (Item.Distance < CloseRange && Close < NearBudget)

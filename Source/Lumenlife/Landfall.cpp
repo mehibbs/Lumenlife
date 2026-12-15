@@ -1344,6 +1344,10 @@ void ALumeStage::Tick(float DeltaSeconds)
             }
         }
     }
+    const bool LiveCrowd = Rate == 1. && !bFreeze && !bPhoto && !bNative && !bShowcase &&
+        Genesis < 0. && Film < 0. && AgeFilm < 0. && !Wild.Playback && !Simulation.Review &&
+        !JustNow && !Revisit && !GuideOpen();
+    Shoal.SetLiveCrowdDetail(LiveCrowd);
     Shoal.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),QualityTier);
     Habitat.Draw(Simulation.Frame,Eye,Lens->GetForwardVector(),Film,bCalm,Shoal.WetPads(),
                  QualityTier == FastViewTier);
