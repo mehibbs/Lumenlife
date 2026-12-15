@@ -1,133 +1,248 @@
 #include "Landfall.h"
 #include "JournalWords.h"
 
-// Only the read-only history supplies identities, milestones and place names.
-// The journal never trains or issues an action to a creature.
-void ALumeStage::OpenMemory(int32 Page){
-    if(!bJournal||Page<0||Page>=LL_PAGES||bFamily)return;
-    const LLMemory Marked=Simulation.Record().marks[Page];
-    if(!Marked.tick){Note(TEXT("This has not happened yet"));return;}
-    if(Marked.tick<Simulation.Oldest()){
-        Note(TEXT("The journal remembers this. Replay keeps the last five minutes."));return;
-    }
-    const FString Caption=LumeBook::Title(Page,Simulation.Record(),Simulation.Frame.Seed);
-    if(Page==LL_LANDFALL&&Landing-96>=Simulation.Oldest()){
-        bJournal=false;Replay(true);return;
-    }
-    bJournal=false;
-    SeekForViewer(FMath::Max(Simulation.Oldest(),Marked.tick-38),false);
-    const int32 Watch=Simulation.Frame.Get(Marked.a)?Marked.a:Marked.b;
-    if(Simulation.Frame.Get(Watch))Choose(Watch);
-    Shot=Watch?0:2;Rate=1.;bFreeze=false;Sound();
-    Note(TEXT("Replay    /    ")+Caption);FlashTime=4.9f;
-}
-void ALumeStage::VisitReach()
+namespace
 {
-    if(!Simulation.Record().marks[LL_LANDFALL].tick){Note(TEXT("The shore is still unnamed"));return;}
-    if(Shot==3){Shot=0;Choose(Simulation.Frame.Focus);}
-    else {Shot=3;bCoastCamera=false;bAutoCamera=false;bOpeningControls=false;DiscoveryLeft=0.f;bPanel=false;bJournal=false;bWorks=false;}
-    bCut=true;Idle=0.f;bHiddenUI=false;
+struct FJournalStory
+{
+    int32 Priority = 0;
+    FString Title;
+    FString Detail;
+    FString SiblingUpdate;
+
+    // First candidate wins a tie. Within each event ring we read newest first.
+    void Consider(int32 Rank, const FString& Heading, const FString& Caption)
+    {
+        if (Rank <= Priority) return;
+        Priority = Rank;
+        Title = Heading;
+        Detail = Caption;
+    }
+};
+
+void ReadWildStories(const FLumeFrame& Frame, int32 Previous, FJournalStory& Story)
+{
+    for (int32 Index = Frame.Beats.Num() - 1; Index >= 0; --Index)
+    {
+        const FLumeBeat& Beat = Frame.Beats[Index];
+        if (Beat.Tick <= Previous) break;
+        if (Beat.Kind == LL_PURSUIT)
+            Story.Consider(4, FWildlife::Describe(Beat, Frame.Seed), TEXT("Find the pursuit in A. F3 plays highlights."));
+        if (Beat.Kind == LL_SCAVENGE)
+            Story.Consider(2, FWildlife::Describe(Beat, Frame.Seed), TEXT("Unconsumed tissue slowly feeds the habitat."));
+    }
+}
+
+void ReadMilestones(const LLHistory& History, uint32 Seed, int32 Previous, FJournalStory& Story)
+{
+    for (int32 Page = 0; Page < LL_PAGES; ++Page)
+    {
+        const LLMemory& Mark = History.marks[Page];
+        if (Mark.tick <= Previous || Mark.tick <= 0 || Page == LL_LANDFALL) continue;
+        Story.Consider(5, LumeBook::Title(Page, History, Seed), LumeBook::Detail(Page, History, Seed));
+    }
+}
+
+void ReadShelterStories(const LLMaterials& Reeds, uint32 Seed, int32 Previous, FJournalStory& Story)
+{
+    // More than one encounter can pass in a frame. A name requires a matching date.
+    if (Reeds.firstMove > Previous && Reeds.movePiece > 0 && Reeds.movePiece <= Reeds.count)
+    {
+        const LLFrond& Piece = Reeds.pieces[Reeds.movePiece - 1];
+        const FString Title = Piece.moveTick == Reeds.firstMove && Piece.owner
+            ? LumeName(Piece.owner, Seed) + TEXT(" moved a frond") : FString(TEXT("A frond has moved"));
+        Story.Consider(6, Title, TEXT("Press B for field notes or X to follow a carrier."));
+    }
+    if (Reeds.firstTool > Previous)
+        Story.Consider(7, TEXT("A patch of shade"), TEXT("A Lume spent less energy where a frond was moved."));
+    if (Reeds.firstBuild > Previous)
+        Story.Consider(6, TEXT("The first bond"), TEXT("Two wet fronds caught together. Will the bond hold?"));
+    if (Reeds.firstRepair > Previous)
+        Story.Consider(5, TEXT("Joined again"), TEXT("A frond from a broken bond has caught another."));
+    if (Reeds.firstShared > Previous && Reeds.sharedPiece > 0 && Reeds.sharedPiece <= Reeds.count)
+    {
+        const LLFrond& Piece = Reeds.pieces[Reeds.sharedPiece - 1];
+        const FString Detail = Piece.foreignTick == Reeds.firstShared && Piece.foreignUser && Piece.maker
+            ? LumeName(Piece.foreignUser, Seed) + TEXT(" found shade under a frond ") + LumeName(Piece.maker, Seed) + TEXT(" moved.")
+            : FString(TEXT("Another Lume saved energy beneath a moved frond."));
+        Story.Consider(8, TEXT("Shade for another"), Detail);
+    }
+}
+
+// Only earlier retained events can establish parentage or a repeated lesson.
+bool IsRecordedChild(const LLHistory& History, int32 Before, int32 First, int32 Child, int32 Parent)
+{
+    for (int32 Index = Before - 1; Index >= First; --Index)
+    {
+        const LLMemory& Birth = History.events[Index % LL_HISTORY_CAP];
+        if (Birth.type == LL_BORN && Birth.a == Child) return Birth.b == Parent;
+    }
+    return false;
+}
+
+bool IsFirstLesson(const LLHistory& History, int32 Before, int32 First, const LLMemory& Lesson)
+{
+    for (int32 Index = Before - 1; Index >= First; --Index)
+    {
+        const LLMemory& Prior = History.events[Index % LL_HISTORY_CAP];
+        if (Prior.type == LL_TAUGHT && Prior.a == Lesson.a && Prior.b == Lesson.b) return false;
+    }
+    return true;
+}
+
+void ReadFamilyStories(const FLumeClock& Clock, const FLumeBody& Animal, int32 Kin, int32 Previous,
+                       float Delay, const FString& Discovery, bool ShowingDiscovery, FJournalStory& Story)
+{
+    const LLHistory& History = Clock.Record();
+    const int32 Id = Clock.Frame.Focus;
+    const LLPerson* Focus = Clock.Person(Animal.Id);
+    const auto Name = [&](int32 Who) { return LumeName(Who, Clock.Frame.Seed); };
+    const int32 First = FMath::Max(0, History.total - LL_HISTORY_CAP);
+    for (int32 Index = History.total - 1; Index >= First; --Index)
+    {
+        const LLMemory& Event = History.events[Index % LL_HISTORY_CAP];
+        if (Event.tick <= Previous) break;
+        if (Event.type == LL_BORN && Event.detail > 10 && Event.detail % 5 == 0 && Event.detail == History.generation)
+        {
+            Story.Consider(2, FString::Printf(TEXT("Generation %d"), Event.detail),
+                Name(Event.a) + TEXT(" has joined ") + Name(Event.b) + TEXT("'s family."));
+        }
+        if (Event.type == LL_BORN && Event.b == Id)
+        {
+            Story.Consider(11, Name(Event.a) + TEXT(" is born"),
+                FString::Printf(TEXT("A child of %s, born into generation %d."), *Name(Id), Event.detail));
+        }
+        else if (Event.type == LL_DIED && Focus && Event.root == Focus->root && Event.a != Id)
+        {
+            const bool Child = IsRecordedChild(History, Index, First, Event.a, Id);
+            if (!Child && Animal.Parent != Event.a) continue;
+            const FString Link = Child ? TEXT("child") : TEXT("parent");
+            Story.Consider(10, Name(Event.a) + TEXT(" has died"), FString::Printf(TEXT("%s's %s %s."),
+                *Name(Id), *Link, Event.detail ? TEXT("reached old age") : TEXT("ran out of energy")));
+        }
+        else if (Event.type == LL_MEAL && (Event.a == Id || Event.a == Kin))
+        {
+            Story.Consider(7, Name(Event.a) + TEXT(" found a first meal"), Event.a == Id
+                ? FString(TEXT("Watch the light spread through the body.")) : TEXT("Press J to follow ") + Name(Event.a) + TEXT("."));
+        }
+        else if (Event.type == LL_TAUGHT && (Event.b == Id || Event.a == Id))
+        {
+            if (!IsFirstLesson(History, Index, First, Event)) continue;
+            const LLPerson* Tutor = Clock.Person(Event.b);
+            if (Event.a == Id && Tutor && Tutor->parent && Tutor->parent == Animal.Parent &&
+                Event.tick - Animal.Birth < 16 * 8 && ShowingDiscovery && Discovery == Name(Animal.Parent) + TEXT(" has died"))
+            {
+                Story.SiblingUpdate = Name(Event.b) + TEXT(" has just taught ") + Name(Id) + TEXT(", a younger sibling.");
+            }
+            Story.Consider(Event.b == Id ? 6 : 3, Name(Event.a) + TEXT(" copied ") + Name(Event.b),
+                TEXT("Did the next turn change? Press Z to compare the paths."));
+        }
+        else if (Event.type == LL_GIFT && Event.a == Id && Delay <= -10.f)
+        {
+            Story.Consider(1, Name(Id) + TEXT(" shared energy"), Name(Event.b) + TEXT(" received a gift. Watch their energy levels."));
+        }
+        else if (Event.type == LL_PAIR && (Event.a == Id || Event.b == Id))
+        {
+            Story.Consider(3, TEXT("A meal for two"), Name(Event.a) + TEXT(" and ") + Name(Event.b) + TEXT(" opened a food pearl together."));
+        }
+    }
+}
 }
 
 bool ALumeStage::ObserveStories(float Dt)
 {
-    const LLHistory& H=Simulation.Record();
-    const auto& F=Simulation.Frame;
-    const int32 Previous=StoryTick;
-    StoryTick=H.tick;
-    StoryDelay-=Dt;
-    if(Previous<0||H.tick<=Previous||Simulation.InPast()||bHiddenUI||bPanel||bJournal||bWorks||AgeFilm>=0.||Shot==2||Shot==3)return false;
-    const FLumeBody* Animal=F.Get(F.Focus);
-    if(!Animal)return false;
-    // The first child's arrival is already covered by the opening.
-    if(H.tick<460&&!F.bWild)return false;
-    const LLPerson* Focus=Simulation.Person(Animal->Id);
-    auto Name=[&](int32 Id){return LumeName(Id,F.Seed);};
-    // Prefer a watched event to a world record. Show a single caption even
-    // when birth, food and a lesson all happened on the same tick.
-    int32 Rank=0;
-    FString Head,Story;
-    auto Pick=[&](int32 Priority,const FString& Title,const FString& Detail){
-        if(Priority<=Rank)return;
-        Rank=Priority;Head=Title;Story=Detail;
-    };
-    if(F.bWild&&StoryDelay<=0.f&&Wild.Captions){
-        for(int32 J=F.Beats.Num()-1;J>=0&&F.Beats[J].Tick>Previous;--J){
-            const auto& E=F.Beats[J];
-            if(E.Kind==LL_PURSUIT)Pick(4,FWildlife::Describe(E,F.Seed),TEXT("Find the pursuit in A. F3 plays highlights."));
-            if(E.Kind==LL_SCAVENGE)Pick(2,FWildlife::Describe(E,F.Seed),TEXT("Unconsumed tissue slowly feeds the habitat."));
-        }
+    // Advance the notification window even while a panel or rewind hides it.
+    const LLHistory& History = Simulation.Record();
+    const FLumeFrame& Frame = Simulation.Frame;
+    const int32 Previous = StoryTick;
+    StoryTick = History.tick;
+    StoryDelay -= Dt;
+    if (Previous < 0 || History.tick <= Previous || Simulation.InPast() || bHiddenUI || bPanel ||
+        bJournal || bWorks || AgeFilm >= 0. || Shot == 2 || Shot == 3)
+        return false;
+    const FLumeBody* Animal = Frame.Get(Frame.Focus);
+    if (!Animal || (History.tick < 460 && !Frame.bWild)) return false;
+
+    FJournalStory Story;
+    if (Frame.bWild && StoryDelay <= 0.f && Wild.Captions)
+        ReadWildStories(Frame, Previous, Story);
+    ReadMilestones(History, Frame.Seed, Previous, Story);
+    ReadShelterStories(Simulation.Sample().materials, Frame.Seed, Previous, Story);
+    const FLumeBody* Kin = Relative();
+    ReadFamilyStories(Simulation, *Animal, Kin ? Kin->Id : 0, Previous, StoryDelay, Discovery, DiscoveryLeft > 0.f, Story);
+
+    // A sibling lesson can extend the existing caption without starting a new one.
+    if (!Story.SiblingUpdate.IsEmpty())
+    {
+        Observation = Story.SiblingUpdate;
+        DiscoveryLeft = 7.1f;
     }
-    for(int32 I=0;I<LL_PAGES;I++){
-        const auto& M=H.marks[I];
-        if(M.tick<=Previous||M.tick<=0||I==LL_LANDFALL)continue;
-        Pick(5,LumeBook::Title(I,H,F.Seed),LumeBook::Detail(I,H,F.Seed));
-    }
-    // At high playback speeds several encounters can pass in one frame.
-    // Only attribute a first to a named Lume if that record still matches.
-    const LLMaterials& Reeds=Simulation.Sample().materials;
-    if(Reeds.firstMove>Previous&&Reeds.movePiece>0&&Reeds.movePiece<=Reeds.count){
-        const LLFrond& P=Reeds.pieces[Reeds.movePiece-1];
-        const FString Title=P.moveTick==Reeds.firstMove&&P.owner?
-            Name(P.owner)+TEXT(" moved a frond"):FString(TEXT("A frond has moved"));
-        Pick(6,Title,TEXT("Press B for field notes or X to follow a carrier."));
-    }
-    if(Reeds.firstTool>Previous)
-        Pick(7,TEXT("A patch of shade"),TEXT("A Lume spent less energy where a frond was moved."));
-    if(Reeds.firstBuild>Previous)
-        Pick(6,TEXT("The first bond"),TEXT("Two wet fronds caught together. Will the bond hold?"));
-    if(Reeds.firstRepair>Previous)
-        Pick(5,TEXT("Joined again"),TEXT("A frond from a broken bond has caught another."));
-    if(Reeds.firstShared>Previous&&Reeds.sharedPiece>0&&Reeds.sharedPiece<=Reeds.count){
-        const LLFrond& P=Reeds.pieces[Reeds.sharedPiece-1];
-        const FString Detail=P.foreignTick==Reeds.firstShared&&P.foreignUser&&P.maker?
-            Name(P.foreignUser)+TEXT(" found shade under a frond ")+Name(P.maker)+TEXT(" moved."):
-            FString(TEXT("Another Lume saved energy beneath a moved frond."));
-        Pick(8,TEXT("Shade for another"),Detail);
-    }
-    const int32 Id=F.Focus;
-    const int32 Kin=Relative()?Relative()->Id:0;
-    for(int32 I=H.total-1;I>=FMath::Max(0,H.total-LL_HISTORY_CAP);--I){
-        const LLMemory& E=H.events[I%LL_HISTORY_CAP];
-        if(E.tick<=Previous)break;
-        if(E.type==LL_BORN&&E.detail>10&&E.detail%5==0&&E.detail==H.generation){
-            Pick(2,FString::Printf(TEXT("Generation %d"),E.detail),Name(E.a)+TEXT(" has joined ")+Name(E.b)+TEXT("'s family."));
-        }
-        if(E.type==LL_BORN&&E.b==Id){
-            Pick(11,Name(E.a)+TEXT(" is born"),FString::Printf(TEXT("A child of %s, born into generation %d."),*Name(Id),E.detail));
-        }else if(E.type==LL_DIED&&Focus&&E.root==Focus->root&&E.a!=Id){
-            bool Child=false;
-            for(int32 J=I-1;J>=FMath::Max(0,H.total-LL_HISTORY_CAP);--J){
-                const LLMemory& Born=H.events[J%LL_HISTORY_CAP];
-                if(Born.type==LL_BORN&&Born.a==E.a){Child=Born.b==Id;break;}
-            }
-            if(Child||Animal->Parent==E.a){
-                const FString Link=Child?TEXT("child"):TEXT("parent");
-                Pick(10,Name(E.a)+TEXT(" has died"),FString::Printf(TEXT("%s's %s %s."),*Name(Id),*Link,E.detail?TEXT("reached old age"):TEXT("ran out of energy")));
-            }
-        }else if(E.type==LL_MEAL&&(E.a==Id||E.a==Kin)){
-            Pick(7,Name(E.a)+TEXT(" found a first meal"),E.a==Id?FString(TEXT("Watch the light spread through the body.")):TEXT("Press J to follow ")+Name(E.a)+TEXT("."));
-        }else if(E.type==LL_TAUGHT&&(E.b==Id||E.a==Id)){
-            bool bNewLesson=true;
-            for(int32 J=I-1;J>=FMath::Max(0,H.total-LL_HISTORY_CAP);--J){
-                const LLMemory& Last=H.events[J%LL_HISTORY_CAP];
-                if(Last.type==LL_TAUGHT&&Last.a==E.a&&Last.b==E.b){bNewLesson=false;break;}
-            }
-            const LLPerson* Tutor=Simulation.Person(E.b);
-            if(E.a==Id&&Tutor&&Tutor->parent&&Tutor->parent==Animal->Parent&&bNewLesson&&
-               E.tick-Animal->Birth<16*8&&DiscoveryLeft>0&&Discovery==Name(Animal->Parent)+TEXT(" has died")){
-                Observation=Name(E.b)+TEXT(" has just taught ")+Name(Id)+TEXT(", a younger sibling.");
-                DiscoveryLeft=7.1f;
-            }
-            if(bNewLesson)Pick(E.b==Id?6:3,Name(E.a)+TEXT(" copied ")+Name(E.b),
-                TEXT("Did the next turn change? Press Z to compare the paths."));
-        }else if(E.type==LL_GIFT&&E.a==Id&&StoryDelay<=-10.f){
-            Pick(1,Name(Id)+TEXT(" shared energy"),Name(E.b)+TEXT(" received a gift. Watch their energy levels."));
-        }else if(E.type==LL_PAIR&&(E.a==Id||E.b==Id)){
-            Pick(3,TEXT("A meal for two"),Name(E.a)+TEXT(" and ")+Name(E.b)+TEXT(" opened a food pearl together."));
-        }
-    }
-    if(Rank==0||DiscoveryLeft>0.f||(Rank<5&&StoryDelay>0.f))return false;
-    ShowDiscovery(Head,Story);StoryDelay=Rank>4?14.f:21.f;
+    if (Story.Priority == 0 || DiscoveryLeft > 0.f || (Story.Priority < 5 && StoryDelay > 0.f)) return false;
+    ShowDiscovery(Story.Title, Story.Detail);
+    StoryDelay = Story.Priority > 4 ? 14.f : 21.f;
     return true;
+}
+
+// Take a copy before seeking. The clock can switch to a different history.
+void ALumeStage::OpenMemory(int32 Page)
+{
+    if (!bJournal || Page < 0 || Page >= LL_PAGES || bFamily) return;
+    const LLMemory Marked = Simulation.Record().marks[Page];
+    if (!Marked.tick)
+    {
+        Note(TEXT("This has not happened yet"));
+        return;
+    }
+    if (Marked.tick < Simulation.Oldest())
+    {
+        Note(TEXT("The journal remembers this. Replay keeps the last five minutes."));
+        return;
+    }
+
+    const FString Caption = LumeBook::Title(Page, Simulation.Record(), Simulation.Frame.Seed);
+    if (Page == LL_LANDFALL && Landing - 96 >= Simulation.Oldest())
+    {
+        bJournal = false;
+        Replay(true);
+        return;
+    }
+
+    bJournal = false;
+    SeekForViewer(FMath::Max(Simulation.Oldest(), Marked.tick - 38), false);
+    const int32 Watch = Simulation.Frame.Get(Marked.a) ? Marked.a : Marked.b;
+    if (Simulation.Frame.Get(Watch)) Choose(Watch);
+    Shot = Watch ? 0 : 2;
+    Rate = 1.;
+    bFreeze = false;
+    Sound();
+    Note(TEXT("Replay    /    ") + Caption);
+    FlashTime = 4.9f;
+}
+
+void ALumeStage::VisitReach()
+{
+    if (!Simulation.Record().marks[LL_LANDFALL].tick)
+    {
+        Note(TEXT("The shore is still unnamed"));
+        return;
+    }
+    if (Shot == 3)
+    {
+        Shot = 0;
+        Choose(Simulation.Frame.Focus);
+    }
+    else
+    {
+        Shot = 3;
+        bCoastCamera = false;
+        bAutoCamera = false;
+        bOpeningControls = false;
+        DiscoveryLeft = 0.f;
+        bPanel = false;
+        bJournal = false;
+        bWorks = false;
+    }
+    bCut = true;
+    Idle = 0.f;
+    bHiddenUI = false;
 }
