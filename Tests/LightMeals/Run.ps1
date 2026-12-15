@@ -41,24 +41,32 @@ try {
     $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/engine.c"
     # Reuse the actual solitary block, from the debit through the receipt,
     # on disposable pre-contact copies. Only its input to gain can change.
-    $start=$code.IndexOf('habitat_used(p->x,p->y,1);')
-    $end=$code.IndexOf('}else if(p->type==2 &&')
-    $gain='float value=gain(a,nutrition,1,0);'
-    if($start -lt 0 -or $end -le $start){throw 'Review native solitary boundaries'}
-    $bite=$code.Substring($start,$end-$start)
-    if(!$bite.Contains($gain) -or !$bite.Contains('shoreRecord->meal[')){throw 'Missing native solitary credit'}
-    $bite=$bite.Replace($gain,'float value=gain(a,price(base,nutrition,partA,units,strength,&offered),1,0);')
+    $begin='/* TEST:solo-begin */'
+    $end='/* TEST:solo-end */'
+    $offer='/* TEST:solo-offer */'
+    $paid='/* TEST:solo-paid */'
+    $last=-1
+    foreach($site in $begin,$offer,$paid,$end){
+        $position=$code.IndexOf($site)
+        if($position -le $last -or $position -ne $code.LastIndexOf($site)){throw "Review solitary boundary $site"}
+        $last=$position
+    }
+    $start=$code.IndexOf($begin)+$begin.Length
+    $bite=$code.Substring($start,$code.IndexOf($end)-$start)
+    $bite=$bite.Replace($offer,'const float ordinary=nutrition; nutrition=price(base,nutrition,partA,units,strength,&offered);')
+    $bite=$bite.Replace($paid,'nutrition=ordinary;')
     Set-Content -LiteralPath Bite.inc -Value $bite -Encoding utf8
     $sites=[ordered]@{
-        'int i=pick(FOOD);'='attempt(type);int i=pick(FOOD);'
-        'if(activeContext->shore.rules)activeContext->shore.generation[i]++;'='if(activeContext->shore.rules)activeContext->shore.generation[i]++;arrive(i);'
-        'tide_birth(a,p);'='tide_birth(a,p);admit(slot(a),p?slot(p):-1);'
-        'tide_remove(i,s.n-1);'='tide_remove(i,s.n-1);remove_actor(i,s.n-1);'
-        'a->energy-=cost;a->reward-=cost;'='charge(slot(a),cost);a->energy-=cost;a->reward-=cost;'
-        'lab_gain(a,amount,kind);'='if(!copying)lab_gain(a,amount,kind);'
-        'habitat_used(p->x,p->y,1);'='before_meal(slot(a),i);habitat_used(p->x,p->y,1);'
-        $gain='float value=gain(a,marker(nutrition),1,0);paid(slot(a),i,nutrition,value);'
-        'p->type=0;record(PAIR'='depart(i,0);p->type=0;record(PAIR'
+        '/* TEST:before-light-search */'='attempt(type);'
+        '/* TEST:light-generation */'='arrive(i);'
+        '/* TEST:after-tide-birth */'='admit(slot(a),p?slot(p):-1);'
+        '/* TEST:after-tide-remove */'='remove_actor(i,s.n-1);'
+        '/* TEST:movement-charge */'='charge(slot(a),cost);'
+        '/* TEST:before-lab-gain */'='if(!copying)'
+        $begin='before_meal(slot(a),i);'
+        $offer='const float ordinary=nutrition; nutrition=marker(nutrition);'
+        $paid='nutrition=ordinary; paid(slot(a),i,nutrition,value);'
+        '/* TEST:pair-consumed */'='depart(i,0);'
         'if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;'='if(s.tick-p->birth>HZ*(p->type==2?112:86)){if(p->type)depart(i,1);p->type=0;}'
     }
     foreach($site in $sites.Keys){

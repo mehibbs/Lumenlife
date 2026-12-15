@@ -30,29 +30,18 @@ Write-MealSource 'LumenCore.c' ([ordered]@{
 Add-Content -LiteralPath "$generated/LumenCore.c" -Value ("`n"+'#include "Core/MealCore.inc"') -Encoding utf8
 
 Write-MealSource 'Core/engine.c' ([ordered]@{
-    '#include "wild.h"'='#include "MealHooks.h"
-#include "wild.h"'
-    'if(activeContext->shore.rules)activeContext->shore.generation[i]++;'='if(activeContext->shore.rules)activeContext->shore.generation[i]++;
-    if(mealState)meal_arrive(i);'
-    '}
-}
-#include "influence.h"'='}
-  if(mealState)meal_reject(type);
-}
-#include "influence.h"'
-    'a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);'='a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
-  if(mealState)meal_admit(slot(a),p?slot(p):-1);'
-    'tide_remove(i,s.n-1);'='if(mealState)meal_remove(i,s.n-1);
-      tide_remove(i,s.n-1);'
-    'a->energy-=cost;a->reward-=cost;'='if(mealState)meal_charge(slot(a),cost);
-  a->energy-=cost;a->reward-=cost;'
-    'habitat_used(p->x,p->y,1);'='if(mealState)meal_before(slot(a),i);
-        habitat_used(p->x,p->y,1);'
-    'float value=gain(a,nutrition,1,0);'='float value=gain(a,mealState?meal_offer(slot(a),i,nutrition):nutrition,1,0);
-        if(mealState)meal_paid(slot(a),i,value);
-        '
-    'p->type=0;record(PAIR'='if(mealState)meal_depart(i,MEAL_EATEN,a->id);
-        p->type=0;record(PAIR'
+    '/* TEST:before-wild */'='#include "MealHooks.h"'
+    '/* TEST:light-generation */'='if(mealState)meal_arrive(i);'
+    '/* TEST:light-rejected */'='if(mealState)meal_reject(type);'
+    '/* TEST:age-assigned */'='if(mealState)meal_admit(slot(a),p?slot(p):-1);'
+    '/* TEST:before-tide-remove */'='if(mealState)meal_remove(i,s.n-1);'
+    '/* TEST:movement-charge */'='if(mealState)meal_charge(slot(a),cost);'
+    '/* TEST:solo-begin */'='if(mealState)meal_before(slot(a),i);'
+    '/* TEST:solo-offer */'='const float ordinary=nutrition;
+        if(mealState)nutrition=meal_offer(slot(a),i,nutrition);'
+    '/* TEST:solo-paid */'='nutrition=ordinary;
+        if(mealState)meal_paid(slot(a),i,value);'
+    '/* TEST:pair-consumed */'='if(mealState)meal_depart(i,MEAL_EATEN,a->id);'
     'if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;'='if(s.tick-p->birth>HZ*(p->type==2?112:86)){
       if(mealState&&p->type)meal_depart(i,MEAL_EXPIRED,0);
       p->type=0;

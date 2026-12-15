@@ -27,22 +27,24 @@ try {
     Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
     $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/engine.c"
     $points=[ordered]@{
-        'static void spawnLight(int type,float x,float y){'='$& audit_attempt(type);'
-        'static float gain(Mote *a,float amount,int kind,int partnerId){'='static float gain(Mote *,float,int,int);
-static float recorded_gain(Mote *a,float amount,int kind,int partnerId){'
-        '  senseGrid();'='  audit_supply();$&'
-        '  a->energy-=cost;a->reward-=cost;'='  audit_cost(slot(a),cost);$&'
-        'int offset=s.n?pick(s.n):0;'='$& audit_start(offset);'
-        'b->energy-=q;b->reward-=q;'='audit_exchange(slot(a),slot(b),q,0);$&'
-        'a->energy-=q;a->reward-=q;'='audit_exchange(slot(a),slot(b),q,1);$&'
-        '  if(shoreRecord)shoreRecord->mouth['='  audit_mouth(slot(a),cell);$&'
-        'habitat_used(p->x,p->y,1);'='audit_light(i,slot(a),-1);$&'
-        'habitat_used(p->x,p->y,2);'='audit_light(i,slot(a),slot(near));$&'
-        'if(s.materials.count)materials_end();'='audit_finish();$&'
+        '/* TEST:light-offered */'='audit_attempt(type);'
+        # Give the real function a private name. Callers still use the audit wrapper.
+        '/* TEST:gain-definition */'='static float gain(Mote *,float,int,int);
+#define gain recorded_gain'
+        '/* TEST:after-gain-definition */'='#undef gain'
+        '/* TEST:before-grid */'='audit_supply();'
+        '/* TEST:movement-charge */'='audit_cost(slot(a),cost);'
+        '/* TEST:contact-order */'='audit_start(offset);'
+        '/* TEST:before-drain */'='audit_exchange(slot(a),slot(b),q,0);'
+        '/* TEST:before-gift */'='audit_exchange(slot(a),slot(b),q,1);'
+        '/* TEST:mouth */'='audit_mouth(slot(a),cell);'
+        '/* TEST:solo-begin */'='audit_light(i,slot(a),-1);'
+        '/* TEST:pair-begin */'='audit_light(i,slot(a),slot(near));'
+        '/* TEST:after-contacts */'='audit_finish();'
     }
     foreach($point in $points.Keys){
         if(([regex]::Matches($code,[regex]::Escape($point))).Count -ne 1){throw "Review observation point $point"}
-        $code=$code.Replace($point,$points[$point].Replace('$&',$point))
+        $code=$code.Replace($point,$points[$point])
     }
     Set-Content -LiteralPath Core/engine.c -Value $code -Encoding utf8
     & $cl @common /I. "/I$root/Bridge" "/I$root/Bridge/Core" /FeAudit.exe "$PSScriptRoot/Audit.c" /link Reference.lib

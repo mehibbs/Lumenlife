@@ -397,6 +397,7 @@ static void spawnLight(int type,float x,float y){
 #ifdef LL_LAB
   if(lab.switching)return; // the lab offers a fixed, counterbalanced schedule
 #endif
+  /* TEST:before-light-search */
   int i=pick(FOOD);
   for(int k=0;k<FOOD;k++,i=(i+1)%FOOD)if(!s.lights[i].type){
     if(x<0){
@@ -415,6 +416,7 @@ static void spawnLight(int type,float x,float y){
 #endif
     return;
   }
+  /* TEST:light-rejected */
 }
 #include "influence.h"
 static float affinity(Mote *a,int id){
@@ -490,6 +492,7 @@ static void spawn(Mote *a,Mote *p,int clan){
   if(p && a->groundBorn)record(LANDBORN,a,p,legs(a));
 #ifdef LL_DESKTOP
   tide_birth(a,p);
+  /* TEST:after-tide-birth */
   if(activeContext->shore.rules)shore_birth(a,p);
   if(activeContext->shore.rules==LL_RULE_TASTE)taste_birth(a,p);
   if(activeContext->social.enabled)social_birth(a,p);
@@ -497,10 +500,12 @@ static void spawn(Mote *a,Mote *p,int clan){
   signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
   if(a->gen>s.record)s.record=a->gen;
   a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
+  /* TEST:age-assigned */
   a->breed=s.tick+mx(0,maturity(a)-(s.tick-a->birth));
   for(int j=0;j<PATH;j++){a->trail[j][0]=a->x;a->trail[j][1]=a->y;}
 }
 
+/* TEST:gain-definition */
 static float gain(Mote *a,float amount,int kind,int partnerId){
   amount=mn(amount,122-a->energy);if(amount<=0)return 0;
   a->energy=mn(122,a->energy+amount);
@@ -526,10 +531,12 @@ static float gain(Mote *a,float amount,int kind,int partnerId){
   }
 #endif
 #ifdef LL_LAB
+  /* TEST:before-lab-gain */
   lab_gain(a,amount,kind);
 #endif
   return amount;
 }
+/* TEST:after-gain-definition */
 #ifdef LL_DESKTOP
 static void tide_scavenge(Mote *a,float radius){
   Tide *t=&activeContext->tide;
@@ -684,6 +691,7 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
   cost*=1-.68f*influenceAt(a->x,a->y,2);
   cost+=2.75f*influenceAt(a->x,a->y,3)/HZ;
   if(s.materials.count)cost=materials_cost(a,cost);
+  /* TEST:movement-charge */
   a->energy-=cost;a->reward-=cost;
 #ifdef LL_DESKTOP
   if(footingRecord){
@@ -726,6 +734,7 @@ static void meet(Mote *a,Mote *b){
 #endif
     q=mn(b->energy,draw);
     if(q<.01f)return;
+    /* TEST:before-drain */
     b->energy-=q;b->reward-=q;b->alarm=1;b->injury=1;
     float credited=gain(a,q*conversion,3,b->id);
 #ifdef LL_DESKTOP
@@ -743,6 +752,7 @@ static void meet(Mote *a,Mote *b){
   }else if(tap<-.28f){
     q=mn(mn(122-b->energy,a->energy-1),-9*tap);
     if(q<1)return;
+    /* TEST:before-gift */
     a->energy-=q;a->reward-=q;b->energy+=q;b->reward+=q;
 #ifdef LL_LAB
     lab.given+=q;
@@ -788,6 +798,7 @@ static void contact(Mote *a){
     }
   }
 #ifdef LL_DESKTOP
+  /* TEST:mouth */
   if(shoreRecord)shoreRecord->mouth[shoreRecord->mouths++]=(LLShoreMouth){a->id,a->x,a->y,radius+7};
 #endif
   for(int cy=mx(0,cell/15-1);cy<=mn(9,cell/15+1);cy++)
@@ -796,6 +807,7 @@ static void contact(Mote *a){
       Light *p=&s.lights[i];if(!p->type)continue;
       float d=d2(a->x,a->y,p->x,p->y);
       if(p->type==1 && d<sq(radius+7)){
+        /* TEST:solo-begin */
         habitat_used(p->x,p->y,1);
         float nutrition=land(p->x,p->y)?(frontier()?15:13):10;
 #ifdef LL_LAB
@@ -806,14 +818,19 @@ static void contact(Mote *a){
         nutrition=tide_nutrition(a,p,nutrition);
         if(activeContext->shore.rules==LL_RULE_TASTE)nutrition=taste_offer(a,i,tasteGross,nutrition);
 #endif
-        float value=gain(a,nutrition,1,0);a->meals++;p->type=0;
+        /* TEST:solo-offer */
+        float value=gain(a,nutrition,1,0);
+        /* TEST:solo-paid */
+        a->meals++;p->type=0;
 #ifdef LL_DESKTOP
         if(activeContext->shore.rules==LL_RULE_TASTE)taste_paid(a,i,value);
         tide_beat(LL_FEED,a,0,p->x,p->y,value);
         if(shoreRecord)shoreRecord->meal[shoreRecord->meals++]=(LLShoreMeal){
             {i+1,p->birth,activeContext->shore.generation[i]},a->id,p->x,p->y,value};
 #endif
+        /* TEST:solo-end */
       }else if(p->type==2 && d<sq(radius+21) && (near=partner(a,p,near))){
+        /* TEST:pair-begin */
         habitat_used(p->x,p->y,2);
         float left=13,right=13;
 #ifdef LL_DESKTOP
@@ -831,6 +848,7 @@ static void contact(Mote *a){
 #endif
         a->boost=near->boost=1;a->joins++;near->joins++;s.joins++;
         relate(a,near,.43f);relate(near,a,.43f);
+        /* TEST:pair-consumed */
         p->type=0;record(PAIR,a,near,13);
 #ifdef LL_DESKTOP
         if(activeContext->shore.rules==LL_RULE_TASTE)taste_clear(i);
@@ -892,6 +910,7 @@ static void step(void){
   for(int i=0;i<s.n;i++)move(&s.life[i]);
   /* TEST:before-contacts */
   int offset=s.n?pick(s.n):0;
+  /* TEST:contact-order */
   for(int k=0;k<s.n;k++){
     Mote *a=&s.life[(k+offset)%s.n];
     if(a->energy>0)contact(a);
@@ -916,7 +935,9 @@ static void step(void){
 #ifdef LL_DESKTOP
       /* TEST:before-tide-death */
       tide_death(a);
+      /* TEST:before-tide-remove */
       tide_remove(i,s.n-1);
+      /* TEST:after-tide-remove */
       if(activeContext->shore.rules)shore_remove(i,s.n-1);
       if(activeContext->shore.rules==LL_RULE_TASTE)taste_remove(i,s.n-1);
       if(activeContext->social.enabled)social_remove(i,s.n-1);
