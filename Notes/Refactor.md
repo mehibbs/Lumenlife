@@ -1,0 +1,61 @@
+# Checking the 13.x refactor
+
+The reference is the final **12.9 Long Return** release at `9d9700c0d2064f18b799a2eddd098f0e7513a37a`. Its Windows Shipping executable has SHA-256 `7D451304E1DF6E50253C89DB98DB8B70D98D51B7F190D0596C4912CDA92C5977`. Use a copy of an archived release for comparisons. The staged game changes on each build.
+
+## Repeat the controls
+
+Use Windows x64, MSVC 14.44.35207, SDK 10.0.26100.0 and the repository's C11 `/O2 /fp:strict /MD` build. Keep floating-point evaluation order and every random draw. Preserve the original reference files on failure. Compare the first differing tick before looking at later behaviour.
+
+```powershell
+./Scripts/BuildCore.ps1 -Test -CheckEndpoints
+./Scripts/Intelligence.ps1 -Test Replay
+./Scripts/Intelligence.ps1 -Test Probe
+./Scripts/Wild.ps1 -CheckOnly
+./Tests/Social/Recognition.ps1 -Smoke -Check
+./Tests/ShoreReplay/Run.ps1
+./Tests/TasteReplay/Run.ps1
+node Tests/ReturnFrames/CheckReview.cjs
+```
+
+Compare Zora's two branches and the isolated lessons with the [recorded trials](Data/6.0/). Compare fixed-seed Wild and social encounters, then all six live rules for seeds 91932 and 91638. Check native state **and** history, including the 159-tick reconstruction. A matching classic world hash alone misses some of the later sensors and records. Use the [Windows checks](Build.md#checks) with a fresh user directory for every packaged proof. Keep the ordinary world, its autosaves and the observer's pages apart from the test data.
+
+## Repeat the native measurement
+
+Supply a full commit ID on all three calls. For the noise control, use the 12.9 commit itself. For the comparison, use the candidate commit and a fresh tag. Omitting `-CompareCommit` still runs the original 11.2 against 12.8 experiment.
+
+```powershell
+$pair = @{
+    Tag = 'ReferencePair'
+    CompareCommit = (git rev-parse 'v12.9^{}')
+}
+./Tests/ReturnNative/Run.ps1 @pair -Phase Prepare
+./Tests/ReturnNative/Run.ps1 @pair -Phase Native
+./Tests/ReturnNative/Run.ps1 @pair -Phase Report
+```
+
+The [original benchmark](../Tests/ReturnNative/README.md) uses 112 and 128 as fixed arm identifiers. In comparison mode those columns mean 12.9 and the requested candidate. Read the actual revisions from `Saved/ReturnNative/<tag>/Bin/Build.json`. Each independent DLL comes from a Git export. Only the folder name in the temporary candidate export is adapted for the historical compiler includes.
+
+Run alone on an idle powered machine. Retain the 12.9 threshold from the [two earlier runs](Data/12.9/). Investigate any paired median increase above 20% over eight alternating rounds per rule and seed. Keep maxima and both orders. A single slow sample warrants inspection even when typical costs agree. Compare the job's peak working set and private bytes separately. The clock seek includes copying and replay. These measures cannot establish a frame rate.
+
+## Source-sensitive studies at 12.9
+
+Recreate the inventory with Git, including mixed slash conventions and separate path components.
+
+```powershell
+git grep -ilw Bridge v12.9 -- . ':!Bridge'
+git grep -ilE 'brain\.h|engine\.c|materials\.h|palm\.h|social\.h' v12.9 -- 'Tests/*.ps1' 'Tests/*.cjs'
+git grep -inE 'Edit-Once|\.Replace\(|-replace |\.split\(|Add-Probe|Write-HabitSource' v12.9 -- Tests
+```
+
+The first search returns 252 files outside the old tree. They include 213 test files, 24 notes, seven scripts, four source files and one each for the workflow, content, project and root guide. Some hits are prose. Inspect each caller before changing paths.
+
+| Dependency | What to check |
+| --- | --- |
+| Balance, Bonds, Cognition, Culture, Horizons, Transmission | Scratch copies change credit assignment, hidden capacity, inheritance or signal readings. Check both the original and intervention arms. |
+| FoodCatalogue, HabitView, MealRecord | Read both learner and world code. Capture and review the same decisions, food identities and RNG state. |
+| Adaptation, Continuity9, CrossingEvidence, FastForward, FlowEvidence, Footprint, Forecasts, LightMeals, MealAudit, MealCore, Practice, Settlement106, Social, TipOracle | Check insertion order around birth, movement, contact, food and social updates. Some probes stitch several source files together. |
+| AttemptControls, Body, Growth, TipTrials | Include paths in scratch copies must resolve even when the real source tree moves. |
+| Continuity, Intelligence, Performance97, Performance100, Performance107, FormsDelivery, ReturnLive, ReturnNative | Separate current checkouts from archive extracts. Preserve literal paths and statement anchors for code exported from earlier releases. |
+| Audio and native build | Check Python imports, the three encoders, workflow, WAV hashes, public headers, Unreal includes and library build. |
+
+An experiment that depends on a particular statement must fail if the expected site is absent or ambiguous. Keep instrumentation in test translation units and rerun its unmodified controls before accepting a change.

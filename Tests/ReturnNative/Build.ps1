@@ -2,8 +2,24 @@
 . "$PSScriptRoot/../Performance107/Prepare.ps1"
 $prior='fd348106f1b93b7316aa60c3228fb56a014cbb56'
 $candidate='4421df7ddc94018860e739acc1858b9cae1a80c1'
+$candidateFolder = 'Bridge'
+if ($CompareCommit) {
+    $prior = '9d9700c0d2064f18b799a2eddd098f0e7513a37a'
+    $candidate = $CompareCommit
+    if (git -C $root ls-tree --name-only $candidate -- LumenCore) {
+        $candidateFolder = 'LumenCore'
+    }
+}
 
 function Confirm-ReturnSources {
+    if ($CompareCommit) {
+        if ((git -C $root rev-parse 'v12.9^{}') -cne $prior) { throw 'Unexpected 12.9 release' }
+        git -C $root merge-base --is-ancestor $prior $candidate
+        if ($LASTEXITCODE) { throw 'Expected a commit descended from 12.9' }
+        git -C $root diff --quiet $prior -- Tests/BlueprintPerformance/Adapter.c Tests/Performance100/NativeApi.h Tests/ReturnNative/Bench.c Tests/ReturnNative/Clock.cpp Tests/ReturnNative/Clock.h Tests/ReturnNative/Expected.csv Tests/ReturnNative/Check.cjs
+        if ($LASTEXITCODE) { throw 'Review changed 12.9 workload or adapters' }
+        return
+    }
     if((git -C $root rev-parse 'v11.2^{}') -cne $prior -or
        (git -C $root rev-parse 'v12.8^{}') -cne $candidate){throw 'Unexpected release tags'}
     git -C $root diff --quiet $prior $candidate -- Bridge Source/ThirdParty Tests/ShoreReplay/Standalone.h
@@ -38,7 +54,17 @@ function New-ReturnNative([string]$Bin) {
         }
         $extra='Source/Lumenlife','Tests/ShoreReplay/Standalone.h'
         Export-ReviewSource r112 $prior $extra
-        Export-ReviewSource r128 $candidate $extra
+        # Keep historical arm labels and includes in the unchanged 12.9 benchmark.
+        if ($candidateFolder -eq 'Bridge') {
+            Export-ReviewSource r128 $candidate $extra
+        } else {
+            New-Item -ItemType Directory -Path r128 | Out-Null
+            git -C $root archive --format=tar "--output=$Bin/r128.tar" $candidate -- LumenCore Source/ThirdParty/Lumen @extra
+            if ($LASTEXITCODE) { throw 'Cannot export refactored sources' }
+            tar.exe -xf r128.tar -C r128
+            if ($LASTEXITCODE) { throw 'Cannot extract refactored sources' }
+            Rename-Item -LiteralPath r128/LumenCore -NewName Bridge
+        }
         foreach($v in 112,128){
             & $compiler @flags @c /c "/Ir$v" "/DENTRY=core$v" "/FoCore$v.obj" "$PSScriptRoot/../BlueprintPerformance/Adapter.c"
             if($LASTEXITCODE){throw "Core $v compilation failed"}
@@ -51,7 +77,7 @@ function New-ReturnNative([string]$Bin) {
         [ordered]@{
             prior=$prior
             candidate=$candidate
-            bridge=(git -C $root rev-parse "${candidate}:Bridge")
+            bridge=(git -C $root rev-parse "${candidate}:$candidateFolder")
             thirdParty=(git -C $root rev-parse "${candidate}:Source/ThirdParty")
             msvc=$ver
             sdk=$sdk

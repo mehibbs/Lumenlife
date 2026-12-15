@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Tag,
+    [ValidatePattern('^[0-9a-f]{40}$')][string]$CompareCommit,
     [ValidateSet('Prepare','Native','Report')][string]$Phase='Prepare'
 )
 $ErrorActionPreference='Stop'
@@ -26,6 +27,10 @@ function Get-ReturnSeal {
 
 function Confirm-ReturnSeal {
     Confirm-ReturnSources
+    $build = Get-Content -Raw -LiteralPath "$bin/Build.json" | ConvertFrom-Json
+    if ($build.prior -cne $prior -or $build.candidate -cne $candidate) {
+        throw 'Prepared revisions differ. Use the same -CompareCommit in each phase.'
+    }
     $seal=Get-Content -Raw -LiteralPath "$folder/Seal.json"
     if($seal.TrimEnd() -cne (Get-ReturnSeal)){throw 'Binary, controls or adapter changed. Prepare a fresh tag.'}
 }
