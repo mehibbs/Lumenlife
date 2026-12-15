@@ -78,7 +78,11 @@ try{
     }
   }
   if($Phase -eq 'Run'){
-    Start-Process -FilePath "$Engine\Engine\Binaries\Win64\UnrealEditor.exe" -WorkingDirectory $root -ArgumentList @(('"'+$project+'"'),'-game','-windowed',"-ResX=$Width","-ResY=$Height",'-nosplash','-ddc=InstalledNoZenLocalFallback')
+    $launch=Join-Path $root 'Saved\StagedBuilds\Windows\Lumenlife.exe'
+    if (!(Test-Path (Join-Path (Split-Path $launch -Parent) 'Engine.exe'))) {
+        throw 'Run the Package phase first to build the engine and both views.'
+    }
+    Start-Process -FilePath $launch -WorkingDirectory (Split-Path $launch -Parent)
   }
   if($Phase -in 'Proof','Bench','Tour','Gallery'){
     $arg=if($Phase -eq 'Gallery'){'-LumeCapture'}else{"-Lume$Phase"}
@@ -192,11 +196,21 @@ try{
         }
     }
     Write-Output "Root, staged and archived Shipping executables match SHA-256 $rootHash"
-    foreach($shortcut in 'Start Second Nature.cmd','Meet Brin.cmd','Meet Otis.cmd','Meet Pippa.cmd','Meet Gale.cmd','Meet Yael.cmd','Meet Bram.cmd','Sound guide.txt','Listen to the sea.cmd','Explore Willa.cmd','Explore the Tide.cmd','Watch Zora.cmd','Watch Tara and Eos.cmd','Showcase.cmd','Capture the tide in 4K.cmd'){
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $shortcut) -Destination (Join-Path $Archive 'Windows') -Force
+    # Old study shortcuts launch Unreal directly without an engine session.
+    Copy-Item -LiteralPath "$root\Simulate\README.md" -Destination (Join-Path $Archive 'Windows\Getting started.md') -Force
+    # Keep Unreal in its own directory. The entry point in both Windows
+    # folders opens the desktop menu and connects to the independent engine.
+    $windows = Join-Path $Archive 'Windows'
+    & "$root\Simulate\Build.ps1" -Destination $windows
+    foreach($name in 'Lumenlife.exe','Engine.exe','Sea140.dll'){
+        $source = Join-Path $windows $name
+        Copy-Item -LiteralPath $source -Destination $stage -Force
+        if((Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath (Join-Path $stage $name)).Hash){
+            throw "Desktop component differs from archive: $name"
+        }
     }
     if($Phase -eq 'Release'){
-        & "$PSScriptRoot\VerifyDawn.ps1" -Windows $stage -Launcher -Tag $Tag -Width $Width -Height $Height
+        & "$PSScriptRoot\VerifyDawn.ps1" -Windows $stage -Tag $Tag -Width $Width -Height $Height
     }
   }
 }finally{Pop-Location}

@@ -12,19 +12,19 @@ In [two field studies](#research) we ran **2,156 world simulations** spanning **
 
 ## How do I play?
 
-**Lumenlife 13.9 · Lucky Thirteen** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
+**Lumenlife 14.0 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
 
-1. **Pick a swimmer.** Let the opening finish in the default Wild sea. Click a Lume or press **Tab** to select one. Press **5** to follow it.
-2. **Watch a meeting.** Look for a flash when two swimmers get close. Which one gained energy? If they swim past each other, follow one a little longer.
-3. **Catch the turn.** Press **Enter**, then **J** for **Just now**. The sea pauses while you replay up to six seconds. Choose **Return to my view** to go back.
+1. **Start a sea.** Choose **New World** for the cinematic opening in 3D or **New World · Quick Start** to watch a fresh sea at 100× in Simulate.
+2. **Spot a change.** Watch the population and the number of surviving founding lines. Select a Lume on the map to pause, then choose **Open in 3D**.
+3. **Follow a swimmer.** Use **Space** to run or pause and **5** to follow your selection. Press **S** to save or **F11** to return to Simulate.
 
-Press **0** to open the Field Guide and keep a page. Press **S** during play to save the sea. This release keeps world saves in `Worlds139`. The [player guide](Notes/Guide.md) covers recordings, cameras, experiments and [returning to a saved world](Notes/Guide.md#worlds-and-saves).
+**Load World** reopens a saved sea paused. One standalone engine keeps the same world alive across both views. The [Deep Time guide](Simulate/README.md) covers controls, background play, saves and limits.
 
 ## How does it work?
 
 [**LumenCore**](LumenCore/README.md) simulates the world in C at **16 ticks per simulated second**. It controls the tide and food supply, moves the animals and runs their neural networks.
 
-[**Unreal Engine 5**](Source/Lumenlife/README.md) advances the clock and reads the world through a [C interface](Source/ThirdParty/Lumen/README.md). It renders the sea, animates the Lumes and lets you inspect the signals inside a brain. The camera never draws on the simulation’s random numbers.
+The [standalone engine](Simulate/Engine/Engine.cs) owns the clock, history and saves. Simulate shows the live map and charts. [Unreal Engine 5](Source/Lumenlife/README.md) reads observations from the same engine and renders the sea. Switching views keeps your progress without replaying the visit.
 
 The same C code runs our experiments without rendering a single frame. Given the same starting seed and rules, we can reproduce a decision you saw on screen. Then we can copy the world, switch off learning in one copy and follow both populations for generations.
 
@@ -48,7 +48,7 @@ Food adds to the reward signal. Movement and signalling subtract from it. At the
 
 Each weight has an **eligibility trace**, a fading record of its role in recent decisions. A motor trace retains 84% of its previous value at each step. Four decisions later, about half of the original contribution remains. The prediction error acts on these traces, so a delayed meal can still reinforce the turn that led to it.
 
-Press **F12**, then **4** to [delay a meal in the interactive diagram](Notes/Learn.md). Use **Space** to apply or undo the delay. The [research notes](Notes/Research.md#how-a-decision-changes-the-network) walk through the calculation.
+The [learning study](Notes/Learn.md) illustrates what happens when a meal arrives later. The [research notes](Notes/Research.md#how-a-decision-changes-the-network) walk through the calculation.
 
 ### What survives a generation?
 
@@ -94,10 +94,11 @@ In [791 scenes](Notes/Data/7.1/Survey/Forks.csv), changing the weights changed w
 
 Compare `Saved/Trials/Probe/Probe.csv` with the [archived results](Notes/Data/6.0/Probe.csv). Node.js alone can check the **2,031,616 scheduled decisions** and charts with `node Scripts/ResearchFigures.cjs`.
 
-**Build the game.** Add Unreal Engine 5.8 and its [Windows prerequisites](Notes/Build.md#build-on-windows). Use a short checkout path. The compile step builds the native library too.
+**Build the game.** Add Unreal Engine 5.8 and its [Windows prerequisites](Notes/Build.md#build-on-windows). Use a short checkout path. The compile step builds the native library too. The desktop also uses .NET Framework 4.8 and its 64-bit C# compiler.
 
 ```powershell
 ./Scripts/Build.ps1 -Phase Compile
+./Scripts/Build.ps1 -Phase Package
 ./Scripts/Build.ps1 -Phase Run
 ```
 
@@ -114,4 +115,4 @@ See [packaging and launchers](Notes/Build.md#keep-the-primary-checkout-current) 
 | Building and testing | [Scripts](Scripts/README.md) · [Tests](Tests/README.md) |
 | The evidence for a claim | [Notes](Notes/README.md) · [Study data](Notes/Data/README.md) |
 
-[Experiment commands](Notes/Reproduction.md) · [Illustrated encounters and studies](Notes/Encounters.md) · [Release history through 13.9.1](Notes/Releases.md) · [Earlier experiments](Notes/EarlierStudies.md)
+[Experiment commands](Notes/Reproduction.md) · [Illustrated encounters and studies](Notes/Encounters.md) · [Release history](Notes/Releases.md) · [Earlier experiments](Notes/EarlierStudies.md)

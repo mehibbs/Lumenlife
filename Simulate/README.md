@@ -1,40 +1,33 @@
-# Lumenlife · Simulate 14.0 preview
+# Lumenlife 14.0 · Deep Time
 
-Run **Simulate.exe** in the complete Windows folder. A fresh installation starts one randomly seeded Wild sea at 100×. Reopening an existing sea pauses at the latest saved instant. **New sea** picks a fresh seed and replaces the current sea after confirmation. You never have to choose a habitat, rules or seed.
+Open **Lumenlife.exe** in the complete Windows folder. Keep the engine, the DLL and the Lumenlife subfolder together.
 
-## Watch the present
+## Start a sea
 
-- Choose **Pause** or **Run**. Pick 1×, 10×, 100×, 300× or Max. The measured speed shows how quickly the sea is actually advancing. Max can use a full CPU thread. The simulation continues when minimised.
-- Compare **Population**, **Traits** and **Shore**. Hover over the graph to read a sample. **All time** covers the run. **Recent** holds up to about 17 minutes of world time.
-- **Deepest generation** counts the highest birth depth in this era even when that individual has died. Founders begin at one. If the entire population dies, a new era begins with new founders. A founding line counts only while it has a living member.
-- The trait bars compare the current population mean with the very first founders, marked by thin strokes. A change can reflect which families survived, a new era or changes within a line. The bars alone cannot establish an improvement.
-- The map shows Lumes in mint and fronds as short strokes. Gold marks a held or connected frond. Links count current connections. Joins, shared uses and repairs are cumulative observations under the existing Wild rules. They cannot establish deliberate construction.
-- Click a Lume on the map to pause and select it. Choose **Open in 3D**. Explore starts paused. Use **Space** to advance, **5** to follow the selection and **F11** to return to Simulate. The dashboard waits while Explore owns the live sea. It returns paused.
+- **New World** opens the cinematic in 3D. Press **Enter** to skip the introduction. Stay in Explore or choose **Open Simulate**.
+- **New World · Quick Start** goes straight to the dashboard at 100×. Each route draws a fresh Wild seed.
+- **Load World** opens the selected sea paused. Its name, age, population, deepest generation and last played time help you find the right one. Only the active world can advance.
 
-## Keep one sea
+## Follow a change
 
-**Save** replaces the current checkpoint. The dashboard also saves periodically while running, before opening 3D, after a successful return with progress and on normal close. Keep both programs open during the transfer. If Explore fails to return a verified result, the dashboard keeps its pre-visit checkpoint. A new sea replaces the previous one, including the charts.
+Watch population and surviving founding lines together. A growing population can descend from a single founder. Deepest generation includes Lumes that have since died. Founders start at one.
 
-This preview stores a compressed current checkpoint and one recovery copy under `%LOCALAPPDATA%\Lumenlife\Simulate140`, protected for the current Windows user. It leaves older game saves alone. The size shown counts those two files. A temporary write and the separate 3D profile use additional space. The files belong to this preview. Keep the matching build.
+Compare inherited traits with the marks for the original founders. A shift in the mean can reflect which families survived. On the shore, a connection or shared use records something that happened. Those records alone cannot tell you what a Lume intended.
 
-Long-term charts retain up to 2,048 uniformly spaced points. Each time that buffer fills, the spacing doubles. Recent history keeps the last 256 four-second samples and the field notes retain 32 milestones. World state, family data and summary readings persist. There is no full-run recording. Short 3D rewind begins when the visit starts.
+Select a Lume on the map to pause. With the map focused, use the arrow keys to move between Lumes. **Open in 3D** brings you to the same sea. Use **Space** to run or pause, **Tab** to select a Lume, **5** to follow and **S** to save. **F11** returns to Simulate paused. Higher speeds are available in Simulate. Max runs as fast as the machine can sustain.
 
-This spike stops at seven simulated days or slightly before 200,000 recorded lives, whichever comes first. At a sustained 300×, seven simulated days take 33 minutes 36 seconds. Earlier save imports, historical 3D visits and new behaviours are outside this preview.
+## Leave it running
 
-## Build and check
+Closing the dashboard offers background play or save and exit. You can remember the choice and change it later in Settings. Click the tray icon to return. While the simulation runs, the engine requests that Windows stay awake by default. The display can still turn off. Change this in Settings.
 
-From the repository root use the Windows build prerequisites, the .NET Framework 4.8 desktop runtime and its C# compiler. Use fresh archive and proof paths. Compile the game before packaging. Build the desktop pair together because the handover relies on identical layouts.
+## Protect your discoveries
 
-```powershell
-./Scripts/Build.ps1 -Phase Compile -Tag DeskCompile
-./Scripts/Build.ps1 -Phase Package -Archive "$PWD/Saved/Spike140" -Tag DeskPackage
-./Simulate/Build.ps1
-./Tests/Simulate/Run.ps1 -Phase view
-./Tests/Simulate/Run.ps1 -Phase pair -Seed 91932
-./Tests/Simulate/Run.ps1 -Phase pair -Seed 91638
-./Tests/Simulate/Run.ps1 -Phase stress
-```
+The engine autosaves every five real minutes in either view. Save manually before leaving if you want a specific point protected. Each save replaces the present and keeps one recovery copy. A failed autosave leaves the simulation running and retries. Check the warning and save again before quitting. Unsaved progress can be lost if the engine stops unexpectedly.
 
-The native runner serialises LumenCore calls. A visit passes a single-use memory mapping containing the current context, observer history, life watch and admission rows. On return the dashboard advances a disposable copy over just the visited interval. It compares the underlying context, history and watch byte for byte before accepting the result. It never promotes a rewind cursor or an unrelated run.
+Worlds are private to your Windows account under `%LOCALAPPDATA%\Lumenlife\DeepTime140\Worlds`. This build uses its own save format. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
 
-The view check renders the actual embedded layout and tests pacing. The pair check opens two offscreen Shipping visits and verifies 159 ticks per visit. Each phase uses a disposable profile and checks cold restore, continued play, cancellation and a damaged newest checkpoint. The stress phase covers one simulated day.
+If the last Lume dies, the run ends. The empty world remains available. Start another world to try a different sea.
+
+## Limits of this build
+
+The live sea supports up to 256 Lumes at once. Long histories consume more memory and disk space. The engine can stop at a counter or storage limit. Charts keep compact samples. Older scenes cannot be visited from the dashboard. Research recordings and older study shortcuts belong to their original builds.

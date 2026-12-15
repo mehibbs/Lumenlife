@@ -40,13 +40,19 @@ jobs:
           ./Scripts/CChecks.ps1
       - name: Compile and test the native core and replay
         run: ./Scripts/BuildCore.ps1 -Test -CheckEndpoints
+      - name: Verify the standalone engine and the desktop menu
+        run: |
+          ./Tests/EngineNative/Run.ps1 -Growth
+          ./Simulate/Build.ps1
+          ./Tests/Simulate/Run.ps1 -Phase transport
+          ./Tests/Simulate/Run.ps1 -Phase engine
+          ./Tests/Simulate/Run.ps1 -Phase view
       - name: Check study hooks, public layouts and 12.9 equivalence
         run: |
           node Tests/ProbeSites.cjs
           if ($LASTEXITCODE) { exit 1 }
           ./Tests/Contracts/Run.ps1
           ./Tests/Parity/Run.ps1
-          ./Tests/SaveCompatibility/Run.ps1
           node Tests/ReturnFrames/CheckReview.cjs
           if ($LASTEXITCODE) { exit 1 }
           node Tests/CheckRefactor.cjs
@@ -194,6 +200,10 @@ jobs:
           ./Scripts/Build.ps1 -Phase Proof -Tag LearnSocial -Extra @('-LumeLearnProof','-LumeSocial') -Width 1920 -Height 1080
       - name: Build and cook Win64 Shipping
         run: ./Scripts/Build.ps1 -Phase Package -Tag Shipping
+      - name: Verify live engine visits with the packaged Unreal client
+        run: |
+          ./Tests/Simulate/Run.ps1 -Windows Saved/Package/Windows -Phase pair
+          ./Tests/Simulate/Run.ps1 -Windows Saved/Package/Windows -Phase intro
       - name: Verify packaged opening, explorer, lighting and simulation
         run: |
           ./Scripts/VerifyDawn.ps1 -Tag Dawn

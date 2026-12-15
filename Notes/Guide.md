@@ -1,4 +1,8 @@
-# Lumenlife 13.9 · Lucky Thirteen
+# Lumenlife 14.0 · Deep Time
+
+Start with the [Deep Time player guide](../Simulate/README.md) for the new menu, Simulate and the attached 3D view. Use **F11** to return to the dashboard. The desktop engine owns your saves in `DeepTime140`.
+
+The chapters below document earlier builds and their studies. Their standalone Unreal controls, save formats, recording tools and shortcuts depend on the matching build.
 
 ## The Long Return
 

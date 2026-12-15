@@ -1,4 +1,26 @@
-# Build, test and capture Lumenlife 13.9
+# Build, test and capture Lumenlife 14.0
+
+## Deep Time
+
+Use PowerShell 7 on Windows x64 with Visual Studio 2022 C++ tools, a Windows SDK, Node.js, .NET Framework 4.8 and Unreal Engine 5.8. A desktop-only build can exercise Quick Start without installing Unreal. Run from the repository root.
+
+```powershell
+./Tests/EngineNative/Run.ps1 -Growth
+./Simulate/Build.ps1
+./Tests/Simulate/Run.ps1 -Phase transport
+./Tests/Simulate/Run.ps1 -Phase engine
+./Tests/Simulate/Run.ps1 -Phase view
+```
+
+For the complete game, use a fresh archive path. The release phase builds the editor and native library, cooks Shipping, installs the desktop entry point alongside the standalone engine and checks the original dawn diagnostic. The two attached-view tests use isolated profiles, offscreen rendering and no sound.
+
+```powershell
+./Scripts/Build.ps1 -Phase Release -Archive "$PWD/Saved/DeepRelease" -Tag DeepRelease
+./Tests/Simulate/Run.ps1 -Windows Saved/DeepRelease/Windows -Phase pair
+./Tests/Simulate/Run.ps1 -Windows Saved/DeepRelease/Windows -Phase intro
+```
+
+Open **Saved/DeepRelease/Windows/Lumenlife.exe**. The root launcher uses the most recent staged package. The inner Shipping executable needs a live session for ordinary play. The new [player guide](../Simulate/README.md) describes the routes and saves. The older sections below also cover standalone research and previous releases. Use their original versions for version-specific instructions.
 
 ## Lucky Thirteen verification
 
@@ -105,7 +127,8 @@ Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ t
 ./Scripts/Wild.ps1 -Count 64
 ./Scripts/Hunt.ps1 -CheckOnly
 ./Scripts/Build.ps1 -Phase Compile
-./Scripts/Build.ps1 -Phase Run -Width 1920 -Height 1080
+./Scripts/Build.ps1 -Phase Package
+./Scripts/Build.ps1 -Phase Run
 ./Scripts/Build.ps1 -Phase Proof -Tag wild -Extra @('-LumeWild') -Width 1440 -Height 810
 ./Scripts/Build.ps1 -Phase Proof -Tag lesson -Extra @('-LumeLesson') -Width 1440 -Height 810
 ./Scripts/Build.ps1 -Phase Gallery -Tag gallery90 -Width 3840 -Height 2160

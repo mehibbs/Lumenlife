@@ -16,6 +16,9 @@ if($Editor){
     $flags=@(('"' + $root + '\Lumenlife.uproject"'),'-game','-NoLiveCoding','-NoP4','-ddc=InstalledNoZenLocalFallback')
 }else{
     if(!$Windows){$Windows="$root\Saved\Package\Windows"}
+    if ($Launcher -and (Test-Path -LiteralPath "$Windows/Engine.exe")) {
+        throw 'The desktop menu has its own opening test. Use Tests/Simulate/Run.ps1 -Phase intro or omit -Launcher for the isolated Dawn diagnostic.'
+    }
     $entry=if($Launcher){'Lumenlife.exe'}else{'Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe'}
     $exe=(Resolve-Path -LiteralPath (Join-Path $Windows $entry)).Path
     $working=Split-Path $exe -Parent

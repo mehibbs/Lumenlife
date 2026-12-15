@@ -1,7 +1,7 @@
 # The Unreal game
 
-This module connects the simulation to the camera, sea, creatures and interface. Start with `ALumeStage::Tick` in [Landfall.cpp](Landfall.cpp) to see how a frame handles input. Follow `Advance` to the simulation clock.
+During live play, [Landfall.cpp](Landfall.cpp) attaches to the same standalone engine as the dashboard. [DeepVisit.cpp](DeepVisit.cpp) reads observations and sends commands. [EngineObservation.h](EngineObservation.h) updates the renderer and life records. The clock in Unreal projects received state. The standalone engine is the only writer.
 
-In [LumeClock.cpp](LumeClock.cpp), `Seek` selects the requested time and `RenderPicture` reads the native world into a display frame. [LumeHUD.cpp](LumeHUD.cpp) uses the frame and its history to show the selected Lume, journal and available controls.
+The local clock's stepping and replay paths remain available to isolated diagnostics. [LumeHUD.cpp](LumeHUD.cpp) displays the selected Lume, journal and controls.
 
 From the repository root, run `./Scripts/Build.ps1 -Phase Compile` to build the native library and editor target. See [Build on Windows](../../Notes/Build.md#build-on-windows).

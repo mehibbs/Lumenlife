@@ -2,6 +2,10 @@
 
 [Back to Lumenlife](../README.md) · [Playing and saving](Guide.md) · [Verification](Build.md)
 
+## Deep Time
+
+**14.0** introduces one persistent engine for the [desktop and 3D views](../Simulate/README.md). Start with the cinematic or go directly to the dashboard. Each Wild sea has independent saves and a recovery copy. Observe changes, select a Lume and visit it in 3D. The final death ends a run. The desktop save format is specific to this build.
+
 ## Lucky Thirteen
 
 The 13.x series keeps the rules, original recordings and save format of [The Long Return](Review129.md). Each game build has a separate save folder. See the [baseline checks](Refactor.md) for the worlds and measurements used to compare builds.
