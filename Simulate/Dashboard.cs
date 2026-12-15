@@ -90,16 +90,17 @@ internal sealed partial class Dashboard
         double width = Math.Floor(viewport.ActualWidth / scale);
         double height = Math.Floor(viewport.ActualHeight / scale);
         bool narrow = width < 820;
-        content.MinHeight = page == "Live" ? 348 : page == "Home" && narrow ? 612 :
-                            page == "Settings" ? 510 : 325;
+        content.MinHeight = page == "Home" ? (narrow ? 612 : 402) : page == "Settings" ? 510 : 325;
+        if (page == "Browser" && worlds.Items.Count == 0)
+            content.MinHeight = width < 860 ? 520 : 380;
         // With too little space for a graph below the pinned toolbar, scroll
         // the page as one instead of showing a sliver of each observation.
-        if (page == "Live" && height < (narrow ? 488 : 400))
-            content.MinHeight = width < 950 ? 1500 : 720;
-        if (height < content.MinHeight) width -= Math.Ceiling(SystemParameters.VerticalScrollBarWidth / scale);
+        bool scrollPage = page == "Live" && height < (narrow ? 488 : 400);
+        if (scrollPage || height < content.MinHeight)
+            width -= Math.Ceiling(SystemParameters.VerticalScrollBarWidth / scale);
         content.Width = Math.Max(width, content.MinWidth);
-        content.Height = Math.Max(height, content.MinHeight);
-        if (page == "Live") LayoutLive(width);
+        content.Height = scrollPage ? Double.NaN : Math.Max(height, content.MinHeight);
+        if (page == "Live") LayoutLive(width, scrollPage);
         if (page == "Browser") LayoutLibrary(width < 860);
         if (page == "Home")
         {

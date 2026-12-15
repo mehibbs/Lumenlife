@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -71,7 +72,11 @@ internal sealed partial class Surface : FrameworkElement
     readonly string name;
     DrawingContext canvas;
     double width, height, mouse = -1;
-    int inspected = -1;
+    protected override AutomationPeer OnCreateAutomationPeer()
+    {
+        return new FrameworkElementAutomationPeer(this);
+    }
+
     internal int Mode;
     internal bool Stacked;
     BitmapSource sea;
@@ -89,40 +94,15 @@ internal sealed partial class Surface : FrameworkElement
             };
             MouseLeave += delegate { pointer = null; InvalidateVisual(); };
         }
-        if (name=="Chart")
-        {
-            Focusable = true;
-            AutomationProperties.SetName(this, "Chart. Use left and right to inspect samples, Home for the oldest and End for the latest.");
-            MouseLeftButtonDown += delegate { Focus(); };
-            GotKeyboardFocus += delegate { InvalidateVisual(); };
-            LostKeyboardFocus += delegate { inspected = -1; InvalidateVisual(); };
-            KeyDown += delegate(object sender, KeyEventArgs args) {
-                int last = frame.Count;
-                if (last > 0 && frame.Series[(last - 1) * 24] == frame.Tick) --last;
-                int current = inspected < 0 ? last : Math.Min(inspected, last);
-                if (args.Key == Key.Left) inspected = Math.Max(0, current - 1);
-                else if (args.Key == Key.Right) inspected = Math.Min(last, current + 1);
-                else if (args.Key == Key.Home) inspected = 0;
-                else if (args.Key == Key.End) inspected = -1;
-                else return;
-                mouse = -1;
-                args.Handled = true;
-                InvalidateVisual();
-            };
-            MouseMove += delegate(object sender, MouseEventArgs args) {
-                inspected = -1;
-                mouse=args.GetPosition(this).X;
-                InvalidateVisual();
-            };
-            MouseLeave += delegate { mouse=-1; InvalidateVisual(); };
-        }
+        if (name == "Chart") BindChart();
     }
+
     protected override void OnRender(DrawingContext dc)
     {
-        canvas=dc;
         width=ActualWidth;
         height=ActualHeight;
         if (width<40 || height<20) return;
+        canvas=dc;
         dc.DrawRectangle(Brushes.Transparent,null,new Rect(0,0,width,height));
         switch (name)
         {
@@ -170,9 +150,12 @@ internal sealed partial class Surface : FrameworkElement
 
     void Genes()
     {
+        string[] details = new string[5];
         for(int i=0;i<5;i++)
         {
             double y=(i+.5)*height/5;
+            details[i] = Traits[i] + " " + (frame.Visible > 0 ? frame.Values[Metric.Trait + i].ToString("0.#") + "%" : "no living Lumes") +
+                ", founders " + frame.Values[Metric.Original + i].ToString("0.#") + "%";
             Text(Traits[i],0,y-9,12.5,White);
             double x=78, span=width-119;
             if(span<20) continue;
@@ -183,6 +166,7 @@ internal sealed partial class Surface : FrameworkElement
             Line(mark,y-6,mark,y+6,White,1.4);
             Text(frame.Values[1]==0?"—":v.ToString("0")+"%",width,y-9,12.5,White,true,1);
         }
+        AutomationProperties.SetName(this, "Inherited traits. " + String.Join(". ", details));
     }
 
     void Builds()
@@ -196,7 +180,9 @@ internal sealed partial class Surface : FrameworkElement
             double y=(i+.5)*height/5;
             Text(labels[i],0,y-9,12.5,i<2?White:Muted);
             Text(numbers[i].ToString("N0"),width,y-10,14,i<2?Gold:White,true,1);
+            labels[i] += " " + numbers[i].ToString("N0");
         }
+        AutomationProperties.SetName(this, "On the shore. " + String.Join(". ", labels));
     }
 
 }

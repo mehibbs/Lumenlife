@@ -5,6 +5,39 @@
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
     FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
+    <ControlTemplate x:Key="Dawn" TargetType="ContentControl">
+      <Canvas Width="500" Height="220" ClipToBounds="True">
+        <Rectangle Width="500" Height="220" RadiusX="14" RadiusY="14">
+          <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Offset="0" Color="#102630"/>
+            <GradientStop Offset=".48" Color="#346169"/>
+            <GradientStop Offset=".49" Color="#215461"/>
+            <GradientStop Offset="1" Color="#0C202C"/>
+          </LinearGradientBrush></Rectangle.Fill>
+        </Rectangle>
+        <Ellipse Width="246" Height="182" Canvas.Left="181" Canvas.Top="-8">
+          <Ellipse.Fill><RadialGradientBrush>
+            <GradientStop Color="#A5FFC478"/><GradientStop Color="#00FFCB91" Offset="1"/>
+          </RadialGradientBrush></Ellipse.Fill>
+        </Ellipse>
+        <Ellipse Width="55" Height="55" Canvas.Left="277" Canvas.Top="48" Fill="#FFE2A4"/>
+        <Path Data="M0 66 Q64 63 113 88 T208 98 L340 104 Q410 92 453 70 L500 61 V109 H0 Z" Fill="#1C424D"/>
+        <Path Data="M0 85 Q45 76 95 99 L160 111 L0 117 Z M500 82 Q452 86 421 101 L366 109 L500 115 Z" Fill="#102F39"/>
+        <Path Data="M237 108 H368 M271 113 H322 M297 118 H335 M273 124 H308 M295 129 H320 M282 137 H306 M299 144 H313 M288 154 H301" Stroke="#EECC90" StrokeThickness="2" Opacity=".78"/>
+        <Path Data="M39 129 H106 M88 138 H162 M178 119 H210 M150 165 H205 M376 127 H453 M330 164 H384 M225 193 H296 M90 185 H116 M250 146 H270 M450 145 H490" Stroke="#6FC9BE" StrokeThickness="1.5" Opacity=".48"/>
+        <Path Data="M0 145 Q51 143 78 172 Q123 174 174 220 H0 Z M500 153 Q472 157 462 172 Q401 177 362 220 H500 Z" Fill="#0B181F"/>
+        <Path Data="M23 160 Q15 140 26 120 Q23 140 33 154 Q31 133 52 116 Q39 140 39 160 Z M432 197 Q423 172 407 153 Q424 160 436 182 Q434 149 456 135 Q440 161 443 190 Z" Fill="#0B181F"/>
+        <Path Data="M135 152 Q152 158 167 148 M183 173 Q196 174 209 165 M223 152 Q235 154 245 148" Stroke="#50ACAB" StrokeThickness="2"/>
+        <Path Data="M165 145 Q177 139 174 146 Q171 151 165 151 L157 150 Z M207 162 Q217 157 216 163 Q214 168 206 168 L201 168 Z M245 145 Q253 140 253 145 Q251 149 242 150 Z" Fill="#82F1D6"/>
+        <Path Data="M62 38 h2 M116 60 h1 M183 31 h2 M388 41 h2 M455 24 h1 M224 65 h1" Stroke="#E3ECD9" StrokeThickness="2" StrokeStartLineCap="Round"/>
+      </Canvas>
+    </ControlTemplate>
+    <ControlTemplate x:Key="Tide" TargetType="ContentControl">
+      <Canvas Width="34" Height="29">
+        <Path Data="M1 14 Q8 6 17 14 T33 14 M1 21 Q8 13 17 21 T33 21" Stroke="#71E9D1" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+        <Ellipse Width="6" Height="6" Fill="#FFC876" Canvas.Left="18" Canvas.Top="1"/>
+      </Canvas>
+    </ControlTemplate>
     <Style TargetType="ToolTip">
       <Setter Property="Foreground" Value="#ECFAF6"/>
       <Setter Property="Background" Value="#183740"/>
@@ -80,6 +113,25 @@
     <Style x:Key="Tab" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Height" Value="30"/><Setter Property="FontSize" Value="13"/>
       <Setter Property="Padding" Value="8,0"/><Setter Property="Margin" Value="0,0,5,0"/>
+    </Style>
+    <Style x:Key="Milestone" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Name="Entry" CornerRadius="5" Padding="4,3" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" FontSize="15" VerticalAlignment="Center" Foreground="#8CC1C1" Margin="8,0,5,0">›</TextBlock>
+                <ContentPresenter VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Entry" Property="Background" Value="#20434C"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Entry" Property="BorderBrush" Value="#FFF5BD"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style x:Key="Section" TargetType="Border">
       <Setter Property="Background" Value="#11252E"/><Setter Property="CornerRadius" Value="10"/>
@@ -163,31 +215,7 @@
               <TextBlock FontFamily="Georgia" FontSize="61" Margin="-3,2,0,0">Lumenlife</TextBlock>
               <TextBlock FontSize="16" Foreground="#BAD1D7" Margin="0,6,0,25">What will you find when you return?</TextBlock>
               <Viewbox Name="Sunset" MaxHeight="235" Stretch="Uniform" HorizontalAlignment="Left">
-                <Canvas Width="500" Height="220" ClipToBounds="True">
-                  <Rectangle Width="500" Height="220" RadiusX="14" RadiusY="14">
-                    <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                      <GradientStop Offset="0" Color="#102630"/>
-                      <GradientStop Offset=".48" Color="#346169"/>
-                      <GradientStop Offset=".49" Color="#215461"/>
-                      <GradientStop Offset="1" Color="#0C202C"/>
-                    </LinearGradientBrush></Rectangle.Fill>
-                  </Rectangle>
-                  <Ellipse Width="246" Height="182" Canvas.Left="181" Canvas.Top="-8">
-                    <Ellipse.Fill><RadialGradientBrush>
-                      <GradientStop Color="#A5FFC478"/><GradientStop Color="#00FFCB91" Offset="1"/>
-                    </RadialGradientBrush></Ellipse.Fill>
-                  </Ellipse>
-                  <Ellipse Width="55" Height="55" Canvas.Left="277" Canvas.Top="48" Fill="#FFE2A4"/>
-                  <Path Data="M0 66 Q64 63 113 88 T208 98 L340 104 Q410 92 453 70 L500 61 V109 H0 Z" Fill="#1C424D"/>
-                  <Path Data="M0 85 Q45 76 95 99 L160 111 L0 117 Z M500 82 Q452 86 421 101 L366 109 L500 115 Z" Fill="#102F39"/>
-                  <Path Data="M237 108 H368 M271 113 H322 M297 118 H335 M273 124 H308 M295 129 H320 M282 137 H306 M299 144 H313 M288 154 H301" Stroke="#EECC90" StrokeThickness="2" Opacity=".78"/>
-                  <Path Data="M39 129 H106 M88 138 H162 M178 119 H210 M150 165 H205 M376 127 H453 M330 164 H384 M225 193 H296 M90 185 H116 M250 146 H270 M450 145 H490" Stroke="#6FC9BE" StrokeThickness="1.5" Opacity=".48"/>
-                  <Path Data="M0 145 Q51 143 78 172 Q123 174 174 220 H0 Z M500 153 Q472 157 462 172 Q401 177 362 220 H500 Z" Fill="#0B181F"/>
-                  <Path Data="M23 160 Q15 140 26 120 Q23 140 33 154 Q31 133 52 116 Q39 140 39 160 Z M432 197 Q423 172 407 153 Q424 160 436 182 Q434 149 456 135 Q440 161 443 190 Z" Fill="#0B181F"/>
-                  <Path Data="M135 152 Q152 158 167 148 M183 173 Q196 174 209 165 M223 152 Q235 154 245 148" Stroke="#50ACAB" StrokeThickness="2"/>
-                  <Path Data="M165 145 Q177 139 174 146 Q171 151 165 151 L157 150 Z M207 162 Q217 157 216 163 Q214 168 206 168 L201 168 Z M245 145 Q253 140 253 145 Q251 149 242 150 Z" Fill="#82F1D6"/>
-                  <Path Data="M62 38 h2 M116 60 h1 M183 31 h2 M388 41 h2 M455 24 h1 M224 65 h1" Stroke="#E3ECD9" StrokeThickness="2" StrokeStartLineCap="Round"/>
-                </Canvas>
+                <ContentControl Template="{StaticResource Dawn}" Width="500" Height="220" Focusable="False"/>
               </Viewbox>
             </StackPanel>
             <StackPanel Name="Choices" Grid.Column="1" VerticalAlignment="Center">
@@ -203,31 +231,60 @@
               </UniformGrid>
             </StackPanel>
           </Grid>
-          <DockPanel Name="Browser" Visibility="Collapsed" Margin="40" MaxWidth="1080">
-            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Heading}">Load World</TextBlock>
-            <TextBlock Name="LoadHint" DockPanel.Dock="Top" Style="{StaticResource Muted}" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,18">Double-click a world or press Enter to open it paused in Simulate.</TextBlock>
-            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
-              <Button Name="Back" Content="Back"/>
-              <Button Name="Open" Style="{StaticResource Primary}" Content="Open paused"/>
-            </StackPanel>
-            <UniformGrid Name="LibraryHead" DockPanel.Dock="Top" Columns="5" Margin="18,0,35,12" TextElement.Foreground="#ACC1C9" TextElement.FontSize="13">
+          <DockPanel Name="Browser" Visibility="Collapsed" Margin="40" MaxWidth="980" VerticalAlignment="Center">
+            <DockPanel DockPanel.Dock="Top" Name="LibraryBanner" Margin="0,0,0,24">
+              <Viewbox Name="LibraryArt" DockPanel.Dock="Right" Height="84" Margin="16,0,0,0">
+                <ContentControl Template="{StaticResource Dawn}" Width="500" Height="220" Focusable="False"/>
+              </Viewbox>
+              <StackPanel VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <ContentControl Template="{StaticResource Tide}" Width="34" Height="29" Focusable="False"/>
+                  <TextBlock Style="{StaticResource Heading}" FontSize="36" Margin="14,0,0,0">Load World</TextBlock>
+                </StackPanel>
+                <TextBlock Name="LoadHint" Foreground="#BED2D6" Margin="0,10,0,0" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0">
+              <Button DockPanel.Dock="Right" Name="Open" Style="{StaticResource Primary}" Content="Open paused" Margin="8,0,0,0" Height="40" Padding="20,0"/>
+              <Button DockPanel.Dock="Right" Name="Back" Content="Back to menu" Height="40" Margin="0" ToolTip="Return to the main menu (Esc)"/>
+              <TextBlock Name="OpenHint" VerticalAlignment="Center" Style="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,12,0">Double-click a world or press Enter to open it.</TextBlock>
+            </DockPanel>
+            <UniformGrid Name="LibraryHead" DockPanel.Dock="Top" Columns="5" Margin="20,0,20,10" TextElement.Foreground="#B2C9CE" TextElement.FontSize="13">
               <TextBlock>World</TextBlock><TextBlock>World age</TextBlock><TextBlock>Population</TextBlock>
               <TextBlock ToolTip="Deepest generation reached this era">Deepest generation</TextBlock><TextBlock>Last played</TextBlock>
             </UniformGrid>
             <Grid>
-              <ListBox Name="Worlds" Background="#11252E" Foreground="#F1F7F5" BorderThickness="0"
-                       ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+              <ListBox Name="Worlds" Background="Transparent" Foreground="#F1F7F5" BorderThickness="0"
                        AutomationProperties.Name="Saved worlds">
+                <ListBox.Template>
+                  <ControlTemplate TargetType="ListBox">
+                    <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" CanContentScroll="True">
+                      <ItemsPresenter/>
+                    </ScrollViewer>
+                  </ControlTemplate>
+                </ListBox.Template>
                 <ListBox.ItemContainerStyle>
                   <Style TargetType="ListBoxItem">
+                    <Setter Property="Cursor" Value="Hand"/>
                     <Setter Property="Template">
                       <Setter.Value><ControlTemplate TargetType="ListBoxItem">
-                        <Border Name="Row" Padding="16,14" BorderThickness="2" BorderBrush="Transparent">
-                          <ContentPresenter/>
+                        <Border Name="Row" Padding="18,17" BorderThickness="2" CornerRadius="9" Margin="0,0,0,6" Background="#142C36" BorderBrush="Transparent">
+                          <Grid>
+                            <ContentPresenter/>
+                            <Path Name="Selected" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Hidden"
+                                  Stroke="#8BF4D6" StrokeThickness="2.3" StrokeLineJoin="Round" Data="M0,6 L5,11 L14,1"/>
+                          </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
-                          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#1A3841"/></Trigger>
-                          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="#235153"/></Trigger>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="#1C414B"/>
+                            <Setter TargetName="Row" Property="BorderBrush" Value="#56848A"/>
+                          </Trigger>
+                          <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="#184448"/>
+                            <Setter TargetName="Row" Property="BorderBrush" Value="#5BC8B7"/>
+                            <Setter TargetName="Selected" Property="Visibility" Value="Visible"/>
+                          </Trigger>
                           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="#FFE1A2"/></Trigger>
                         </ControlTemplate.Triggers>
                       </ControlTemplate></Setter.Value>
@@ -235,11 +292,24 @@
                   </Style>
                 </ListBox.ItemContainerStyle>
               </ListBox>
-              <StackPanel Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <TextBlock Style="{StaticResource Title}" HorizontalAlignment="Center" Margin="0,0,0,12">No saved worlds yet</TextBlock>
-                <Button Name="EmptyNew" Content="New World" Style="{StaticResource Primary}" Margin="0,0,0,6"/>
-                <Button Name="EmptyQuick" Content="New World  ·  Quick Start"/>
-              </StackPanel>
+              <Grid Name="Empty">
+                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="360"/></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Viewbox Name="EmptyArt" MaxHeight="234" Margin="0,0,48,0">
+                  <ContentControl Template="{StaticResource Dawn}" Width="500" Height="220" Focusable="False"/>
+                </Viewbox>
+                <StackPanel Name="EmptyActions" Grid.Column="1" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal">
+                    <ContentControl Template="{StaticResource Tide}" Width="34" Height="29" Focusable="False"/>
+                    <TextBlock Style="{StaticResource Heading}" FontSize="36" Margin="14,0,0,0">Load World</TextBlock>
+                  </StackPanel>
+                  <TextBlock FontSize="15" Foreground="#C3D8DC" Margin="0,12,0,24" TextWrapping="Wrap">No saved worlds yet. Start a new sea and it will appear here when you return.</TextBlock>
+                  <Button Name="EmptyNew" Content="New World" FontSize="16" Style="{StaticResource Primary}" Height="44" Margin="0"/>
+                  <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,6,0,16">Watch the first tide and explore in 3D.</TextBlock>
+                  <Button Name="EmptyQuick" Content="New World  ·  Quick Start" FontSize="16" Height="44" Margin="0"/>
+                  <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,6,0,0">Start directly in Simulate at 100×.</TextBlock>
+                </StackPanel>
+              </Grid>
             </Grid>
           </DockPanel>
           <StackPanel Name="Settings" Margin="18,0" MaxWidth="680" VerticalAlignment="Center" Visibility="Collapsed">
@@ -287,10 +357,7 @@
                   <Button Name="Explore" Style="{StaticResource Primary}" Content="Open in 3D   ↗" ToolTip="Pause and explore the current sea (F11)"/>
                 </StackPanel>
                 <Viewbox Height="29" Width="34" Margin="0,0,10,0">
-                  <Canvas Width="34" Height="29">
-                    <Path Data="M1 14 Q8 6 17 14 T33 14 M1 21 Q8 13 17 21 T33 21" Stroke="#71E9D1" StrokeThickness="2.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                    <Ellipse Width="6" Height="6" Fill="#FFC876" Canvas.Left="18" Canvas.Top="1"/>
-                  </Canvas>
+                  <ContentControl Template="{StaticResource Tide}" Width="34" Height="29" Focusable="False"/>
                 </Viewbox>
                 <TextBlock Name="WorldName" VerticalAlignment="Center" FontFamily="Georgia" FontSize="24" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
             </DockPanel>
@@ -314,8 +381,8 @@
                   <Button Name="P10" Style="{StaticResource Tab}" Content="10×"/>
                   <Button Name="P100" Style="{StaticResource Tab}" Content="100×"/>
                   <Button Name="P300" Style="{StaticResource Tab}" Content="300×"/>
-                  <Button Name="Pmax" Style="{StaticResource Tab}" Content="Max"/>
-                  <Button Name="Pause" FontSize="14" ToolTip="Run or pause (Ctrl+Space)" Width="92" Content="Pause" Margin="7,0,0,0"/>
+                  <Button Name="Pmax" Style="{StaticResource Tab}" Content="Max" ToolTip="Advance as fast as the computer allows. Actual speed varies with the sea."/>
+                  <Button Name="Pause" FontSize="14" ToolTip="Run or pause (Ctrl+Space)" Padding="7,0" Width="112" Content="Pause" Margin="7,0,0,0"/>
                 </StackPanel>
               </DockPanel>
             </Border>
@@ -342,7 +409,11 @@
                         <Button Name="Recent" Style="{StaticResource Tab}" Content="Recent" ToolTip="Last 256 samples, approximately 17 minutes of world time"/>
                       </StackPanel>
                     </Grid>
-                    <Border Name="Chart" Background="Transparent" Cursor="Cross" AutomationProperties.Name="World history"/>
+                    <Grid>
+                      <Border Name="Chart" Background="Transparent" Cursor="Cross" AutomationProperties.Name="World history"/>
+                      <Button Name="Latest" Style="{StaticResource Tab}" Height="26" HorizontalAlignment="Right" VerticalAlignment="Top"
+                              Content="Latest" Visibility="Collapsed" ToolTip="Return to the latest chart reading (End). The map always shows the present."/>
+                    </Grid>
                   </DockPanel>
                 </Border>
                 <Border Name="SeaPanel" Style="{StaticResource Section}" Grid.Row="2" Grid.Column="2">
@@ -351,8 +422,8 @@
                       <TextBlock Name="SeaTitle" Style="{StaticResource Title}">Your sea</TextBlock>
                       <TextBlock Name="MapLabel" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
                     </Grid>
-                    <DockPanel DockPanel.Dock="Bottom" Margin="0,7,0,0">
-                      <Button DockPanel.Dock="Right" Name="Clear" Style="{StaticResource Tab}" Content="Clear" Visibility="Collapsed" ToolTip="Stop following this Lume"/>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" MinHeight="26">
+                      <Button DockPanel.Dock="Right" Name="Clear" Height="26" Style="{StaticResource Tab}" Content="Clear" Visibility="Collapsed" ToolTip="Stop following this Lume"/>
                       <TextBlock Name="MapInfo" Style="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </DockPanel>
                     <Border Name="Map" Focusable="True" AutomationProperties.Name="Living Lumes. Use left or right to select, F11 to explore." Cursor="Hand" Background="Transparent" ClipToBounds="True" ToolTip="Click a Lume or use the arrow keys to pause and follow it. Rings mark its founding line. Gold strokes show held or connected fronds. Lighter water is shallower."/>
@@ -377,9 +448,11 @@
                   <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
                       <TextBlock Style="{StaticResource Title}">Field notes</TextBlock>
-                      <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Muted}">Latest first</TextBlock>
+                      <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Muted}">Select to see chart</TextBlock>
                     </Grid>
-                      <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="False" Focusable="True" Name="NoteList" AutomationProperties.Name="Field notes, latest first"><StackPanel Name="Notes"/></ScrollViewer>
+                      <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="False" Focusable="False" Name="NoteList" AutomationProperties.Name="Field notes, latest first">
+                        <StackPanel Name="Notes" KeyboardNavigation.TabNavigation="Once"/>
+                      </ScrollViewer>
                   </DockPanel>
                 </Border>
               </Grid>

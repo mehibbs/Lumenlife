@@ -27,8 +27,10 @@ internal sealed partial class Dashboard
 
     // Keep commands above the scrollable observations. On a narrow desktop,
     // put the selectable sea first and give each graph the full width.
-    void LayoutLive(double width)
+    void LayoutLive(double width, bool scrollPage)
     {
+        ((ScrollViewer)Element("Observations")).VerticalScrollBarVisibility =
+            scrollPage ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         bool splitHeader = width < 810;
         DockPanel.SetDock(Element("Actions"), splitHeader ? Dock.Bottom : Dock.Right);
         Element("Actions").Margin = new Thickness(0, splitHeader ? 8 : 0, 0, 0);
@@ -58,7 +60,9 @@ internal sealed partial class Dashboard
         var panels = (Grid)Element("Panels");
         double minimum = panels.RowDefinitions.Sum(row =>
             row.Height.IsAbsolute ? row.Height.Value : row.MinHeight);
-        panels.Height = Math.Max(minimum, Element("Observations").ActualHeight);
+        var viewer = (ScrollViewer)Element("Observations");
+        panels.Height = viewer.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled ?
+            minimum : Math.Max(minimum, viewer.ActualHeight);
     }
 
     void PlacePanel(string name, int row, int column, bool fullWidth)
@@ -87,6 +91,11 @@ internal sealed partial class Dashboard
                 Display();
             });
         Click("Pause", TogglePause);
+        draws["Chart"].InspectionChanged += held => Show("Latest", held);
+        Click("Latest", () => {
+            draws["Chart"].Inspect(null);
+            draws["Chart"].Focus();
+        });
         Click("Clear", () => { Select(0); Element("Map").Focus(); });
         Click("Save", Save);
         Click("Recent", () => Range(true));
@@ -143,6 +152,7 @@ internal sealed partial class Dashboard
     void Range(bool tail)
     {
         Run(null, async () => {
+            draws["Chart"].Inspect(null);
             recent = tail;
             await ReadFrame();
         });
@@ -189,6 +199,7 @@ internal sealed partial class Dashboard
         recent = retryIntro = false;
         manualSave = DateTime.MinValue;
         draws["Chart"].Mode = 0;
+        draws["Chart"].Inspect(null);
         speedClock.Reset();
     }
 
@@ -198,6 +209,7 @@ internal sealed partial class Dashboard
         Accept(view);
         int following = frame.Selected;
         frame.Read(view);
+        draws["Chart"].CheckRange();
         if (following != 0 && frame.Selected == 0) missingLume = following;
         Display();
     }
@@ -239,7 +251,9 @@ internal sealed partial class Dashboard
         bool running = status.Speed != 0;
         T("WorldName").ToolTip = T("WorldName").Text = status.Name;
         Element("Pacing").IsEnabled = !status.Extinct;
-        B("Pause").Content = running ? "Ⅱ   Pause" : "▶   Run";
+        string speed = requested == -1 ? "Max" : requested + "×";
+        B("Pause").Content = running ? "Ⅱ   Pause" : status.Extinct ? "Ended" : "▶  Run " + speed;
+        AutomationProperties.SetName(B("Pause"), running ? "Pause" : status.Extinct ? "Ended" : "Run at " + speed);
         T("Activity").Text = status.Extinct ? "Extinct" : running ? "Running" : "Paused";
         T("Activity").Foreground = running && !status.Extinct ? Surface.Mint : Surface.Gold;
         ((Border)Element("Lamp")).Background = running && !status.Extinct ? RunningLamp : PausedLamp;
@@ -264,9 +278,11 @@ internal sealed partial class Dashboard
                 (frame.Points[selected * 6 + 5] > 0 ? "   ·   Holding a frond" : "") + "   ·   F11 to visit";
         T("MapInfo").ToolTip = T("MapInfo").Text = description;
         AutomationProperties.SetItemStatus(Element("Map"), T("SeaTitle").Text + ". " + description);
-        AutomationProperties.SetName(Element("Stats"), String.Format(
+        string summaryStats = String.Format(
             "Population {0}, deepest generation {1}, founding lines {2}, births {3}, deaths {4}, lessons {5}",
-            frame.Values[1], frame.Values[3], frame.Values[2], frame.Values[5], frame.Values[6], frame.Values[7]));
+            frame.Values[1], frame.Values[3], frame.Values[2], frame.Values[5], frame.Values[6], frame.Values[7]);
+        AutomationProperties.SetName(Element("Stats"), summaryStats);
+        AutomationProperties.SetName(draws["Stats"], summaryStats);
         string summary = "Wild   ·   Autosaves every 5 minutes   ·   Sample interval " +
             (recent ? 4 : frame.Values[Metric.Spacing] / 16) + " world seconds";
         if ((DateTime.UtcNow - manualSave).TotalSeconds < 6) summary = "World saved.";
@@ -279,6 +295,21 @@ internal sealed partial class Dashboard
     }
 
     static readonly Brush RunningLamp = Surface.Paint("#20463E"), PausedLamp = Surface.Paint("#423424");
+
+    void InspectNote(int tick)
+    {
+        Run(null, async () => {
+            if (recent && frame.Count > 0 && tick < frame.Series[0])
+            {
+                recent = false;
+                await ReadFrame();
+            }
+            var chart = draws["Chart"];
+            chart.Inspect(tick);
+            chart.Focus();
+            Element("Trends").BringIntoView();
+        });
+    }
 
     void Notes()
     {
@@ -294,13 +325,19 @@ internal sealed partial class Dashboard
         {
             int kind = frame.Events[3 * i + 1], value = frame.Events[3 * i + 2];
             if (kind <= 0 || kind >= names.Length) continue;
-            var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-            row.Children.Add(new TextBlock { Text = Frame.Time(frame.Events[3 * i]), MinWidth = 83,
+            int tick = frame.Events[3 * i];
+            string title = String.Format(names[kind], value);
+            var row = new DockPanel();
+            row.Children.Add(new TextBlock { Text = Frame.Time(tick), MinWidth = 67,
                 Margin = new Thickness(0, 0, 10, 0), Foreground = Surface.Muted, FontSize = 12 });
-            row.Children.Add(new TextBlock { Text = String.Format(names[kind], value),
+            row.Children.Add(new TextBlock { Text = title,
                 Foreground = kind == 2 ? Surface.White : Surface.Gold,
                 TextWrapping = TextWrapping.Wrap, FontSize = 13 });
-            notes.Children.Add(row);
+            var link = new Button { Content = row, Style = (Style)window.FindResource("Milestone"),
+                ToolTip = "Inspect the nearest chart sample. The map stays at the present." };
+            AutomationProperties.SetName(link, Frame.Time(tick) + " " + title + ". Inspect nearest chart sample");
+            link.Click += delegate { InspectNote(tick); };
+            notes.Children.Add(link);
         }
     }
 }

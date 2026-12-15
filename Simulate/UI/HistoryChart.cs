@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Input;
 using System.Windows.Media;
 
 internal sealed partial class Surface
@@ -17,6 +18,77 @@ internal sealed partial class Surface
     // Never give that last interval the width of a full sampling period.
     int samples, pick;
     double start, end, left, right, top, bottom;
+    long? inspectedTick;
+    internal event Action<bool> InspectionChanged;
+
+    void BindChart()
+    {
+        Focusable = true;
+        AutomationProperties.SetName(this, "Chart. Use left and right to inspect samples, Home for the oldest and End for the latest.");
+        GotKeyboardFocus += delegate { InvalidateVisual(); };
+        LostKeyboardFocus += delegate { InvalidateVisual(); };
+        KeyDown += ChartKeys;
+        MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs args) {
+            Focus();
+            double x = args.GetPosition(this).X;
+            if (x < left || x > right || right <= left) return;
+            Inspect((long)Math.Round(start + (end - start) * (x - left) / (right - left)));
+        };
+        MouseMove += delegate(object sender, MouseEventArgs args) {
+            if (inspectedTick.HasValue) return;
+            mouse = args.GetPosition(this).X;
+            InvalidateVisual();
+        };
+        MouseLeave += delegate { mouse = -1; InvalidateVisual(); };
+    }
+
+    // A historic reading only affects the graph. Indexes move when the
+    // archive thins or Recent rolls over, so retain the requested world tick.
+    internal void Inspect(long? tick)
+    {
+        inspectedTick = tick;
+        mouse = -1;
+        if (InspectionChanged != null) InspectionChanged(tick.HasValue);
+        InvalidateVisual();
+    }
+
+    internal void CheckRange()
+    {
+        if (inspectedTick.HasValue && frame.Count > 0 && inspectedTick.Value < frame.Series[0])
+            Inspect(null);
+    }
+
+    int LastSample()
+    {
+        int count = frame.Count;
+        return count > 0 && Sample(count - 1, Metric.Tick) == frame.Tick ? count - 1 : count;
+    }
+
+    int NearestSample(double tick)
+    {
+        int lo = 0, hi = LastSample();
+        while (lo < hi)
+        {
+            int mid = lo + (hi - lo) / 2;
+            if (Sample(mid, Metric.Tick) < tick) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo > 0 && tick - Sample(lo-1, Metric.Tick) <= Sample(lo, Metric.Tick) - tick) --lo;
+        return lo;
+    }
+
+    void ChartKeys(object sender, KeyEventArgs args)
+    {
+        int last = LastSample();
+        int current = inspectedTick.HasValue ? NearestSample(inspectedTick.Value) : last;
+        if (args.Key == Key.Left) current = Math.Max(0, current - 1);
+        else if (args.Key == Key.Right) current = Math.Min(last, current + 1);
+        else if (args.Key == Key.Home) current = 0;
+        else if (args.Key == Key.End) current = last;
+        else return;
+        Inspect(current == last ? (long?)null : (long)Sample(current, Metric.Tick));
+        args.Handled = true;
+    }
 
     double Sample(int index, int key)
     {
@@ -31,8 +103,7 @@ internal sealed partial class Surface
 
     void Chart()
     {
-        samples = frame.Count;
-        if (samples == 0 || Sample(samples-1, Metric.Tick) != frame.Tick) ++samples;
+        samples = LastSample() + 1;
         start = Sample(0, Metric.Tick);
         end = frame.Tick;
         int[] keys = Mode == 0 ? Population : Mode == 1 ? Averages : Shore;
@@ -55,16 +126,15 @@ internal sealed partial class Surface
         bottom = height - 26;
         if (bottom <= top || right <= left) return;
 
-        pick = inspected < 0 ? samples - 1 : Math.Min(inspected, samples - 1);
+        pick = inspectedTick.HasValue ? NearestSample(inspectedTick.Value) : samples - 1;
         bool hovering = mouse >= left && mouse <= right;
-        if (hovering)
-        {
-            for (int i = 0; i < samples; ++i)
-                if (Math.Abs(mouse - SampleX(i)) < Math.Abs(mouse - SampleX(pick))) pick = i;
-        }
+        if (hovering) pick = NearestSample(start + (end - start) * (mouse - left) / (right - left));
         string time = Frame.Time((long)Sample(pick, Metric.Tick));
-        string prompt = hovering || IsKeyboardFocused ? "At " + time : "Hover to inspect";
-        Text(prompt, width - 5, 6, 12, hovering || IsKeyboardFocused ? White : Muted, false, 1);
+        bool readingSample = hovering || IsKeyboardFocused || inspectedTick.HasValue;
+        string prompt = readingSample ? (width >= 480 ? "Sample " : "") + time :
+            width >= 510 ? "Hover to inspect   ·   Click to hold" : "Click to inspect";
+        Text(prompt, width - (inspectedTick.HasValue ? 70 : 5), 6, 12,
+             readingSample ? White : Muted, readingSample, 1);
         string[] values = new string[keys.Length];
         var reading = new StringBuilder(time);
         for (int j = 0; j < keys.Length; ++j)
@@ -129,8 +199,8 @@ internal sealed partial class Surface
         Trace(Metric.Lines, Gold, top, bottom, 0, 4 * step, true);
     }
 
-    // Matched scales make the rows comparable. A narrower, explicitly labelled
-    // trait range reveals small shifts without overlaying five similar traces.
+    // Traits share one percentage range. Current links can be orders of
+    // magnitude smaller than the two cumulative counts, so label each scale.
     void HistoryRows(int[] keys, string[] names, string[] values, double low, double high)
     {
         bool traits = Mode == 1;
@@ -144,9 +214,7 @@ internal sealed partial class Surface
         }
         else
         {
-            heading = high == 0 ? "No links, shared uses or repairs recorded" :
-                "Links now and totals   ·   0–" + high.ToString("N0");
-            high = Math.Max(1, high);
+            heading = high == 0 ? "All three counts are zero" : "Current links and cumulative totals";
         }
         Text(heading, 4, 5, 13, White, true);
         double row = (bottom - top) / keys.Length;
@@ -154,11 +222,17 @@ internal sealed partial class Surface
         {
             double y = top + row * j;
             Brush colour = TraitColours[j];
-            Text(names[j], 4, y + row / 2 - 9, 13, White);
+            if (!traits)
+            {
+                high = 0;
+                for (int i = 0; i < samples; ++i) high = Math.Max(high, Sample(i, keys[j]));
+                if (high > 0) Text("0–" + high.ToString("N0"), 4, y + row / 2, 12, Muted);
+            }
+            Text(names[j], 4, y + row / 2 - (!traits && high > 0 ? 18 : 9), 13, White);
             Text(values[j], left - 12, y + row / 2 - 10, 14, colour, true, 1);
             canvas.DrawRoundedRectangle(Track, null, new Rect(left, y+1, right-left, row-2), 4, 4);
             if (pick != samples - 1) Line(SampleX(pick), y+1, SampleX(pick), y+row-1, Muted);
-            Trace(keys[j], colour, y+5, y+row-5, low, high, false);
+            Trace(keys[j], colour, y+5, y+row-5, low, Math.Max(1, high), false);
         }
     }
 

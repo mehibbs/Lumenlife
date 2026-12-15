@@ -138,7 +138,8 @@ internal sealed partial class Surface
             if (data[i * 6 + 2] == hover) preview = i;
             if (i == selected) continue;
             Point p = Location(i);
-            bool related = selected >= 0 && data[i * 6 + 4] == data[selected * 6 + 4];
+            bool related = selected >= 0 && frame.Value(Metric.Lines) > 1 &&
+                           data[i * 6 + 4] == data[selected * 6 + 4];
             canvas.DrawEllipse(Halo, related ? family : null, p, radius + 2, radius + 2);
             canvas.DrawEllipse(Swimmer, outline, p, radius, radius);
         }
@@ -148,6 +149,14 @@ internal sealed partial class Surface
             canvas.DrawEllipse(FocusGlow, new Pen(Rim, 3), p, 10, 10);
             canvas.DrawEllipse(null, new Pen(Gold, 2), p, 10, 10);
             canvas.DrawEllipse(Gold, outline, p, 5, 5);
+            // Point towards the chosen swimmer even when it is near an edge.
+            double direction = p.Y < 30 ? 1 : -1;
+            double tip = p.Y + direction * 14;
+            double edge = p.Y + direction * 21;
+            Line(p.X - 5, edge, p.X, tip, Rim, 5);
+            Line(p.X + 5, edge, p.X, tip, Rim, 5);
+            Line(p.X - 5, edge, p.X, tip, Gold, 3);
+            Line(p.X + 5, edge, p.X, tip, Gold, 3);
         }
         if (preview >= 0 && preview != selected)
         {
