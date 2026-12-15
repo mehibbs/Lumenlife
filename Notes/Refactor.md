@@ -22,6 +22,12 @@ Compare Zora's two branches and the isolated lessons with the [recorded trials](
 
 The [native comparison](../Tests/Parity/README.md) checks every tick through 11,760 against a separately compiled 12.9 reader. It records 216 checkpoints across 27 cases and includes a deliberate one-bit error. The original Windows release also passed 13 cold restores across rules 2, 3, 4 and 112. Each re-export matched the original bytes. The save point, a 159-tick rewind, the return and a further 480 ticks matched uninterrupted simulation in all 52 comparisons.
 
+## Check an old save with the current reader
+
+Run `./Tests/SaveCompatibility/Run.ps1` from a full checkout. A [12.9 writer and a separate reader](../Tests/SaveCompatibility/README.md) exercise twelve manual saves across the six live rules and the older Shore control. Keep the original filenames. The reader compares the re-export and checks the full native context and history at the save, 159 ticks earlier, back at the save and 480 ticks later. A damaged payload and a deliberate history error check that failures are visible.
+
+The test creates its own profiles. For a packaged comparison, start each release with a distinct `-UserDir` and follow the [player guide](Guide.md#worlds-and-saves). Check each manual save on a copy. The save format and rule prefixes stay at 12.9 while the active release chooses the storage folder. A matching file alone cannot verify that the camera, journal and selection return to the right view.
+
 ## Repeat the native measurement
 
 Supply a full commit ID on all three calls. For the noise control, use the 12.9 commit itself. For the comparison, use the candidate commit and a fresh tag. Omitting `-CompareCommit` still runs the original 11.2 against 12.8 experiment.

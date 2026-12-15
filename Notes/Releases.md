@@ -17,6 +17,7 @@ The 13.x series keeps the rules, original recordings and save format of [The Lon
 | `v13.6` | Updated the study instruments and historical source readers. |
 | `v13.7` | Reorganised the guides around playing, reproducing a result and building. |
 | `v13.8` | [Compared performance](Review138.md) across simulation, playback, rendering and Explorer. |
+| `v13.9` | [Recreate and restore 12.9 saves](../Tests/SaveCompatibility/README.md) and check the integrated release against the original sea. |
 
 ## Earlier releases
 

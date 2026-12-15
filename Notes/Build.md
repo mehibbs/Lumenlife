@@ -13,6 +13,7 @@ Keep the original 12.9 commit in local history. The [comparison protocol](Refact
 node Tests/ProbeSites.cjs
 ./Tests/Contracts/Run.ps1
 ./Tests/Parity/Run.ps1
+./Tests/SaveCompatibility/Run.ps1
 ```
 
 The site check finds missing or duplicated measurements before compiling studies. The contract test builds the same client as C11 and C++17. Parity compares each tick with the original source, then reconstructs from seed and replays a copied snapshot. Keep all three results. A stable layout alone says nothing about the order of a decision.
@@ -97,7 +98,7 @@ The [10.7 review](Review107.md) retains the verified 10.6 runtime, Windows packa
 
 ## Build on Windows
 
-Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ tools. The tested setup used MSVC 14.44 and Windows SDK 10.0.26100. Install the .NET Framework SDK component if UnrealBuildTool requests NetFxSDK. From a short project path run these commands in PowerShell.
+Use an installed Unreal 5.8 engine with C++ support and Visual Studio 2022 C++ tools. The tested setup used MSVC 14.44 and Windows SDK 10.0.26100. For the Unreal build, make sure UnrealBuildTool can locate the .NET Framework SDK (NetFxSDK 4.6 or later). The clean editor build used 4.6.2. The standalone C build does not need this component. From a short project path run these commands in PowerShell.
 
 ```powershell
 ./Scripts/BuildCore.ps1 -Test
