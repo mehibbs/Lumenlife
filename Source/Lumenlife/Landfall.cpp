@@ -167,6 +167,23 @@ void ALumeStage::Enter(ALandfallController* Controller)
     bFirstQA=bWatch||WildTour||FParse::Param(FCommandLine::Get(),TEXT("LumeBegin"));
     bGallery=FParse::Param(FCommandLine::Get(),TEXT("LumeCapture"));
     bShowcase=bGallery||FParse::Param(FCommandLine::Get(),TEXT("LumeShowcase"));
+    const TCHAR* Args = FCommandLine::Get();
+    FString PipeName;
+    const bool Attached = FParse::Value(Args, TEXT("LumeEngine="), PipeName);
+    const bool Diagnostic = bProof || bBench || bWalkthrough || bAudioProof || bGallery ||
+        FParse::Param(Args, TEXT("LumeGuideProof")) || FParse::Param(Args, TEXT("LumeFastForwardProof"));
+    // Ordinary launches always need the desktop's live session. Never start
+    // a private world on a missing ticket, bad connection or mixed test flags.
+    const bool EngineLaunch = Attached || FParse::Param(Args, TEXT("LumeIntro")) ||
+        FParse::Param(Args, TEXT("LumeEngineCheck")) || FParse::Param(Args, TEXT("LumeEngine")) ||
+        FCString::Strifind(Args, TEXT("LumeSession="));
+    if (Diagnostic ? EngineLaunch : !Attached)
+    {
+        UE_LOG(LogTemp, Error, TEXT("Open Explore from Simulate with a live engine session."));
+        SetActorTickEnabled(false);
+        FPlatformMisc::RequestExitWithStatus(false, 14);
+        return;
+    }
     if(bGallery){
         bProof=true;
         bBench=bWalkthrough=bWatch=bWildProof=bFirstQA=bLessonQA=bCivQA=false;
@@ -195,19 +212,19 @@ void ALumeStage::Enter(ALandfallController* Controller)
         IFileManager::Get().MakeDirectory(*FPaths::Combine(FPaths::ProjectSavedDir(),bProof?TEXT("Genesis"):TEXT("Overture")),true);
     uint32 Seed=FGuid::NewGuid().A;
     const bool ExplicitSeed=FParse::Value(FCommandLine::Get(),TEXT("LumeSeed="),Seed);
-    const bool OpenMix=!bBench&&!bProof&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeMix"));
+    const bool OpenMix=!Attached&&!bBench&&!bProof&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeMix"));
     if(!ExplicitSeed&&(bDawnProof||WildTour||bWatchViewProof))Seed=709u;
     bExplorerProof=bProof&&FParse::Param(FCommandLine::Get(),TEXT("LumeExplorer"));
-    bOpenFamily=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
+    bOpenFamily=!Attached&&!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeFamily"));
     const bool Social=FParse::Param(FCommandLine::Get(),TEXT("LumeSocial"));
     const uint32 Working=LaunchShore(true,Social);
     bSocialProof=bProof&&!bDawnProof&&!bLearnProof&&Social;
-    bOpenMemory=!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
-    FString DeskTicket;
-    if (FParse::Value(FCommandLine::Get(), TEXT("LumeDesk="), DeskTicket))
+    bOpenMemory=!Attached&&!bProof&&!bBench&&!bWalkthrough&&FParse::Param(FCommandLine::Get(),TEXT("LumeOtis"));
+    if (Attached)
     {
-        if (!EnterDesk(DeskTicket))
+        if (!EnterDesk(PipeName))
         {
+            UE_LOG(LogTemp, Error, TEXT("LUMEN_ENGINE_FAILED opening paused world"));
             SetActorTickEnabled(false);
             FPlatformMisc::RequestExitWithStatus(false, 14);
             return;
@@ -368,6 +385,7 @@ void ALumeStage::Choose(int32 Id)
 }
 void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool Social,uint32 WorkingRules)
 {
+    if (DeskVisit) return;
     if (FastTravel.Active())
     {
         if (FastTravel.Running())
@@ -524,6 +542,7 @@ void ALumeStage::Advance(float DeltaSeconds)
         else SampleTide(Next);
         return;
     }
+    if (DeskVisit) return;
     if(Film>=0.)
     {
         if(WarmFrames>0){
@@ -541,7 +560,7 @@ void ALumeStage::Advance(float DeltaSeconds)
     else
     {
         const double Target = Simulation.Cursor()+DeltaSeconds*Rate*16.;
-        Simulation.Seek(DeskVisit ? FMath::Min(Target, double(FLumeClock::MaxReplayTicks)) : Target);
+        Simulation.Seek(Target);
     }
     Simulation.Render();
     if (Film >= 0.)
@@ -562,6 +581,11 @@ void ALumeStage::Advance(float DeltaSeconds)
             InspectLife(LiveFocus);
         LiveFocus = 0;
     }
+    CheckLiveFocus(Prior);
+}
+
+void ALumeStage::CheckLiveFocus(int32 Prior)
+{
     auto& Frame = Simulation.Frame;
     if (Frame.Focus && !Frame.Get(Frame.Focus))
     {
@@ -579,6 +603,7 @@ void ALumeStage::Advance(float DeltaSeconds)
 
 void ALumeStage::SeekForViewer(double Target,bool Live)
 {
+    if (DeskVisit) return;
     StopDirector();
     const int32 Old = Simulation.Frame.Focus;
     const LLPerson* Person = Simulation.Person(Old);
@@ -663,11 +688,20 @@ void ALumeStage::Inputs(float DeltaSeconds)
     };
     const bool Fullscreen = !Button.IsValid() && Key(EKeys::Enter)
         && (PC->IsInputKeyDown(EKeys::LeftAlt) || PC->IsInputKeyDown(EKeys::RightAlt));
-    if (DeskVisit && !Exploring() && !Learning() && !SettingsMenu && !GuideOpen()
-        && (Key(EKeys::Home) || Key(EKeys::N) || Key(EKeys::O) || Key(EKeys::K)
-            || Key(EKeys::D) || Key(EKeys::L) || Key(EKeys::S) || Key(EKeys::Eight)))
+    if (DeskVisit && Key(EKeys::F11))
     {
-        Note(TEXT("F11   Return to Simulate to save or change seas"));
+        ReturnToDesk();
+        return;
+    }
+    if (bTideChoice)
+    {
+        if (!Fullscreen && (Key(EKeys::Enter) || Key(EKeys::Escape)))
+        {
+            bTideChoice = false;
+            Hits.Reset();
+            Idle = 0.f;
+            Note(TEXT("Space   Pause    /    Tab   Select    /    5   Follow    /    F11   Simulate"));
+        }
         return;
     }
     if (GuideOpen())
@@ -743,6 +777,27 @@ void ALumeStage::Inputs(float DeltaSeconds)
         Photograph();
         return;
     }
+    if (DeskVisit)
+    {
+        if (Key(EKeys::S))
+        {
+            SaveAtDesk();
+            return;
+        }
+        if (Key(EKeys::Home) || Key(EKeys::N) || Key(EKeys::O) || Key(EKeys::K) ||
+            Key(EKeys::D) || Key(EKeys::L) || Key(EKeys::T) || Key(EKeys::Eight) ||
+            Key(EKeys::Three) || Key(EKeys::Four))
+        {
+            Note(TEXT("F11   Return to Simulate to change worlds or run faster"));
+            return;
+        }
+        if (Key(EKeys::R) || Key(EKeys::U) || Key(EKeys::Z) || Key(EKeys::A) ||
+            Key(EKeys::F3) || Key(EKeys::F4) || Key(EKeys::F7))
+        {
+            Note(TEXT("This view shows the present    /    G   Journal    /    F5   Family"));
+            return;
+        }
+    }
     if (Key(EKeys::Eight) && !Key(EKeys::Enter) && CanFastTravel())
     {
         StopDirector();
@@ -776,7 +831,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         OpenReed(bLibrary);
         return;
     }
-    if(!Wild.Open&&LibraryInput(Button))return;
+    if(!DeskVisit&&!Wild.Open&&LibraryInput(Button))return;
     if(bExplorerClip&&(Key(EKeys::Escape)||Key(EKeys::A)||Key(EKeys::End))){
         RestoreExplorer();
         if(Key(EKeys::End)){CloseExplorer();if(Wild.Open)WildInput(EKeys::End);else SeekForViewer(Simulation.Present(),true);}
@@ -834,7 +889,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if(Key(EKeys::Enter)||Key(EKeys::End))FinishWeave();
         return;
     }
-    if(Key(EKeys::Enter)&&Genesis>=0.){EndTide(true);return;}
+    if(!Fullscreen&&Key(EKeys::Enter)&&Genesis>=0.){EndTide(true);return;}
     if(Key(EKeys::T)){BeginTide();return;}
     if(Genesis>=0.&&!Key(EKeys::L)&&!Key(EKeys::O)&&!Key(EKeys::N)&&!Key(EKeys::K))return;
     if(Key(EKeys::R)){Replay(true);return;}
@@ -929,7 +984,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         WatchPreset(true);
         return;
     }
-    if(bJournal&&!bFamily){
+    if(!DeskVisit&&bJournal&&!bFamily){
         for(int32 J=0;J<LL_PAGES;J++)if(Key(LumeBook::Key(J))){OpenMemory(J);return;}
     }
     if(Key(EKeys::One))Rate=.25;
@@ -959,7 +1014,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if (Key(EKeys::V))
         WatchPreset(false);
     const bool Shift = !Button.IsValid() && (PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift));
-    if((!Shift && (Key(EKeys::Left)||Key(EKeys::Right)))||Key(EKeys::End)){
+    if(!DeskVisit&&((!Shift && (Key(EKeys::Left)||Key(EKeys::Right)))||Key(EKeys::End))){
         const double Seek=Key(EKeys::End)?double(Simulation.Present()):Simulation.Cursor()+(Key(EKeys::Left)?-160.:160.);
         SeekForViewer(Seek,Key(EKeys::End));
     }
@@ -1240,7 +1295,11 @@ void ALumeStage::Tick(float DeltaSeconds)
         }
         return;
     }
-    if (DeskVisit && DeskInput()) return;
+    if (DeskVisit && Observer->WasInputKeyJustPressed(EKeys::F11))
+    {
+        ReturnToDesk();
+        return;
+    }
     bPhoto=false;
     const double FrameStart=FPlatformTime::Seconds();
     const bool WasFast=Rate==10.&&!bFreeze&&!Simulation.InPast();
@@ -1268,6 +1327,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         else if(!MenuFrame&&!Exploring())Inputs(Dt);
     }
     else if(!PrimeLeft)TestFrame(Dt);
+    if (DeskVisit && !UpdateDesk()) return;
     // A pending shelf return must wait for its parent menu as well.
     if (Guide && !Habit)
         UpdateGuide();
@@ -1303,7 +1363,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         !GuideFrame&&!TravelFrame&&!BorrowedView&&!Reading&&!Learning()&&!Mapping()&&!SettingsMenu&&!Studying()&&!MenuFrame&&!Exploring()&&
         !bRefreshSea&&!PrimeLeft&&!bLibrary&&!Wild.Open&&!Simulation.Review&&!Simulation.InPast()&&
         Genesis<0.&&Film<0.&&AgeFilm<0.&&RunAtEntry==Simulation.Ledger.RunId();
-    SeaStep=FastClock.Step(FrameStart,Dt,ContinuousFast);
+    SeaStep=DeskVisit?Dt:FastClock.Step(FrameStart,Dt,ContinuousFast);
     if(ShoreFrame||Studying()){
         if(Meals)UpdateMeals(Dt);
         if(Tips)UpdateTips(Dt);
@@ -1357,7 +1417,7 @@ void ALumeStage::Tick(float DeltaSeconds)
         DisplayGain=FMath::Min(1.f,DisplayGain+Dt*.81f);
         if(!Wild.Open&&!bLibrary&&!Simulation.Review){
             ObserveOcean(Dt);
-            if(!bFreeze&&!Simulation.InPast()&&Simulation.Frame.bWild&&Genesis<0.&&Film<0.&&AgeFilm<0.){
+            if(!DeskVisit&&!bFreeze&&!Simulation.InPast()&&Simulation.Frame.bWild&&Genesis<0.&&Film<0.&&AgeFilm<0.){
                 AutoElapsed+=Dt;
                 if(AutoElapsed>=120.f){AutoSave();AutoElapsed=0.f;}
             }

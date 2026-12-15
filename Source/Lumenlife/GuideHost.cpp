@@ -108,7 +108,7 @@ bool ALumeStage::GuideOpen() const
 
 bool ALumeStage::CanOpenGuide() const
 {
-    return (!bProof || GuideProof.IsValid() || bObservationProof || bDirectorProof || bHabitProof)
+    return !DeskVisit && (!bProof || GuideProof.IsValid() || bObservationProof || bDirectorProof || bHabitProof)
         && !Habit && !bAudioProof && !bBench && !bWalkthrough && !bGallery
         && !GuideOpen() && !FastTravel.Active() && !FrondPicker && !Revisit && (!Investigation || JustNow)
         && !ReplaceAction.IsValid() && !bRefreshSea

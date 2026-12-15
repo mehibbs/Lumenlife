@@ -62,7 +62,7 @@ struct FLifeVisit
 };
 
 enum class ELifeAction : uint8 {
-    Redraw, Back, Close, Follow, View, Watch, Help, Live, Zoom, Motion, Social, History, Blueprint
+    Redraw, Back, Close, Follow, View, Watch, Help, Live, Zoom, Motion, Social, History, Blueprint, Simulate
 };
 
 // A presentation snapshot. Rows and Beats only include information through State.Tick.
@@ -83,6 +83,7 @@ struct FLifeExplorer
     TSharedPtr<LumeSiblings::FGroup> Siblings;
     TSharedPtr<LumeBodies::FRecord> Bodies;
     bool bShowBodies=false;
+    bool bEngineView=false;
     bool bShowGrips=false;
     uint32 Seed=0;
     int32 Zoom=0; // 100%, 150%, 200%

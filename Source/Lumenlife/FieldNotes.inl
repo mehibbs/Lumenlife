@@ -82,13 +82,13 @@ if(A->bWorks){
             }
             Fit(TEXT("Higher means tighter. Lumes also try new pressures."),LX,At(528),15,331,Gray);
         }else Fit(TEXT("Grip responses appear after the first fronds."),LX,At(493),17,331,Gray);
-    }else Label(TEXT("Waiting for a new family"),LX,At(373),18,Gray);
+    }else Label(A->DeskVisit?TEXT("No Lume selected"):TEXT("Waiting for a new family"),LX,At(373),18,Gray);
     if(Sim.IsWorkingShore()&&Reeds.firstCarry){
         Button(TEXT("X   Carrier"),LX,At(561),98,EKeys::X);
         Button(TEXT("V   Reed history"),LX+103*K,At(561),136,EKeys::V);
         if(Reeds.firstSite)Button(TEXT("U   Film"),LX+244*K,At(561),87,EKeys::U);
     }else{
         if(Reeds.firstCarry)Button(TEXT("X   Follow carrier"),LX,At(561),164,EKeys::X);
-        if(Reeds.firstSite)Button(TEXT("U   Replay film"),LX+169*K,At(561),162,EKeys::U);
+        if(!A->DeskVisit&&Reeds.firstSite)Button(TEXT("U   Replay film"),LX+169*K,At(561),162,EKeys::U);
     }
 }

@@ -20,14 +20,15 @@ struct FJournalStory
     }
 };
 
-void ReadWildStories(const FLumeFrame& Frame, int32 Previous, FJournalStory& Story)
+void ReadWildStories(const FLumeFrame& Frame, int32 Previous, FJournalStory& Story, bool LiveOnly)
 {
     for (int32 Index = Frame.Beats.Num() - 1; Index >= 0; --Index)
     {
         const FLumeBeat& Beat = Frame.Beats[Index];
         if (Beat.Tick <= Previous) break;
         if (Beat.Kind == LL_PURSUIT)
-            Story.Consider(4, FWildlife::Describe(Beat, Frame.Seed), TEXT("Find the pursuit in A. F3 plays highlights."));
+            Story.Consider(4, FWildlife::Describe(Beat, Frame.Seed), LiveOnly ? TEXT("Press Enter to look closer.") :
+                TEXT("Find the pursuit in A. F3 plays highlights."));
         if (Beat.Kind == LL_SCAVENGE)
             Story.Consider(2, FWildlife::Describe(Beat, Frame.Seed), TEXT("Unconsumed tissue slowly feeds the habitat."));
     }
@@ -135,7 +136,7 @@ void ReadFamilyStories(const FLumeClock& Clock, const FLumeBody& Animal, int32 K
                 Story.SiblingUpdate = Name(Event.b) + TEXT(" has just taught ") + Name(Id) + TEXT(", a younger sibling.");
             }
             Story.Consider(Event.b == Id ? 6 : 3, Name(Event.a) + TEXT(" copied ") + Name(Event.b),
-                TEXT("Did the next turn change? Press Z to compare the paths."));
+                Clock.IsProjection() ? TEXT("Watch the next turn.") : TEXT("Did the next turn change? Press Z to compare the paths."));
         }
         else if (Event.type == LL_GIFT && Event.a == Id && Delay <= -10.f)
         {
@@ -165,7 +166,7 @@ bool ALumeStage::ObserveStories(float Dt)
 
     FJournalStory Story;
     if (Frame.bWild && StoryDelay <= 0.f && Wild.Captions)
-        ReadWildStories(Frame, Previous, Story);
+        ReadWildStories(Frame, Previous, Story, Simulation.IsProjection());
     ReadMilestones(History, Frame.Seed, Previous, Story);
     ReadShelterStories(Simulation.Sample().materials, Frame.Seed, Previous, Story);
     const FLumeBody* Kin = Relative();

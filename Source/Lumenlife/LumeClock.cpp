@@ -843,7 +843,6 @@ void FLumeClock::Seek(double Tick)
             if(End%160==0)Store();
             if(!Site.Tick){
                 const int32 Trigger=ll_materials(Active.GetData())->firstSite;
-                // A dashboard visit starts a new, initially empty rewind window.
                 if(Trigger && Trigger >= Oldest())Preserve(Trigger);
             }
         }
@@ -853,14 +852,17 @@ void FLumeClock::Render(FLessonClip::FBranch* Footage)
 {
     RenderPicture(Footage,false);
 }
-void FLumeClock::RenderPicture(FLessonClip::FBranch* Footage,bool bPrepared)
+void FLumeClock::RenderPicture(FLessonClip::FBranch* Footage,bool bPrepared,
+                               const LLPicture* Previous,float PreviousWeight)
 {
     auto& Image=Footage?Footage->Data:(bPreview?Preview:Active);
     const int32 Tick=ll_tick(Image.GetData());
     const double CursorTime=bStudy?double(Tick):Footage?Review->Position:At;
     const bool NewSample=Tick!=LastTick||bPreview!=bLastPreview;
     const bool Working=IsWorkingShore()||IsBlueprint()||FlowRule(Frame.Rules)||FootingRule(Frame.Rules);
-    const LLPicture* Following=bStudy?Now.Get():Next.Get();
+    // Engine views blend back toward the preceding completed picture. Keep
+    // identity, decisions and event dates on the newest observed tick.
+    const LLPicture* Following=Previous?Previous:bStudy?Now.Get():Next.Get();
     if(NewSample)
     {
         LastTick=Tick;bLastPreview=bPreview;
@@ -906,8 +908,8 @@ void FLumeClock::RenderPicture(FLessonClip::FBranch* Footage,bool bPrepared)
             Item.Position=FVector(10*P.x,10*P.y,Frame.Surface(10*P.x,10*P.y));
         }
     }
-    const float T=float(CursorTime-double(Tick));
-    Frame.Time=float(CursorTime/16.);
+    const float T=Previous?PreviousWeight:float(CursorTime-double(Tick));
+    Frame.Time=float((CursorTime-PreviousWeight)/16.);
     Frame.Daylight=FMath::Lerp(Now->daylight,Following->daylight,T);
     const LLMaterials& M=Now->materials;
     const auto SameReed=[&](int32 I){

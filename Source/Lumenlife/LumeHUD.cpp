@@ -145,7 +145,7 @@ void ALandfallHUD::DrawHUD()
     Super::DrawHUD();
     const ALandfallController* PC=Cast<ALandfallController>(GetOwningPlayerController());
     ALumeStage* A=PC?PC->Stage.Get():nullptr;
-    if(!A||!Canvas||!GEngine)return;
+    if(!A||!Canvas||!GEngine||!A->IsActorTickEnabled()||A->Simulation.Frame.Height.IsEmpty())return;
     A->Hits.Reset();
     if (A->GuideOpen())
         A->GuidePresented(Canvas->SizeX, Canvas->SizeY);
@@ -269,6 +269,19 @@ void ALandfallHUD::DrawHUD()
 #include "SettingsSheet.inl"
 #include "PlaceSheet.inl"
 #include "LearnSheet.inl"
+    if (A->bTideChoice)
+    {
+        const float X = W * .5f - 310 * K;
+        const float Y = H - 219 * K;
+        Box(X, Y, 620, 166, Panel);
+        Box(X, Y, 620, 2, Mint);
+        Label(TEXT("Your world has begun."), W * .5f, Y + 17 * K, 32, White, .5f);
+        Fit(TEXT("Explore the first generation of life, or let evolution take its course."),
+            W * .5f, Y + 64 * K, 20, 572, Gray, .5f);
+        Button(TEXT("Enter   Continue exploring"), X + 24 * K, Y + 106 * K, 280, EKeys::Enter, true);
+        Button(TEXT("F11   Open Simulate"), X + 316 * K, Y + 106 * K, 280, EKeys::F11);
+        return;
+    }
     if(A->Genesis>=0.){
         const float Elapsed=float(A->Genesis),T=float(A->TideTime());
         const auto FadeAt=[](float At,float Start,float Attack,float Hold,float End){
@@ -304,7 +317,9 @@ void ALandfallHUD::DrawHUD()
             Label(Line,W*.5f,H*.833f,23,Alpha(Mint,Portrait),.5f);
         }
         const float Skip=FadeAt(Elapsed,.8f,1.56f,4.54f,5.5f);
-        if(Skip>0.f)Label(TEXT("ENTER    Skip"),W-31*K,H-42*K,16,Alpha(White,.83f*Skip),1);
+        if(A->DeskVisit&&!A->bHelp&&!A->bMixOpen)
+            Button(TEXT("Enter   Skip"),W-166*K,H-63*K,140,EKeys::Enter);
+        else if(Skip>0.f)Label(TEXT("ENTER    Skip"),W-31*K,H-42*K,16,Alpha(White,.83f*Skip),1);
         if(!A->bHelp&&!A->bMixOpen)return;
     }
 #include "CivTitle.inl"
@@ -496,13 +511,22 @@ void ALandfallHUD::DrawHUD()
             Bar(Mid,At,570);
             RailButton(A->bFreeze?TEXT("Play"):TEXT("Pause"),Mid,At,74,EKeys::SpaceBar,A->bFreeze);
             Fit((Past?FString(TEXT("Past  ")):FString())+Clock(F.Tick/16),Mid+135*K,At+8*K,19,116,Past?Gold:White,.5f);
-            RailButton(TEXT("-10 s"),Mid+196*K,At,69,EKeys::Left);
-            RailButton(Past?TEXT("+10 s"):TEXT("Live"),Mid+265*K,At,69,Past?EKeys::Right:EKeys::End,!Past);
+            if (A->DeskVisit)
+            {
+                RailButton(TEXT("1   ¼×"), Mid + 196 * K, At, 69, EKeys::One, !A->bFreeze && A->Rate < 1.);
+                RailButton(TEXT("2   1×"), Mid + 265 * K, At, 69, EKeys::Two, !A->bFreeze && A->Rate == 1.);
+                RailButton(TEXT("F11   Return to Simulate"), Mid + 342 * K, At, 228, EKeys::F11);
+            }
+            else
+            {
+                RailButton(TEXT("-10 s"),Mid+196*K,At,69,EKeys::Left);
+                RailButton(Past?TEXT("+10 s"):TEXT("Live"),Mid+265*K,At,69,Past?EKeys::Right:EKeys::End,!Past);
+                const FKey Rates[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
+                const double Speeds[]={.25,1.,3.,10.};
+                const TCHAR* Pace[]={TEXT("¼×"),TEXT("1×"),TEXT("3×"),TEXT("10×")};
+                for(int32 I=0;I<4;I++)RailButton(Pace[I],Mid+(342+57*I)*K,At,57,Rates[I],!A->bFreeze&&A->Rate==Speeds[I]);
+            }
             Box(Mid+338*K,At+8*K,1,22,Alpha(Gray,.31f));
-            const FKey Rates[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
-            const double Speeds[]={.25,1.,3.,10.};
-            const TCHAR* Pace[]={TEXT("¼×"),TEXT("1×"),TEXT("3×"),TEXT("10×")};
-            for(int32 I=0;I<4;I++)RailButton(Pace[I],Mid+(342+57*I)*K,At,57,Rates[I],!A->bFreeze&&A->Rate==Speeds[I]);
             // Keep the camera actions in reach with the inspector open.
             // This second row also leaves the four clock rates untouched.
             const float CameraY = At + 43 * K;
@@ -558,18 +582,21 @@ void ALandfallHUD::DrawHUD()
             }
             const float Menu=W-470*K;
             Bar(Menu,At,442);
-            RailButton(TEXT("A   Atlas"),Menu,At,102,EKeys::A);
+            if (A->DeskVisit) RailButton(TEXT("F5   Family"), Menu, At, 102, EKeys::F5);
+            else RailButton(TEXT("A   Atlas"),Menu,At,102,EKeys::A);
             RailButton(TEXT("G   Journal"),Menu+102*K,At,119,EKeys::G,A->bJournal);
-            RailButton(TEXT("Home  Worlds"),Menu+221*K,At,135,EKeys::Home);
+            if (A->DeskVisit) RailButton(TEXT("F6   Population"), Menu+221*K, At, 135, EKeys::F6);
+            else RailButton(TEXT("Home  Worlds"),Menu+221*K,At,135,EKeys::Home);
             RailButton(TEXT("F1   Help"),Menu+356*K,At,86,EKeys::F1,A->bHelp);
-            if(F.bWild&&!SidePanel&&!A->bHelp)
+            if(!A->DeskVisit&&F.bWild&&!SidePanel&&!A->bHelp)
                 Button(TEXT("F7   Places"),W-349*K,At+43*K,134,EKeys::F7);
             if(Hero&&!SidePanel&&!A->bHelp)
                 Button(TEXT("F12   Learn more…"),W-207*K,At+43*K,179,EKeys::F12);
         }else{
             Label(Clock(F.Tick/16)+TEXT("     /     ")+A->RateText(),W*.5f,Top+11*K,18,Gray,.5f);
             Label(FString::Printf(TEXT("World score   %d      /      Best   %d"),Sim.Score(),Sim.Record().bestScore),W-X0,Top+5*K,19,White,1);
-            Label(TEXT("A    Atlas    /    F    Family    /    Home    Worlds"),W-X0,Top+34*K,16,Mint,1);
+            Label(A->DeskVisit ? TEXT("F5    Family    /    F11    Simulate") :
+                TEXT("A    Atlas    /    F    Family    /    Home    Worlds"),W-X0,Top+34*K,16,Mint,1);
         }
         if(A->Welcome>0.f&&!SidePanel&&!A->bHelp&&!Past){
             const float Opacity=FMath::SmoothStep(0.f,1.f,A->Welcome);
@@ -677,7 +704,7 @@ void ALandfallHUD::DrawHUD()
             }else Label(TEXT("Same input, before and after learning."),PX+21*K,PY+561*K,16,Gray);
             Target(PX+20*K,PY+12*K,262,42,EKeys::F5);
             Button(TEXT("F5   Family tree"),PX+21*K,PY+592*K,162,EKeys::F5,true);
-            Button(TEXT("Z   Replay lesson"),PX+190*K,PY+592*K,163,EKeys::Z);
+            if(!A->DeskVisit)Button(TEXT("Z   Replay lesson"),PX+190*K,PY+592*K,163,EKeys::Z);
         }
 #include "FieldNotes.inl"
         const LLHistory& Hist=Sim.Record();
@@ -704,7 +731,7 @@ void ALandfallHUD::DrawHUD()
             Label(FString::Printf(TEXT("%d nearby    /    %d founding %s"),Population.Nearby,Population.Lines,Population.Lines==1?TEXT("line"):TEXT("lines")),X0+20*K,158*K,18,White);
             Fit(FString::Printf(TEXT("%d land births     %d gifts     %d lessons"),Hist.localBorn,Hist.localGifts,Hist.localLessons),X0+20*K,191*K,17,337,Gray);
             Button(TEXT("Y   Return to view"),X0,233*K,200,EKeys::Y);
-            Button(TEXT("Z   Lessons here"),X0+206*K,233*K,169,EKeys::Z);
+            if(!A->DeskVisit)Button(TEXT("Z   Lessons here"),X0+206*K,233*K,169,EKeys::Z);
         }
         if(A->bJournal){
             const bool Family=A->bFamily;
@@ -732,7 +759,7 @@ void ALandfallHUD::DrawHUD()
                     if (Summary.Connections.IsEmpty())
                         Label(TEXT("No recent family records"),PX+21*K,PY+275*K,17,Gray);
                 }
-                else Label(TEXT("Waiting for the next family"),PX+21*K,PY+126*K,19,Gray);
+                else Label(A->DeskVisit?TEXT("No family selected"):TEXT("Waiting for the next family"),PX+21*K,PY+126*K,19,Gray);
                 Rule(449);
                 Fit(Cove,PX+21*K,PY+463*K,22,330,Gold);
                 if(Coast.tick){
@@ -755,7 +782,7 @@ void ALandfallHUD::DrawHUD()
                 Field(240,TEXT("Moments"),FString::Printf(TEXT("%d  /  %d"),LumeBook::Count(Hist),int32(LL_PAGES)),Mint);
                 for(int32 I=0;I<LL_PAGES;I++){
                     const LLMemory& M=Hist.marks[I];
-                    const bool Got=M.tick>0, CanPlay=Got && M.tick>=Sim.Oldest();
+                    const bool Got=M.tick>0, CanPlay=!A->DeskVisit && Got && M.tick>=Sim.Oldest();
                     const float YY=PY+(274+30*I)*K;
                     const bool Hot=CanPlay && Target(PX+15*K,YY-3*K,345,30,LumeBook::Key(I));
                     if(Hot)Box(PX+15*K,YY-3*K,345,30,Petrol);
@@ -768,7 +795,7 @@ void ALandfallHUD::DrawHUD()
                 Fit(LumeBook::Next(Hist),PX+21*K,PY+562*K,17,331,Gold);
             }
             Button(Family?TEXT("F5   Open tree"):TEXT("F6   Population"),PX+21*K,PY+592*K,162,Family?EKeys::F5:EKeys::F6,true);
-            Button(TEXT("Z   Replay lesson"),PX+190*K,PY+592*K,163,EKeys::Z);
+            if(!A->DeskVisit)Button(TEXT("Z   Replay lesson"),PX+190*K,PY+592*K,163,EKeys::Z);
         }
         if(Quiet&&A->Shot!=3){
             const float End=W-28*K;
@@ -803,7 +830,8 @@ void ALandfallHUD::DrawHUD()
             Fit(Frond ? A->FrondStatus(*Frond) : FString(TEXT("No match at this date")),
                 X0, Dock + 17 * K, 18, 235, Mint);
         }
-        else Label(F.Bodies.IsEmpty() ? TEXT("Waiting for life") : TEXT("Select a Lume"), X0, Dock, 22, Gray);
+        else Label(F.Bodies.IsEmpty() ? (A->DeskVisit ? TEXT("Extinct") : TEXT("Waiting for life")) :
+            TEXT("Select a Lume"), X0, Dock, 22, Gray);
         if(!Quiet&&!ReadingCard){
             const float Left = 275 * K;
             const float ActionsWidth = 168.f + (Hero ? 108.f : 0.f) + (Kin ? 155.f : 0.f)
@@ -875,10 +903,29 @@ void ALandfallHUD::DrawHUD()
             {TEXT("A   /   F2   /   F3   /   F4"),TEXT("Atlas, captions, highlights or pursuit log")},
             {TEXT("Esc"),TEXT("Close a panel, skip a film or open settings and quit options")}
         };
-        for(int32 J=0;J<UE_ARRAY_COUNT(Guide);J++){
+        const FGuideRow LiveGuide[] = {
+            {TEXT("Space   /   1   /   2"), TEXT("Pause or play, watch at ¼×, or return to 1×")},
+            {TEXT("S   /   F11"), TEXT("Save this world or return to Simulate paused")},
+            {TEXT("Click   /   Tab   /   J"), TEXT("Select, cycle the selection or follow a relative")},
+            {TEXT("Enter   /   I"), TEXT("Look closer or inspect a Lume's decisions")},
+            {TEXT("5   /   6   /   7"), TEXT("Follow, stay here or lock the camera")},
+            {TEXT("9   /   Backspace"), TEXT("Browse fronds or return to your view")},
+            {TEXT("Middle drag   /   Shift + arrows"), TEXT("Pan across the sea")},
+            {TEXT("Right drag   /   Q E   /   ↑ ↓"), TEXT("Turn the camera or raise and lower the view")},
+            {TEXT("Wheel   /   +  -   /   Comma"), TEXT("Zoom or toggle Watch for me")},
+            {TEXT("V   /   C   /   Y"), TEXT("Cycle views, orbit or visit the first shore")},
+            {TEXT("F5   /   F6"), TEXT("Explore families or inspect population trends")},
+            {TEXT("G   /   F"), TEXT("Open the journal or the selected family history")},
+            {TEXT("B   /   X"), TEXT("Read field notes or follow a carrier")},
+            {TEXT("H   /   F2"), TEXT("Hide the display or toggle event captions")},
+            {TEXT("Esc"), TEXT("Close a panel, skip the opening or open settings")}
+        };
+        const auto* Rows = A->DeskVisit ? LiveGuide : Guide;
+        const int32 RowCount = A->DeskVisit ? UE_ARRAY_COUNT(LiveGuide) : UE_ARRAY_COUNT(Guide);
+        for(int32 J=0;J<RowCount;J++){
             const float Row=Y+(76+26*J)*K;
-            Fit(Guide[J].Keys,X+32*K,Row,18,220,Mint);
-            Fit(Guide[J].Action,X+263*K,Row,18,411,White);
+            Fit(Rows[J].Keys,X+32*K,Row,18,220,Mint);
+            Fit(Rows[J].Action,X+263*K,Row,18,411,White);
         }
         Button(A->bCalm?TEXT("W    Clear skies"):TEXT("W    Landfall storm"),X+31*K,Y+527*K,207,EKeys::W,!A->bCalm);
         Button(A->bSilent?TEXT("M    Sound off"):TEXT("M    Sound on"),X+246*K,Y+527*K,146,EKeys::M,!A->bSilent);
