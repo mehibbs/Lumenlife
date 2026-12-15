@@ -36,6 +36,7 @@ internal sealed partial class Engine : IDisposable
     readonly bool testing = Environment.GetEnvironmentVariable("LUMENLIFE_TEST") == "1";
     volatile bool stopping;
     string session = "";
+    string menuWarning = "";
     WorldFiles files;
     Checkpoint saved;
     bool awake = true;
@@ -101,7 +102,18 @@ internal sealed partial class Engine : IDisposable
     {
         if (request.Verb == "Status")
         {
-            lock (native) return Status();
+            lock (native)
+            {
+                if (!broken) return Status();
+            }
+            // A valid snapshot taken before the failed batch may still be
+            // publishing. Let it finish before reporting the recovery tick.
+            lock (writer)
+            lock (native)
+            {
+                LeaveWorld();
+                return Status();
+            }
         }
         if (request.Verb == "List")
         {
@@ -143,7 +155,7 @@ internal sealed partial class Engine : IDisposable
             else if (request.Verb != "Quit")
             {
                 if (saved == null) throw new InvalidOperationException("Open a world first.");
-                if (broken) throw new InvalidOperationException(StopMessage);
+                if (broken && request.Verb != "Menu") throw new InvalidOperationException(StopMessage);
                 switch (request.Verb)
                 {
                     case "Pace":
@@ -157,6 +169,7 @@ internal sealed partial class Engine : IDisposable
                         if (frame.Count < 0 || frame.Count > 2048)
                             throw new InvalidDataException("The chart is unavailable.");
                         return frame;
+                    case "ViewStatus":
                     case "Observe":
                         return Status();
                     case "Step":
@@ -187,21 +200,34 @@ internal sealed partial class Engine : IDisposable
                 Open(request.Verb == "New", request.Value);
             else
             {
-                if (saved != null && !Save()) throw new IOException(broken ? StopMessage : saveWarning);
-                if (request.Verb != "Save")
+                bool leaving = request.Verb != "Save";
+                if (saved != null && !(leaving && broken) && !Save())
+                    throw new IOException(broken ? StopMessage : saveWarning);
+                if (leaving)
                 {
-                    timer.Change(Timeout.Infinite, Timeout.Infinite);
                     lock (native)
                     {
-                        files = null;
-                        saved = null;
-                        session = "";
+                        LeaveWorld();
                         if (request.Verb == "Quit") stopping = true;
                     }
                 }
             }
             lock (native) return Status();
         }
+    }
+
+    // Caller holds writer and native. A broken context can only be replaced
+    // by StartSea or LoadSea. Never ask it for a final frame or checkpoint.
+    void LeaveWorld()
+    {
+        timer.Change(Timeout.Infinite, Timeout.Infinite);
+        if (broken)
+            menuWarning = StopMessage + " Open " + saved.World.Name + " from Load World to resume at tick " +
+                saved.World.Tick + ". Progress after that save was lost.";
+        files = null;
+        saved = null;
+        session = "";
+        stopped = broken = false;
     }
 
     static bool Flag(int number)
@@ -213,7 +239,11 @@ internal sealed partial class Engine : IDisposable
     Reply Status()
     {
         var reply = new Reply { Session = session, Speed = speed, Awake = awake, Warning = powerWarning };
-        if (saved == null) return reply;
+        if (saved == null)
+        {
+            if (menuWarning != "") reply.Warning = menuWarning;
+            return reply;
+        }
         reply.Id = saved.World.Id;
         reply.Name = saved.World.Name;
         reply.Tick = tick;
