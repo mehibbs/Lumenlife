@@ -40,7 +40,7 @@ $line
 $saves=@(Get-ChildItem -LiteralPath $dest -File -Recurse -Filter '*.lumen')
 if($saves.Count -ne 2){throw 'Expected a live and a rewind save'}
 foreach($save in $saves){
-    if($save.Directory.Name -cne 'ProofWorlds132' -or $save.Name -notlike 'Lumenlife-129W-709-9600-*'){throw 'Unexpected save location or identity'}
+    if($save.Directory.Name -cne 'ProofWorlds133' -or $save.Name -notlike 'Lumenlife-129W-709-9600-*'){throw 'Unexpected save location or identity'}
     $json=Get-Content -Raw -LiteralPath $save.FullName | ConvertFrom-Json
     if($json.format -ne 'lumen-12.9' -or $json.schema -ne 129001 -or $json.policy -ne 'second-nature-9' -or
        $json.rules -ne 4 -or $json.rulesHash -ne 0 -or $json.bodyHash -ne 0 -or $json.lightsHash -ne 0 -or

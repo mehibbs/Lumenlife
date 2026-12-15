@@ -128,7 +128,7 @@ namespace
     {
         // Also leave prior names in both current folders. Neither listing
         // nor rotation may touch those files even when copied by hand.
-        for(const char* Version:{"96","100","101","102","103","104","105","106","110","111","112","120","121","122","123","124","125","126","127","128","129","130","131","132"})for(const char* Prefix:{"Worlds","ProofWorlds"}){
+        for(const char* Version:{"96","100","101","102","103","104","105","106","110","111","112","120","121","122","123","124","125","126","127","128","129","130","131","132","133"})for(const char* Prefix:{"Worlds","ProofWorlds"}){
             const auto Dir=FPaths::Combine(FPaths::ProjectSavedDir(),FString(Prefix)+Version);
             if(Create)FS::create_directories(*Dir);
             for(const char* Kind:{"96H","100ReachAuto","101WeightAuto","102ReachAuto","103ReachAuto","104ReachAuto","105ReachAuto","106ReachAuto","106WeightAuto","110FormsAuto","111FormsAuto","112FormsAuto","112TasteAuto","120FormsAuto","120TasteAuto","121FormsAuto","121TasteAuto","122FormsAuto","122TasteAuto","123FormsAuto","123TasteAuto","124FormsAuto","124TasteAuto","125FormsAuto","125TasteAuto","126FormsAuto","126TasteAuto","127FormsAuto","127TasteAuto","128FormsAuto","128TasteAuto"}){
@@ -147,10 +147,10 @@ namespace
         for(const auto* Flag:{"-LumeProof","-LumeAudioProof","-LumeDawnProof","-LumeLearnProof",
             "-LumeWatch","-LumeCapture","-LumeBench","-LumeTour"}){
             FCommandLine::Flags=Flag;
-            assert(SaveFolder()=="ReplayFixture/ProofWorlds132");
+            assert(SaveFolder()=="ReplayFixture/ProofWorlds133");
         }
         FCommandLine::Flags="";
-        assert(SaveFolder()=="ReplayFixture/Worlds132");
+        assert(SaveFolder()=="ReplayFixture/Worlds133");
         OlderFiles(true);
         FLumeClock Clock;
         assert(Clock.Library().IsEmpty());
