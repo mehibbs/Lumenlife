@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Destination = "$PSScriptRoot/../Saved/Spike140/Windows", [switch]$NativeOnly)
+param([string]$Destination = "$PSScriptRoot/../Saved/DeepTime140/Windows", [switch]$NativeOnly, [switch]$EngineOnly)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 $build = "$root/Intermediate/Simulate"
@@ -22,8 +22,21 @@ try {
     if ($LASTEXITCODE) { throw 'Dashboard native library failed' }
     if (!$NativeOnly) {
         $fx = "$env:windir/Microsoft.NET/Framework64/v4.0.30319"
-        & "$fx/csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:Simulate.exe /r:System.Security.dll /r:System.Xaml.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" "/resource:$PSScriptRoot\Dashboard.xaml,Dashboard.xaml" "$PSScriptRoot\Dashboard.cs" "$PSScriptRoot\Draw.cs" "$PSScriptRoot\Session.cs"
-        if ($LASTEXITCODE) { throw 'Window compilation failed' }
+        $engineSources = (Get-ChildItem -LiteralPath "$PSScriptRoot/Engine" -Filter '*.cs').FullName
+        $shared = @('/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Security.dll')
+        & "$fx/csc.exe" @shared /out:Engine.exe "$PSScriptRoot\Client.cs" @engineSources
+        if ($LASTEXITCODE) { throw 'Engine compilation failed' }
+        if (!$EngineOnly) {
+            $ui = @("$PSScriptRoot\Dashboard.cs", "$PSScriptRoot\Draw.cs", "/resource:$PSScriptRoot\Dashboard.xaml,Dashboard.xaml")
+            if (Test-Path -LiteralPath "$PSScriptRoot/UI") {
+                foreach ($file in Get-ChildItem -LiteralPath "$PSScriptRoot/UI" -File) {
+                    if ($file.Extension -eq '.cs') { $ui += $file.FullName }
+                    if ($file.Extension -eq '.xaml') { $ui += "/resource:$($file.FullName),$($file.Name)" }
+                }
+            }
+            & "$fx/csc.exe" @shared /out:Lumenlife.exe /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.Xaml.dll "/r:$fx\WPF\WindowsBase.dll" "/r:$fx\WPF\PresentationCore.dll" "/r:$fx\WPF\PresentationFramework.dll" "$PSScriptRoot\Client.cs" @ui
+            if ($LASTEXITCODE) { throw 'Window compilation failed' }
+        }
     }
 }
 finally {
@@ -32,4 +45,8 @@ finally {
     $env:LIB = $previousLib
 }
 Copy-Item -LiteralPath "$build/Sea140.dll" -Destination $Destination -Force
-if (!$NativeOnly) { Copy-Item -LiteralPath "$build/Simulate.exe" -Destination $Destination -Force }
+if (!$NativeOnly) {
+    Copy-Item -LiteralPath "$build/Engine.exe" -Destination $Destination -Force
+    # The Unreal shipping executable remains inside Lumenlife/Binaries/Win64.
+    if (!$EngineOnly) { Copy-Item -LiteralPath "$build/Lumenlife.exe" -Destination $Destination -Force }
+}

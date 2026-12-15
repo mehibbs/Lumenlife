@@ -1,162 +1,256 @@
 using System;
-using System.IO;
-using System.Reflection;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Controls;
 using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Linq;
+using System.Text;
+using System.Threading;
 
-class Check
+// Runs from a fresh test directory. The native DLL belongs to the child
+// engine. No test operation in this process can step its context directly.
+internal static class Check
 {
-    const BindingFlags Methods=BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-    static Assembly app;
-    static object Call(object instance, string method, params object[] args)
+    static EngineClient client;
+    static string profile;
+    static string game;
+
+    static void Require(bool result, string reason)
     {
-        Type type=instance is string?app.GetType((string)instance):instance.GetType();
-        return type.GetMethod(method,Methods).Invoke(instance is string?null:instance,args);
-    }
-    static object Get(object instance,string name)
-    {
-        return instance.GetType().GetField(name,Methods).GetValue(instance);
-    }
-    static object Make(string type,params object[] args)
-    {
-        return Activator.CreateInstance(app.GetType(type),Methods,null,args,null);
-    }
-    static void Assert(bool ok,string reason)
-    {
-        if(!ok) throw new InvalidOperationException(reason);
+        if (!result) throw new InvalidDataException(reason);
     }
 
-    static void Show(object run,string path)
+    static Reply Step(int count)
     {
-        var board=Make("Dashboard",run);
-        Call(run,"Pace",0);
-        Call(board,"Refresh");
-        Window window=(Window)Get(board,"window");
-        var surface=(FrameworkElement)window.Content;
-        foreach(string tab in new[]{"People","Traits","Work"})
+        long start = client.Call("Status").Tick;
+        Reply result = client.Call("Step", "", count);
+        Require(result.Tick == start + count, "Wrong tick after test step");
+        return result;
+    }
+
+    static void ExpectRefusal(Action operation)
+    {
+        try { operation(); }
+        catch (IOException error)
         {
-            ((Button)window.FindName(tab)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            int w=tab=="Traits"?920:1134, h=tab=="Traits"?665:766;
-            var size=new Size(w,h);
-            surface.Measure(size);
-            surface.Arrange(new Rect(size));
-            surface.UpdateLayout();
-            var target=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
-            var image=new DrawingVisual();
-            using(var dc=image.RenderOpen())
-            {
-                dc.DrawRectangle(window.Background,null,new Rect(size));
-                dc.DrawRectangle(new VisualBrush(surface),null,new Rect(22,15,w-44,h-27));
-            }
-            target.Render(image);
-            var encoder=new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(target));
-            using(var output=File.Create(Path.Combine(path,tab+".png"))) encoder.Save(output);
+            Console.WriteLine("Rejected: " + error.Message);
+            return;
         }
-        Console.WriteLine("Window loaded and all three charts rendered.");
+        throw new InvalidDataException("Expected a refusal");
     }
 
-    static int Tick() { return (int)Call("Core","SeaTick"); }
-    static uint Hash() { return (uint)Call("Core","SeaHash"); }
-    static void Step(int n)
+    static void Compare(Reply a, Reply b)
     {
-        int target=Tick()+n;
-        Assert((int)Call("Core","StepSea",n)==1 && Tick()==target,"advance");
+        Require(a.Tick == b.Tick && a.Hash == b.Hash && a.Seed == b.Seed, "World changed");
+        Require(a.Count == b.Count && a.Values.SequenceEqual(b.Values) &&
+            a.Series.SequenceEqual(b.Series) && a.Events.SequenceEqual(b.Events) &&
+            a.Points.SequenceEqual(b.Points) && a.Terrain.SequenceEqual(b.Terrain), "Chart or map changed");
     }
 
-    [STAThread]
+    static byte[] Observe(string session, int from)
+    {
+        using (var pipe = new NamedPipeClientStream(".", client.PipeName, PipeDirection.InOut))
+        {
+            pipe.Connect(5000);
+            var writer = new BinaryWriter(pipe);
+            writer.Write(0x31454c4c);
+            writer.Write(Encoding.ASCII.GetBytes(session));
+            writer.Write(1);
+            writer.Write(from);
+            writer.Flush();
+            var reader = new BinaryReader(pipe);
+            int result = reader.ReadInt32();
+            reader.ReadInt32();
+            int length = reader.ReadInt32();
+            Require(length > 0 && length < 64000000, "Invalid observation length");
+            byte[] bytes = reader.ReadBytes(length);
+            if (result == 0) throw new IOException(Encoding.UTF8.GetString(bytes));
+            Require(bytes.Length == length, "Incomplete observation");
+            return bytes;
+        }
+    }
+
+    static void Visit(Reply before, bool intro)
+    {
+        var args = "-LumeEngine=" + client.PipeName + " -LumeSession=" + before.Session +
+            " -LumeFocus=" + (int)before.Points[2] + " -LumeEngineCheck -RenderOffscreen" +
+            " -NoSound -Unattended -NoCrashDialog -NoSplash -windowed -ResX=1280 -ResY=720" +
+            " -UserDir=\"" + Path.Combine(profile, "Visit" + before.Tick) + "\"" +
+            (intro ? " -LumeIntro" : "");
+        var info = new ProcessStartInfo(game, args);
+        info.WorkingDirectory = Path.GetDirectoryName(game);
+        info.UseShellExecute = false;
+        info.WindowStyle = ProcessWindowStyle.Hidden;
+        using (Process visit = Process.Start(info))
+        {
+            Console.WriteLine("Shipping client PID {0} at {1}", visit.Id, before.Tick);
+            if (!visit.WaitForExit(120000))
+            {
+                visit.Kill();
+                visit.WaitForExit();
+                throw new TimeoutException("Offscreen visit timed out");
+            }
+            Require(visit.ExitCode == 0, "Unreal client exited with " + visit.ExitCode);
+        }
+        Reply after = client.Call("Frame");
+        Require(before.Session == after.Session && before.Id == after.Id, "Engine session changed");
+        Require(after.Tick == before.Tick + 159 && after.Speed == 0, "Offscreen visit did not complete");
+        Console.WriteLine("Engine still connected after 3D visit at {0}", after.Tick);
+    }
+
+    static void CheckRecovery()
+    {
+        Reply previous = client.Call("Save");
+        string file = Path.Combine(profile, "Worlds", previous.Id, "Present.sea");
+        byte[] valid = File.ReadAllBytes(file);
+        Step(128);
+        client.Call("Menu");
+        Require(File.Exists(file + ".previous"), "Missing recovery checkpoint");
+        // Damage only the isolated test copy, after its world was unloaded.
+        File.WriteAllBytes(file, new byte[] { 1, 2, 3 });
+        Reply recovered = client.Call("Load", previous.Id);
+        Require(recovered.Speed == 0 && recovered.Tick == previous.Tick &&
+            recovered.Hash == previous.Hash && !String.IsNullOrEmpty(recovered.Warning),
+            "Recovery should disclose the last good checkpoint");
+        Step(16);
+        client.Call("Save");
+        Require(File.ReadAllBytes(file + ".previous").SequenceEqual(valid), "Recovery copy displaced");
+        Console.WriteLine("Damaged checkpoint recovered at " + previous.Tick);
+    }
+
+    static void CheckRetry()
+    {
+        Reply saved = client.Call("Save");
+        string file = Path.Combine(profile, "Worlds", saved.Id, "Present.sea");
+        long during;
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            client.Call("Pace", "", 10);
+            var wait = Stopwatch.StartNew();
+            Reply running;
+            do
+            {
+                Thread.Sleep(250);
+                running = client.Call("Status");
+            } while (String.IsNullOrEmpty(running.Warning) && wait.ElapsedMilliseconds < 6000);
+            Require(!String.IsNullOrEmpty(running.Warning) && running.Speed == 10 &&
+                running.Tick > saved.Tick && running.SavedTick == saved.Tick, "Failed autosave handling");
+            during = running.Tick;
+            Thread.Sleep(1200);
+            Require(client.Call("Status").Tick > during, "Simulation stopped after failed write");
+        }
+        var retry = Stopwatch.StartNew();
+        Reply resumed;
+        do
+        {
+            Thread.Sleep(250);
+            resumed = client.Call("Status");
+        } while (resumed.SavedTick <= during && retry.ElapsedMilliseconds < 15000);
+        Require(resumed.SavedTick > during && String.IsNullOrEmpty(resumed.Warning), "Retry failed");
+        client.Call("Pace", "", 0);
+        Console.WriteLine("Autosave retried after write failure at " + resumed.SavedTick);
+    }
+
+    static void Exercise(string phase, uint seed)
+    {
+        Reply first = client.Connect();
+        Require(String.IsNullOrEmpty(first.Session) && client.Call("List").Worlds.Length == 0,
+            "Fresh profile should show an empty menu");
+        Require(client.Call("Awake", "", 0).Awake == false, "Could not turn off idle sleep request");
+        client.Call("New", seed.ToString());
+        Step(9600);
+        Reply initial = client.Call("Frame");
+        if (seed == 91638) Require(initial.Hash == 4226322384u, "Wild 91638 parity");
+        if (seed == 91932) Require(initial.Hash == 3813859632u, "Wild 91932 parity");
+        Console.WriteLine("Wild {0} tick {1} hash {2}", initial.Seed, initial.Tick, initial.Hash);
+        var stale = new EngineClient(profile);
+        Require(stale.Connect().Session == initial.Session, "Reconnect created another world");
+        client.Call("Save");
+        Step(37);
+        var returning = new EngineClient(profile);
+        Require(returning.Connect().Tick == 9637, "Reconnection lost unsaved progress");
+        Reply live = client.Call("Frame");
+        var snapshot = Observe(live.Session, 0);
+        Require(BitConverter.ToInt32(snapshot, 16) == live.Tick &&
+            BitConverter.ToUInt32(snapshot, 12) == seed, "Wrong 3D observation");
+        int births = (int)live.Values[28];
+        byte[] tail = Observe(live.Session, births);
+        Require(tail.Length + births * 92 == snapshot.Length && snapshot.Take(tail.Length).SequenceEqual(tail),
+            "Incremental observation diverged");
+        Compare(live, client.Call("Frame"));
+        if (phase == "pair")
+        {
+            Visit(live, false);
+            Visit(client.Call("Frame"), false);
+        }
+        if (phase == "stress")
+        {
+            for (int i = 0; i < 144; ++i) Step(9600);
+        }
+        Reply saved = client.Call("Frame");
+        client.Call("Menu");
+        ExpectRefusal(delegate { stale.Call("Pace", "", 100); });
+        client.Call("New", seed == 91638 ? "91932" : "91638");
+        Step(128);
+        Reply other = client.Call("Frame");
+        Require(other.Id != saved.Id && other.Session != saved.Session, "World identity reused");
+        ExpectRefusal(delegate { Observe(saved.Session, 0); });
+        client.Call("Menu");
+        WorldInfo[] worlds = client.Call("List").Worlds;
+        Require(worlds.Length == 2, "World list");
+        WorldInfo preview = worlds.Single(w => w.Id == saved.Id);
+        Require(preview.Name == saved.Name && preview.Tick == saved.Tick &&
+            preview.Depth == saved.Values[3] && preview.Population == saved.Values[1] &&
+            preview.PlayedUtc.Year >= 2020, "World preview");
+        client.Call("Quit");
+        Thread.Sleep(500);
+        client = new EngineClient(profile);
+        Require(String.IsNullOrEmpty(client.Connect().Session), "Restart did not return to menu");
+        Reply loaded = client.Call("Load", saved.Id);
+        Require(loaded.Speed == 0 && loaded.Session != saved.Session, "Cold session state");
+        Compare(saved, client.Call("Frame"));
+        ExpectRefusal(delegate { stale.Call("Save"); });
+        Reply continued = Step(960);
+        client.Call("Menu");
+        client.Call("Load", other.Id);
+        Compare(other, client.Call("Frame"));
+        client.Call("Menu");
+        client.Call("New", seed.ToString());
+        while (client.Call("Status").Tick < continued.Tick)
+            Step((int)Math.Min(9600, continued.Tick - client.Call("Status").Tick));
+        Require(continued.Hash == client.Call("Status").Hash, "Cold continuation differs from continuous control");
+        Console.WriteLine("Two worlds and fresh control match at {0} hash {1}", continued.Tick, continued.Hash);
+        long previousSave = client.Call("Save").Tick;
+        client.Call("Pace", "", 10);
+        Thread.Sleep(3200);
+        Reply paused = client.Call("Pace", "", 0);
+        Require(paused.Tick > previousSave && paused.SavedTick > previousSave, "Autosave timer");
+        Thread.Sleep(200);
+        Require(client.Call("Status").Tick == paused.Tick, "Pause did not hold");
+        Console.WriteLine("Timed save at {0}, paused at {1}", paused.SavedTick, paused.Tick);
+        CheckRecovery();
+        CheckRetry();
+    }
+
     static int Main(string[] args)
     {
         try
         {
-            app=Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Simulate.exe"));
-            string folder=Path.GetFullPath(args[0]);
-            string game=args[3];
-            var application=new Application();
-            bool cold=args[1]=="cold";
-            uint seed=uint.Parse(args[2]);
-            using(var run=(IDisposable)Make("Session",folder,game))
-            {
-                if(cold)
-                {
-                    string expected=File.ReadAllText(Path.Combine(folder,"expected.txt"));
-                    Assert(Tick()+" "+Hash()==expected,"cold resume");
-                    Console.WriteLine("Cold restore matched "+expected);
-                    Step(960);
-                    uint continued=Hash();
-                    int tick=Tick();
-                    Call("Core","StartSea",seed);
-                    Step(tick);
-                    Assert(Hash()==continued,"cold continuation");
-                    Console.WriteLine("Cold continuation matched "+tick+" "+continued);
-                    return 0;
-                }
-                Assert((int)Call("Core","StartSea",seed)==1,"start");
-                Step(9600);
-                if(seed==91638) Assert(Hash()==4226322384u,"Wild 91638 parity");
-                if(seed==91932) Assert(Hash()==3813859632u,"Wild 91932 parity");
-                Console.WriteLine("Wild "+seed+" at "+Tick()+" hash "+Hash());
-                Call(run,"Save");
-                if(args[1]=="view")
-                {
-                    Show(run,folder);
-                    int tick=Tick();
-                    Call(run,"Pace",100);
-                    System.Threading.Thread.Sleep(520);
-                    Call(run,"Pace",0);
-                    Assert(Tick()>tick,"pacing");
-                    int paused=Tick();
-                    System.Threading.Thread.Sleep(100);
-                    Assert(Tick()==paused,"pause");
-                    Console.WriteLine("Pacing and pause passed at "+Tick());
-                    try
-                    {
-                        using(var duplicate=(IDisposable)Make("Session",folder,game)) {}
-                        throw new InvalidOperationException("Duplicate acquired lock.");
-                    }
-                    catch(TargetInvocationException e)
-                    {
-                        if(!(e.InnerException is IOException)) throw;
-                        Console.WriteLine("Second dashboard refused.");
-                    }
-                }
-                if(args[1]=="pair")
-                {
-                    for(int n=0;n<2;n++)
-                    {
-                        int before=Tick();
-                        using(var process=(Process)Call(run,"Open",0,true))
-                        {
-                            Console.WriteLine("3D PID "+process.Id);
-                            if(!process.WaitForExit(120000)) throw new Exception("3D visit timed out");
-                            Console.WriteLine("Exit "+process.ExitCode+" phase "+Call("Core","VisitPhase"));
-                            Assert((bool)Call(run,"Finish"),"round trip");
-                            Assert(Tick()==before+159,"3D did not advance from paused frame");
-                            Console.WriteLine("Exact context, history and watch match at "+Tick());
-                        }
-                        Step(480);
-                    }
-                }
-                if(args[1]=="stress")
-                {
-                    Step(1382400-9600);
-                    Call(run,"Save");
-                }
-                Call(run,"Save");
-                Console.WriteLine("At "+Tick()+" bytes for both slots "+Get(run,"DiskBytes"));
-                File.WriteAllText(Path.Combine(folder,"expected.txt"),Tick()+" "+Hash());
-                Call(run,"Save");
-                var beforeLock=Hash();
-                Assert((int)Call("Core","OfferSea",@"Local\Lume140-"+Guid.NewGuid().ToString("N"),0)==1,"offer");
-                Assert((int)Call("Core","StepSea",16)==-1,"lost ownership");
-                Assert((int)Call("Core","AcceptSea")==0 && Hash()==beforeLock,"failed launch rollback");
-                Console.WriteLine("Refused step during transfer and preserved state on cancelled launch.");
-            }
+            profile = args[0];
+            game = args[3];
+            Environment.SetEnvironmentVariable("LUMENLIFE_TEST", "1");
+            Environment.SetEnvironmentVariable("LUMENLIFE_AUTOSAVE_SECONDS", "1");
+            Environment.SetEnvironmentVariable("LUMENLIFE_PROFILE", profile);
+            client = new EngineClient(profile);
+            Exercise(args[1], UInt32.Parse(args[2]));
+            client.Call("Quit");
             return 0;
         }
-        catch(Exception ex) { Console.Error.WriteLine(ex); return 1; }
+        catch (Exception error)
+        {
+            Console.Error.WriteLine(error);
+            try { client.Call("Status"); client.Call("Quit"); }
+            catch (Exception cleanup) { Console.Error.WriteLine(cleanup.Message); }
+            return 1;
+        }
     }
 }
