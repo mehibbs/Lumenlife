@@ -1086,13 +1086,13 @@ static void meet(Mote *a, Mote *b) {
     /* TEST:meet */
     if (a->cool > s.tick || b->guard > s.tick || b->energy <= 0)
         return;
-    float exchange = a->motor[MOVE_MOTOR_EXCHANGE];
+    float exchangeDrive = a->motor[MOVE_MOTOR_EXCHANGE];
     // q is the transfer before any loss to conversion or the energy cap.
     float q;
-    if (exchange > .28f) {
+    if (exchangeDrive > .28f) {
         if (influenceAt(b->x, b->y, 2) > .1f)
             return;
-        float draw = (2 + 9 * exchange) *
+        float draw = (2 + 9 * exchangeDrive) *
                      (.93f + .48f * (a->gene[BODY_GENE_SIZE] - b->gene[BODY_GENE_SIZE]));
         float conversion = .73f;
 #ifdef LL_DESKTOP
@@ -1130,8 +1130,8 @@ static void meet(Mote *a, Mote *b) {
         relate(a, b, -.31f);
         relate(b, a, -.48f);
         record(DRAIN, a, b, (int)q);
-    } else if (exchange < -.28f) {
-        q = mn(mn(ENERGY_CAP - b->energy, a->energy - 1), -9 * exchange);
+    } else if (exchangeDrive < -.28f) {
+        q = mn(mn(ENERGY_CAP - b->energy, a->energy - 1), -9 * exchangeDrive);
         if (q < 1)
             return;
         /* TEST:before-gift */
