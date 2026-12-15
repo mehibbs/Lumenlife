@@ -1,14 +1,10 @@
-# Import only the pinned-export helper. No historical suites are run.
-. "$PSScriptRoot/../Performance107/Prepare.ps1"
+. "$PSScriptRoot/../Performance97/Session.ps1"
+. "$PSScriptRoot/../NativeExport.ps1"
 $prior='fd348106f1b93b7316aa60c3228fb56a014cbb56'
 $candidate='4421df7ddc94018860e739acc1858b9cae1a80c1'
-$candidateFolder = 'Bridge'
 if ($CompareCommit) {
     $prior = '9d9700c0d2064f18b799a2eddd098f0e7513a37a'
     $candidate = $CompareCommit
-    if (git -C $root ls-tree --name-only $candidate -- LumenCore) {
-        $candidateFolder = 'LumenCore'
-    }
 }
 
 function Confirm-ReturnSources {
@@ -53,23 +49,9 @@ function New-ReturnNative([string]$Bin) {
             New-Item -ItemType File -Force -Path "include/$name.h" | Out-Null
         }
         $extra='Source/Lumenlife','Tests/ShoreReplay/Standalone.h'
-        Export-ReviewSource r112 $prior $extra
         # Keep historical arm labels and includes in the unchanged 12.9 benchmark.
-        if ($candidateFolder -eq 'Bridge') {
-            Export-ReviewSource r128 $candidate $extra
-        } else {
-            New-Item -ItemType Directory -Path r128 | Out-Null
-            git -C $root archive --format=tar "--output=$Bin/r128.tar" $candidate -- LumenCore Source/ThirdParty/Lumen @extra
-            if ($LASTEXITCODE) { throw 'Cannot export refactored sources' }
-            tar.exe -xf r128.tar -C r128
-            if ($LASTEXITCODE) { throw 'Cannot extract refactored sources' }
-            if (Test-Path -LiteralPath "r128/LumenCore/LumenCore.c") {
-                # The frozen adapters include Bridge/LumenCore.c. Keep the exported
-                # source in place so public headers resolve their relative includes.
-                New-Item -ItemType Directory -Path "r128/Bridge" | Out-Null
-                Set-Content -LiteralPath "r128/Bridge/LumenCore.c" -Value '#include "../LumenCore/LumenCore.c"'
-            }
-        }
+        $null = Export-NativeSource $root $prior r112 -Extra $extra -LegacyInclude
+        $candidateFolder = Export-NativeSource $root $candidate r128 -Extra $extra -LegacyInclude
         foreach($v in 112,128){
             & $compiler @flags @c /c "/Ir$v" "/DENTRY=core$v" "/FoCore$v.obj" "$PSScriptRoot/../BlueprintPerformance/Adapter.c"
             if($LASTEXITCODE){throw "Core $v compilation failed"}

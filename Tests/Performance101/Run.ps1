@@ -44,7 +44,7 @@ function Test-SealedFiles($Seal){
         }
     }
 }
-$controls='Run.ps1','Prepare.ps1','Frames.ps1','Native.c','NativeReport.cjs',
+$controls='Run.ps1','Prepare.ps1','../NativeExport.ps1','Frames.ps1','Native.c','NativeReport.cjs',
           '../Performance100/FramesData.ps1','../Performance100/FramesSession.ps1','../Performance100/NativeApi.h'
 function Invoke-HotTrials([string]$Dir){
     foreach($attempt in 1..3){

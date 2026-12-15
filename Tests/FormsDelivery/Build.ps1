@@ -1,9 +1,9 @@
 # The only source edits during a build are to a fresh git archive. The
 # original game, existing probe sources, staging directory and saves stay put.
+. "$PSScriptRoot/../NativeExport.ps1"
 function New-DeliverySource([string]$Candidate,[string]$Head,[string]$Scratch){
     New-Item -ItemType Directory -Path $Scratch | Out-Null
-    $folder = if (git -C $Candidate ls-tree --name-only $Head -- LumenCore) { "LumenCore" } else { "Bridge" }
-    if ($LASTEXITCODE) { throw "Cannot identify core folder at $Head" }
+    $folder = Get-NativeCoreFolder $Candidate $Head
     git -C $Candidate archive --format=zip -o "$Scratch/Source.zip" $Head -- Source $folder Config Lumenlife.uproject
     if($LASTEXITCODE){throw 'Cannot export the reviewed candidate source'}
     Expand-Archive -LiteralPath "$Scratch/Source.zip" -DestinationPath $Scratch

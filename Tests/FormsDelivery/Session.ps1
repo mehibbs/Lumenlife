@@ -1,3 +1,5 @@
+. "$PSScriptRoot/../NativeExport.ps1"
+
 function Get-DeliveryHead([string]$Candidate){
     $head=git -C $Candidate rev-parse --verify HEAD
     if($LASTEXITCODE -or $head -cnotmatch '^[a-f0-9]{40}$'){throw 'Missing candidate commit'}
@@ -31,7 +33,7 @@ function Get-DeliveryInputs([string]$Out){
     $inputs=[ordered]@{}
     $local=Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object Extension -In '.ps1','.inl','.cjs' | Sort-Object Name
     foreach($file in $local){$inputs[$file.Name]=(Get-FileHash -LiteralPath $file.FullName).Hash}
-    foreach($path in '../Performance97/Session.ps1','../Performance100/FramesSession.ps1',
+    foreach($path in '../NativeExport.ps1','../Performance97/Session.ps1','../Performance100/FramesSession.ps1',
         '../Performance100/LiveCore.c','../Performance100/LiveTrace.h','../../Notes/Data/10.7/Frames/Endpoints.csv'){
         $inputs[$path]=(Get-FileHash -LiteralPath "$PSScriptRoot/$path").Hash
     }
@@ -60,14 +62,20 @@ function Get-DeliveryNative([string]$Candidate,[string]$NativeTag){
     $base="$Candidate/Saved/BlueprintPerformance/$NativeTag"
     $manifest=Get-Content -LiteralPath "$base/Seal.json" -Raw | ConvertFrom-Json -AsHashtable
     if($manifest.build.candidate -cnotmatch '^[a-f0-9]{40}$'){throw 'Missing native source revision'}
-    git -C $Candidate diff --quiet $manifest.build.candidate HEAD -- LumenCore/LumenCore.c LumenCore/Core 'LumenCore/*.inc' Bridge/LumenCore.c Bridge/Core 'Bridge/*.inc' 'Source/ThirdParty/Lumen/*.h'
+    $paths = Get-NativeSourcePaths
+    git -C $Candidate diff --quiet $manifest.build.candidate HEAD -- @paths
     if($LASTEXITCODE){throw 'Native sources differ between the candidate and reference reader'}
     foreach($file in 'Reader110.exe','Prior106.dll','Candidate110.dll','Build.json'){
         if((Get-FileHash -LiteralPath "$base/Bin/$file").Hash -cne $manifest.binaries[$file]){
             throw "Changed native binary $file"
         }
     }
-    foreach($name in 'Check.cjs','Blueprint.csv','Reader.c','Checkpoints.h','../Performance100/LiveTrace.h'){
+    $readerInputs = 'Check.cjs','Blueprint.csv','Reader.c','Checkpoints.h','../Performance100/LiveTrace.h'
+    # Earlier candidate checkouts and their reader seals predate the shared exporter.
+    if ($manifest.tests.Contains('../NativeExport.ps1') -or (Test-Path -LiteralPath "$Candidate/Tests/NativeExport.ps1")) {
+        $readerInputs += '../NativeExport.ps1'
+    }
+    foreach($name in $readerInputs){
         if((Get-FileHash -LiteralPath "$Candidate/Tests/BlueprintPerformance/$name").Hash -cne $manifest.tests[$name]){
             throw "Changed native reader input $name"
         }

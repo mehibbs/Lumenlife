@@ -2,19 +2,11 @@
 # the candidate keep separate simulation globals. No changes to either core.
 $release100='41636a6a8af2a4efa2e5f9d9028e9a0fa25b7d82'
 $package100='71cf2560041e2c87dfdf01119891e63e9bda836c893f14e1e35284355651fdd1'
+. "$PSScriptRoot/../NativeExport.ps1"
 function New-BodyReader([string]$Root,[string]$Out,[string]$Revision){
-    foreach($name in 'Reference','Candidate'){
-        $sha=if($name -eq 'Reference'){$release100}else{$Revision}
-        $dir=(New-Item -ItemType Directory -Path "$Out/$name").FullName
-        $folder = if (git -C $Root ls-tree --name-only $sha -- LumenCore) { "LumenCore" } else { "Bridge" }
-        if ($LASTEXITCODE) { throw "Cannot identify core folder at $sha" }
-        $paths = "$folder/LumenCore.c", "$folder/Core", "$folder/*.inc", "Source/ThirdParty/Lumen/*.h"
-        $paths += 'Tests/Performance100/FramesNative.c', 'Tests/Performance100/NativeCore.c', 'Tests/Performance100/NativeApi.h'
-        & git -C $Root archive --format=tar "--output=$Out/$name.tar" $sha -- @paths
-        if($LASTEXITCODE){throw "Source export failed for $sha"}
-        & tar.exe -xf "$Out/$name.tar" -C $dir
-        if($LASTEXITCODE){throw "Cannot unpack $name"}
-    }
+    $extra = 'Tests/Performance100/FramesNative.c', 'Tests/Performance100/NativeCore.c', 'Tests/Performance100/NativeApi.h'
+    $null = Export-NativeSource $Root $release100 "$Out/Reference" -Extra $extra
+    $null = Export-NativeSource $Root $Revision "$Out/Candidate" -Extra $extra
     $pf=[Environment]::GetFolderPath('ProgramFilesX86')
     $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if(!$vs){throw 'Install MSVC Desktop C++ tools'}
@@ -34,7 +26,26 @@ function New-BodyReader([string]$Root,[string]$Out,[string]$Revision){
         $cc="$vc/bin/Hostx64/x64/cl.exe"
         & $cc @flags /LD /IReference /FoNative100.obj /FeNative100.dll Reference/Tests/Performance100/NativeCore.c
         if($LASTEXITCODE){throw 'Reference DLL failed to build'}
-        & $cc @flags /ICandidate /FoNative101.obj /FeNative101.exe "$PSScriptRoot/Native.c" /link Native100.lib
+        # The sealed 10.1 caller expects main(void). Newer frame readers can
+        # also emit Load rows, which the caller already appends itself. Select
+        # the no-option command line without editing either source.
+        $includes = @('/ICandidate')
+        $frames = 'Candidate/Tests/Performance100/FramesNative.c'
+        if (Select-String -Quiet -CaseSensitive -LiteralPath $frames -Pattern '^\s*int\s+main\s*\(\s*int\s+\w+\s*,') {
+            $wrapper = New-Item -ItemType Directory -Path 'Compat/Tests/Performance100'
+            Set-Content -LiteralPath "$wrapper/FramesNative.c" -Encoding ascii -Value @'
+#undef main
+#define main frame_endpoints_cli
+#include "../../../Candidate/Tests/Performance100/FramesNative.c"
+#undef main
+static int frame_endpoints_100(void) {
+    char *arguments[] = {"FramesNative", NULL};
+    return frame_endpoints_cli(1, arguments);
+}
+'@
+            $includes = @('/ICompat') + $includes
+        }
+        & $cc @flags @includes /FoNative101.obj /FeNative101.exe "$PSScriptRoot/Native.c" /link Native100.lib
         if($LASTEXITCODE){throw 'Candidate reader failed to build'}
         [ordered]@{reference=$release100;candidate=$Revision;msvc=$ver;sdk=$sdk} |
             ConvertTo-Json | Set-Content -LiteralPath Build.json
