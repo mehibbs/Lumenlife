@@ -49,17 +49,17 @@ if(phase==='Credit'||phase==='All'){
 if(phase!=='Credit'){
     for(const file of ['Field.c','Recorder.h'])write('Tests/'+file,fs.readFileSync(path.join(__dirname,file),'utf8'));
     const hooks=[
-        ['a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);','a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);\n#ifdef FIELD_TEST\n  if(recording)admit(a,p);\n#endif'],
-        ['lab_gain(a,amount,kind);','lab_gain(a,amount,kind);\n#ifdef FIELD_TEST\n  if(recording&&kind!=LL6_DRAIN)book[a->id].now.food+=amount;\n#endif'],
-        ['#include "palm.h"','#include "palm.h"\n#ifdef FIELD_TEST\n#include "../../Tests/Recorder.h"\n#endif'],
-        ['signals_birth(a,p);inherit(a,p);','signals_birth(a,p);\n#ifdef FIELD_TEST\n  if(p)alternate_birth(a,p);\n#endif\n  inherit(a,p);'],
-        ['a->energy-=cost;a->reward-=cost;', 'a->energy-=cost;a->reward-=cost;\n#ifdef FIELD_TEST\n  if(recording)observe_cost(a,cost);\n#endif'],
-        ['static void meet(Mote *a,Mote *b){','static void meet(Mote *a,Mote *b){\n#ifdef FIELD_TEST\n  if(recording)touch(a,b);\n#endif'],
-        ['b->energy-=q;b->reward-=q;', '#ifdef FIELD_TEST\n    if(suppressed(a,b))return;\n#endif\n    b->energy-=q;b->reward-=q;'],
-        ['tide_attack(a,b,credited);','tide_attack(a,b,credited);\n#ifdef FIELD_TEST\n    if(recording)exchange(a,b,q,conversion,credited);\n#endif'],
-        ['tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);','tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);\n#ifdef FIELD_TEST\n    if(recording)gift(a,b,q);\n#endif'],
-        ['int offset=s.n?pick(s.n):0;', '#ifdef FIELD_TEST\n  if(recording)observe_courses();\n#endif\n  int offset=s.n?pick(s.n):0;'],
-        ['tide_death(a);','tide_death(a);\n#ifdef FIELD_TEST\n      if(recording)finish_life(a);\n#endif']
-    ];
+        ['/* TEST:after-palm */','#include "../../Tests/Recorder.h"'],
+        ['/* TEST:before-inherit */','if(p)alternate_birth(a,p);'],
+        ['/* TEST:age-assigned */','if(recording)admit(a,p);'],
+        ['/* TEST:after-lab-gain */','if(recording&&kind!=LL6_DRAIN)book[a->id].now.food+=amount;'],
+        ['/* TEST:movement-charged */','if(recording)observe_cost(a,cost);'],
+        ['/* TEST:meet */','if(recording)touch(a,b);'],
+        ['/* TEST:before-drain */','if(suppressed(a,b))return;'],
+        ['/* TEST:attack-recorded */','if(recording)exchange(a,b,q,conversion,credited);'],
+        ['/* TEST:gift-recorded */','if(recording)gift(a,b,q);'],
+        ['/* TEST:before-contacts */','if(recording)observe_courses();'],
+        ['/* TEST:before-tide-remove */','if(recording)finish_life(a);']
+    ].map(([site,code])=>[site,'#ifdef FIELD_TEST\n'+code+'\n#endif']);
     write('Bridge/Core/engine.c',edit(read('Bridge/Core/engine.c'),hooks));
 }

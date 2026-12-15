@@ -52,21 +52,16 @@ try {
     }
     if ($Phase -eq 'Capture') {
         Write-HabitSource 'Core/engine.c' ([ordered]@{
-            '#include "wild.h"' = 'static void admit_life(Mote *a);
+            '/* TEST:before-wild */' = 'static void admit_life(Mote *a);
 static void lost_life(int id);
 static void allocate_light(int index);
 static void sensed(Mote *a, int index, int remains, float vision, float closest, Mote *teacher);
 static void exploration(float draw);
-static void heading_applied(Mote *a, int walking);
-#include "wild.h"'
-            's.lights[i]=(Light){x,y,type,s.tick};' = 's.lights[i]=(Light){x,y,type,s.tick};
-    allocate_light(i);'
-            'a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);' = 'a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
-  admit_life(a);'
-            'tide_death(a);' = 'lost_life(a->id);
-      tide_death(a);'
-            'float foot=a->gene[5],swift=' = 'heading_applied(a,on);
-  float foot=a->gene[5],swift='
+static void heading_applied(Mote *a, int walking);'
+            '/* TEST:light-added */' = 'allocate_light(i);'
+            '/* TEST:age-assigned */' = 'admit_life(a);'
+            '/* TEST:before-tide-death */' = 'lost_life(a->id);'
+            '/* TEST:heading-applied */' = 'heading_applied(a,on);'
         })
         Write-HabitSource 'Core/brain.h' ([ordered]@{
             '#ifdef LL_TEST_FOOD_CUE' = '#define LL_TEST_FOOD_CUE(actor,index,remains,cue,vision,distance,demo) sensed(actor,index,remains!=NULL,vision,distance,demo)
@@ -95,8 +90,7 @@ static void heading_applied(Mote *a, int walking);
         }
         # The hand receives the observed measurements. No native world advances here.
         Write-HabitSource 'Core/engine.c' ([ordered]@{
-            '#include "palm.h"' = 'static float recordedLocal[8];
-#include "palm.h"'
+            '/* TEST:before-palm */' = 'static float recordedLocal[8];'
         })
         Write-HabitSource 'Core/palm.h' ([ordered]@{
             'materials_sense(a,z);' = 'memcpy(z,recordedLocal,sizeof recordedLocal);'

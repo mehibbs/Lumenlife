@@ -444,7 +444,9 @@ static void relate(Mote *a,Mote *b,float dv){
 /* TEST:before-brain */
 #include "brain.h"
 static void materials_sense(Mote *a,float *f);
+/* TEST:before-palm */
 #include "palm.h"
+/* TEST:after-palm */
 static void spawn(Mote *a,Mote *p,int clan){
   memset(a,0,sizeof *a);
   a->id=++s.serial;a->clan=clan;a->gen=1;a->act=0;
@@ -497,8 +499,13 @@ static void spawn(Mote *a,Mote *p,int clan){
   if(activeContext->shore.rules==LL_RULE_TASTE)taste_birth(a,p);
   if(activeContext->social.enabled)social_birth(a,p);
 #endif
-  signals_birth(a,p);inherit(a,p);palm_inherit(a,p);
+  /* TEST:before-signals-birth */
+  signals_birth(a,p);
+  /* TEST:before-inherit */
+  inherit(a,p);palm_inherit(a,p);
+  /* TEST:after-inherit */
   if(a->gen>s.record)s.record=a->gen;
+  /* TEST:generation-recorded */
   a->ageLimit=HZ*(138+68*rnd()+a->gene[2]*32);
   /* TEST:age-assigned */
   a->breed=s.tick+mx(0,maturity(a)-(s.tick-a->birth));
@@ -509,9 +516,11 @@ static void spawn(Mote *a,Mote *p,int clan){
 static float gain(Mote *a,float amount,int kind,int partnerId){
   amount=mn(amount,122-a->energy);if(amount<=0)return 0;
   a->energy=mn(122,a->energy+amount);
+  /* TEST:before-reward */
   a->reward+=amount;a->flash=1;
   a->demo=s.tick+HZ*2;memcpy(a->shown,a->motor,sizeof a->shown);a->show=amount;
   if(s.materials.count)a->palm.shown[0]=a->grip;
+  /* TEST:display-ready */
 #ifdef LL_DESKTOP
   TideBody *v=tide_body(a);
   if(kind==LL6_DRAIN)v->stolen+=amount;
@@ -533,6 +542,7 @@ static float gain(Mote *a,float amount,int kind,int partnerId){
 #ifdef LL_LAB
   /* TEST:before-lab-gain */
   lab_gain(a,amount,kind);
+  /* TEST:after-lab-gain */
 #endif
   return amount;
 }
@@ -657,6 +667,7 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
   if((y<=23 && sn(a->angle)<0)||(y>=H-23 && sn(a->angle)>0)){
     a->angle=-a->angle;a->vy*=-.85f;
   }
+  /* TEST:heading-applied */
   float foot=a->gene[5],swift=a->gene[0],bulk=a->gene[2];
   float freeSpeed=(28+38*swift)*(1.08f-.19f*bulk)*pace;
 #ifdef LL_DESKTOP
@@ -693,6 +704,7 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
   if(s.materials.count)cost=materials_cost(a,cost);
   /* TEST:movement-charge */
   a->energy-=cost;a->reward-=cost;
+  /* TEST:movement-charged */
 #ifdef LL_DESKTOP
   if(footingRecord){
     LLFootingActor *row=footingRecord->actor+slot(a);
@@ -729,6 +741,7 @@ static void meet(Mote *a,Mote *b){
 #ifdef LL_DESKTOP
     if(wild_sea()){
       draw=tide_draw(a,b,draw);
+      /* TEST:drain-offer */
       conversion=tide_conversion(a);
     }
 #endif
@@ -739,6 +752,7 @@ static void meet(Mote *a,Mote *b){
     float credited=gain(a,q*conversion,3,b->id);
 #ifdef LL_DESKTOP
     tide_attack(a,b,credited);
+    /* TEST:attack-recorded */
     if(activeContext->social.enabled)social_exchange(a,b,q,0);
     if(watchFaces)ll_face_event(LL_FACE_DRAIN,a->id,b->id,credited,q);
 #endif
@@ -761,6 +775,7 @@ static void meet(Mote *a,Mote *b){
     b->flash=1;a->gifts++;s.gifts++;
 #ifdef LL_DESKTOP
     tide_beat(LL_GIVE,a,b->id,a->x,a->y,q);
+    /* TEST:gift-recorded */
     if(activeContext->social.enabled)social_exchange(a,b,q,1);
     if(watchFaces)ll_face_event(LL_FACE_GIFT,a->id,b->id,q,q);
 #endif
@@ -874,6 +889,7 @@ static void step(void){
   if(s.tick==180*HZ)record(LAND,0,0,0);
   // Independent energy input. No survivor selection or species quota.
   float phase=(s.tick%(116*HZ))*(TAU/(116*HZ))-PI;
+  /* TEST:before-rain-accrual */
   s.rain+=(1.96f+.54f*sn(phase))/HZ;
   if(frontier())s.rain+=0.8f*limit((s.tick-s.firstLand)/(45.f*HZ),0,1)/HZ;
   /* TEST:before-rain */
@@ -901,12 +917,14 @@ static void step(void){
   /* TEST:after-grid */
   for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
   traces_step();
+  /* TEST:traces-ready */
   materials_begin();
   /* TEST:after-upkeep */
 #ifdef LL_DESKTOP
   if(footing_rule(activeContext->shore.rules)&&(footingRecord||s.materials.links))footing_move();
   else
 #endif
+  /* TEST:ordinary-move */
   for(int i=0;i<s.n;i++)move(&s.life[i]);
   /* TEST:before-contacts */
   int offset=s.n?pick(s.n):0;

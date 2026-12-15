@@ -11,19 +11,18 @@ function copy(dir,filename){
         text=text.replace(before,()=>after);
     }
     if(bearing&&filename==='Bridge/Core/engine.c'){
-        add('#include "brain.h"','#include "../../Tests/Bearing.h"\n#include "brain.h"');
-        add('signals_birth(a,p);inherit(a,p);','admit(a,p);signals_birth(a,p);inherit(a,p);');
-        add('a->reward+=amount;a->flash=1;','if(kind!=LL6_DRAIN)life[a->id].food+=amount;\n  a->reward+=amount;a->flash=1;');
-        add('int offset=s.n?pick(s.n):0;', 'snapshot();\n  int offset=s.n?pick(s.n):0;');
-        add('draw=tide_draw(a,b,draw);','draw=scale_offer(a,b,tide_draw(a,b,draw));');
-        add('tide_attack(a,b,credited);','tide_attack(a,b,credited);log_drain(a,b,q,credited);');
-        add('tide_death(a);','life[a->id].end=s.tick;tide_death(a);');
+        add('/* TEST:before-brain */','#include "../../Tests/Bearing.h"');
+        add('/* TEST:before-signals-birth */','admit(a,p);');
+        add('/* TEST:before-reward */','if(kind!=LL6_DRAIN)life[a->id].food+=amount;');
+        add('/* TEST:before-contacts */','snapshot();');
+        add('/* TEST:drain-offer */','draw=scale_offer(a,b,draw);');
+        add('/* TEST:attack-recorded */','log_drain(a,b,q,credited);');
+        add('/* TEST:before-tide-death */','life[a->id].end=s.tick;');
     }else if(filename==='Bridge/Core/engine.c'){
-        add('#include "brain.h"','#include "../../Tests/Trial.h"\n#include "brain.h"');
-        add('signals_birth(a,p);inherit(a,p);','on_birth(a,p);signals_birth(a,p);inherit(a,p);');
-        add('a->reward+=amount;a->flash=1;','on_gain(a,amount,kind);a->reward+=amount;a->flash=1;');
-        add('if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);',
-            'if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);\n    on_turn(a);');
+        add('/* TEST:before-brain */','#include "../../Tests/Trial.h"');
+        add('/* TEST:before-signals-birth */','on_birth(a,p);');
+        add('/* TEST:before-reward */','on_gain(a,amount,kind);');
+        add('/* TEST:motors-ready */','on_turn(a);');
     }
     if(!bearing&&filename==='Bridge/Core/brain.h'){
         // Scale both coefficients before multiplying by the learned change.

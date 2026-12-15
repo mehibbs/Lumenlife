@@ -5,20 +5,19 @@ const root = path.resolve(__dirname, '../..'), out = path.resolve('src');
 assert(path.relative(path.join(root, 'Saved'), out).split(path.sep)[0].startsWith('Transmission'));
 function copy(file) {
     let body = fs.readFileSync(path.join(root, file), 'utf8').replaceAll('\r\n','\n');
-    function insert(anchor, code, replace = false) {
+    function replace(anchor, code) {
         assert.equal(body.split(anchor).length, 2, 'Check instrumentation at '+anchor);
-        body = body.replace(anchor, () => (replace ? '' : anchor+'\n  ')+code);
+        body = body.replace(anchor, () => code);
     }
     if (file === 'Bridge/Core/engine.c') {
-        insert('#include "signals.h"',[
+        replace('/* TEST:before-signals */',[
             'static void admit(Mote *), emission(void), observe(Mote *,Mote *,Mote *,float *);',
             'static void acted(Mote *), learned(Mote *,Mote *), display(Mote *,int);',
-            'static float received(Mote *,Mote *);',
-            '#include "signals.h"'].join('\n'), true);
-        insert('if(a->gen>s.record)s.record=a->gen;', 'admit(a);');
-        insert('traces_step();', 'emission();');
-        insert('if(s.materials.count)a->palm.shown[0]=a->grip;', 'display(a,kind);');
-        insert('if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);', 'acted(a);');
+            'static float received(Mote *,Mote *);'].join('\n'));
+        replace('/* TEST:generation-recorded */', 'admit(a);');
+        replace('/* TEST:traces-ready */', 'emission();');
+        replace('/* TEST:display-ready */', 'display(a,kind);');
+        replace('/* TEST:motors-ready */', 'acted(a);');
     } else if (file === 'Bridge/Core/brain.h') {
         for (const site of ['#ifndef LL_TEST_PULSE','#ifdef LL_TEST_SCENE','#ifdef LL_TEST_TAUGHT'])
             assert.equal(body.split(site).length, 2, 'Check instrumentation at '+site);
@@ -29,7 +28,7 @@ function copy(file) {
             body
         ].join('\n');
     } else if (file === 'Bridge/Core/signals.h') {
-        insert('float p=b->calls[3];', 'float p=received(a,b);', true);
+        replace('float p=b->calls[3];', 'float p=received(a,b);');
     }
     const dest=path.join(out,file);
     fs.mkdirSync(path.dirname(dest), {recursive:true});

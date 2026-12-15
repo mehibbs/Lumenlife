@@ -11,17 +11,17 @@ function copy(file,from=file){
         source=source.replace(key,()=>text);
     }
     if(file==='Bridge/Core/engine.c'&&phase==='Birth'){
-        edit('#include "palm.h"','#include "palm.h"\n#include "../../Tests/Transfer.h"');
-        edit('signals_birth(a,p);inherit(a,p);palm_inherit(a,p);',
-            'signals_birth(a,p);prepare_birth(a,p);inherit(a,p);palm_inherit(a,p);verify_birth(a);');
+        edit('/* TEST:after-palm */','#include "../../Tests/Transfer.h"');
+        edit('/* TEST:before-inherit */','prepare_birth(a,p);');
+        edit('/* TEST:after-inherit */','verify_birth(a);');
     }
     if(phase==='Capacity'&&file==='Bridge/Core/engine.c'){
-        edit('#include "brain.h"','#include "../../Tests/CapacityHooks.h"\n#include "brain.h"');
-        edit('signals_birth(a,p);','assign_capacity(a,p);signals_birth(a,p);');
-        edit('s.rain+=(1.96f','float previous=s.rain;\n  s.rain+=(1.96f');
-        edit('while(s.rain>=1)', 'if(lean&&s.tick>SHIFT)s.rain=previous+.75f*(s.rain-previous);\n  while(s.rain>=1)');
-        edit('for(int i=0;i<s.n;i++)move(&s.life[i]);','set_price();\n  for(int i=0;i<s.n;i++)move(&s.life[i]);');
-        edit('a->energy-=cost;a->reward-=cost;','a->energy-=cost;a->reward-=cost;\n  if(a->think==s.tick+6)pay(a);');
+        edit('/* TEST:before-brain */','#include "../../Tests/CapacityHooks.h"');
+        edit('/* TEST:before-signals-birth */','assign_capacity(a,p);');
+        edit('/* TEST:before-rain-accrual */','float previous=s.rain;');
+        edit('/* TEST:before-rain */','if(lean&&s.tick>SHIFT)s.rain=previous+.75f*(s.rain-previous);');
+        edit('/* TEST:ordinary-move */','set_price();');
+        edit('/* TEST:movement-charged */','if(a->think==s.tick+6)pay(a);');
     }
     if(phase==='Capacity'&&file==='Bridge/Core/brain.h'){
         // Keep the original matrix, draw count and mutation stream. Disable

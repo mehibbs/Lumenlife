@@ -70,8 +70,6 @@ function once(file,needle,value){
     fs.writeFileSync(file,code.replace(needle,value));
 }
 const engine=path.join(scratch,'Bridge/Core/engine.c');
-const gain='if(s.materials.count)a->palm.shown[0]=a->grip;';
-once(engine,gain,gain+'\n#ifdef SECOND_PASS\n  trace_gain(a);\n#endif');
-const hand='if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);';
-once(engine,hand,hand+'\n#ifdef SECOND_PASS\n    trace_check(a);\n#endif');
+once(engine,'/* TEST:display-ready */','#ifdef SECOND_PASS\n  trace_gain(a);\n#endif');
+once(engine,'/* TEST:motors-ready */','#ifdef SECOND_PASS\n    trace_check(a);\n#endif');
 fs.copyFileSync(path.join(__dirname,'Relay.c'),path.join(scratch,'Tests/Relay.c'));
