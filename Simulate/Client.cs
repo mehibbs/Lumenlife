@@ -1,0 +1,351 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Cryptography;
+using System.Security.Principal;
+using System.Text;
+using System.Threading;
+
+// Shared by the engine and desktop executables. Neither the UI nor the
+// transport knows how to step a world or open a checkpoint.
+internal sealed class WorldInfo
+{
+    internal string Id, Name;
+    internal long Tick;
+    internal int Population, Depth;
+    internal DateTime PlayedUtc;
+}
+
+internal sealed class Reply
+{
+    internal string Session = "", Warning = "", Name = "", Id = "";
+    internal long Tick, SavedTick, DiskBytes;
+    internal int Speed;
+    internal bool Awake, Extinct;
+    internal uint Seed, Hash;
+    internal WorldInfo[] Worlds = new WorldInfo[0];
+    internal double[] Values, Points, Series;
+    internal int[] Events;
+    internal byte[] Terrain;
+    internal int Count;
+}
+
+internal sealed class Request
+{
+    internal string Session, Verb, Value;
+    internal int Number;
+}
+
+internal sealed class EngineClient
+{
+    readonly string folder;
+    readonly object gate = new object();
+    string session = "";
+    internal string PipeName { get; private set; }
+
+    internal EngineClient(string folder)
+    {
+        this.folder = Path.GetFullPath(folder);
+        PipeName = EngineWire.Name(this.folder);
+    }
+
+    internal static string DefaultFolder()
+    {
+        string test = Environment.GetEnvironmentVariable("LUMENLIFE_PROFILE");
+        if (!String.IsNullOrWhiteSpace(test)) return Path.GetFullPath(test);
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Lumenlife", "DeepTime140");
+    }
+
+    internal Reply Connect()
+    {
+        lock (gate)
+        {
+            // Start only on a connection timeout. Never retry a command whose
+            // outcome is unknown. The host independently locks the profile.
+            try { return Exchange("Status", "", 0, 400); }
+            catch (TimeoutException) { }
+            string executable = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Engine.exe");
+            var info = new ProcessStartInfo(executable, "\"" + Path.Combine(folder, ".") + "\"");
+            info.UseShellExecute = false;
+            info.CreateNoWindow = true;
+            info.WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory;
+            using (var process = Process.Start(info))
+            {
+                for (int attempt = 0; attempt < 40; ++attempt)
+                {
+                    try { return Exchange("Status", "", 0, 250); }
+                    catch (TimeoutException)
+                    {
+                        if (process.HasExited && attempt >= 3) break;
+                    }
+                }
+            }
+            throw new IOException("The world engine did not respond. Check the installation and save folder.");
+        }
+    }
+
+    internal Reply Call(string verb, string value = "", int number = 0)
+    {
+        lock (gate) return Exchange(verb, value, number, 5000);
+    }
+
+    Reply Exchange(string verb, string value, int number, int timeout)
+    {
+        using (var pipe = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut,
+            PipeOptions.Asynchronous, TokenImpersonationLevel.Identification))
+        {
+            pipe.Connect(timeout);
+            using (EngineWire.TimeoutAfter(pipe, 60000))
+            {
+                var output = new BinaryWriter(pipe);
+                output.Write(EngineWire.Desktop);
+                EngineWire.Put(output, session);
+                EngineWire.Put(output, verb);
+                EngineWire.Put(output, value);
+                output.Write(number);
+                output.Flush();
+                var input = new BinaryReader(pipe);
+                if (input.ReadInt32() != 1) throw new IOException(EngineWire.Get(input));
+                Reply result = EngineWire.ReadReply(input);
+                if (verb == "Status" || verb == "New" || verb == "Load" || verb == "Menu")
+                    session = result.Session;
+                return result;
+            }
+        }
+    }
+}
+
+internal static class EngineWire
+{
+    internal const uint Desktop = 0x31444c4c;
+    const uint Explore = 0x31454c4c;
+    const int TextLimit = 65536;
+
+    internal static string Name(string folder)
+    {
+        string identity = WindowsIdentity.GetCurrent().User.Value;
+        string path = Path.GetFullPath(folder).TrimEnd('\\', '/').ToUpperInvariant();
+        using (var sha = SHA256.Create())
+        {
+            byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(identity + "|" + path));
+            return "Lumen140-" + BitConverter.ToString(hash, 0, 16).Replace("-", "");
+        }
+    }
+
+    // A view lost in the middle of a request must not hold the server forever.
+    internal static Timer TimeoutAfter(Stream stream, int milliseconds)
+    {
+        return new Timer(delegate
+        {
+            try { stream.Dispose(); }
+            catch (IOException) { }
+        }, null, milliseconds, Timeout.Infinite);
+    }
+
+    internal static void Put(BinaryWriter output, string value)
+    {
+        byte[] data = Encoding.UTF8.GetBytes(value ?? "");
+        if (data.Length > TextLimit) throw new InvalidDataException("Message is too long.");
+        output.Write(data.Length);
+        output.Write(data);
+    }
+
+    static byte[] Exact(BinaryReader input, int count)
+    {
+        if (count < 0 || count > 1024 * 1024) throw new InvalidDataException("Invalid message length.");
+        byte[] bytes = input.ReadBytes(count);
+        if (bytes.Length != count) throw new EndOfStreamException();
+        return bytes;
+    }
+
+    internal static string Get(BinaryReader input)
+    {
+        int length = input.ReadInt32();
+        if (length > TextLimit) throw new InvalidDataException("Message is too long.");
+        return Encoding.UTF8.GetString(Exact(input, length));
+    }
+
+    static void SendArray(BinaryWriter output, Array source)
+    {
+        int length = Buffer.ByteLength(source);
+        var bytes = new byte[length];
+        Buffer.BlockCopy(source, 0, bytes, 0, length);
+        output.Write(bytes);
+    }
+
+    static void Fill(BinaryReader input, Array target)
+    {
+        byte[] bytes = Exact(input, Buffer.ByteLength(target));
+        Buffer.BlockCopy(bytes, 0, target, 0, bytes.Length);
+    }
+
+    static void WriteReply(BinaryWriter output, Reply reply)
+    {
+        Put(output, reply.Session);
+        Put(output, reply.Warning);
+        Put(output, reply.Name);
+        Put(output, reply.Id);
+        output.Write(reply.Tick);
+        output.Write(reply.SavedTick);
+        output.Write(reply.DiskBytes);
+        output.Write(reply.Speed);
+        output.Write(reply.Awake);
+        output.Write(reply.Extinct);
+        output.Write(reply.Seed);
+        output.Write(reply.Hash);
+        WorldInfo[] worlds = reply.Worlds ?? new WorldInfo[0];
+        output.Write(worlds.Length);
+        foreach (WorldInfo world in worlds)
+        {
+            Put(output, world.Id);
+            Put(output, world.Name);
+            output.Write(world.Tick);
+            output.Write(world.Population);
+            output.Write(world.Depth);
+            output.Write(world.PlayedUtc.ToBinary());
+        }
+        output.Write(reply.Values != null);
+        if (reply.Values == null) return;
+        output.Write(reply.Count);
+        SendArray(output, reply.Values);
+        SendArray(output, reply.Points);
+        SendArray(output, reply.Series);
+        SendArray(output, reply.Events);
+        SendArray(output, reply.Terrain);
+    }
+
+    internal static Reply ReadReply(BinaryReader input)
+    {
+        var reply = new Reply();
+        reply.Session = Get(input);
+        reply.Warning = Get(input);
+        reply.Name = Get(input);
+        reply.Id = Get(input);
+        reply.Tick = input.ReadInt64();
+        reply.SavedTick = input.ReadInt64();
+        reply.DiskBytes = input.ReadInt64();
+        reply.Speed = input.ReadInt32();
+        reply.Awake = input.ReadBoolean();
+        reply.Extinct = input.ReadBoolean();
+        reply.Seed = input.ReadUInt32();
+        reply.Hash = input.ReadUInt32();
+        int count = input.ReadInt32();
+        if (count < 0 || count > 1000000) throw new InvalidDataException("Invalid world count.");
+        reply.Worlds = new WorldInfo[count];
+        for (int i = 0; i < count; ++i)
+        {
+            var world = new WorldInfo();
+            world.Id = Get(input);
+            world.Name = Get(input);
+            world.Tick = input.ReadInt64();
+            world.Population = input.ReadInt32();
+            world.Depth = input.ReadInt32();
+            world.PlayedUtc = DateTime.FromBinary(input.ReadInt64());
+            reply.Worlds[i] = world;
+        }
+        if (!input.ReadBoolean()) return reply;
+        reply.Count = input.ReadInt32();
+        if (reply.Count < 0 || reply.Count > 2048) throw new InvalidDataException("Invalid sample count.");
+        reply.Values = new double[40];
+        reply.Points = new double[448 * 6];
+        reply.Series = new double[2048 * 24];
+        reply.Events = new int[96];
+        reply.Terrain = new byte[181 * 118];
+        Fill(input, reply.Values);
+        Fill(input, reply.Points);
+        Fill(input, reply.Series);
+        Fill(input, reply.Events);
+        Fill(input, reply.Terrain);
+        return reply;
+    }
+
+    static Request DesktopRequest(BinaryReader input)
+    {
+        return new Request { Session = Get(input), Verb = Get(input), Value = Get(input),
+            Number = input.ReadInt32() };
+    }
+
+    static Request ExploreRequest(BinaryReader input)
+    {
+        string session = Encoding.ASCII.GetString(Exact(input, 32));
+        Guid id;
+        if (!Guid.TryParseExact(session, "N", out id)) throw new InvalidDataException("Invalid session.");
+        int command = input.ReadInt32();
+        string[] verbs = { "", "Observe", "Pace", "Save", "Step" };
+        if (command < 1 || command >= verbs.Length) throw new InvalidDataException("Unknown command.");
+        return new Request { Session = session, Verb = verbs[command], Value = "", Number = input.ReadInt32() };
+    }
+
+    static void Respond(Stream pipe, Func<Request, Reply> execute, Func<int, byte[]> observe)
+    {
+        var input = new BinaryReader(pipe);
+        var output = new BinaryWriter(pipe);
+        uint kind;
+        Request request;
+        using (TimeoutAfter(pipe, 5000))
+        {
+            kind = input.ReadUInt32();
+            if (kind != Desktop && kind != Explore) return;
+            request = kind == Desktop ? DesktopRequest(input) : ExploreRequest(input);
+        }
+        Reply reply;
+        byte[] payload = null;
+        try
+        {
+            reply = execute(request);
+            if (kind == Explore && request.Verb == "Observe") payload = observe(request.Number);
+        }
+        catch (Exception error)
+        {
+            using (TimeoutAfter(pipe, 5000))
+            {
+                output.Write(0);
+                if (kind == Explore) output.Write(0);
+                Put(output, error.Message);
+                output.Flush();
+            }
+            return;
+        }
+        using (TimeoutAfter(pipe, 10000))
+        {
+            output.Write(1);
+            if (kind == Desktop) WriteReply(output, reply);
+            else
+            {
+                output.Write(reply.Speed);
+                output.Write(payload == null ? 0 : payload.Length);
+                if (payload != null) output.Write(payload);
+            }
+            output.Flush();
+        }
+    }
+
+    internal static void Serve(string folder, Func<Request, Reply> execute,
+        Func<int, byte[]> observe, Func<bool> stopping)
+    {
+        string name = Name(folder);
+        var security = new PipeSecurity();
+        security.AddAccessRule(new PipeAccessRule(WindowsIdentity.GetCurrent().User,
+            PipeAccessRights.FullControl, AccessControlType.Allow));
+        security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
+            PipeAccessRights.FullControl, AccessControlType.Deny));
+        while (!stopping())
+        {
+            using (var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1,
+                PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 65536, 65536, security))
+            {
+                try
+                {
+                    pipe.WaitForConnection();
+                    Respond(pipe, execute, observe);
+                }
+                catch (IOException) { } // Client closed mid-frame. Keep the engine alive.
+                catch (ObjectDisposedException) { }
+                catch (InvalidDataException) { }
+            }
+        }
+    }
+}
