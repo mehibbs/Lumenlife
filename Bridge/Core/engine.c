@@ -1173,9 +1173,10 @@ static Mote *partner(Mote *a, Light *p, Mote *near) {
             }
     return 0;
 }
-static void contact(Mote *a) {
-    int cell = grid(a->x, a->y);
-    float radius = rBody(a);
+
+// Earlier pushes change the position used for the next distance test. Keep
+// the cell traversal and the order of exchange, separation and mouth recording.
+static Mote *resolve_body_contacts(Mote *a, int cell, float radius) {
     Mote *near = 0;
     for (int cy = mx(0, cell / GRID_COLUMNS - 1); cy <= mn(GRID_ROWS - 1, cell / GRID_COLUMNS + 1);
          cy++)
@@ -1206,6 +1207,81 @@ static void contact(Mote *a) {
     if (shoreRecord)
         shoreRecord->mouth[shoreRecord->mouths++] = (LLShoreMouth){a->id, a->x, a->y, radius + 7};
 #endif
+    return near;
+}
+
+// Deplete the habitat even when the actor has already reached its energy cap.
+static void gather_single(Mote *a, Light *p, int i) {
+    /* TEST:solo-begin */
+    habitat_used(p->x, p->y, LIGHT_SINGLE);
+    float nutrition = land(p->x, p->y) ? (frontier() ? 15 : 13) : 10;
+#ifdef LL_LAB
+    if (lab.switching)
+        nutrition = 13;
+#endif
+#ifdef LL_DESKTOP
+    float tasteGross = nutrition;
+    nutrition = tide_nutrition(a, p, nutrition);
+    if (activeContext->shore.rules == LL_RULE_TASTE)
+        nutrition = taste_offer(a, i, tasteGross, nutrition);
+#endif
+    /* TEST:solo-offer */
+    float value = gain(a, nutrition, LL6_SOLO, 0);
+    /* TEST:solo-paid */
+    a->meals++;
+    p->type = LIGHT_EMPTY;
+#ifdef LL_DESKTOP
+    if (activeContext->shore.rules == LL_RULE_TASTE)
+        taste_paid(a, i, value);
+    tide_beat(LL_FEED, a, 0, p->x, p->y, value);
+    if (shoreRecord)
+        shoreRecord->meal[shoreRecord->meals++] = (LLShoreMeal){
+            {i + 1, p->birth, activeContext->shore.generation[i]}, a->id, p->x, p->y, value};
+#endif
+    /* TEST:solo-end */
+}
+
+// Deplete once. Credit the actor first, then its partner.
+static void share_pearl(Mote *a, Mote *near, Light *p, int i) {
+    /* TEST:pair-begin */
+    habitat_used(p->x, p->y, LIGHT_PEARL);
+    float actorNutrition = 13, partnerNutrition = 13;
+#ifdef LL_DESKTOP
+    actorNutrition = tide_nutrition(a, p, actorNutrition);
+    partnerNutrition = tide_nutrition(near, p, partnerNutrition);
+#endif
+    float value = gain(a, actorNutrition, LL6_PAIR, near->id);
+    float otherValue = gain(near, partnerNutrition, LL6_PAIR, a->id);
+    /* TEST:pair-paid */
+#ifdef LL_DESKTOP
+    if (activeContext->social.enabled) {
+        social_meal(a, near, value);
+        social_meal(near, a, otherValue);
+        if (watchFaces)
+            ll_face_event(LL_FACE_MEAL, a->id, near->id, value, otherValue);
+    }
+    tide_beat(LL_SHARE, a, near->id, p->x, p->y, value);
+#endif
+    a->boost = near->boost = 1;
+    a->joins++;
+    near->joins++;
+    s.joins++;
+    relate(a, near, .43f);
+    relate(near, a, .43f);
+    /* TEST:pair-consumed */
+    p->type = LIGHT_EMPTY;
+    record(PAIR, a, near, 13);
+#ifdef LL_DESKTOP
+    if (activeContext->shore.rules == LL_RULE_TASTE)
+        taste_clear(i);
+#endif
+}
+
+static void contact(Mote *a) {
+    int cell = grid(a->x, a->y);
+    float radius = rBody(a);
+    // Both searches start in the pre-push cell, even if the actor crosses its edge.
+    Mote *near = resolve_body_contacts(a, cell, radius);
     for (int cy = mx(0, cell / GRID_COLUMNS - 1); cy <= mn(GRID_ROWS - 1, cell / GRID_COLUMNS + 1);
          cy++)
         for (int cx = mx(0, cell % GRID_COLUMNS - 1);
@@ -1216,71 +1292,12 @@ static void contact(Mote *a) {
                     continue;
                 float distanceSquared = d2(a->x, a->y, p->x, p->y);
                 if (p->type == LIGHT_SINGLE && distanceSquared < sq(radius + 7)) {
-                    /* TEST:solo-begin */
-                    habitat_used(p->x, p->y, LIGHT_SINGLE);
-                    float nutrition = land(p->x, p->y) ? (frontier() ? 15 : 13) : 10;
-#ifdef LL_LAB
-                    if (lab.switching)
-                        nutrition = 13;
-#endif
-#ifdef LL_DESKTOP
-                    float tasteGross = nutrition;
-                    nutrition = tide_nutrition(a, p, nutrition);
-                    if (activeContext->shore.rules == LL_RULE_TASTE)
-                        nutrition = taste_offer(a, i, tasteGross, nutrition);
-#endif
-                    /* TEST:solo-offer */
-                    float value = gain(a, nutrition, LL6_SOLO, 0);
-                    /* TEST:solo-paid */
-                    a->meals++;
-                    p->type = LIGHT_EMPTY;
-#ifdef LL_DESKTOP
-                    if (activeContext->shore.rules == LL_RULE_TASTE)
-                        taste_paid(a, i, value);
-                    tide_beat(LL_FEED, a, 0, p->x, p->y, value);
-                    if (shoreRecord)
-                        shoreRecord->meal[shoreRecord->meals++] =
-                            (LLShoreMeal){{i + 1, p->birth, activeContext->shore.generation[i]},
-                                          a->id,
-                                          p->x,
-                                          p->y,
-                                          value};
-#endif
-                    /* TEST:solo-end */
-                } else if (p->type == LIGHT_PEARL && distanceSquared < sq(radius + 21) &&
-                           (near = partner(a, p, near))) {
-                    /* TEST:pair-begin */
-                    habitat_used(p->x, p->y, LIGHT_PEARL);
-                    float actorNutrition = 13, partnerNutrition = 13;
-#ifdef LL_DESKTOP
-                    actorNutrition = tide_nutrition(a, p, actorNutrition);
-                    partnerNutrition = tide_nutrition(near, p, partnerNutrition);
-#endif
-                    float value = gain(a, actorNutrition, LL6_PAIR, near->id);
-                    float otherValue = gain(near, partnerNutrition, LL6_PAIR, a->id);
-            /* TEST:pair-paid */
-#ifdef LL_DESKTOP
-                    if (activeContext->social.enabled) {
-                        social_meal(a, near, value);
-                        social_meal(near, a, otherValue);
-                        if (watchFaces)
-                            ll_face_event(LL_FACE_MEAL, a->id, near->id, value, otherValue);
-                    }
-                    tide_beat(LL_SHARE, a, near->id, p->x, p->y, value);
-#endif
-                    a->boost = near->boost = 1;
-                    a->joins++;
-                    near->joins++;
-                    s.joins++;
-                    relate(a, near, .43f);
-                    relate(near, a, .43f);
-                    /* TEST:pair-consumed */
-                    p->type = LIGHT_EMPTY;
-                    record(PAIR, a, near, 13);
-#ifdef LL_DESKTOP
-                    if (activeContext->shore.rules == LL_RULE_TASTE)
-                        taste_clear(i);
-#endif
+                    gather_single(a, p, i);
+                } else if (p->type == LIGHT_PEARL && distanceSquared < sq(radius + 21)) {
+                    // Preserve the candidate for the next pearl. A failed search clears it.
+                    near = partner(a, p, near);
+                    if (near)
+                        share_pearl(a, near, p, i);
                 }
             }
 #ifdef LL_DESKTOP
