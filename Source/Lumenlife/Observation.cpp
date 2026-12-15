@@ -6,6 +6,61 @@
 #include "ExplorerHost.h"
 #include "PlaceView.h"
 #include "JournalWords.h"
+#include "ObservationLinks.inl"
+
+namespace
+{
+template<class TPressed>
+FKey ReadObservationAction(const TArray<FObservationSession::FAction>& Items, int32 Focused,
+                           const TPressed& Pressed)
+{
+    if (Pressed(EKeys::Escape)) return EKeys::Escape;
+    if (Pressed(EKeys::Enter)) return Items[Focused].Key;
+    for (const auto& Item : Items)
+        if (Pressed(Item.Key)) return Item.Key;
+    return FKey();
+}
+
+bool NavigateKeptMoment(FObservationSession& Session, FLumeClock& Clock, FJustNow& Clip, FKey Action)
+{
+    auto& Route = Session.Route;
+    bool Valid = true;
+    if (Action == EKeys::T)
+    {
+        // Opening the timeline changes the shown record. Copy the selection first.
+        const auto Saved = Session.Shown();
+        Valid = Route.Timeline(Clock, Clip, Saved.Tick);
+        Route.Page.Subject = Saved.Subject;
+    }
+    else
+    {
+        Route.Page.Index += Action == EKeys::Left ? 1 : -1;
+    }
+    Route.Page.Focused = 0;
+    return Valid;
+}
+
+constexpr int32 TenSecondsInTicks = 10 * FJustNow::TicksPerSecond;
+
+int32 TimelineStep(FKey Action)
+{
+    if (Action == EKeys::PageUp) return -TenSecondsInTicks;
+    if (Action == EKeys::PageDown) return TenSecondsInTicks;
+    return Action == EKeys::Left ? -1 : 1;
+}
+
+LumeObservation::FSubject AdjacentAnimal(const FLumeClock& Clock, int32 CurrentId, FKey Action)
+{
+    const auto& Bodies = Clock.Frame.Bodies;
+    const int32 Index = Bodies.IndexOfByPredicate([CurrentId](const FLumeBody& Body){
+        return Body.Id == CurrentId;
+    });
+    // From open water, Left starts at the last swimmer and Right at the first.
+    const int32 Step = Action == EKeys::Left ? -1 : 1;
+    const int32 Base = Index < 0 && Step < 0 ? 0 : Index;
+    return LumeObservation::Animal(Clock, Bodies[(Base + Step + Bodies.Num()) % Bodies.Num()].Id);
+}
+}
 
 void ALumeStage::OpenObservation()
 {
@@ -147,18 +202,7 @@ void ALumeStage::ObservationInput(FKey Button)
         bHiddenUI = false;
         return;
     }
-    FKey Action;
-    if (Pressed(EKeys::Escape)) Action = EKeys::Escape;
-    else if (Pressed(EKeys::Enter)) Action = Items[Page.Focused].Key;
-    else
-    {
-        for (const auto& Item : Items)
-        {
-            if (!Pressed(Item.Key)) continue;
-            Action = Item.Key;
-            break;
-        }
-    }
+    const FKey Action = ReadObservationAction(Items, Page.Focused, Pressed);
     if (!Action.IsValid()) return;
     if (Action == EKeys::K)
     {
@@ -178,9 +222,9 @@ void ALumeStage::ObservationInput(FKey Button)
     }
     bHiddenUI = false;
     const auto& Fact = Route.Record;
-    const auto& Piece = Fact.Placement;
     if (Action == EKeys::End || Action == EKeys::Five || Action == EKeys::Six)
     {
+        // Returning destroys the session. Resolve the saved identity against the restored frame.
         const auto Target = Fact.Subject;
         if (!ReturnObservation()) return;
         bHiddenUI = false;
@@ -219,22 +263,13 @@ void ALumeStage::ObservationInput(FKey Button)
             : TEXT("This moment is already kept.");
     }
     else if (Action == EKeys::P) Route.Push(EPanel::Kept,Simulation,Clip);
+    // On a kept card T opens its date. On the evidence card T opens tools.
     else if (Page.Panel == EPanel::Kept)
-    {
-        if (Action == EKeys::T)
-        {
-            const auto Saved = Session.Shown();
-            Valid = Route.Timeline(Simulation,Clip,Saved.Tick);
-            Page.Subject = Saved.Subject;
-        }
-        else Page.Index += Action == EKeys::Left ? 1 : -1;
-        Page.Focused = 0;
-    }
+        Valid = NavigateKeptMoment(Session, Simulation, Clip, Action);
     else if (Action == EKeys::T) Route.Push(EPanel::Tools,Simulation,Clip);
     else if (Page.Panel == EPanel::Source)
     {
-        const int32 Tick = Action == EKeys::M ? Piece.Placed : Fact.Beat.Kind ? Fact.Beat.Tick
-            : Piece.Holder ? Piece.HeldSince : Piece.Visitor ? Piece.Visit : Piece.Placed;
+        const int32 Tick = Action == EKeys::M ? Fact.Placement.Placed : SourceTick(Fact);
         Valid = Route.Timeline(Simulation,Clip,Tick);
     }
     else if (Page.Panel == EPanel::Replay)
@@ -248,28 +283,19 @@ void ALumeStage::ObservationInput(FKey Button)
     }
     else if (Page.Panel == EPanel::Timeline)
     {
-        constexpr int32 TenSeconds = 10*FJustNow::TicksPerSecond;
-        const int32 Delta = Action == EKeys::PageUp ? -TenSeconds : Action == EKeys::PageDown ? TenSeconds
-            : Action == EKeys::Left ? -1 : 1;
-        Valid = Clip.PauseAt(Simulation,Clip.Position+Delta);
+        Valid = Clip.PauseAt(Simulation, Clip.Position + TimelineStep(Action));
     }
     else if (Action == EKeys::PageUp)
-        Valid = Route.Timeline(Simulation,Clip,FMath::Max(Route.Oldest,Fact.Tick-10*FJustNow::TicksPerSecond));
+        Valid = Route.Timeline(Simulation, Clip, FMath::Max(Route.Oldest, Fact.Tick - TenSecondsInTicks));
     else if (Action == EKeys::J) Valid = Route.Replay(Simulation,Clip);
     else if (Action == EKeys::Left || Action == EKeys::Right)
     {
-        const auto& Bodies = Simulation.Frame.Bodies;
-        const int32 Index = Bodies.IndexOfByPredicate([&](const FLumeBody& Body){ return Body.Id == Page.Subject.Life; });
-        const int32 Step = Action == EKeys::Left ? -1 : 1;
-        const int32 Base = Index < 0 && Step < 0 ? 0 : Index;
-        Page.Subject = Animal(Simulation,Bodies[(Base+Step+Bodies.Num())%Bodies.Num()].Id);
+        Page.Subject = AdjacentAnimal(Simulation, Page.Subject.Life, Action);
     }
     else if (Action == EKeys::F || Action == EKeys::V || Action == EKeys::M || Action == EKeys::U)
     {
-        const int32 Life = Action == EKeys::U ? Piece.Holder : Action == EKeys::M ? Piece.Maker
-            : Fact.Subject.Piece ? Piece.Visitor : Fact.OtherLife();
         Route.Push(EPanel::Evidence,Simulation,Clip);
-        Page.Subject = Action == EKeys::F ? Piece.Frond : Animal(Simulation,Life);
+        Page.Subject = EvidenceSubject(Simulation, Fact, Action);
     }
     else
     {
