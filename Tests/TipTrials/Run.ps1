@@ -35,13 +35,12 @@ try {
     Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination Core
     $code=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/materials.h"
     $hooks=[ordered]@{
-        'static float materials_drag(Mote *a){'='static void trials_observe(Mote *);
+        '/* TEST:material-declarations */'='static void trials_observe(Mote *);
 static int trials_pickup(Mote *);
-static int trials_haul(Mote *);
-static float materials_drag(Mote *a){
-    trials_observe(a);'
-        'if(!a->holding&&a->grip>.15f){'='if(!trials_pickup(a)&&!a->holding&&a->grip>.15f){'
-        'mat_haul(a);'='if(!trials_haul(a))mat_haul(a);'
+static int trials_haul(Mote *);'
+        '/* TEST:before-drag */'='trials_observe(a);'
+        '/* TEST:pickup-guard */'='!trials_pickup(a) &&'
+        '/* TEST:before-haul */'='if(!trials_haul(a))'
     }
     foreach($anchor in $hooks.Keys){
         if([regex]::Matches($code,[regex]::Escape($anchor)).Count -ne 1){throw "Review tip trial hook $anchor"}

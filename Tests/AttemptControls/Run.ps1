@@ -24,12 +24,12 @@ try {
     Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination "$out/Core"
     $source=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/materials.h"
     foreach($hook in @(
-        @('static float materials_cost(', 'static void observe_charge(const Mote *a,float effort);'),
-        @('if(m->controls&MAT_NO_COVER)return cost+effort;', 'observe_charge(a,effort);')
+        @('/* TEST:material-declarations */', 'static void observe_charge(const Mote *a,float effort);'),
+        @('/* TEST:material-effort */', 'observe_charge(a,effort);')
     )){
         $match,$insert=$hook
         if([regex]::Matches($source,[regex]::Escape($match)).Count -ne 1){throw "Inspect hook $match"}
-        $source=$source.Replace($match,$insert+[char]10+'    '+$match)
+        $source=$source.Replace($match,$insert)
     }
     Set-Content -Encoding utf8 -LiteralPath "$out/Core/materials.h" -Value $source
     & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$out" "/I$root/LumenCore" "/I$root/LumenCore/Core" "/Fo$out/Controls.obj" "/Fe$out/Controls.exe" "$PSScriptRoot/Controls.c"

@@ -51,14 +51,14 @@ try {
     Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination Observed.h
     Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination Core
     $material=Get-Content -LiteralPath "$root/LumenCore/Core/materials.h" -Raw
-    $material=Add-OracleObservation $material 'static float materials_drag(Mote *a){' @'
+    $material=Add-OracleObservation $material '/* TEST:material-declarations */' @'
 static void observe_turn(const Mote *a);
 static void before_pull(const Mote *a);
 static void after_pull(const Mote *a);
-static float materials_drag(Mote *a){
-    observe_turn(a);
 '@
-    $material=Add-OracleObservation $material 'mat_haul(a);' 'before_pull(a); mat_haul(a); after_pull(a);'
+    $material=Add-OracleObservation $material '/* TEST:before-drag */' 'observe_turn(a);'
+    $material=Add-OracleObservation $material '/* TEST:before-haul */' 'before_pull(a);'
+    $material=Add-OracleObservation $material '/* TEST:after-haul-reed */' 'after_pull(a);'
     [IO.File]::WriteAllText("$out/Core/materials.h",$material)
 
     $pf=[Environment]::GetFolderPath('ProgramFilesX86')

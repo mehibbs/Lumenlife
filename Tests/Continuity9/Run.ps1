@@ -82,11 +82,12 @@ static void carry_cost(Mote *a,float amount);
 static void on_link(int i,int j,Mote *a,int repair);
 '@
         foreach($hook in @(
-            @('#define LL_MATERIALS_H',("#define LL_MATERIALS_H"+[char]10+$prototypes)),
-            @('v->tick=s.tick;v->energy+=saving;', 'paid_tick(a,i,saving);v->tick=s.tick;v->energy+=saving;'),
-            @('if(m->controls&MAT_NO_COVER)', 'carry_cost(a,effort);if(m->controls&MAT_NO_COVER)'),
-            @('p->wear*=.79f;q->wear*=.79f;', 'on_link(index,j,a,1);p->wear*=.79f;q->wear*=.79f;'),
-            @("        }`n    }`n}`nstatic void mat_release(", "        }else on_link(index,j,a,0);`n    }`n}`nstatic void mat_release(")
+            # Retain the declaration site for the subsequent Follow build.
+            @('/* TEST:material-declarations */',($prototypes+[char]10+'/* TEST:material-declarations */')),
+            @('/* TEST:before-visit-credit */', 'paid_tick(a,i,saving);'),
+            @('/* TEST:material-effort */', 'carry_cost(a,effort);'),
+            @('/* TEST:before-repair-wear */', 'on_link(index,j,a,1);'),
+            @('/* TEST:join-without-repair */', 'else on_link(index,j,a,0);')
         )){
             $key,$replacement=$hook
             if([regex]::Matches($body,[regex]::Escape($key)).Count -ne 1){throw "Check hook $key"}
@@ -120,10 +121,10 @@ static void weather(int i,float wet,int joints);
 static void supplied(float x,float y,int type);
 '@
             foreach($hook in @(
-                @($material,'#define LL_MATERIALS_H',("#define LL_MATERIALS_H"+[char]10+$extra)),
-                @($material,("if(i>=0){`n            LLFrond *p=m->pieces+i;"), 'if(i>=0&&!omit_grab(a,i)){ LLFrond *p=m->pieces+i;'),
-                @($material,'return cost*(1-high)+effort;', 'cost_at(a,best,cost,high);return cost*(1-high)+effort;'),
-                @($material,'p->wear=mat_unit(p->wear+(.00049f+', 'weather(i,p->wet,n);p->wear=mat_unit(p->wear+(.00049f+'),
+                @($material,'/* TEST:material-declarations */',$extra),
+                @($material,'/* TEST:pickup-choice */', '&& !omit_grab(a,i)'),
+                @($material,'/* TEST:shade-resolved */', 'cost_at(a,best,cost,high);'),
+                @($material,'/* TEST:before-weather-wear */', 'weather(i,p->wet,n);'),
                 @('src/LumenCore/Core/engine.c','/* TEST:light-declarations */','static void supplied(float x,float y,int type);'),
                 @('src/LumenCore/Core/engine.c','/* TEST:light-added */','supplied(x,y,type);')
             )){
@@ -148,8 +149,8 @@ static void supplied(float x,float y,int type);
                 Copy-Item -LiteralPath "$root/LumenCore/Core/$file" -Destination 'src/LumenCore/Core'
             }
             foreach($hook in @(
-                @($material,'#define LL_MATERIALS_H',("#define LL_MATERIALS_H"+[char]10+'static int suppress(Mote *a,LLFrond *p);')),
-                @($material,'if((m->controls&MAT_WILD_COVER)&&p->revision)continue;', 'if(suppress(a,p)||((m->controls&MAT_WILD_COVER)&&p->revision))continue;'),
+                @($material,'/* TEST:material-declarations */','static int suppress(Mote *a,LLFrond *p);'),
+                @($material,'/* TEST:shade-filter */', 'if(suppress(a,p))continue;'),
                 @('src/LumenCore/Core/engine.c','/* TEST:light-declarations */','static void supply(Light *l);'),
                 @('src/LumenCore/Core/engine.c','/* TEST:light-added */','supply(s.lights+i);')
             )){

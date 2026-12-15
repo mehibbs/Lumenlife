@@ -34,14 +34,16 @@ try {
     Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination Core
     $code=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/materials.h"
     $hooks=[ordered]@{
-        'static void mat_hand('='static float fixture_radius(const Mote *,float);
+        '/* TEST:hand-definition */'='static float fixture_radius(const Mote *,float);
 static void fixture_before_drag(Mote *);
 static void mat_hand(const Mote *,float *,float *);
-static void original_hand('
-        'static int mat_nearest('='static int mat_nearest(Mote *,float,float *,float *);
-static int original_nearest('
-        '1-d/pickup)'='1-d/fixture_radius(a,pickup))'
-        'static float materials_drag(Mote *a){'='static float materials_drag(Mote *a){fixture_before_drag(a);'
+#define mat_hand original_hand'
+        '/* TEST:hand-defined */'='#undef mat_hand'
+        '/* TEST:nearest-definition */'='static int mat_nearest(Mote *,float,float *,float *);
+#define mat_nearest original_nearest'
+        '/* TEST:nearest-defined */'='#undef mat_nearest'
+        '/* TEST:pickup-sense */'='pickup=fixture_radius(a,pickup);'
+        '/* TEST:before-drag */'='fixture_before_drag(a);'
     }
     foreach($anchor in $hooks.Keys){
         if([regex]::Matches($code,[regex]::Escape($anchor)).Count -ne 1){throw "Review growth fixture hook $anchor"}

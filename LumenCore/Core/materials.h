@@ -1,5 +1,6 @@
 #ifndef LL_MATERIALS_H
 #define LL_MATERIALS_H
+/* TEST:material-declarations */
 // Reed rafts. The motor supplies grip pressure only. Translation, rotation,
 // friction, accidental loss, entanglement and shade follow local geometry.
 // No target direction, site preference or building command enters a brain.
@@ -47,6 +48,7 @@ static void mat_grow(LLFrond *p,int index){
         if(height>0.f)value+=.24f*mat_random(&rng);
         if(value>best){x=u;y=v;best=value;}
     }
+    /* TEST:before-regrowth */
     *p=(LLFrond){0};
     p->originX=p->priorX=p->x=x;
     p->originY=p->priorY=p->y=y;
@@ -55,6 +57,7 @@ static void mat_grow(LLFrond *p,int index){
     p->half=14.f+13.f*mat_random(&rng);
     p->wet=.62f+.38f*mat_random(&rng);
     p->born=s.tick;
+    /* TEST:after-regrowth */
 }
 static void materials_begin(void){
     LLMaterials *m=&s.materials;
@@ -77,6 +80,7 @@ static void materials_begin(void){
             float damp=mat_unit(1.f-high*.032f);
             float humid=mat_unit(.26f+.72f*damp+.12f*n+.12f*night);
             p->wet=mat_unit(p->wet+(humid-p->wet)*(humid>p->wet?.18f:.018f));
+            /* TEST:before-weather-wear */
             p->wear=mat_unit(p->wear+(.00049f+.00054f*(1-p->wet))/(1+.67f*n));
         }
     }
@@ -127,6 +131,7 @@ static ShoreLoadContact mat_contact(const ShoreLoadBody *body,int sensing){
     return best;
 }
 #endif
+/* TEST:hand-definition */
 static void mat_hand(const Mote *a,float *hx,float *hy){
 #ifdef LL_DESKTOP
     if(activeContext->shore.rules){
@@ -147,6 +152,7 @@ static void mat_hand(const Mote *a,float *hx,float *hy){
     float arm=rBody((Mote*)a)*(1.06f+.52f*a->reach);
     *hx=a->x+arm*cs(a->angle);*hy=a->y+arm*sn(a->angle);
 }
+/* TEST:hand-defined */
 // The comparison reader must visit exactly these cells, in this order,
 // including the strict boundary and the first candidate on a distance tie.
 static int mat_nearest_at(const Mote *a,float x,float y,float radius,float *dx,float *dy){
@@ -167,10 +173,12 @@ static int mat_nearest_at(const Mote *a,float x,float y,float radius,float *dx,f
     }
     return which;
 }
+/* TEST:nearest-definition */
 static int mat_nearest(Mote *a,float radius,float *dx,float *dy){
     float x,y;mat_hand(a,&x,&y);
     return mat_nearest_at(a,x,y,radius,dx,dy);
 }
+/* TEST:nearest-defined */
 static float mat_pickup_radius(const Mote *a){
 #ifdef LL_DESKTOP
     if(blueprint_d(a)!=0){
@@ -213,6 +221,7 @@ static void materials_sense(Mote *a,float *f){
         f[1]=f[0]*mat_axis(dx,dy,a->angle)/d;
         f[2]=f[0]*mat_axis(dy,-dx,a->angle)/d;
         f[3]=p->wet*f[0];f[4]=mat_degree(p)/3.f;
+        /* TEST:pickup-sense */
         f[6]=mat_unit(1-d/pickup);
     }
     if(a->holding>0&&a->holding<=s.materials.count){
@@ -224,6 +233,7 @@ static void materials_sense(Mote *a,float *f){
 static void mat_grab(Mote *a,int piece,float offset){
     LLMaterials *m=&s.materials;
     LLFrond *p=m->pieces+piece-1;
+    /* TEST:before-grab */
     p->grabOffset=offset;
     a->holding=piece;p->owner=a->id;p->grabTick=s.tick;
 #ifdef LL_DESKTOP
@@ -234,11 +244,13 @@ static void mat_grab(Mote *a,int piece,float offset){
     ++m->grips;if(!m->firstCarry)m->firstCarry=s.tick;
 }
 static float materials_drag(Mote *a){
+    /* TEST:before-drag */
     LLMaterials *m=&s.materials;
 #ifdef LL_DESKTOP
     if(blueprintProbe&&blueprintProbe->out->id==a->id)blueprint_measure(a);
 #endif
     if(!m->count||m->controls&MAT_NO_GRIP)return 1;
+    /* TEST:grip-enabled */
 #ifdef LL_DESKTOP
     if(shore_v2(activeContext->shore.rules)){
         if(!a->holding&&a->grip<=.15f)return 1.f;
@@ -256,10 +268,10 @@ static float materials_drag(Mote *a){
         return mat_balance(a,&body,&pose)?pose.propulsion:1.f;
     }
 #endif
-    if(!a->holding&&a->grip>.15f){
+    if(/* TEST:pickup-guard */ !a->holding&&a->grip>.15f){
         float dx=0,dy=0;
         int i=mat_nearest(a,mat_pickup_radius(a),&dx,&dy);
-        if(i>=0){
+        if(i>=0 /* TEST:pickup-choice */){
             LLFrond *p=m->pieces+i;
             float x,y;mat_hand(a,&x,&y);
             mat_grab(a,i+1,limit(mat_axis(x-p->x,y-p->y,p->angle),-p->half,p->half));
@@ -304,6 +316,7 @@ static void mat_credit(Mote *a,int i,float saving){
     if(v->piece!=i+1||v->revision!=p->revision||s.tick-v->tick>HZ){
         v->piece=i+1;v->revision=p->revision;v->paid=0;v->energy=0;
     }
+    /* TEST:before-visit-credit */
     v->tick=s.tick;v->energy+=saving;
     if(v->paid||v->energy<.056f)return;
     v->paid=1;
@@ -327,6 +340,7 @@ static void mat_credit(Mote *a,int i,float saving){
 #include "renewal.h"
 #endif
 static float materials_cost(Mote *a,float cost){
+    /* TEST:cost-declarations */
     LLMaterials *m=&s.materials;
     a->assist=0;
     if(!m->count)return cost;
@@ -342,6 +356,7 @@ static float materials_cost(Mote *a,float cost){
     if(shoreRecord)shoreRecord->effort[shoreRecord->efforts++]=(LLShoreEffort){
         a->id,a->holding,a->holding?activeContext->shore.pair[slot(a)]:0,grip,carry};
 #endif
+    /* TEST:material-effort */
     if(m->controls&MAT_NO_COVER)return cost+effort;
     int z=grid(a->x,a->y),best=-1;
     float high=0.f,other=0.f;
@@ -349,7 +364,9 @@ static float materials_cost(Mote *a,float cost){
     for(int cx=(int)mx(0,z%15-1);cx<=mn(14,z%15+1);cx++)
     for(int i=matHead[cy*15+cx];i>=0;i=matNext[i]){
         LLFrond *p=m->pieces+i;
+        /* TEST:shade-candidate */
         if(p->owner||d2(p->x,p->y,a->x,a->y)>sq(72.f))continue;
+        /* TEST:shade-filter */
         if((m->controls&MAT_WILD_COVER)&&p->revision)continue;
         float cover=mat_shade(mat_separation(a->x,a->y,p),p->width,p->wet,mat_degree(p),p->wear);
         if(cover>high){other=high;high=cover;best=i;}
@@ -357,6 +374,7 @@ static float materials_cost(Mote *a,float cost){
     }
     if(best>=0){
         LLFrond *p=m->pieces+best;
+        /* TEST:shade-winner */
         if(p->maker&&p->placed&&s.tick>p->placed){
             float old=mat_dist2(a->x-p->priorX,a->y-p->priorY,p->priorAngle,p->half);
             float previous=mat_shade(old,p->width,p->wet,mat_degree(p),p->wear);
@@ -380,9 +398,11 @@ static float materials_cost(Mote *a,float cost){
     // Actual shade discount, independent of attribution to a past mover.
     if(footingRecord)footingRecord->actor[slot(a)].shade=cost-cost*(1-high);
 #endif
+    /* TEST:shade-resolved */
     return cost*(1-high)+effort;
 }
 static void mat_unlink(int a,int b){
+    /* TEST:before-unlink */
     LLMaterials *m=&s.materials;
 #ifdef LL_DESKTOP
     if(renewalRecord)renewal_link(a,b,NULL);
@@ -448,19 +468,24 @@ static void mat_bind_mode(int index,Mote *a,int tipOnly){
         if(!p->joined)p->joined=s.tick;
         if(!q->joined)q->joined=s.tick;
         ++m->joins;++m->links;
+        /* TEST:link-added */
         if(!m->firstBuild){m->firstBuild=s.tick;m->buildPiece=index+1;}
         if((p->broken>p->fixed&&p->broken<s.tick)||(q->broken>q->fixed&&q->broken<s.tick)){
             p->fixed=q->fixed=s.tick;m->repairs++;
+            /* TEST:before-repair-wear */
             p->wear*=.79f;q->wear*=.79f;
+            /* TEST:after-repair-wear */
 #ifdef LL_DESKTOP
             if(link){link->repair=1;link->wearAfter=p->wear;link->peerWearAfter=q->wear;}
 #endif
             if(!m->firstRepair){m->firstRepair=s.tick;m->repairPiece=index+1;}
         }
+        /* TEST:join-without-repair */
     }
 }
 static void mat_release(Mote *a,LLFrond *p){
     int i=a->holding-1;
+    /* TEST:before-release */
     p->owner=0;a->holding=0;p->torque=p->slipX=p->slipY=0;
 #ifdef LL_DESKTOP
     if(shore_v2(activeContext->shore.rules))activeContext->shore.pair[slot(a)]=0;
@@ -581,7 +606,9 @@ static void mat_finish(void){
         if(!a->holding)continue;
         if(a->holding<1||a->holding>m->count||m->pieces[a->holding-1].owner!=a->id){a->holding=0;continue;}
         handled[a->holding-1]=1;
+        /* TEST:before-haul */
         mat_haul(a);
+        /* TEST:after-haul-reed */
     }
     for(int i=0;i<m->count;i++){
         LLFrond *p=m->pieces+i;
