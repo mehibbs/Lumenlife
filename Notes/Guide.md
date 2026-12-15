@@ -274,7 +274,7 @@ Use **1–6** or the tabs to jump to any topic. Try **4** to delay a meal and se
 
 **7** opens **Light history** from any lesson. Choose a recorded decision with **1–3** or the arrow keys. Press **Space** to hide one neighbour’s pulse and compare the paths, then press it again to restore the original. **7** returns to your lesson with its experiment intact. The [three examples](Transmission.md) come from a recorded sea.
 
-[How to read the diagrams and check their sources](Learn.md) · [See how the network learns](../README.md#inside-a-lume)
+[How to read the diagrams and check their sources](Learn.md) · [See how the network learns](Encounters.md#inside-a-lume)
 
 ## Comparing siblings
 

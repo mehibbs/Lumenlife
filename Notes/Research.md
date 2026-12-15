@@ -27,7 +27,7 @@ The lesson pulls Zora’s preference towards Hal’s negative turn. **Both actua
 
 What if only part of the lesson mattered? At twelve seconds, omitting motor imitation alone leaves two meals. Omitting grip imitation alone preserves all three. By one minute, both the original and the full omission have six meals. A birth at tick 6,396 changes which random draws the worlds consume. Later differences in energy also include the consequences of other encounters and reproduction.
 
-[Replay the paths](../README.md#one-lesson-two-paths) · [All interventions](Data/6.0/Outcomes.csv) · [Detailed account](Intelligence6.md#the-encounter)
+[Replay the paths](Encounters.md#one-lesson-two-paths) · [All interventions](Data/6.0/Outcomes.csv) · [Detailed account](Intelligence6.md#the-encounter)
 
 ## How a decision changes the network
 
