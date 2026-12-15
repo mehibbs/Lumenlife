@@ -1,296 +1,359 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
-using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Markup;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
-internal sealed class Dashboard
+internal sealed partial class Dashboard
 {
-    readonly Session session;
+    readonly EngineClient client;
     readonly Window window;
-    readonly Frame frame = new Frame();
-    readonly Dictionary<string,Surface> draws = new Dictionary<string,Surface>();
-    readonly Stopwatch speedClock = Stopwatch.StartNew();
-    readonly Stopwatch sinceSave = Stopwatch.StartNew();
+    readonly string folder;
     readonly DispatcherTimer timer = new DispatcherTimer();
-    static readonly string[] Speeds={"P1","P10","P100","P300","Pmax"};
-    static readonly int[] Rates={1,10,100,300,-1};
-    static readonly string[] Charts={"People","Traits","Work"};
-    static readonly Brush Active=Surface.Paint("#29504F"), Inactive=Surface.Paint("#1A303A");
-    int rate=2, lastTick, lastNotice=-1, savedAt=-1;
-    bool recent, busy;
-    Process visit;
-    string message="";
-    DateTime until;
-    Button B(string name) { return (Button)window.FindName(name); }
-    TextBlock T(string name) { return (TextBlock)window.FindName(name); }
-    Border Box(string name) { return (Border)window.FindName(name); }
+    Reply status = new Reply();
+    string page, overlay;
+    string focusAfterCommand;
+    IInputElement previousFocus;
+    bool busy, finished;
+    Task poll;
+    string notice = "";
+
+    FrameworkElement Element(string name) { return (FrameworkElement)window.FindName(name); }
+    Button B(string name) { return (Button)Element(name); }
+    TextBlock T(string name) { return (TextBlock)Element(name); }
+    bool Active { get { return status.Session.Length > 0; } }
+
     void Click(string name, Action action)
     {
-        B(name).Click+=delegate { action(); };
+        B(name).Click += delegate { if (!busy && !finished) action(); };
     }
 
-    Dashboard(Session run)
+    internal Dashboard(EngineClient engine, string profile)
     {
-        session=run;
-        using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Dashboard.xaml"))
-            window=(Window)XamlReader.Load(stream);
-        window.MaxHeight=SystemParameters.WorkArea.Height;
-        window.MaxWidth=SystemParameters.WorkArea.Width;
-        foreach(string item in new[]{"Stats","Genes","Builds","Chart","Map"})
-        {
-            draws[item]=new Surface(frame,item);
-            Box(item).Child=draws[item];
-        }
-        for(int i=0;i<Rates.Length;i++)
-        {
-            int k=i;
-            Click(Speeds[i],delegate { rate=k; if(session.Running) session.Pace(Rates[k]); ResetRate(); Refresh(); });
-        }
-        for(int i=0;i<Charts.Length;i++)
-        {
-            int k=i;
-            Click(Charts[i],delegate {draws["Chart"].Mode=k; Refresh();});
-        }
-        Click("Pause",delegate {session.Pace(session.Running?0:Rates[rate]); ResetRate(); Refresh();});
-        Click("Recent",delegate {recent=true; Refresh();});
-        Click("All",delegate {recent=false; Refresh();});
-        Click("New",New);
-        Click("Save",delegate {Keep(false);});
-        Click("Explore",delegate {Keep(true);});
-        Box("Map").MouseLeftButtonDown+=(sender,args)=>{
-            if(session.Visiting || busy) return;
-            var map=Box("Map");
-            var pos=args.GetPosition(map);
-            double nearest=18*18;
-            int selected=0;
-            for(int i=0;i<frame.Values[1];i++)
-            {
-                double dx=frame.Points[i*6]*map.ActualWidth/1800-pos.X;
-                double dy=frame.Points[i*6+1]*map.ActualHeight/1170-pos.Y;
-                double distance=dx*dx+dy*dy;
-                if(distance<nearest) {nearest=distance; selected=(int)frame.Points[i*6+2];}
-            }
-            if(selected!=0) session.Pace(0);
-            frame.Selected=selected;
-            Refresh();
+        client = engine;
+        folder = profile;
+        using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Dashboard.xaml"))
+            window = (Window)XamlReader.Load(stream);
+        Rect area = SystemParameters.WorkArea;
+        window.MinWidth = Math.Min(window.MinWidth, area.Width);
+        window.MinHeight = Math.Min(window.MinHeight, area.Height);
+        window.Width = Math.Min(window.Width, area.Width);
+        window.Height = Math.Min(window.Height, area.Height);
+
+        BindLibrary();
+        BindLive();
+        BindDesktop();
+        Element("Viewport").SizeChanged += delegate { FitPage(); };
+        Click("New", () => StartWorld(true));
+        Click("Quick", () => StartWorld(false));
+        Click("Exit", Quit);
+        Click("Reconnect", Connect);
+        Click("Leave", Finish);
+        Click("Dismiss", () => Inform(""));
+        Click("Menu", MainMenu);
+        Click("Explore", () => Visit(false));
+        Click("RetryIntro", () => Visit(true));
+        window.PreviewKeyDown += KeyDown;
+        window.Closing += Closing;
+        window.Closed += delegate {
+            timer.Stop();
+            DisposeTray();
         };
-        window.Closing+=(sender,args)=>{
-            if(session.Visiting || busy)
-            {
-                args.Cancel=true;
-                Info(session.Visiting?"Return from 3D with F11 before closing.":"Saving. Please wait a moment.");
-                return;
-            }
-            session.Pace(0);
-            try {session.Save();}
-            catch(Exception ex)
-            {
-                args.Cancel=MessageBox.Show(window,ex.Message+"\nClose without saving the latest changes?",
-                    "Could not save",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes;
-            }
-        };
-        window.Closed+=delegate {timer.Stop();};
-        timer.Interval=TimeSpan.FromMilliseconds(200);
-        timer.Tick+=delegate {
-            if(visit!=null && visit.HasExited) Return();
-            if(!busy && !session.Visiting && sinceSave.Elapsed.TotalSeconds>=90 && savedAt!=session.Tick)
-                Keep(false);
-            Refresh();
-        };
-        if(session.DiskBytes>0)
+        timer.Interval = TimeSpan.FromMilliseconds(400);
+        timer.Tick += delegate { Poll(); };
+        Page("Home", "New");
+    }
+
+    void Page(string name, string focus)
+    {
+        page = name;
+        foreach (var item in new[] { "Home", "Live", "Browser", "Settings" })
+            Show(item, name == item);
+        FitPage();
+        ((ScrollViewer)Element("Viewport")).ScrollToHome();
+        UpdateNotice();
+        Focus(focus);
+    }
+
+    // Give field notes and the world picker a bounded viewport of their own.
+    // Only scroll the whole page when the zoomed controls no longer fit.
+    void FitPage()
+    {
+        var content = Element("ContentArea");
+        var viewport = Element("Viewport");
+        double scale = preferences != null && preferences.Zoom ? 1.25 : 1;
+        double available = viewport.ActualHeight;
+        if (viewport.ActualWidth < content.MinWidth * scale)
+            available -= SystemParameters.HorizontalScrollBarHeight;
+        content.MinHeight = page == "Live" ? 610 : 490;
+        if (available > 0) content.Height = Math.Floor(available / scale);
+    }
+
+    void Show(string name, bool visible)
+    {
+        Element(name).Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    void Focus(string name)
+    {
+        if (busy) focusAfterCommand = name;
+        else Element(name).Focus();
+    }
+
+    void Overlay(string name)
+    {
+        if (overlay == null && name != null) previousFocus = Keyboard.FocusedElement;
+        overlay = name;
+        foreach (var item in new[] { "ClosingChoice", "Waiting", "Offline" })
+            Show(item, name == item);
+        Show("Shade", name != null);
+        Element("Pages").IsEnabled = name == null;
+        if (name == "Offline") B("Reconnect").Focus();
+        if (name == "ClosingChoice") B("CancelClose").Focus();
+        if (name == null && previousFocus != null)
         {
-            savedAt=session.Tick;
-            Info(session.Recovered?"Recovered the previous checkpoint. Check the date before running.":"Your sea is paused. Choose Run to continue.");
+            previousFocus.Focus();
+            previousFocus = null;
         }
-        else session.Pace(Rates[rate]);
-        ResetRate();
-        Refresh();
     }
 
-    void ResetRate()
+    void Inform(string text)
     {
-        lastTick=session.Tick;
-        speedClock.Restart();
-        T("Rate").Text="";
+        notice = text;
+        UpdateNotice();
     }
 
-    void Info(string text)
+    void UpdateNotice()
     {
-        message=text;
-        until=DateTime.UtcNow.AddSeconds(9);
+        string text = status.Warning;
+        if (text.Length > 0 && Active && status.SavedTick >= 0)
+            text += "  Last save at " + Frame.Time(status.SavedTick) + " world time.";
+        if (notice.Length > 0 && notice != status.Warning)
+            text += (text.Length == 0 ? "" : "  ") + notice;
+        Show("Notice", text.Length > 0);
+        Show("Dismiss", notice.Length > 0);
+        Show("RetryIntro", retryIntro && page == "Live" && status.Tick == 0);
+        T("Explanation").ToolTip = T("Explanation").Text = text;
     }
 
-    void New()
+    // Only the engine advances time. Keep a single observation in flight and
+    // finish it before changing session, selection or chart range.
+    void Poll()
     {
-        bool running=session.Running;
-        session.Pace(0);
-        if(MessageBox.Show(window,"Start a new Wild sea? This replaces your current sea and its charts.",
-            "New sea",MessageBoxButton.OKCancel,MessageBoxImage.Question,MessageBoxResult.Cancel)!=MessageBoxResult.OK)
-        {
-            if(running) session.Pace(Rates[rate]);
-            return;
-        }
-        session.NewSea();
-        savedAt=-1;
-        lastNotice=-1;
-        frame.Selected=0;
-        Info("A new Wild sea has begun.");
-        session.Pace(Rates[rate]);
-        ResetRate();
-        Refresh();
-        Keep(false);
+        if (wake != null && wake.WaitOne(0) && !visiting) Restore();
+        if (busy || !Active || overlay == "Offline" || (poll != null && !poll.IsCompleted)) return;
+        if ((!window.IsVisible || page != "Live" || status.Speed == 0) && ++skip < 5) return;
+        skip = 0;
+        poll = Observe();
     }
 
-    async void Keep(bool explore)
+    int skip;
+    async Task Observe()
     {
-        if(busy || session.Visiting) return;
-        busy=true;
-        if(explore) session.Pace(0);
-        Refresh();
         try
         {
-            savedAt=await Task.Run(()=>session.Save());
-            if(explore)
+            if (!window.IsVisible || page != "Live")
             {
-                visit=session.Open(frame.Selected,false);
-                ResetRate();
+                Reply next = await Call("Status");
+                if (next.Session != status.Session) throw new IOException("The engine session changed.");
+                Accept(next);
             }
-            else Info("Saved at "+Frame.Time(savedAt)+" world time.");
+            else await ReadFrame();
         }
-        catch(Exception ex)
+        catch (Exception error) { Disconnected(error); }
+    }
+
+    Task<Reply> Call(string verb, string value = "", int number = 0)
+    {
+        return Task.Run(() => client.Call(verb, value, number));
+    }
+
+    void Accept(Reply next)
+    {
+        if (next.Session != status.Session)
         {
-            session.Pace(0);
-            Info(ex.Message);
+            ResetDisplay();
+            notice = "";
         }
+        status = next;
+        UpdateNotice();
+        UpdateTray();
+    }
+
+    // A failed command may already have reached the engine. Ask where it
+    // landed before offering another action. Never repeat it automatically.
+    async void Run(string progress, Func<Task> action, bool connecting = false)
+    {
+        if (busy || finished) return;
+        busy = true;
+        try
+        {
+            if (progress != null)
+            {
+                Overlay("Waiting");
+                T("Progress").Text = progress;
+            }
+            if (poll != null) await poll;
+            if (!connecting && overlay == "Offline") return;
+            Exception failure = null;
+            try { await action(); }
+            catch (Exception ex) { failure = ex; }
+            if (failure != null)
+            {
+                if (connecting) Disconnected(failure);
+                else await Recover(failure);
+            }
+        }
+        catch (Exception error) { Disconnected(error); }
         finally
         {
-            sinceSave.Restart();
-            busy=false;
-            Refresh();
+            busy = false;
+            if (!finished && overlay == "Waiting") Overlay(null);
+            if (!finished && focusAfterCommand != null && overlay == null)
+                Focus(focusAfterCommand);
+            focusAfterCommand = null;
         }
     }
 
-    void Return()
+    void Disconnected(Exception error)
     {
-        visit.Dispose();
-        visit=null;
-        bool accepted=session.Finish();
-        ResetRate();
-        if(window.WindowState==WindowState.Minimized) window.WindowState=WindowState.Normal;
-        window.Activate();
-        if(accepted)
+        if (window.IsLoaded) Restore();
+        T("Problem").Text = error.Message + "\n\nThe world may still be running. Reconnect to check its state. Closing this window leaves the engine alone.";
+        Overlay("Offline");
+    }
+
+    async Task Recover(Exception error)
+    {
+        Reply actual = await Call("Status");
+        bool changed = actual.Session != status.Session;
+        Accept(actual);
+        if (Active)
         {
-            Info("Back from Explore. Choose Run to continue.");
-            if(savedAt!=session.Tick) Keep(false);
+            if (changed || page != "Settings") Page("Live", "Pause");
+            await ReadFrame();
         }
-        else Info("3D visit did not return a verified sea. Kept the starting point.");
+        else if (changed || page == "Live") Page("Home", "Load");
+        Inform(error.Message == status.Warning ? "" : error.Message);
     }
 
-    void Mark(string name,bool selected)
+    void Connect()
     {
-        B(name).Background=selected?Active:Inactive;
-        B(name).Foreground=selected?Surface.Mint:Surface.White;
-        B(name).BorderBrush=selected?Surface.Mint:Surface.GridLine;
+        Run("Connecting to the world engine…", async () => {
+            if (preferences == null) ReadSettings();
+            Accept(await Task.Run(() => client.Connect()));
+            if (status.Awake != preferences.Awake)
+                Accept(await Call("Awake", "", preferences.Awake ? 1 : 0));
+            if (Active)
+            {
+                await ReadFrame();
+                Page("Live", "Pause");
+            }
+            else Page("Home", "New");
+            timer.Start();
+        }, true);
     }
-    void Refresh()
+
+    void StartWorld(bool cinematic)
     {
-        bool visiting=session.Visiting;
-        bool running=session.Running;
-        session.Read(frame,recent);
-        if(frame.SelectedIndex()<0) frame.Selected=0;
-        foreach(var item in draws.Values) item.InvalidateVisual();
-        for(int i=0;i<Speeds.Length;i++) Mark(Speeds[i],i==rate);
-        for(int i=0;i<Charts.Length;i++) Mark(Charts[i],i==draws["Chart"].Mode);
-        Mark("Recent",recent);
-        Mark("All",!recent);
-        B("Explore").IsEnabled=B("Save").IsEnabled=B("New").IsEnabled=!busy&&!visiting;
-        B("Pause").IsEnabled=!visiting && !busy && session.Reason=="";
-        B("Pause").Content=running?"Ⅱ   Pause":"▶   Run";
-        ((StackPanel)window.FindName("Pacing")).IsEnabled=!visiting;
-        T("Time").Text=Frame.Time(frame.Tick);
-        T("Era").Text="Era "+frame.Values[4];
-        T("Activity").Text=visiting?(Core.VisitPhase()==3?"In 3D":"Opening 3D"):running?"Running":"Paused";
-        T("Activity").Foreground=running?Surface.Mint:Surface.Gold;
-        if(speedClock.Elapsed.TotalSeconds>=1)
+        Run("Preparing a new Wild sea…", async () => {
+            Accept(await Call("New"));
+            Page("Live", "Pause");
+            if (cinematic) await Explore(true);
+            else
+            {
+                Accept(await Call("Pace", "", 100));
+                await ReadFrame();
+            }
+        });
+    }
+
+    void MainMenu()
+    {
+        Run("Saving before returning to the menu…", async () => {
+            Accept(await Call("Menu"));
+            Page("Home", "Load");
+        });
+    }
+
+    void Quit()
+    {
+        Run(Active ? "Saving before exit…" : "Closing Lumenlife…", async () => {
+            await Call("Quit");
+            Finish();
+        });
+    }
+
+    void Finish()
+    {
+        finished = true;
+        window.Dispatcher.BeginInvoke(new Action(window.Close));
+    }
+
+    void Closing(object sender, CancelEventArgs args)
+    {
+        if (finished) return;
+        args.Cancel = true;
+        if (busy) return;
+        if (overlay == "Offline") Finish();
+        else if (overlay == "ClosingChoice") Overlay(null);
+        else if (Active) ChooseClose();
+        else Quit();
+    }
+
+    void KeyDown(object sender, KeyEventArgs args)
+    {
+        if (busy || args.IsRepeat) return;
+        if (overlay == "ClosingChoice" && args.Key == Key.Escape) Overlay(null);
+        else if (overlay != null) return;
+        else if (page == "Settings" && args.Key == Key.Escape) EndSettings();
+        else if (page == "Browser" && args.Key == Key.Escape) Page("Home", "Load");
+        else if (page == "Live")
         {
-            double pace=(frame.Tick-lastTick)/(16*speedClock.Elapsed.TotalSeconds);
-            T("Rate").Text=running?pace.ToString(pace<10?"0.0":"0")+"× actual":"";
-            lastTick=frame.Tick;
-            speedClock.Restart();
+            if (args.Key == Key.Escape) MainMenu();
+            else if (args.Key == Key.F11) Visit(false);
+            else if (Keyboard.Modifiers == ModifierKeys.Control && args.Key == Key.S) Save();
+            else if (Keyboard.Modifiers == ModifierKeys.Control && args.Key == Key.Space) TogglePause();
+            else return;
         }
-        if(!running) T("Rate").Text="";
-        int selected=frame.SelectedIndex();
-        T("MapLabel").Text=frame.Values[15]+" on land";
-        T("MapInfo").Text=selected<0?
-            (frame.Values[1]==0?"No living Lumes": "Largest line  #"+frame.Values[21]+"   ·   "+frame.Values[22]+" living   ·   Click a Lume"):
-            "Lume #"+frame.Selected+"   ·   Gen "+frame.Points[selected*6+3]+"   ·   Line #"+frame.Points[selected*6+4];
-        T("Disk").Text=session.DiskBytes==0?"No save yet":(session.DiskBytes/1048576.0).ToString("0.00")+" MiB on disk";
-        T("Status").Text=visiting?"Simulate is paused. Press F11 in Explore to return with the current sea.":
-            busy?"Saving the present…":session.Reason!=""?session.Reason:DateTime.UtcNow<until?message:
-            "Wild   /   "+(savedAt<0?"Autosaves every 90 seconds":"Last save "+Frame.Time(savedAt))+
-            "   ·   Dashboard samples every "+(recent?4:frame.Values[31]/16)+" world seconds";
-        T("Status").TextTrimming=TextTrimming.CharacterEllipsis;
-        T("Status").Margin=new Thickness(0,0,145,0);
-        T("Status").ToolTip=T("Status").Text;
-        Notes();
+        else return;
+        args.Handled = true;
     }
 
-    void Notes()
-    {
-        string[] names={"","First founders arrived","Generation {0} reached","First landing",
-            "First frond picked up","First frond moved","First fronds joined",
-            "First useful move","First shared cover","First repair recorded","First shared site"};
-        int count=frame.Value(Metric.Events);
-        if(lastNotice==frame.Events[0] && lastNotice>=0) return;
-        lastNotice=frame.Events[0];
-        var content=(StackPanel)window.FindName("Notes");
-        content.Children.Clear();
-        foreach(int i in Enumerable.Range(0,count).OrderByDescending(k=>frame.Events[k*3]))
-        {
-            int kind=frame.Events[3*i+1], value=frame.Events[3*i+2];
-            var row=new DockPanel { Margin=new Thickness(0,5,0,5) };
-            row.Children.Add(new TextBlock { Text=Frame.Time(frame.Events[3*i]), Width=82, Foreground=Surface.Muted, FontSize=12 });
-            string label=kind==1 && value>1?"Era "+value+" began":String.Format(names[kind],value);
-            row.Children.Add(new TextBlock { Text=label,Foreground=kind==2?Surface.White:Surface.Gold,
-                                             TextWrapping=TextWrapping.Wrap, FontSize=13 });
-            content.Children.Add(row);
-        }
-    }
-
-    internal static string GamePath()
-    {
-        return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe");
-    }
+    EventWaitHandle wake;
 
     [STAThread]
-    static int Main(string[] args)
+    static int Main()
     {
         try
         {
-            var app=new Application();
-            string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                       "Lumenlife","Simulate140");
-            using(var run=new Session(folder,GamePath()))
+            string folder = EngineClient.DefaultFolder();
+            var client = new EngineClient(folder);
+            bool first;
+            using (var signal = new EventWaitHandle(false, EventResetMode.AutoReset,
+                                                    client.PipeName + "-desktop", out first))
             {
-                var board=new Dashboard(run);
-                board.timer.Start();
-                app.Run(board.window);
+                if (!first)
+                {
+                    signal.Set();
+                    return 0;
+                }
+                var app = new Application();
+                var desk = new Dashboard(client, folder);
+                desk.wake = signal;
+                desk.window.Loaded += delegate { desk.Connect(); };
+                app.Run(desk.window);
             }
             return 0;
         }
-        catch(Exception ex)
+        catch (Exception error)
         {
-            MessageBox.Show(ex is IOException ? "Check that Simulate is not already open.\n"+ex.Message : ex.ToString(),
-                            "Lumenlife · Simulate",MessageBoxButton.OK,MessageBoxImage.Warning);
+            MessageBox.Show(error.Message, "Lumenlife", MessageBoxButton.OK, MessageBoxImage.Warning);
             return 1;
         }
     }

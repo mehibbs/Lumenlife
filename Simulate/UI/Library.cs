@@ -1,0 +1,165 @@
+using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+
+internal sealed partial class Dashboard
+{
+    ListBox worlds;
+
+    void BindLibrary()
+    {
+        worlds = (ListBox)Element("Worlds");
+        Click("Load", Browse);
+        Click("Back", () => Page("Home", "Load"));
+        Click("Open", OpenSelected);
+        worlds.MouseDoubleClick += delegate(object sender, MouseButtonEventArgs args) {
+            if (ItemsControl.ContainerFromElement(worlds, args.OriginalSource as DependencyObject) is ListBoxItem)
+                OpenSelected();
+        };
+        worlds.KeyDown += delegate(object sender, KeyEventArgs args) {
+            if (args.Key != Key.Enter) return;
+            args.Handled = true;
+            OpenSelected();
+        };
+        Click("HomeSettings", EditSettings);
+        Click("GameSettings", EditSettings);
+        Click("Apply", Apply);
+        Click("CancelSettings", EndSettings);
+    }
+
+    ListBoxItem Preview(WorldInfo world)
+    {
+        var fields = new[] { world.Name, Frame.Time(world.Tick), world.Population.ToString("N0"),
+            world.Depth.ToString("N0"), world.PlayedUtc.ToLocalTime().ToString("g") };
+        var row = new UniformGrid { Columns = fields.Length };
+        foreach (string value in fields)
+        {
+            row.Children.Add(new TextBlock {
+                Text = value, ToolTip = value, Margin = new Thickness(0, 0, 6, 0),
+                TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = row.Children.Count == 0 ? Surface.Mint : Surface.White
+            });
+        }
+        var item = new ListBoxItem { Content = row, Tag = world.Id };
+        AutomationProperties.SetName(item, String.Join(", ", fields));
+        return item;
+    }
+
+    void Browse()
+    {
+        Run("Finding your saved worlds…", async () => {
+            Reply list = await Call("List");
+            Accept(list);
+            worlds.Items.Clear();
+            foreach (WorldInfo world in list.Worlds) worlds.Items.Add(Preview(world));
+            bool any = worlds.Items.Count > 0;
+            B("Open").IsEnabled = any;
+            Show("Empty", !any);
+            if (any)
+            {
+                worlds.SelectedIndex = 0;
+                worlds.ScrollIntoView(worlds.SelectedItem);
+            }
+            Page("Browser", any ? "Worlds" : "Back");
+        });
+    }
+
+    void OpenSelected()
+    {
+        var item = worlds.SelectedItem as ListBoxItem;
+        if (item == null) return;
+        Run("Opening your world paused…", async () => {
+            Accept(await Call("Load", (string)item.Tag));
+            await ReadFrame();
+            Page("Live", "Pause");
+        });
+    }
+
+    // Only desktop preferences live here. The engine owns every world file.
+    sealed class Preferences
+    {
+        internal bool Awake = true, Zoom;
+        internal string Close = "Ask", Size = "Large";
+    }
+
+    static readonly string[] CloseOptions = { "Ask", "Tray", "Quit" };
+    static readonly string[] Sizes = { "Small", "Medium", "Large", "Wide" };
+    static readonly string[] DisplayArguments = { "-ResX=1024 -ResY=640", "-ResX=1280 -ResY=720",
+        "-ResX=1440 -ResY=900", "-ResX=1920 -ResY=1080" };
+    Preferences preferences;
+    string SettingsPath { get { return Path.Combine(folder, "Desktop.settings"); } }
+
+    void ReadSettings()
+    {
+        var saved = new Preferences();
+        if (File.Exists(SettingsPath))
+        {
+            foreach (var line in File.ReadAllLines(SettingsPath))
+            {
+                if (line == "AllowSleep") saved.Awake = false;
+                if (line == "LargerText") saved.Zoom = true;
+                if (Array.IndexOf(CloseOptions, line) >= 0) saved.Close = line;
+                if (Array.IndexOf(Sizes, line) >= 0) saved.Size = line;
+            }
+        }
+        SetPreferences(saved);
+    }
+
+    void SetPreferences(Preferences value)
+    {
+        preferences = value;
+        double zoom = value.Zoom ? 1.25 : 1;
+        Element("ContentArea").LayoutTransform = new ScaleTransform(zoom, zoom);
+        FitPage();
+    }
+
+    void Store(Preferences value)
+    {
+        Directory.CreateDirectory(folder);
+        string temp = SettingsPath + ".tmp";
+        File.WriteAllLines(temp, new[] { value.Awake ? "KeepAwake" : "AllowSleep",
+            value.Zoom ? "LargerText" : "StandardText", value.Close, value.Size });
+        if (File.Exists(SettingsPath)) File.Replace(temp, SettingsPath, null);
+        else File.Move(temp, SettingsPath);
+        SetPreferences(value);
+    }
+
+    ToggleButton Option(string name) { return (ToggleButton)Element(name); }
+
+    void EditSettings()
+    {
+        Option("Awake").IsChecked = preferences.Awake;
+        Option("Zoom").IsChecked = preferences.Zoom;
+        Option(preferences.Close).IsChecked = true;
+        Option(preferences.Size).IsChecked = true;
+        Page("Settings", "Awake");
+    }
+
+    void EndSettings()
+    {
+        if (Active) Page("Live", "GameSettings");
+        else Page("Home", "HomeSettings");
+    }
+
+    void Apply()
+    {
+        var updated = new Preferences {
+            Awake = Option("Awake").IsChecked == true,
+            Zoom = Option("Zoom").IsChecked == true,
+            Close = Array.Find(CloseOptions, name => Option(name).IsChecked == true),
+            Size = Array.Find(Sizes, name => Option(name).IsChecked == true)
+        };
+        Run("Applying settings…", async () => {
+            Store(updated);
+            Accept(await Call("Awake", "", updated.Awake ? 1 : 0));
+            Inform("");
+            EndSettings();
+            if (Active) await ReadFrame();
+        });
+    }
+}
