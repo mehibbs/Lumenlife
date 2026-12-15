@@ -473,12 +473,15 @@ Automatic detail starts on. **P** locks full quality at every speed, and P again
 
 | Mode | Scene resolution per axis | Creature geometry |
 | --- | ---: | --- |
-| ¼×, 1×, paused, any film | 100% | Full detail profile |
+| ¼×, paused, opening films | 100% | Full detail profile |
+| 1× | 100% | In crowded live scenes some background Lumes use simpler meshes |
 | 3× | 87% | A smaller set of distant Lumes has fine anatomy |
 | 10× | 75% | The smallest budget for background anatomy |
 | Full detail lock | 100% | Full detail profile at all speeds |
 
-Unreal reconstructs the final image with temporal super resolution. The selected creature always uses its most detailed mesh. At 10×, pausing or choosing 1× restores the highest profile immediately. Every creature still takes the same number of decisions per simulated minute.
+Unreal reconstructs the final image with temporal super resolution. The selected Lume keeps its most detailed mesh. At normal speed, the lighter crowd setting can apply after three simulated minutes when more than 20 Lumes are alive. You may see simpler eyes, feet and fins on nearby animals at the edge of the view. Pause or press **P** to see the full profile.
+
+At 10×, automatic detail also uses fewer drifting particles and screen-space reflections. Returning to 1× restores normal reflections and scene resolution. Every creature still takes the same number of decisions per simulated minute.
 
 ## At the waterline
 

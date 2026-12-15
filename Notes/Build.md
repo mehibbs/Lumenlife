@@ -2,6 +2,28 @@
 
 ## The Long Return verification
 
+See [the measured results and omissions](Review129.md). Run `node Tests/ReturnFrames/CheckReview.cjs` to check the saved tables without launching the game. The final 12.9 comparisons use [RunCrowd.ps1](../Tests/ReturnFrames/RunCrowd.ps1) and the reviewed package identity. Use a fresh run tag on an idle powered Windows system. Supply the original packaged Windows folders and the inner Shipping hash. The example below assumes `$Prior` holds the 11.2 folder and `$Previous` holds 12.8.
+
+```powershell
+$reference = Join-Path $PWD 'Saved/Reader112.csv'
+node Tests/ReturnFrames/CheckReview.cjs $reference
+$runner = './Tests/ReturnFrames/RunCrowd.ps1'
+& $runner -Phase Check
+$options = @{
+    Candidate = $Windows
+    CandidateCommit = 'd3adce706a2422ede54a078ce33731ad396197d8'
+    CandidateSHA256 = '7D451304E1DF6E50253C89DB98DB8B70D98D51B7F190D0596C4912CDA92C5977'
+    Taste = $reference
+    Operator = 'bench'
+}
+& $runner -Phase Prepare -Tag Review112 -Baseline 11.2 -Prior $Prior @options
+& $runner -Phase Batch -Tag Review112
+& $runner -Phase Prepare -Tag Review128 -Baseline 12.8 -Prior $Previous @options
+& $runner -Phase Batch -Tag Review128
+```
+
+Use [the live reader](../Tests/ReturnLive/README.md) for the separate elapsed test. Its report retains failed windows. The initial 12.9 measurements used [Run129.ps1](../Tests/ReturnFrames/Run129.ps1). The two 10× experiments used [the renderer comparison](../Tests/ReturnFrames/Repair.md). For the 1× trial use the final runner with `-Baseline 12.9`, the original 12.9 archive as `-Prior` and `-Cells '112-91638-1,3-91638-1,101-91638-1'` at preparation.
+
 Run `./Tests/FastForward/Session.ps1 -AllRules -Tag AllSeas` to compare the full one-hour session, automatic restore and continuation against uninterrupted play at 100× and 300×. It uses a synthetic clock and finishes with a separate two-hour interrupted run. Use the packaged delivery test for actual speeds.
 
 Run `./Tests/ReturnView/Run.ps1 -Windows $Windows -Baseline $Prior -Tag Matched` with the earlier and current Windows directories. This compares the subject, lens, date and world checksums of all nine gallery shots and checks six learning diagrams and three recorded light decisions. Use `./Tests/ReturnView/Compare.ps1 -Run ./Saved/ReturnView/Matched -Out ./Saved/Comparison` to make a local viewer. Keep the two image directories beside `index.html`.

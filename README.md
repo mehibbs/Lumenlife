@@ -170,6 +170,8 @@ Across 96 seas, hiding one sender’s light reversed **375 turns**. It happened 
 
 **Lumenlife 12.9 · The Long Return** runs on Windows. Start **Lumenlife.exe** in the [Windows package](Notes/Build.md#keep-the-primary-checkout-current) or [build from source](#build-and-run).
 
+Press **8** during live play to advance by 10 minutes, an hour, six hours or continuously at **100×** or **300×**. The overview shows the actual speed. Save first if you want to return to the start of the jump. Read the [Windows review](Notes/Review129.md) for measured rates and busy-world limits.
+
 Start in **Free roam**. Drag with the middle mouse button or use **Shift + arrows** to move across the sea. Choose **Look closer → Just now** to replay up to six seconds and **Return to my view** to pick up where you left off.
 
 Ordinary wild is the default. The guided recordings run on separate copies. Older saves open in the game version that made them.
