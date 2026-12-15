@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "../FoodCatalogue/Examples.h"
-#include "../../Bridge/Core/food_yield.h"
+#include "../../LumenCore/Core/food_yield.h"
 #ifdef NDEBUG
 #error The meal pilot requires assertions
 #endif

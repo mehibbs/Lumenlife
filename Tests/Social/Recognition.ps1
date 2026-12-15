@@ -25,15 +25,15 @@ if(!$ReportOnly){
         $env:INCLUDE="$vc\include;$kits\Include\$sdk\ucrt;$kits\Include\$sdk\shared;$kits\Include\$sdk\um"
         $env:LIB="$vc\lib\x64;$kits\Lib\$sdk\ucrt\x64;$kits\Lib\$sdk\um\x64"
         Write-Host "MSVC $ver, Windows SDK $sdk"
-        foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen'){
+        foreach($source in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen'){
             $dest=New-Item -ItemType Directory -Force -Path "src/$source"
             Get-ChildItem -LiteralPath "$Root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
         }
         New-Item -ItemType Directory -Force -Path 'src/Tests' | Out-Null
         Copy-Item -LiteralPath "$Root/Tests/Lab.h" -Destination 'src/Tests'
         Copy-Item -LiteralPath "$PSScriptRoot/Recognition.c" -Destination 'src'
-        $brain='src/Bridge/Core/brain.h'
-        $engine='src/Bridge/Core/engine.c'
+        $brain='src/LumenCore/Core/brain.h'
+        $engine='src/LumenCore/Core/engine.c'
         $hooks=@'
 static void inspect_input(Mote *a,const float *sensors);
 static float inspect_drive(Mote *a,SocialBody *b,int k);

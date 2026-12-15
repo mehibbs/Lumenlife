@@ -88,12 +88,12 @@ try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     if($Phase -eq 'Build'){
-        foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen','Tests/Social'){
+        foreach($source in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen','Tests/Social'){
             $dest=New-Item -ItemType Directory -Force -Path "src/$source"
             Get-ChildItem -LiteralPath "$root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
         }
         Copy-Item -LiteralPath "$root/Tests/Lab.h" -Destination src/Tests
-        Copy-Item -LiteralPath "$PSScriptRoot/Taps.h","$PSScriptRoot/Control.h" -Destination src/Bridge/Core
+        Copy-Item -LiteralPath "$PSScriptRoot/Taps.h","$PSScriptRoot/Control.h" -Destination src/LumenCore/Core
         $prior=Get-Content -Raw -LiteralPath "$root/Tests/WorkingShore/Field.c"
         $entry=$prior.IndexOf('int main(int argc,char **argv)')
         $header=$prior.IndexOf('puts("seed,rules,tick,hash')
@@ -101,7 +101,7 @@ try {
         if($entry -lt 1 -or $header -lt $entry -or $end -lt $header){throw 'Check historical field reader'}
         $reader=$prior.Substring(0,$entry)+'static void print_fields(void){'+$prior.Substring($header,$end-$header)+'}'
         Set-Content -LiteralPath src/Tests/Social/FieldReader.h -Encoding utf8 -Value $reader
-        $engine='src/Bridge/Core/engine.c'
+        $engine='src/LumenCore/Core/engine.c'
         foreach($hook in @(
             @($engine,'/* TEST:before-signals */','#include "Taps.h"'),
             @($engine,'/* TEST:light-offered */','taps.offers++;'),
@@ -110,7 +110,7 @@ try {
             @($engine,'/* TEST:before-tick */','start_taps();'),
             @($engine,'/* TEST:after-upkeep */','capture_control();'),
             @($engine,'/* TEST:before-motion */','memcpy(taps.motor[slot(a)],a->motor,sizeof a->motor);'),
-            @('src/Bridge/Core/signals.h','  lab.light+=cost;','  lab.light+=cost;taps.signal[a-s.life]=cost;')
+            @('src/LumenCore/Core/signals.h','  lab.light+=cost;','  lab.light+=cost;taps.signal[a-s.life]=cost;')
         )){
             $path,$key,$replacement=$hook
             $body=Get-Content -Raw -LiteralPath $path

@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "LiveTrace.h"
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 static LLContext sea;
 static LLHistory journal;

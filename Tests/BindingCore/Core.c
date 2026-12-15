@@ -1,7 +1,7 @@
 // Fixed single-movement fixtures, independent of the study ledgers.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 static LLContext sea,plain,control,bypass;
 static LLRenewalTick recordTick,off;
 

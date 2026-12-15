@@ -1,5 +1,5 @@
-#include "../../Bridge/Core/tip_line.h"
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/Core/tip_line.h"
+#include "../../LumenCore/LumenCore.c"
 
 _Static_assert(sizeof(LLTipLife)==32,"Tip life storage");
 

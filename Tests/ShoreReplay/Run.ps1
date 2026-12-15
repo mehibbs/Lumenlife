@@ -43,7 +43,7 @@ try {
         $core="$root/Tests/Birth101/Fixture.c"
         $client="$root/Tests/Birth101/Birth.cpp"
     }elseif($Lights -or $Flow -or $Footing -or $Renewal -or $District -or $Blueprint -or $Tips -or $Meals){
-        $core="$root/Bridge/LumenCore.c"
+        $core="$root/LumenCore/LumenCore.c"
         $client="$PSScriptRoot/$($PSCmdlet.ParameterSetName).cpp"
     }else{
         $core="$PSScriptRoot/Pair.c"

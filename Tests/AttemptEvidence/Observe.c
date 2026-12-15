@@ -2,7 +2,7 @@
 // switches, extra draws or player actions. Each output belongs to one seed.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #ifdef NDEBUG
 #error This study requires assertions
 #endif

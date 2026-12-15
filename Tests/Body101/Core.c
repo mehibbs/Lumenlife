@@ -2,7 +2,7 @@
 // breeding or death. No birth marker or kinship reaches the learner.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 enum { V1_BYTES=2832256, V1_ENTRY=72 };
 _Static_assert(offsetof(LLContext,shore)+offsetof(ShoreState,bias)==V1_BYTES,"Preserve rule 100 prefix");

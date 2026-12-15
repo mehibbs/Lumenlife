@@ -15,7 +15,7 @@
 #ifndef NATIVE_TIMING
 #define LL_LAB 1
 #endif
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 static LLContext sea;
 static LLHistory observer;

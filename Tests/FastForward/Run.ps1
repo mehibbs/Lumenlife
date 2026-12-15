@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 $folder = "$root/Saved/FastForward/$Tag"
 $head = git -C $root rev-parse HEAD
 if ($LASTEXITCODE) { throw 'Missing source revision' }
-$changes = git -C $root status --porcelain -- Bridge Source Tests/FastForward Tests/Performance100 Tests/Performance97/Session.ps1 Tests/ShoreReplay
+$changes = git -C $root status --porcelain -- LumenCore Source Tests/FastForward Tests/Performance100 Tests/Performance97/Session.ps1 Tests/ShoreReplay
 if ($LASTEXITCODE) { throw 'Cannot check native inputs' }
 
 function Test-FastForwardOverlap([int]$Own = 0) {
@@ -126,12 +126,12 @@ try {
 
     # Only the separate decision check sees these hooks. Keep the native
     # throughput binary and every tracked source free of instrumentation.
-    foreach ($dir in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen') {
+    foreach ($dir in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen') {
         New-Item -ItemType Directory -Force -Path "Trace/$dir" | Out-Null
         Get-ChildItem -File -LiteralPath "$root/$dir" | Where-Object Extension -In '.c','.inc','.h' |
             Copy-Item -Destination "Trace/$dir"
     }
-    $engine = "$($run.FullName)/Trace/Bridge/Core/engine.c"
+    $engine = "$($run.FullName)/Trace/LumenCore/Core/engine.c"
     Edit-Once $engine '/* TEST:tick-advanced */' 'if(activeContext==live100_world)live100_totals.ticks++;'
     Edit-Once $engine '/* TEST:decision-made */' @'
     if (activeContext == live100_world)

@@ -5,13 +5,13 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const [root,out]=process.argv.slice(2);
 const scratch=path.resolve(out,'source');
 assert(!path.resolve(root).toLowerCase().startsWith(scratch.toLowerCase()));
-for(const directory of ['Bridge','Bridge/Core','Source/ThirdParty/Lumen','Tests']){
+for(const directory of ['LumenCore','LumenCore/Core','Source/ThirdParty/Lumen','Tests']){
     const source=path.join(root,directory),target=path.join(scratch,directory);
     fs.mkdirSync(target,{recursive:true});
     const files=directory==='Tests'?['Lab.h']:fs.readdirSync(source).filter(k=>/\.(h|c|inc)$/.test(k));
     for(const file of files)fs.copyFileSync(path.join(source,file),path.join(target,file));
 }
-const brain=path.join(scratch,'Bridge/Core/brain.h');
+const brain=path.join(scratch,'LumenCore/Core/brain.h');
 const text=fs.readFileSync(brain,'utf8');
 for(const site of ['LL_TEST_BEFORE_RESPONSE','LL_TEST_AFTER_RESPONSE'])
     assert.equal(text.split('#ifdef '+site).length,2,site);
@@ -69,7 +69,7 @@ function once(file,needle,value){
     assert.equal(code.split(needle).length,2,needle);
     fs.writeFileSync(file,code.replace(needle,value));
 }
-const engine=path.join(scratch,'Bridge/Core/engine.c');
+const engine=path.join(scratch,'LumenCore/Core/engine.c');
 once(engine,'/* TEST:display-ready */','#ifdef SECOND_PASS\n  trace_gain(a);\n#endif');
 once(engine,'/* TEST:motors-ready */','#ifdef SECOND_PASS\n    trace_check(a);\n#endif');
 fs.copyFileSync(path.join(__dirname,'Relay.c'),path.join(scratch,'Tests/Relay.c'));

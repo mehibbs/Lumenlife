@@ -29,7 +29,7 @@ function copy(file){
         code=code.replaceAll('printf(','fprintf(worlds,').replace('puts("seed,social','fprintf(worlds,"seed,social').replace('EXTRA_FIELDS);','EXTRA_FIELDS "\\n");');
     }
     if(eco){
-        if(file==='Bridge/Core/engine.c'){
+        if(file==='LumenCore/Core/engine.c'){
             replace('/* TEST:before-wild */','#include "../../Tests/Opportunity.h"');
             replace('/* TEST:random-light */','if(fromRain)type=rain_type(type);');
             replace('/* TEST:before-rain */','fromRain=1;');
@@ -37,18 +37,18 @@ function copy(file){
             replace('/* TEST:light-site */','if(!fromRain)extraLights++;');
             replace('/* TEST:after-tide-cost */','charge(a,&cost);');
         }
-        if(file==='Bridge/Core/wild.h'){
+        if(file==='LumenCore/Core/wild.h'){
             replace('height<=8?.16f:0;','height<=8?cover_bonus():0;');
             replace('return distance2<sq(range);','return visibility(height,distance2,range);');
         }
-    }else if(file.startsWith('Bridge/Core/')){
+    }else if(file.startsWith('LumenCore/Core/')){
         require('./Predict.cjs')(file,replace);
     }
     const dest=path.join(stage,file);
     fs.mkdirSync(path.dirname(dest),{recursive:true});
     fs.writeFileSync(dest,code);
 }
-for(const dir of ['Bridge','Bridge/Core','Source/ThirdParty/Lumen']){
+for(const dir of ['LumenCore','LumenCore/Core','Source/ThirdParty/Lumen']){
     for(const file of fs.readdirSync(path.join(repo,dir)))if(/\.(c|h|inc)$/.test(file))copy(dir+'/'+file);
 }
 for(const file of ['Tests/Lab.h','Tests/Social/Survey.c'])copy(file);

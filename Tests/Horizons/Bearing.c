@@ -12,7 +12,7 @@
 #ifdef NDEBUG
 #error Assertions required
 #endif
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static LLContext sea;
 static void reset_world(unsigned seed,int arm){
     variant=arm;

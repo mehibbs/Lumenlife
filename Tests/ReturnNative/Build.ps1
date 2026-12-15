@@ -63,7 +63,12 @@ function New-ReturnNative([string]$Bin) {
             if ($LASTEXITCODE) { throw 'Cannot export refactored sources' }
             tar.exe -xf r128.tar -C r128
             if ($LASTEXITCODE) { throw 'Cannot extract refactored sources' }
-            Rename-Item -LiteralPath r128/LumenCore -NewName Bridge
+            if (Test-Path -LiteralPath "r128/LumenCore/LumenCore.c") {
+                # The frozen adapters include Bridge/LumenCore.c. Keep the exported
+                # source in place so public headers resolve their relative includes.
+                New-Item -ItemType Directory -Path "r128/Bridge" | Out-Null
+                Set-Content -LiteralPath "r128/Bridge/LumenCore.c" -Value '#include "../LumenCore/LumenCore.c"'
+            }
         }
         foreach($v in 112,128){
             & $compiler @flags @c /c "/Ir$v" "/DENTRY=core$v" "/FoCore$v.obj" "$PSScriptRoot/../BlueprintPerformance/Adapter.c"

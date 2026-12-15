@@ -29,7 +29,7 @@ try {
     $schema = $Matches[1]
     Write-Output "Guide schema $schema" | Set-Content Results.txt
     $flags = '/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8'
-    & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
+    & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/LumenCore/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Native core compilation failed' }
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" `
         "/I$source" "/DTEST_GUIDE_SCHEMA=$schema" /FeFilm.exe "$PSScriptRoot/Film.cpp" "$source/FieldGuide.cpp" `

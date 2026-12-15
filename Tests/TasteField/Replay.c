@@ -4,7 +4,7 @@
 #include <string.h>
 #include "Records.h"
 #define LL_LAB 1
-#include <Bridge/LumenCore.c>
+#include <LumenCore/LumenCore.c>
 
 static LLContext world,restored;
 static LLPicture picture;

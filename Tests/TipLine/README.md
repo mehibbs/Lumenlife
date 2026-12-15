@@ -1,7 +1,7 @@
 # Projected study of tip inheritance
 
 Run `./Tests/TipLine/Run.ps1` with PowerShell 7, MSVC and the Windows SDK.
-The [C and C++ reader](../../Bridge/Core/tip_line.h) applies the
+The [C and C++ reader](../../LumenCore/Core/tip_line.h) applies the
 [projection](Protocol.md) to the actual genealogy of three rule 110 replays.
 The native animals all had **one** terminal. The extra tips never affected
 their encounters, decisions, reproduction or deaths.

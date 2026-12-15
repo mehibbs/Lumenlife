@@ -35,7 +35,7 @@ try {
     if($LASTEXITCODE){throw 'Reference compilation failed'}
 
     & "$PSScriptRoot/Prepare.ps1" -Out $out
-    & $cc @flags /TC /std:c11 /I. "/I$root/Bridge" "/I$root/Bridge/Core" /FePilot.exe "$PSScriptRoot/Pilot.c" /link Reference.lib
+    & $cc @flags /TC /std:c11 /I. "/I$root/LumenCore" "/I$root/LumenCore/Core" /FePilot.exe "$PSScriptRoot/Pilot.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Meal pilot compilation failed'}
     & ./Pilot.exe
     if($LASTEXITCODE){throw 'Meal pilot failed'}

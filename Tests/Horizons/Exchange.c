@@ -2,7 +2,7 @@
 // the output event table are sampled here. See the separate shelter tracks.
 #include <stdio.h>
 #include <assert.h>
-#include "Bridge/LumenCore.c"
+#include "LumenCore/LumenCore.c"
 #ifdef NDEBUG
 #error Assertions required
 #endif

@@ -28,9 +28,9 @@ try {
     # Observe the original allocation, cue and credit sites even for items
     # that disappear within one tick. Stop if a native site changes.
     New-Item -ItemType Directory -Path Core | Out-Null
-    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
+    Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination .
     function Add-FoodObservers($File,$Sites){
-        $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/$File"
+        $code=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/$File"
         foreach($site in $Sites.Keys){
             if([regex]::Matches($code,[regex]::Escape($site)).Count -ne 1){throw "Check $File observer at $site"}
             $code=$code.Replace($site,$Sites[$site])
@@ -56,7 +56,7 @@ try {
         '#ifdef LL_TEST_FOOD_CUE'='#define LL_TEST_FOOD_CUE(actor,index,remains,cue,vision,distance,demo) watch_cue(actor,index,remains!=NULL,cue)
 #ifdef LL_TEST_FOOD_CUE'
     }
-    & $compiler @flags /TC /std:c11 /I. "/I$PSScriptRoot" "/I$root/Bridge" "/I$root/Bridge/Core" /FeControls.exe "$PSScriptRoot/Controls.c" /link Reference.lib
+    & $compiler @flags /TC /std:c11 /I. "/I$PSScriptRoot" "/I$root/LumenCore" "/I$root/LumenCore/Core" /FeControls.exe "$PSScriptRoot/Controls.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Food controls compilation failed'}
     & ./Controls.exe
     if($LASTEXITCODE){throw 'Food controls failed'}

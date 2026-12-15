@@ -37,7 +37,7 @@ try {
     if($LASTEXITCODE){throw 'Reference compilation failed'}
 
     & "$root/Tests/LightMeals/Prepare.ps1" -Out $out -Record
-    Set-RecordSites "$root/Bridge/Core/brain.h" 'Core/brain.h' @{
+    Set-RecordSites "$root/LumenCore/Core/brain.h" 'Core/brain.h' @{
         '#ifdef LL_TEST_FOOD_CUE'='#define LL_TEST_FOOD_CUE(actor,index,remains,cue,vision,distance,demo) note_decision(slot(actor),vision,index,remains!=NULL)
 #ifdef LL_TEST_FOOD_CUE'
     }
@@ -45,7 +45,7 @@ try {
         'for(int tick=1;tick<=9600;tick++){'='note_tick();for(int tick=1;tick<=9600;tick++){'
         'if(tick==1920||tick==9600)checkpoint();'='note_tick();if(tick==1920||tick==9600)checkpoint();'
     }
-    & $cc @flags /TC /std:c11 /I. "/I$root/Bridge" "/I$root/Bridge/Core" "/I$root/Tests/LightMeals" /FeRecord.exe "$PSScriptRoot/Record.c" /link Reference.lib
+    & $cc @flags /TC /std:c11 /I. "/I$root/LumenCore" "/I$root/LumenCore/Core" "/I$root/Tests/LightMeals" /FeRecord.exe "$PSScriptRoot/Record.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Recorder compilation failed'}
     & ./Record.exe
     if($LASTEXITCODE){throw 'Meal recording failed'}

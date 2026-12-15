@@ -18,8 +18,8 @@ try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     $cc="$vc/bin/Hostx64/x64/cl.exe"
-    & $cc /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c "/Fo$out/Bridge.obj" "$root/Bridge/LumenCore.c"
-    if($LASTEXITCODE){throw 'Bridge compilation failed'}
+    & $cc /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c "/Fo$out/Bridge.obj" "$root/LumenCore/LumenCore.c"
+    if($LASTEXITCODE){throw 'LumenCore compilation failed'}
     & $cc /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /WX "/I$root/Source/ThirdParty/Lumen" "/Fo$out/Sites.obj" "/Fe$out/Sites.exe" "$PSScriptRoot/Sites.cpp" "$out/Bridge.obj"
     if($LASTEXITCODE){throw 'Native shelter fixture compilation failed'}
     & "$out/Sites.exe"

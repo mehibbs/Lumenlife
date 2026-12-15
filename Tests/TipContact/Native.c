@@ -2,8 +2,8 @@
 // helper never steps the world. Only this fixture drives the reference.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
-#include "../../Bridge/Core/tip_contact.h"
+#include "../../LumenCore/LumenCore.c"
+#include "../../LumenCore/Core/tip_contact.h"
 #ifdef NDEBUG
 #error Enable assertions
 #endif

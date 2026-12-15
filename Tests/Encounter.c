@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static const Mote* observed(int id){
     for(int j=0;j<s.n;j++)if(s.life[j].id==id)return s.life+j;
     return NULL;

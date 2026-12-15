@@ -2,8 +2,8 @@
 // allocation. The pickup test is separate from imposing the common load.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
-#include "../../Bridge/Core/shore_load.h"
+#include "../../LumenCore/LumenCore.c"
+#include "../../LumenCore/Core/shore_load.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif

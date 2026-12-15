@@ -8,7 +8,7 @@ No new rule, save format or controller input is installed in the game.
 
 ## Reuse the bridge
 
-From the project root, choose a scratch directory without a `Bridge`
+From the project root, choose a scratch directory without a `LumenCore`
 subdirectory. Pass it to the [patcher](Patch.ps1).
 
 ```powershell
@@ -18,10 +18,10 @@ $out=Join-Path $root "Saved/MealCore/$([guid]::NewGuid().ToString('N'))"
 ```
 
 Compile the caller as one translation unit. Put `$out` first in the
-include path, then `$root`, `$root/Bridge`, `$root/Bridge/Core`. Use
+include path, then `$root`, `$root/LumenCore`, `$root/LumenCore/Core`. Use
 `/TC /std:c11 /fp:strict /MD` with assertions enabled. The generated
 source includes [MealRecords.h](MealRecords.h) and the reviewed
-[conversion](../../Bridge/Core/food_yield.h). It checks each hook against
+[conversion](../../LumenCore/Core/food_yield.h). It checks each hook against
 the original text before inserting it.
 
 ```c
@@ -29,7 +29,7 @@ the original text before inserting it.
 #include <stdio.h>
 #include <stdlib.h>
 #define LL_LAB 1
-#include <Bridge/LumenCore.c>
+#include <LumenCore/LumenCore.c>
 
 static LLContext world;
 static MealState state;

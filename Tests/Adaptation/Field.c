@@ -5,7 +5,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "Bridge/LumenCore.c"
+#include "LumenCore/LumenCore.c"
 
 enum { LIMIT=1024, STOP=30*60*HZ, WINDOW=6*HZ };
 enum { IDLE, OBSERVE, REPLAY, SWAP };

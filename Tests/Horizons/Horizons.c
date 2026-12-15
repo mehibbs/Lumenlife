@@ -13,7 +13,7 @@
 #ifdef NDEBUG
 #error Assertions must be enabled
 #endif
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static LLContext mainSea,copySea,checkSea;
 typedef struct {double early,food;float energy;int alive,buds;} Score;
 

@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <time.h>
 #define LL_LAB 1
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static LLContext sea,base,run;
 static void arrange(int side){
     memset(s.lights,0,sizeof s.lights);

@@ -1,4 +1,4 @@
-#include "../../Bridge/Core/tip_contact.h"
+#include "../../LumenCore/Core/tip_contact.h"
 #include <assert.h>
 #include <stdio.h>
 #ifdef NDEBUG

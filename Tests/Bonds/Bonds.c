@@ -13,7 +13,7 @@
 #undef near
 #undef far
 #endif
-#include "Bridge/LumenCore.c"
+#include "LumenCore/LumenCore.c"
 
 static LLContext field,twin,replay,sham;
 static int interactions,opportunities,checks,checked[2],ties,admitted;

@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <vector>
-#include "../../Bridge/Core/growth.h"
+#include "../../LumenCore/Core/growth.h"
 #include "../../Source/ThirdParty/Lumen/LumenCore.h"
 #include "../../Source/ThirdParty/Lumen/LumeShore.h"
 #ifdef NDEBUG

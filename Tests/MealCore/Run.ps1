@@ -29,7 +29,7 @@ try {
     & "$PSScriptRoot/Patch.ps1" -Out $out
     & $compiler @common /LD /FeReference.dll "$PSScriptRoot/Reference.c"
     if($LASTEXITCODE){throw 'Native reference build failed'}
-    & $compiler @common "/I$out" "/I$root" "/I$root/Bridge" "/I$root/Bridge/Core" /FePilot.exe "$PSScriptRoot/Pilot.c" /link Reference.lib
+    & $compiler @common "/I$out" "/I$root" "/I$root/LumenCore" "/I$root/LumenCore/Core" /FePilot.exe "$PSScriptRoot/Pilot.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Meal pilot build failed'}
     & ./Pilot.exe
     if($LASTEXITCODE){throw 'Meal pilot failed'}

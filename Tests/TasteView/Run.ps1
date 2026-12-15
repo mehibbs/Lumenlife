@@ -75,7 +75,7 @@ try {
             '    };'
             Get-RendererPart $growth 'using World=' 'static void Malformed('
         ) | Set-Content -LiteralPath Arm.inl -Encoding utf8
-        & $cc @flags /TC /std:c11 /c /FoNative.obj "$dependencies/Bridge/LumenCore.c"
+        & $cc @flags /TC /std:c11 /c /FoNative.obj "$dependencies/LumenCore/LumenCore.c"
         if($LASTEXITCODE){throw 'Taste native compilation failed'}
         $objects+='Native.obj'
         $tests+='Hands'

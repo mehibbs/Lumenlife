@@ -2,7 +2,7 @@
 // motor history, terrain, shaft and random state. No population outcomes.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #include "Pose.h"
 #ifdef NDEBUG
 #error Assertions required

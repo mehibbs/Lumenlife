@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
-#include "../../Bridge/Core/food_yield.h"
+#include "../../LumenCore/Core/food_yield.h"
 #ifdef NDEBUG
 #error The meal contract requires assertions
 #endif

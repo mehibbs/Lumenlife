@@ -29,7 +29,7 @@ try {
     foreach ($name in 'InputCoreTypes','CoreMinimal','Containers/ChunkedArray','Misc/Base64','Misc/CommandLine','Misc/Parse','Misc/Crc','Misc/FileHelper','Misc/Paths','HAL/FileManager') {
         New-Item -ItemType File -Force -Path "include/$name.h" | Out-Null
     }
-    & $compiler @common /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
+    & $compiler @common /TC /std:c11 /c /FoCore.obj "$root/LumenCore/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Native core compilation failed' }
     & $compiler @common /std:c11 "/I$root/Source/ThirdParty/Lumen" /FeReference.exe "$PSScriptRoot/Reference.c" Core.obj
     if ($LASTEXITCODE) { throw 'Independent reference compilation failed' }

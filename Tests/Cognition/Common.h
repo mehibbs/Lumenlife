@@ -16,7 +16,7 @@
 #include "Social/Survey.c"
 #undef main
 #else
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 #endif
 
 static FILE *table(const char *name,unsigned seed,const char *header){

@@ -10,12 +10,12 @@ function copy(file,from=file){
         assert.equal(source.split(key).length,2,'Check anchor '+key);
         source=source.replace(key,()=>text);
     }
-    if(file==='Bridge/Core/engine.c'&&phase==='Birth'){
+    if(file==='LumenCore/Core/engine.c'&&phase==='Birth'){
         edit('/* TEST:after-palm */','#include "../../Tests/Transfer.h"');
         edit('/* TEST:before-inherit */','prepare_birth(a,p);');
         edit('/* TEST:after-inherit */','verify_birth(a);');
     }
-    if(phase==='Capacity'&&file==='Bridge/Core/engine.c'){
+    if(phase==='Capacity'&&file==='LumenCore/Core/engine.c'){
         edit('/* TEST:before-brain */','#include "../../Tests/CapacityHooks.h"');
         edit('/* TEST:before-signals-birth */','assign_capacity(a,p);');
         edit('/* TEST:before-rain-accrual */','float previous=s.rain;');
@@ -23,7 +23,7 @@ function copy(file,from=file){
         edit('/* TEST:ordinary-move */','set_price();');
         edit('/* TEST:movement-charged */','if(a->think==s.tick+6)pay(a);');
     }
-    if(phase==='Capacity'&&file==='Bridge/Core/brain.h'){
+    if(phase==='Capacity'&&file==='LumenCore/Core/brain.h'){
         // Keep the original matrix, draw count and mutation stream. Disable
         // both evaluations and the reverse path of the dormant cell.
         assert.equal(source.split('#ifdef LL_TEST_CAPACITY').length,4,'Check both cell evaluations');
@@ -33,7 +33,7 @@ function copy(file,from=file){
     fs.mkdirSync(path.dirname(dest),{recursive:true});
     fs.writeFileSync(dest,source);
 }
-for(const folder of ['Bridge','Bridge/Core','Source/ThirdParty/Lumen']){
+for(const folder of ['LumenCore','LumenCore/Core','Source/ThirdParty/Lumen']){
     for(const name of fs.readdirSync(path.join(root,folder)))if(/\.(h|c|inc)$/.test(name))copy(folder+'/'+name);
 }
 copy('Tests/Lab.h');

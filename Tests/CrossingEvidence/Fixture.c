@@ -1,6 +1,6 @@
 #include <stdio.h>
 #pragma warning(push,0)
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #pragma warning(pop)
 #include "Banks.h"
 #include "Journey.h"

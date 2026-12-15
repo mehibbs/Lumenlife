@@ -43,7 +43,7 @@ try {
     Write-Host "MSVC $ver, Windows SDK $sdk"
     if($Phase -eq 'Siblings'){
         $compiler="$vc\bin\Hostx64\x64\cl.exe"
-        & $compiler /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoSiblingCore.obj "$root/Bridge/LumenCore.c"
+        & $compiler /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoSiblingCore.obj "$root/LumenCore/LumenCore.c"
         if($LASTEXITCODE){throw 'Core compilation failed'}
         & $compiler /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 "/I$root/Source/ThirdParty/Lumen" /FoSiblings.obj /FeSiblings.exe "$PSScriptRoot/Siblings.cpp" SiblingCore.obj
         if($LASTEXITCODE){throw 'Sibling test compilation failed'}

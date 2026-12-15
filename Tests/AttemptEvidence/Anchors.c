@@ -2,7 +2,7 @@
 // grouped reader. Check against a context with no tick observer attached.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #ifdef NDEBUG
 #error Assertions required
 #endif

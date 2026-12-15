@@ -9,4 +9,4 @@ WarningsAsErrors: >
   bugprone-incorrect-roundings,
   bugprone-suspicious-memset-usage,
   bugprone-suspicious-semicolon
-HeaderFilterRegex: '.*[\\/]Bridge[\\/].*'
+HeaderFilterRegex: '.*[\\/]LumenCore[\\/].*'

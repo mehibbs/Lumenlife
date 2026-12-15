@@ -2,7 +2,7 @@
 // to compare the new hook against the original native step.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 static LLContext sea,base,off,again;
 static LLFootingTick full,masked;

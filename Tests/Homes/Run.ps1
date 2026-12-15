@@ -24,12 +24,12 @@ try {
         $env:LIB="$vc\lib\x64;$kits\Lib\$sdk\ucrt\x64;$kits\Lib\$sdk\um\x64"
         Write-Host "Using MSVC $ver and SDK $sdk"
         if(!$Smoke){
-            & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$Root\Bridge" /FoWalk.obj /FeWalk.exe "$PSScriptRoot\Walk.c"
+            & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$Root\LumenCore" /FoWalk.obj /FeWalk.exe "$PSScriptRoot\Walk.c"
             if($LASTEXITCODE){throw 'Walk compilation failed'}
             & ./Walk.exe ([int]$Repeat.IsPresent)
             if($LASTEXITCODE){throw 'Walk validation failed'}
         }
-        & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$Root\Bridge" /FoHomes.obj /FeHomes.exe "$PSScriptRoot\Homes.c"
+        & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$Root\LumenCore" /FoHomes.obj /FeHomes.exe "$PSScriptRoot\Homes.c"
         if($LASTEXITCODE){throw 'Compilation failed'}
         & ./Homes.exe 306
         if($LASTEXITCODE){throw 'Classic regression failed'}

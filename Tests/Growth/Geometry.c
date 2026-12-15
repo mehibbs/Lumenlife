@@ -2,8 +2,8 @@
 // double-precision material calculation. No engine hooks in this build.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
-#include "../../Bridge/Core/growth.h"
+#include "../../LumenCore/LumenCore.c"
+#include "../../LumenCore/Core/growth.h"
 #ifdef NDEBUG
 #error Enable assertions
 #endif

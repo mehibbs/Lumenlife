@@ -10,7 +10,7 @@ function copy(dir,filename){
         assert.equal(text.split(before).length,2,'Check anchor '+before);
         text=text.replace(before,()=>after);
     }
-    if(bearing&&filename==='Bridge/Core/engine.c'){
+    if(bearing&&filename==='LumenCore/Core/engine.c'){
         add('/* TEST:before-brain */','#include "../../Tests/Bearing.h"');
         add('/* TEST:before-signals-birth */','admit(a,p);');
         add('/* TEST:before-reward */','if(kind!=LL6_DRAIN)life[a->id].food+=amount;');
@@ -18,22 +18,22 @@ function copy(dir,filename){
         add('/* TEST:drain-offer */','draw=scale_offer(a,b,draw);');
         add('/* TEST:attack-recorded */','log_drain(a,b,q,credited);');
         add('/* TEST:before-tide-death */','life[a->id].end=s.tick;');
-    }else if(filename==='Bridge/Core/engine.c'){
+    }else if(filename==='LumenCore/Core/engine.c'){
         add('/* TEST:before-brain */','#include "../../Tests/Trial.h"');
         add('/* TEST:before-signals-birth */','on_birth(a,p);');
         add('/* TEST:before-reward */','on_gain(a,amount,kind);');
         add('/* TEST:motors-ready */','on_turn(a);');
     }
-    if(!bearing&&filename==='Bridge/Core/brain.h'){
+    if(!bearing&&filename==='LumenCore/Core/brain.h'){
         // Scale both coefficients before multiplying by the learned change.
         assert.equal(text.match(/\bLL_TEST_RETENTION\s*\(/g)?.length,3,'Check both inheritance sites and default');
         text='#define LL_TEST_RETENTION(rate) ((rate)*factor)\n'+text;
     }
-    if(!bearing&&filename==='Bridge/Core/palm.h')add('.6f*(p->palm.policy','.6f*factor*(p->palm.policy');
+    if(!bearing&&filename==='LumenCore/Core/palm.h')add('.6f*(p->palm.policy','.6f*factor*(p->palm.policy');
     const target=path.join(stage,filename);
     fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,text);
 }
-for(const folder of ['Bridge','Bridge/Core','Source/ThirdParty/Lumen']){
+for(const folder of ['LumenCore','LumenCore/Core','Source/ThirdParty/Lumen']){
     for(const name of fs.readdirSync(path.join(repo,folder)))if(/\.(h|c|inc)$/.test(name))copy(repo,folder+'/'+name);
 }
 for(const name of (bearing?['Bearing.h','Bearing.c']:['Trial.h','Horizons.c'])){

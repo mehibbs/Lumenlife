@@ -1,5 +1,5 @@
 #pragma once
-#include "../../../Bridge/Core/material_types.h"
+#include "../../../LumenCore/Core/material_types.h"
 #include "LumeTaste.h"
 // Stable C ABI for the renderer. Storage belongs to the caller. The core has
 // no window, audio, library initialization or platform runtime of its own.

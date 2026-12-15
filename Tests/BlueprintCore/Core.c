@@ -2,7 +2,7 @@
 // bytes, unused slots and study-only rules outside the player save format.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 enum { PREFIX=2833280, HISTORY=53660 };
 _Static_assert(sizeof(World)==2607084&&sizeof(LLHistory)==HISTORY,"World and history layouts");

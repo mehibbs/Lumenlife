@@ -16,7 +16,7 @@ $folder = "$root/Saved/FastForward/$Tag"
 $reader = "$folder/Reference.exe"
 $head = git -C $root rev-parse HEAD
 if ($LASTEXITCODE) { throw 'Cannot identify the checkout' }
-$dirty = git -C $root status --porcelain -- Bridge Source Tests/FastForward
+$dirty = git -C $root status --porcelain -- LumenCore Source Tests/FastForward
 if ($LASTEXITCODE) { throw 'Cannot inspect probe inputs' }
 $seeds = 91932,91638
 $speeds = 100,300

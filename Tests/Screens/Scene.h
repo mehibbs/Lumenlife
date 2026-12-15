@@ -1,8 +1,8 @@
 #pragma once
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
-#include "../../Bridge/Core/shore_flow.h"
+#include "../../LumenCore/LumenCore.c"
+#include "../../LumenCore/Core/shore_flow.h"
 
 _Static_assert(FOOD==REED_LIGHTS&&W==1800&&H==1170&&HZ==16,"Drift scale and expiry");
 _Static_assert(sizeof(LLFlowBatch)<=32768,"Temporary observation budget");

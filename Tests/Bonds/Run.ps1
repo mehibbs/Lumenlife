@@ -25,12 +25,12 @@ if(!$ReportOnly){
         $env:INCLUDE="$vc\include;$kits\Include\$sdk\ucrt;$kits\Include\$sdk\shared;$kits\Include\$sdk\um"
         $env:LIB="$vc\lib\x64;$kits\Lib\$sdk\ucrt\x64;$kits\Lib\$sdk\um\x64"
         Write-Host "MSVC $ver, Windows SDK $sdk"
-        foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen'){
+        foreach($source in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen'){
             $dest=New-Item -ItemType Directory -Force -Path "src/$source"
             Get-ChildItem -LiteralPath "$Root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
         }
         foreach($file in 'Bonds.c','Watch.h'){Copy-Item -LiteralPath "$PSScriptRoot/$file" -Destination 'src'}
-        $file='src/Bridge/Core/brain.h'
+        $file='src/LumenCore/Core/brain.h'
         $code=Get-Content -LiteralPath $file -Raw
         foreach($key in '#ifndef LL_TEST_TIE','#ifdef LL_TEST_AFTER_RESPONSE'){
             if([regex]::Matches($code,[regex]::Escape($key)).Count -ne 1){throw "Inspect anchor $key"}

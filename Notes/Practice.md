@@ -42,7 +42,7 @@ On the rotated outward test, the practiced copies moved the light on the same fo
 
 During the [32 practiced feeding attempts](Data/10.2/Practice/Training.csv), the Lumes ate 24 times. In every case, the next decision came two to six ticks later. The prediction error was positive and the grip still had a nonzero eligibility trace, the record of recent actions used for learning. Six meals came without moving a light. Even on the outward course, seven of nine attempts with a push ended in a meal.
 
-The [hand](../Bridge/Core/palm.h) senses the reed and resistance, but has no dedicated input for a shaft touching food. These records show that feedback could reach the hand. They cannot tell us which action earned the meal. The reversed layout often continued to pay after pushes, so it offered mixed evidence for stopping.
+The [hand](../LumenCore/Core/palm.h) senses the reed and resistance, but has no dedicated input for a shaft touching food. These records show that feedback could reach the hand. They cannot tell us which action earned the meal. The reversed layout often continued to pay after pushes, so it offered mixed evidence for stopping.
 
 ## Could a pupil pass it on?
 

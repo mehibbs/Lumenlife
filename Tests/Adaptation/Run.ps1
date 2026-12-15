@@ -30,7 +30,7 @@ if(!$ReportOnly){
         $env:INCLUDE="$vc\include;$kits\Include\$sdk\ucrt;$kits\Include\$sdk\shared;$kits\Include\$sdk\um"
         $env:LIB="$vc\lib\x64;$kits\Lib\$sdk\ucrt\x64;$kits\Lib\$sdk\um\x64"
         Write-Host "MSVC $ver, Windows SDK $sdk"
-        foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen'){
+        foreach($source in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen'){
             $dest=New-Item -ItemType Directory -Force -Path "src/$source"
             Get-ChildItem -LiteralPath "$root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} |
                 Copy-Item -Destination $dest.FullName
@@ -56,8 +56,8 @@ if(!$ReportOnly){
         if($Study -ne 'Task'){
             # Keep the unmodified four-input learner. Exchange two records'
             # outcomes immediately before the ordinary read, on a fork only.
-            $social='src/Bridge/Core/social.h'
-            $engine='src/Bridge/Core/engine.c'
+            $social='src/LumenCore/Core/social.h'
+            $engine='src/LumenCore/Core/engine.c'
             $prototypes=@'
 #define LUMEN_SOCIAL_H
 static void inspect(Mote *a,LLSocialMemory *m);

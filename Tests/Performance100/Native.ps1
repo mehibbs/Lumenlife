@@ -29,20 +29,21 @@ $out=(New-Item -ItemType Directory -Path $out).FullName
 Write-Output "Native output $out"
 # Export only C sources, includes and public headers. No checkout or shared
 # library changes. Keep the two clean exports separate from the phase probe.
-$paths='Bridge/LumenCore.c','Bridge/Core/engine.c','Bridge/Core/*.h','Bridge/History.inc',
-       'Bridge/Faces.inc','Bridge/Inquiry.inc','Source/ThirdParty/Lumen/*.h'
 foreach($build in 'Reference','Candidate','Diagnostic'){
     $src=New-Item -ItemType Directory -Path "$out/$build"
     $archive=if($build -eq 'Reference'){"$out/Reference.tar"}else{"$out/Candidate.tar"}
     if($build -ne 'Diagnostic'){
         $sha=if($build -eq 'Reference'){$reference}else{$revision}
+        $folder = if (git -C $root ls-tree --name-only $sha -- LumenCore) { "LumenCore" } else { "Bridge" }
+        if ($LASTEXITCODE) { throw "Cannot identify core folder at $sha" }
+        $paths = "$folder/LumenCore.c", "$folder/Core", "$folder/*.inc", "Source/ThirdParty/Lumen/*.h"
         & git -C $root archive --format=tar "--output=$archive" $sha -- @paths
         if($LASTEXITCODE){throw "Source export failed for $sha"}
     }
     & tar.exe -xf $archive -C $src.FullName
     if($LASTEXITCODE){throw "Source extraction failed for $build"}
 }
-$engine="$out/Diagnostic/Bridge/Core/engine.c"
+$engine="$out/Diagnostic/$folder/Core/engine.c"
 if((Get-Content -Raw -LiteralPath $engine).Contains('/* TEST:')){
     # Redirect this call only. Keep the engine's guard and the real function.
     Edit-Once $engine '/* TEST:after-contacts */' '#define materials_end paired_haul'

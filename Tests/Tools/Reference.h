@@ -1,5 +1,5 @@
 #pragma once
-#include "../../Bridge/Core/reed_contact.h"
+#include "../../LumenCore/Core/reed_contact.h"
 
 // Transform the light into the reed frame and intersect a strip with
 // circular ends. Sample without the solver's cells or interval bounds,

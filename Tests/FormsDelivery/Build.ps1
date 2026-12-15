@@ -2,13 +2,15 @@
 # original game, existing probe sources, staging directory and saves stay put.
 function New-DeliverySource([string]$Candidate,[string]$Head,[string]$Scratch){
     New-Item -ItemType Directory -Path $Scratch | Out-Null
-    git -C $Candidate archive --format=zip -o "$Scratch/Source.zip" $Head -- Source Bridge Config Lumenlife.uproject
+    $folder = if (git -C $Candidate ls-tree --name-only $Head -- LumenCore) { "LumenCore" } else { "Bridge" }
+    if ($LASTEXITCODE) { throw "Cannot identify core folder at $Head" }
+    git -C $Candidate archive --format=zip -o "$Scratch/Source.zip" $Head -- Source $folder Config Lumenlife.uproject
     if($LASTEXITCODE){throw 'Cannot export the reviewed candidate source'}
     Expand-Archive -LiteralPath "$Scratch/Source.zip" -DestinationPath $Scratch
     $module="$Scratch/Source/Lumenlife"
     $stage="$module/Landfall.cpp"
     Copy-Item -LiteralPath "$PSScriptRoot/LiveProbe.inl","$PSScriptRoot/../Performance100/LiveTrace.h" -Destination $module
-    $core="$Scratch/Bridge/Core/engine.c"
+    $core="$Scratch/$folder/Core/engine.c"
     $tick='if(activeContext==live100_world)live100_totals.ticks++;'
     $decision='if(activeContext==live100_world)live100_choice(&live100_totals,s.tick,a->id,(uint)a->neural[0]);'
     if((Get-Content -Raw -LiteralPath $core).Contains('/* TEST:')){

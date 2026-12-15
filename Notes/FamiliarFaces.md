@@ -36,7 +36,7 @@ For a shared meal, let this sea reach tick 9,600 and open Momo #92 in Family. Se
 ## Reading the evidence
 
 - **Sightings** count decisions when the animal at the top of the column saw the other as nearest. A row groups sightings at most six ticks apart until the next meal together, exchange or separation. Each count belongs to the whole row. **Again** gives the exact first tick of a return in that column. A dash means no such sighting on that side of the row.
-- **Over 300 units apart** uses the two living animals’ positions at the end of every simulation tick, starting with their first sighting, exchange or shared meal in the available window. The duration is the number of consecutive ticks beyond 300 divided by 16. The [sensing code](../Bridge/Core/brain.h) caps the visual radius at 297 units. Darkness and concealment can shorten it. Moving closer alone earns no return. Neither does the death or disappearance of a neighbour.
+- **Over 300 units apart** uses the two living animals’ positions at the end of every simulation tick, starting with their first sighting, exchange or shared meal in the available window. The duration is the number of consecutive ticks beyond 300 divided by 16. The [sensing code](../LumenCore/Core/brain.h) caps the visual radius at 297 units. Darkness and concealment can shorten it. Moving closer alone earns no return. Neither does the death or disappearance of a neighbour.
 - **Energy** comes from the actual transfer. A gift debits and credits the same amount. A drain shows both the energy removed and the energy absorbed after conversion. A shared meal gives each animal its own credit. Two actions on the same tick have separate rows.
 
 The filter describes what happened. It cannot tell you whether an animal sought out a particular neighbour, preferred it to another or benefited from returning.
@@ -47,7 +47,7 @@ The list starts with up to five neighbours remembered at the chosen tick. A livi
 
 History covers up to two minutes through the selected tick, limited by the five-minute rewind and the current era. It retains the latest 96 rows per pair. If earlier rows have been dropped, only returns with all three observations still present count. Older Family cards can outlive the rewind.
 
-Opening History runs [a private copy](../Bridge/Faces.inc) from the same sea’s retained checkpoint. It compares the final memory with the viewed one, then discards the copy. The report takes 25,464 bytes for all five pairs on Windows x64. The temporary replay uses one 2,830,716-byte native context. The report stays in the open memory view. It never enters the animal’s inputs, the save or the sound queue.
+Opening History runs [a private copy](../LumenCore/Faces.inc) from the same sea’s retained checkpoint. It compares the final memory with the viewed one, then discards the copy. The report takes 25,464 bytes for all five pairs on Windows x64. The temporary replay uses one 2,830,716-byte native context. The report stays in the open memory view. It never enters the animal’s inputs, the save or the sound queue.
 
 ## Repeat the checks
 

@@ -24,8 +24,8 @@ try {
     & $cl @common /LD /FeReference.dll "$PSScriptRoot/Reference.c"
     if($LASTEXITCODE){throw 'Native replay compilation failed'}
     New-Item -ItemType Directory Core | Out-Null
-    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
-    $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/engine.c"
+    Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination .
+    $code=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/engine.c"
     $points=[ordered]@{
         '/* TEST:light-offered */'='audit_attempt(type);'
         # Give the real function a private name. Callers still use the audit wrapper.
@@ -47,7 +47,7 @@ try {
         $code=$code.Replace($point,$points[$point])
     }
     Set-Content -LiteralPath Core/engine.c -Value $code -Encoding utf8
-    & $cl @common /I. "/I$root/Bridge" "/I$root/Bridge/Core" /FeAudit.exe "$PSScriptRoot/Audit.c" /link Reference.lib
+    & $cl @common /I. "/I$root/LumenCore" "/I$root/LumenCore/Core" /FeAudit.exe "$PSScriptRoot/Audit.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Meal observer compilation failed'}
     & ./Audit.exe | Tee-Object -FilePath Native.log
     if($LASTEXITCODE){throw 'Meal observer mismatch'}

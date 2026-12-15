@@ -23,14 +23,14 @@ $revision=git -C $root rev-parse HEAD
 if($LASTEXITCODE){throw 'Missing build revision'}
 # Local sources supply both readers. Only the copied core gets counter hooks.
 Copy-Item -LiteralPath "$root/Source","$root/Config","$root/Lumenlife.uproject" -Destination $src -Recurse
-New-Item -ItemType Directory -Path "$src/Bridge/Core" | Out-Null
-foreach($dir in 'Bridge','Bridge/Core'){
+New-Item -ItemType Directory -Path "$src/LumenCore/Core" | Out-Null
+foreach($dir in 'LumenCore','LumenCore/Core'){
     Get-ChildItem -LiteralPath "$root/$dir" -File | Where-Object Extension -In '.c','.h','.inc' |
         Copy-Item -Destination "$src/$dir"
 }
 Copy-Item -LiteralPath "$PSScriptRoot/LiveProbe.inl","$PSScriptRoot/LiveTrace.h" -Destination $module
-Edit-Once "$src/Bridge/Core/engine.c" '/* TEST:tick-advanced */' 'if(activeContext==live100_world)live100_totals.ticks++;'
-Edit-Once "$src/Bridge/Core/engine.c" '/* TEST:decision-made */' @'
+Edit-Once "$src/LumenCore/Core/engine.c" '/* TEST:tick-advanced */' 'if(activeContext==live100_world)live100_totals.ticks++;'
+Edit-Once "$src/LumenCore/Core/engine.c" '/* TEST:decision-made */' @'
     if(activeContext==live100_world)live100_choice(&live100_totals,s.tick,a->id,(uint)a->neural[0]);
 '@
 Edit-Once "$module/LifeLedger.h" 'int32 Num() const{return Rows.Num();}' @'

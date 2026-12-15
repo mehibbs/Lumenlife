@@ -14,7 +14,7 @@
 enum { USUAL, SKIP, MIRROR, MASK, INVERT, ARMS };
 static int treatment;
 #define LL_LAB 1
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 
 enum { WINDOW=30*HZ, LIMIT=30*60*HZ, DELAY=6*HZ, LATER=120*HZ, LANES=8 };
 static LLContext natural,prior,branch,arena;

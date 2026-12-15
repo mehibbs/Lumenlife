@@ -74,7 +74,7 @@ try {
         & "$root/Tests/MealCore/Patch.ps1" -Out $out
         & $compiler @flags /LD /FeReference.dll "$root/Tests/MealCore/Reference.c"
         if($LASTEXITCODE){throw 'Reference library build failed'}
-        & $compiler @flags "/I$out" "/I$root" "/I$root/Bridge" "/I$root/Bridge/Core" /FeField.exe "$PSScriptRoot/Field.c" /link Reference.lib
+        & $compiler @flags "/I$out" "/I$root" "/I$root/LumenCore" "/I$root/LumenCore/Core" /FeField.exe "$PSScriptRoot/Field.c" /link Reference.lib
         if($LASTEXITCODE){throw 'Native field reader build failed'}
         & ./Field.exe Pilot
         if($LASTEXITCODE){throw 'Native pilot failed'}

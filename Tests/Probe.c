@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define LL_LAB 1
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static LLContext ctx;
 static FILE *report;
 static void episode(unsigned seed,const char *arm,int sign,int task,int gap){

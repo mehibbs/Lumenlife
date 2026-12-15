@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 
 static void find_event(const LLHistory *h,int tick,int type,int who,int other,int ancestor){
     int count=0;

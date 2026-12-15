@@ -16,7 +16,7 @@ $oldLib=$env:LIB
 try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
-    foreach($sub in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen'){
+    foreach($sub in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen'){
         $dest=New-Item -ItemType Directory -Path "$out/$sub"
         Get-ChildItem -LiteralPath "$root/$sub" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
     }
@@ -24,8 +24,8 @@ try {
         $flags=@()
         if($app -eq 'Profile97'){
             $flags+='/DPHASES'
-            $brain="$out/Bridge/Core/brain.h"
-            $engine="$out/Bridge/Core/engine.c"
+            $brain="$out/LumenCore/Core/brain.h"
+            $engine="$out/LumenCore/Core/engine.c"
             $hooks=@{
                 BEFORE_SENSE = '() long long mark=stamp()'
                 AFTER_SENSE = '(actor,inputs) sensing+=stamp()-mark; choices++'

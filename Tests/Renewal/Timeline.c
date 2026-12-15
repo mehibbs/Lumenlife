@@ -2,7 +2,7 @@
 // when the last live slot has already been filled by a different animal.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #ifdef NDEBUG
 #error Assertions required
 #endif

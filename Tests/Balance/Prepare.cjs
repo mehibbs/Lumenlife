@@ -17,7 +17,7 @@ function edit(source,changes){
     }
     return source;
 }
-for(const folder of ['Bridge','Bridge/Core','Source/ThirdParty/Lumen']){
+for(const folder of ['LumenCore','LumenCore/Core','Source/ThirdParty/Lumen']){
     for(const file of fs.readdirSync(path.join(root,folder))){
         if(/\.(c|h|inc)$/.test(file))write(folder+'/'+file,read(folder+'/'+file));
     }
@@ -32,10 +32,10 @@ if(phase==='Credit'||phase==='All'){
         ['for(int k=0;k<8;k++)for(int j=0;j<8;j++)','for(int k=0;k<8;k++)for(int j=0;j<(int)(sizeof arms/sizeof *arms);j++)']
     ]));
     // Hidden traces still use lab.retention. Scope the two switches to the exercise.
-    const brain=read('Bridge/Core/brain.h');
+    const brain=read('LumenCore/Core/brain.h');
     for(const site of ['#ifdef LL_TEST_SCALE','#ifndef LL_TEST_ACTION_DECAY'])
         assert.equal(brain.split(site).length,2,site);
-    write('Bridge/Core/brain.h',[
+    write('LumenCore/Core/brain.h',[
         '#ifdef CREDIT_TEST',
         'static float actionRetention, actionStep;',
         '#define LL_TEST_SCALE(scale) (scale) *= actionStep',
@@ -61,5 +61,5 @@ if(phase!=='Credit'){
         ['/* TEST:before-contacts */','if(recording)observe_courses();'],
         ['/* TEST:before-tide-remove */','if(recording)finish_life(a);']
     ].map(([site,code])=>[site,'#ifdef FIELD_TEST\n'+code+'\n#endif']);
-    write('Bridge/Core/engine.c',edit(read('Bridge/Core/engine.c'),hooks));
+    write('LumenCore/Core/engine.c',edit(read('LumenCore/Core/engine.c'),hooks));
 }

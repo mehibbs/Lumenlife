@@ -2,7 +2,7 @@
 // storage, force slot reuse and check the exact historical byte boundaries.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 static LLContext first,second,copy;
 static LLHistory notes,checkpoint;

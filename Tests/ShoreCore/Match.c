@@ -1,7 +1,7 @@
 // Test-only interception of the solver's return inside shore_end. The real
 // solver still arbitrates every contender on both copies. Withhold just one
 // winner before the native write loop, then check the study's post-tick undo.
-#include "../../Bridge/Core/reed_contact.h"
+#include "../../LumenCore/Core/reed_contact.h"
 static int checked_contacts(const LLReedSweep *,int,const LLReedScene *,LLReedMove *,int,LLReedStats *);
 #define reed_contacts checked_contacts
 #define main study_main

@@ -7,7 +7,7 @@
 #error This experiment requires assertions
 #endif
 #define LL_LAB 1
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static LLContext original,branch;
 typedef struct {int any,target,drain;double energy;} Result;
 static Result outcome(int index,int target,int reset){

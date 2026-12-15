@@ -23,7 +23,7 @@ sample. Keep constructed tests separate.
 
 Record attempts and successful allocations at the native allocator. Only
 after allocation and generation increment, split the solitary supply
-using the [11.0 catalogue](../../../../Bridge/Core/food_catalogue.h).
+using the [11.0 catalogue](../../../../LumenCore/Core/food_catalogue.h).
 One item per success. Hold the actual slot, birth, generation, creation
 era, position, trajectory, consumption order, feeding site and gross
 energy fixed on each copy. Reject any light that cannot be placed.

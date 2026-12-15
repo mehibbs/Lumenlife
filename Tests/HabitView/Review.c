@@ -2,7 +2,7 @@
 #define LL_LAB 1
 #include <stdio.h>
 #include <stdlib.h>
-#include "Bridge/LumenCore.c"
+#include "LumenCore/LumenCore.c"
 #include "Tape.h"
 
 enum { Training = 4, Later = 2, Choices = Horizon / DecisionTicks + 2 };

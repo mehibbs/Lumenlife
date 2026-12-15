@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define LL_LAB 1
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 __declspec(dllexport) int meal_reference_init(void *world,size_t bytes,unsigned seed){
     configure("active");

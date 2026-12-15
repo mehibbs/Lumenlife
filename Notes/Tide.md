@@ -8,7 +8,7 @@ A wild world starts with 30 independently varying founders. Each uses the Civili
 
 A nearby neighbour can change the measured direction, relative energy, movement, alarm and light inputs. The controller samples turning, pace, contact and signalling. Contact may result in a gift, a drain or neither. Two nearby bodies can also open a shared pearl. The transfer itself doesn't establish intent.
 
-The [wild rules](../Bridge/Core/wild.h) sample five independent values for each founder from a seed and an ID. A bud receives a perturbed copy of its parent's values. Most perturbations are at most 0.084 in either direction. Occasional changes reach 0.28. Values are clipped to the interval from zero to one. These draws are separate from the movement and food random stream.
+The [wild rules](../LumenCore/Core/wild.h) sample five independent values for each founder from a seed and an ID. A bud receives a perturbed copy of its parent's values. Most perturbations are at most 0.084 in either direction. Occasional changes reach 0.28. Values are clipped to the interval from zero to one. These draws are separate from the movement and food random stream.
 
 | Trait | Benefit | Cost or limit |
 | --- | --- | --- |

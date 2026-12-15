@@ -27,7 +27,7 @@ foreach($file in 'Run.ps1','Gate.ps1','../Performance101/Frames.ps1','../Perform
 function Get-CandidateHead {
     $sha=git -C $root rev-parse --verify HEAD
     if($LASTEXITCODE){throw 'Cannot identify candidate HEAD'}
-    $changes=git -C $root status --porcelain -- Bridge Config Content Source Lumenlife.uproject Tests/Performance102
+    $changes=git -C $root status --porcelain -- LumenCore Config Content Source Lumenlife.uproject Tests/Performance102
     if($LASTEXITCODE -or $changes){throw 'Candidate game or gate differs from HEAD'}
     $sha
 }

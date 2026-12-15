@@ -10,7 +10,7 @@ Version 7.1 adds observation and replay. The neural controller, inheritance, con
 
 A pursuit requires the same visible neighbour, a closing course for at least 18 ticks, more than 20 units of approach, forward motion and two observations of the neighbour moving away. A drain must follow. We count a **successful pursuit** when the pursuer actually absorbs energy. This definition misses failed attempts. It can include chance encounters and says nothing about intent, injury or whether the pursuer came out ahead.
 
-The [rules for contact](../Bridge/Core/engine.c) allow each Lume to drain the other on the same tick. Only one of those approaches may meet the [pursuit criteria](../Bridge/Core/wild.h). The two transfers can differ. Transfer losses and the energy cap mean that the amount absorbed by one Lume can be smaller than the amount lost by the other.
+The [rules for contact](../LumenCore/Core/engine.c) allow each Lume to drain the other on the same tick. Only one of those approaches may meet the [pursuit criteria](../LumenCore/Core/wild.h). The two transfers can differ. Transfer losses and the energy cap mean that the amount absorbed by one Lume can be smaller than the amount lost by the other.
 
 **Watch the distinction in Sea 71044.** Open **Watch Tara and Eos.cmd** and press **F3**. This example was selected after looking through the survey. The game reconstructs the sea from its seed.
 

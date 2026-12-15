@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include "Bridge/LumenCore.c"
+#include "LumenCore/LumenCore.c"
 
 enum { END_TICK=28800, RADIUS=96, SITE_COUNT=3, SNAP=0, LOOSE=1, ADDITION=2 };
 typedef struct {int seed,number,epoch,enrol;float x,y;} Site;

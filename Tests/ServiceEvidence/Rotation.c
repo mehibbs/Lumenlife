@@ -2,7 +2,7 @@
 // are fixed positions and a prescribed base debit, never a free traveller.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #ifdef NDEBUG
 #error Assertions required
 #endif

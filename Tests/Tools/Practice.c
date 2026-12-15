@@ -2,8 +2,8 @@
 // then continue all paths with ordinary wild steps for six seconds.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/Core/reed_contact.h"
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/Core/reed_contact.h"
+#include "../../LumenCore/LumenCore.c"
 
 _Static_assert(FOOD==REED_LIGHTS&&CELLS==REED_CELLS&&W==1800&&H==1170&&HZ==16,
                "Check grid and light expiry against the native step");

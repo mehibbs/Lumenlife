@@ -1,4 +1,4 @@
-#include "../../Bridge/Core/tip_line.h"
+#include "../../LumenCore/Core/tip_line.h"
 #include "../../Source/ThirdParty/Lumen/LumenCore.h"
 #include "../../Source/ThirdParty/Lumen/LumeSocial.h"
 #include <algorithm>

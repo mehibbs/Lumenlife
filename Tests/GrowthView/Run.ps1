@@ -20,7 +20,7 @@ try {
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     $compiler="$vc/bin/Hostx64/x64/cl.exe"
     $common='/nologo','/O2','/fp:strict','/MD','/utf-8'
-    & $compiler @common /TC /std:c11 /c /FoNative.obj "$root/Bridge/LumenCore.c"
+    & $compiler @common /TC /std:c11 /c /FoNative.obj "$root/LumenCore/LumenCore.c"
     if($LASTEXITCODE){throw 'Native compilation failed'}
 
     # Exercise the actual constructor, legs and digit centres without

@@ -1,13 +1,22 @@
 # Compile only the reader and a second copy of the same candidate. No
 # instrumented source or render code is used by either history path.
-$nativeInputs='Bridge/LumenCore.c','Bridge/Core','Bridge/*.inc','Source/ThirdParty/Lumen/*.h'
+$nativeInputs='LumenCore/LumenCore.c','LumenCore/Core','LumenCore/*.inc','Source/ThirdParty/Lumen/*.h'
 function New-TasteReader([string]$Folder,[string]$Revision){
     $bin=(New-Item -ItemType Directory -Path "$Folder/Bin").FullName
     $source=(New-Item -ItemType Directory -Path "$bin/Core").FullName
+    $folder = if (git -C $root ls-tree --name-only $Revision -- LumenCore) { "LumenCore" } else { "Bridge" }
+    if ($LASTEXITCODE) { throw "Cannot identify core folder at $Revision" }
+    $nativeInputs = "$folder/LumenCore.c", "$folder/Core", "$folder/*.inc", "Source/ThirdParty/Lumen/*.h"
     & git -C $root archive --format=tar "--output=$bin/Source.tar" $Revision -- @nativeInputs
     if($LASTEXITCODE){throw 'Cannot export native source'}
     & tar.exe -xf "$bin/Source.tar" -C $source
     if($LASTEXITCODE){throw 'Cannot extract native source'}
+    if (Test-Path -LiteralPath "$source/LumenCore/LumenCore.c") {
+        # The frozen adapters include Bridge/LumenCore.c. Keep the exported
+        # source in place so public headers resolve their relative includes.
+        New-Item -ItemType Directory -Path "$source/Bridge" | Out-Null
+        Set-Content -LiteralPath "$source/Bridge/LumenCore.c" -Value '#include "../LumenCore/LumenCore.c"'
+    }
     if(!(Test-Path -LiteralPath "$source/Source/ThirdParty/Lumen/LumeTaste.h")){
         throw 'Use a tested revision containing production rule 112'
     }

@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <limits.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 #define CHECK(x) do {if(!(x)){printf("FAIL at %s line %i for %s\n",__func__,__LINE__,#x);return 1;}}while(0)
 static LLContext *world,*replay,*other;
 static int local_physics(void){

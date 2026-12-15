@@ -2,7 +2,7 @@
 // one-step enabled fork is discarded before the next opportunity.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #ifdef NDEBUG
 #error Assertions required
 #endif

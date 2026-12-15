@@ -27,7 +27,7 @@ try {
         try {
             if($test -eq 'Places'){
                 if($ReportOnly){continue}
-                & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoBridge.obj "$root/Bridge/LumenCore.c"
+                & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoBridge.obj "$root/LumenCore/LumenCore.c"
                 if($LASTEXITCODE){throw 'Native bridge build failed'}
                 & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FoPlaces.obj /FePlaces.exe "$PSScriptRoot/Places.cpp" Bridge.obj
                 if($LASTEXITCODE){throw 'Places build failed'}
@@ -36,7 +36,7 @@ try {
                 continue
             }
             if(!$ReportOnly){
-                & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$root/Bridge" "/Fo$test.obj" "/Fe$test.exe" "$PSScriptRoot/$test.c"
+                & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$root/LumenCore" "/Fo$test.obj" "/Fe$test.exe" "$PSScriptRoot/$test.c"
                 if($LASTEXITCODE){throw "Build failed for $test"}
                 & "./$test.exe"
                 if($LASTEXITCODE){throw "$test failed"}

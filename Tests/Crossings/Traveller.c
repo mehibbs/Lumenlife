@@ -5,7 +5,7 @@
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #include "../../Source/Lumenlife/CrossingBanks.h"
 #ifdef NDEBUG
 #error Enable the traveller checks

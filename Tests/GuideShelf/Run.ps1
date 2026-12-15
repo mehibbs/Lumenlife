@@ -37,7 +37,7 @@ try {
     $names = [regex]::Matches($wildlife, '(?ms)^const TCHAR\* FWildlife::Kind.*?^\}')
     if ($names.Count -ne 1) { throw 'Review encounter name adapter' }
     $names[0].Value | Set-Content -LiteralPath include/EventName.inl -Encoding utf8
-    & $compiler @common /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
+    & $compiler @common /TC /std:c11 /c /FoCore.obj "$root/LumenCore/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Core compilation failed' }
     # The external backend may reside in another checkout. Keep its clock
     # includes in a separate translation unit, compiled with the same shims.

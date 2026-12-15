@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <time.h>
 #define LL_LAB 1
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static LLContext ctx;
 static LLHistory notes;
 static int repeated[MAX_IDS];

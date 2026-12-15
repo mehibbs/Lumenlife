@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../Bridge/Core/reed_contact.h"
+#include "../../LumenCore/Core/reed_contact.h"
 #ifdef NDEBUG
 #error Assertions required
 #endif

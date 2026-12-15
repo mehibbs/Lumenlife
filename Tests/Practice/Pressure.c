@@ -6,7 +6,7 @@
 #endif
 static float contactInput;
 #define LL_LAB 1
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #include "Courses.h"
 
 _Static_assert(PALM_INPUTS==23&&PALM_AXES==3&&CHOICES==16,"Check the scratch hand");

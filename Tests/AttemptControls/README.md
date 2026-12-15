@@ -12,7 +12,7 @@ These controls count observed movements. They do not estimate a success rate ove
 
 ## What the holder gained or spent
 
-The gap is the distance between the holder and light centres minus the feeding radius at the completed tick before the first move. Positive gaps are outside reach. Habitat uses the [native height bands](../../Bridge/Core/reed_contact.h) at the light. The free-hand example has a starting sample at 9,404 and no push.
+The gap is the distance between the holder and light centres minus the feeding radius at the completed tick before the first move. Positive gaps are outside reach. Habitat uses the [native height bands](../../LumenCore/Core/reed_contact.h) at the light. The free-hand example has a starting sample at 9,404 and no push.
 
 For a first move at tick T, compare energy at T−1 with energy at T+96. That interval includes **97 debits** for a living holder, the move tick and 96 further ticks. Death gives zero final energy. Net change is final energy minus initial energy. Pressure and carrying charges already reduced energy during movement, including on the release tick. The two effort columns below describe the whole interval, including later grasps. Subtracting them again would charge twice.
 

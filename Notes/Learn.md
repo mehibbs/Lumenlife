@@ -28,6 +28,6 @@ A name and tick identify a recorded decision. These two diagrams use the weights
 
 ## From the diagram to the code
 
-The [controller](../Bridge/Core/brain.h) defines the ten memory cells, the reward scaling, the discount and the trace decay. The [implementation notes](Research.md) explain the order of updates and the separate grip controller. These numbers describe this simulation. Other learning systems can use different rules.
+The [controller](../LumenCore/Core/brain.h) defines the ten memory cells, the reward scaling, the discount and the trace decay. The [implementation notes](Research.md) explain the order of updates and the separate grip controller. These numbers describe this simulation. Other learning systems can use different rules.
 
 Each diagram leaves the pace to the reader and puts a brief explanation next to the picture. The design draws on [Rey and colleagues’ review of segmented instruction](https://doi.org/10.1007/s10648-018-9456-4) and the [Institute of Education Sciences practice guide](https://ies.ed.gov/ncee/WWC/PracticeGuide/1/Published). Those studies did not evaluate Lumenlife.

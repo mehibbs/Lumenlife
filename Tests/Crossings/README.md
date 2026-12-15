@@ -1,6 +1,6 @@
 # Footing through a shallow channel
 
-Run `./Tests/Crossings/Run.ps1` from the repository root with the [Windows native tools](../../Notes/Build.md#build-on-windows). The executables and output stay in `Saved/Shore104I`. The default checks use constructed inputs. [The isolated rules](../../Bridge/Core/footing_step.h) call [the query](../../Bridge/Core/shore_footing.h) after material upkeep and before movement.
+Run `./Tests/Crossings/Run.ps1` from the repository root with the [Windows native tools](../../Notes/Build.md#build-on-windows). The executables and output stay in `Saved/Shore104I`. The default checks use constructed inputs. [The isolated rules](../../LumenCore/Core/footing_step.h) call [the query](../../LumenCore/Core/shore_footing.h) after material upkeep and before movement.
 
 ## What counts as passage
 
@@ -14,11 +14,11 @@ For supported passage the traveller must also be a guest, have positive relief o
 
 ## What each step can recover
 
-1. Use the rule 100 body with neutral limb allocation, the actual held shaft, growth, ground fraction and local grades. Use the existing [balance model](../../Bridge/Core/shore_load.h) to locate both feet of each free pair. Each foot has half its pair's grounded support. The held pair contributes nothing. The rule 101 middle-grip check runs separately.
+1. Use the rule 100 body with neutral limb allocation, the actual held shaft, growth, ground fraction and local grades. Use the existing [balance model](../../LumenCore/Core/shore_load.h) to locate both feet of each free pair. Each foot has half its pair's grounded support. The held pair contributes nothing. The rule 101 middle-grip check runs separately.
 2. Only a partially grounded body can benefit. Its grounded weight is the dry fraction times `4 × radius² + held half-length × held width`, omitting the reed term when free. This uses the model's square body and half-density reed. Split this weight over all free feet in proportion to grounded support. A missed foot supplies no load to any reed.
 3. Each foot takes the nearest eligible finite shaft within half its width, breaking ties by lower slot. Both reeds must be unheld with positive wetness and remaining life. A reciprocal link must also touch at the sum of the half-widths. A slack link can still shade. Joint strength is the lesser of the two values of `wetness × (1 − wear)`. Use the strongest joint on the selected reed, breaking ties by lower neighbour slot.
 4. Sum demand per reed in ascending traveller ID order. Pressure is demand divided by the plan area `2 × half-length × width`. Divide joint strength by the larger of one and pressure. Multiply each contacting foot's support by that adjusted strength, sum over feet and multiply by one minus balance slip. Divide this grip by total contacting support and subtract from one for the reported slip.
-5. Relief is half the grip, capped at 0.5. Restore only that fraction of the edge loss in [locomotion](../../Bridge/Core/tides.h). For native speed after ordinary drag and edge penalty `p = 0.57 × 4 × dry × (1 − dry) × shoreBlend`, add `speed × p × relief / (1 − p)`. Do not apply the balance model's propulsion multiplier. Grip and carrying costs are already in the energy debit.
+5. Relief is half the grip, capped at 0.5. Restore only that fraction of the edge loss in [locomotion](../../LumenCore/Core/tides.h). For native speed after ordinary drag and edge penalty `p = 0.57 × 4 × dry × (1 − dry) × shoreBlend`, add `speed × p × relief / (1 − p)`. Do not apply the balance model's propulsion multiplier. Grip and carrying costs are already in the energy debit.
 6. Return one wear debit per loaded reed, `0.000018 × pressure` limited to remaining life. A unit of pressure uses the zero-strain haul rate. The half-loss cap, strength, capacity and wear scales are experimental choices. Disabling support retains the contact calculation, with zero relief and zero use wear.
 
 The query consumes a frozen snapshot. Its one-based contacts refer only to that snapshot. The caller owns the arrays and discards them on failure. No part of this test changes checkpoints, saves, random draws or the existing shade calculation.
@@ -44,7 +44,7 @@ The last firm point before a wet centre is the departure. Firm requires a dry ce
 
 ## Verify one archive case
 
-Use a source checkout containing [Traveller.c](Traveller.c), the bank header, [LumenCore.c](../../Bridge/LumenCore.c), the native [footing records](../../Source/ThirdParty/Lumen/LumeFooting.h) and the movement implementation from the same revision. PowerShell 7 builds a single C11 translation unit with MSVC and strict floating point. No editor, game binary or saved world is needed.
+Use a source checkout containing [Traveller.c](Traveller.c), the bank header, [LumenCore.c](../../LumenCore/LumenCore.c), the native [footing records](../../Source/ThirdParty/Lumen/LumeFooting.h) and the movement implementation from the same revision. PowerShell 7 builds a single C11 translation unit with MSVC and strict floating point. No editor, game binary or saved world is needed.
 
 Pass the eleven decimal integers of one `FCase` row to `-Case`. In a checkout with the game archive, the following command takes its first case. You can also pass a row directly without the include file.
 

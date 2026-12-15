@@ -1,6 +1,6 @@
 # Solitary light catalogue fixtures
 
-Run `./Tests/FoodCatalogue/Run.ps1` from the project root with PowerShell, the MSVC x64 tools and the Windows SDK. Each run prints its own directory under `Saved/FoodCatalogue`. The runner compiles an unchanged reference core and adds observations to a temporary second copy. The game does not include the [catalogue](../../Bridge/Core/food_catalogue.h).
+Run `./Tests/FoodCatalogue/Run.ps1` from the project root with PowerShell, the MSVC x64 tools and the Windows SDK. Each run prints its own directory under `Saved/FoodCatalogue`. The runner compiles an unchanged reference core and adds observations to a temporary second copy. The game does not include the [catalogue](../../LumenCore/Core/food_catalogue.h).
 
 ## Evidence
 

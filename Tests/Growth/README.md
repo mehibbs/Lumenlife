@@ -2,7 +2,7 @@
 
 Run `./Tests/Growth/Run.ps1` with MSVC and the Windows SDK. The script builds an unchanged rule 100 reference and an instrumented copy with strict floating point. It writes the binaries, temporary source copies and six result tables under `Saved/Growth`. No player save is involved.
 
-[The helper](../../Bridge/Core/growth.h) uses one target at the front pair. Its scale is `1 + stage × d`, where stage grows from zero at birth to one at maturity. At the same body radius the length forward of the hips times the squared contact radius stays constant. The test tries all nine values of `d` from −4/32 to +4/32. Zero gives the original target and pickup radius bit for bit.
+[The helper](../../LumenCore/Core/growth.h) uses one target at the front pair. Its scale is `1 + stage × d`, where stage grows from zero at birth to one at maturity. At the same body radius the length forward of the hips times the squared contact radius stays constant. The test tries all nine values of `d` from −4/32 to +4/32. Zero gives the original target and pickup radius bit for bit.
 
 ## What happened in Sea 71038
 

@@ -382,11 +382,11 @@ For a development build in a separate worktree, run `-Phase Compile` followed by
 
 | Layer | Where to look |
 | --- | --- |
-| Life | [`engine.c`](Bridge/Core/engine.c) advances movement, feeding, social contact, births and deaths. |
-| Social memory | [`social.h`](Bridge/Core/social.h) keeps the four local traces. [`LumeSocial.h`](Source/ThirdParty/Lumen/LumeSocial.h) exposes the last decision and retained encounters to the observer. |
-| Learning | [`brain.h`](Bridge/Core/brain.h) reads the local scene, updates the recurrent actor and critic and samples controls. [`palm.h`](Bridge/Core/palm.h) adds grip and adjusts movement. |
-| Experiments | [`Inquiry.inc`](Bridge/Inquiry.inc) supports the paired lesson replay. [`Lab.h`](Tests/Lab.h) selects alternative learning rules for the test programs. |
-| Observation | [`History.inc`](Bridge/History.inc) records events alongside simulation checkpoints. [`LumenCore.h`](Source/ThirdParty/Lumen/LumenCore.h) exposes the native interface. |
+| Life | [`engine.c`](LumenCore/Core/engine.c) advances movement, feeding, social contact, births and deaths. |
+| Social memory | [`social.h`](LumenCore/Core/social.h) keeps the four local traces. [`LumeSocial.h`](Source/ThirdParty/Lumen/LumeSocial.h) exposes the last decision and retained encounters to the observer. |
+| Learning | [`brain.h`](LumenCore/Core/brain.h) reads the local scene, updates the recurrent actor and critic and samples controls. [`palm.h`](LumenCore/Core/palm.h) adds grip and adjusts movement. |
+| Experiments | [`Inquiry.inc`](LumenCore/Inquiry.inc) supports the paired lesson replay. [`Lab.h`](Tests/Lab.h) selects alternative learning rules for the test programs. |
+| Observation | [`History.inc`](LumenCore/History.inc) records events alongside simulation checkpoints. [`LumenCore.h`](Source/ThirdParty/Lumen/LumenCore.h) exposes the native interface. |
 | Genealogy | [`LifeLedger.cpp`](Source/Lumenlife/LifeLedger.cpp) remembers each entry and death. [`LifeQuery.cpp`](Source/Lumenlife/LifeQuery.cpp) and [`PopulationSeries.h`](Source/Lumenlife/PopulationSeries.h) calculate relatives and counts through the chosen tick. |
 | Time | [`LumeClock.cpp`](Source/Lumenlife/LumeClock.cpp) drives live time and replay. [`SiteMemory.cpp`](Source/Lumenlife/SiteMemory.cpp) keeps the first shelter available beyond the ordinary five-minute window. |
 | Sound | [`SeaSound.cpp`](Source/Lumenlife/SeaSound.cpp) places the sounds of the animals and mixes the habitat. [`LumeScore.h`](Source/Lumenlife/LumeScore.h) chooses the next piece and the rest between performances. |

@@ -18,7 +18,7 @@ try{
  $env:INCLUDE="$vc\include;$kits\Include\$sdk\ucrt;$kits\Include\$sdk\shared;$kits\Include\$sdk\um"
  $env:LIB="$vc\lib\x64;$kits\Lib\$sdk\ucrt\x64;$kits\Lib\$sdk\um\x64"
  New-Item -ItemType Directory -Force -Path 'Intermediate\Native'|Out-Null
- & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /c /Zl /utf-8 /FoIntermediate\Native\Simulation.obj Bridge\LumenCore.c
+ & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /c /Zl /utf-8 /FoIntermediate\Native\Simulation.obj LumenCore\LumenCore.c
  if($LASTEXITCODE){throw "Native engine compilation failed"}
  & "$bin\lib.exe" /NOLOGO /OUT:Source\ThirdParty\Lumen\LumenCore.lib Intermediate\Native\Simulation.obj
  if($LASTEXITCODE){throw "Library failed"}
@@ -37,9 +37,9 @@ try{
  }
  if($Test){
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Check.obj /FeIntermediate\Native\Check.exe Tests\Check.c /link Source\ThirdParty\Lumen\LumenCore.lib
-  if($LASTEXITCODE){throw "Bridge check build failed"}
+  if($LASTEXITCODE){throw "LumenCore check build failed"}
   & .\Intermediate\Native\Check.exe
-  if($LASTEXITCODE){throw "Bridge test failed"}
+  if($LASTEXITCODE){throw "LumenCore test failed"}
   & "$bin\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoIntermediate\Native\Coast.obj /FeIntermediate\Native\Coast.exe Tests\Coast.c /link Source\ThirdParty\Lumen\LumenCore.lib
   if($LASTEXITCODE){throw "Shore test build failed"}
   & .\Intermediate\Native\Coast.exe

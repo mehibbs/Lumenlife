@@ -4,7 +4,7 @@ Run `./Tests/Body101/Run.ps1` from the repository root with the [native Windows 
 
 ## What varies
 
-[The load model](../../Bridge/Core/shore_load.h) takes a front [body map](../../Bridge/Core/shore_body.h), a bias between −1 and +1 and the native juvenile fraction. Zero applied bias gives equal shares. Each pair’s station runs from +1 at the front to −1 at the back. Its share is (1 + 0.5 × bias × station) divided by pair count. Opposite stations cancel, so the shares sum to one. An extreme allocation gives one end three times the share of the other. No pair can disappear.
+[The load model](../../LumenCore/Core/shore_load.h) takes a front [body map](../../LumenCore/Core/shore_body.h), a bias between −1 and +1 and the native juvenile fraction. Zero applied bias gives equal shares. Each pair’s station runs from +1 at the front to −1 at the back. Its share is (1 + 0.5 × bias × station) divided by pair count. Opposite stations cancel, so the shares sum to one. An extreme allocation gives one end three times the share of the other. No pair can disappear.
 
 Strength uses the native power factor scaled by growth and the share relative to an equally allocated pair. Extension and pickup radius take half the relative allocation change. Span is the distance from one hip to the common target. Body radius already includes growth. A newly born animal also starts with 65% of the adult pickup radius and relative strength. Hip and foot coordinates use body radii. Shaft offsets, targets and pickup distances use native units.
 

@@ -30,9 +30,9 @@ try {
     # As in Tests/Body, instrument an isolated copy. Keep the actual grid,
     # decision, pickup, cost and haul implementations in the experiment.
     New-Item -ItemType Directory -Force -Path Core | Out-Null
-    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
-    Copy-Item -LiteralPath "$root/Bridge/Core/engine.c" -Destination Core
-    $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/materials.h"
+    Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination .
+    Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination Core
+    $code=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/materials.h"
     $hooks=[ordered]@{
         'static void mat_hand('='static float fixture_radius(const Mote *,float);
 static void fixture_before_drag(Mote *);
@@ -48,7 +48,7 @@ static int original_nearest('
         $code=$code.Replace($anchor,$hooks[$anchor])
     }
     Set-Content -LiteralPath Core/materials.h -Encoding utf8 -Value $code
-    & $compiler @common /std:c11 /I. "/I$root/Bridge" "/I$root/Bridge/Core" /FeGrowth.exe "$PSScriptRoot/Growth.c" Reference.lib
+    & $compiler @common /std:c11 /I. "/I$root/LumenCore" "/I$root/LumenCore/Core" /FeGrowth.exe "$PSScriptRoot/Growth.c" Reference.lib
     if($LASTEXITCODE){throw 'Growth fixture compilation failed'}
     & ./Growth.exe
     if($LASTEXITCODE){throw 'Growth fixture failed'}

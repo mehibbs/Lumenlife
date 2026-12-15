@@ -2,13 +2,22 @@
 # both trees and no time probes are inserted in the core.
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $prior='36b2598e14a5622590cedf85b1d711e6f53f90de'
-$inputs='Bridge/LumenCore.c','Bridge/Core','Bridge/*.inc','Source/ThirdParty/Lumen/*.h'
+$inputs='LumenCore/LumenCore.c','LumenCore/Core','LumenCore/*.inc','Source/ThirdParty/Lumen/*.h'
 function Export-BlueprintCore([string]$Name,[string]$Revision){
     $dest=(New-Item -ItemType Directory -Path $Name).FullName
+    $folder = if (git -C $root ls-tree --name-only $Revision -- LumenCore) { "LumenCore" } else { "Bridge" }
+    if ($LASTEXITCODE) { throw "Cannot identify core folder at $Revision" }
+    $inputs = "$folder/LumenCore.c", "$folder/Core", "$folder/*.inc", "Source/ThirdParty/Lumen/*.h"
     & git -C $root archive --format=tar "--output=$dest.tar" $Revision -- @inputs
     if($LASTEXITCODE){throw "Cannot export $Revision"}
     & tar.exe -xf "$dest.tar" -C $dest
     if($LASTEXITCODE){throw "Cannot extract $Revision"}
+    if (Test-Path -LiteralPath "$dest/LumenCore/LumenCore.c") {
+        # The frozen adapters include Bridge/LumenCore.c. Keep the exported
+        # source in place so public headers resolve their relative includes.
+        New-Item -ItemType Directory -Path "$dest/Bridge" | Out-Null
+        Set-Content -LiteralPath "$dest/Bridge/LumenCore.c" -Value '#include "../LumenCore/LumenCore.c"'
+    }
 }
 function New-BlueprintBinaries([string]$Bin){
     $candidate=git -C $root rev-parse HEAD

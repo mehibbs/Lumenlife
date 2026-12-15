@@ -2,7 +2,7 @@
 // The event buffer is read once per tick so short-lived animals are included.
 #include <stdio.h>
 #include <stdlib.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 int main(int argc,char **argv){
     unsigned int first=argc>1?(unsigned int)strtoul(argv[1],0,10):3001;
     int num=argc>2?atoi(argv[2]):48;

@@ -65,7 +65,7 @@ try {
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     $compiler="$vc/bin/Hostx64/x64/cl.exe"
     $common='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8'
-    & $compiler @common /TC /std:c11 /c /FoNative.obj "$root/Bridge/LumenCore.c"
+    & $compiler @common /TC /std:c11 /c /FoNative.obj "$root/LumenCore/LumenCore.c"
     if($LASTEXITCODE){throw 'Native compilation failed'}
     & $compiler @common /std:c++17 /EHsc /W4 /WX /I. "/I$source" "/I$root/Source/ThirdParty/Lumen" /FeCover.exe "$PSScriptRoot/Cover.cpp" Native.obj
     if($LASTEXITCODE){throw 'Cover compilation failed'}

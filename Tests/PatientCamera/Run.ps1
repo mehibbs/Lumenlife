@@ -23,7 +23,7 @@ try {
     '#include "Standalone.h"' | Set-Content -LiteralPath CoreMinimal.h -Encoding utf8
     $compiler="$vc/bin/Hostx64/x64/cl.exe"
     $flags='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8'
-    & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
+    & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/LumenCore/LumenCore.c"
     if($LASTEXITCODE){throw 'Native compilation failed'}
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /I. "/I$root/Tests/ShoreReplay" "/I$root/Source/ThirdParty/Lumen" "/I$source" `
         /FePatient.exe "$source/PatientCamera.cpp" "$PSScriptRoot/Director.cpp" Core.obj Crypt32.lib

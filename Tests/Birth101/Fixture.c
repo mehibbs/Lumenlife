@@ -1,7 +1,7 @@
 // Arrange a one-tick life and simultaneous slot reuse in a disposable copy.
 // Birth, record delivery and removal still use the real native step.
 #include <assert.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 void birth101_arrange(void *data){
     LLContext *ctx=data;

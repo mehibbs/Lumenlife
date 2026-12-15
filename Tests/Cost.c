@@ -7,7 +7,7 @@
 #undef IN
 #undef MAX
 #undef near
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static LLContext before,world;
 static LLHistory initial,history;
 static LARGE_INTEGER freq;

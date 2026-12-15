@@ -5,7 +5,7 @@
 #include <math.h>
 #include <string.h>
 #define LL_LAB 1
-#include <Bridge/LumenCore.c>
+#include <LumenCore/LumenCore.c>
 #include <Tests/BlueprintField/Field.h>
 __declspec(dllimport) int meal_reference_init(void *,size_t,unsigned);
 __declspec(dllimport) int meal_reference_step(void *,LLShoreTick *);

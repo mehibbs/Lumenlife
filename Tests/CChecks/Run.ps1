@@ -54,19 +54,19 @@ if ($ReadOnly) { return }
 if ($env:GIT_DIR -or $env:GIT_WORK_TREE -or $env:GIT_INDEX_FILE) { throw 'Run outside Git hooks' }
 $scratch = (New-Item -ItemType Directory -Path "$root/Saved/CChecks/test-$([guid]::NewGuid())").FullName
 Write-Output "Scratch checkout $scratch"
-$pilot = 'Bridge/Core/growth.h'
-$protected = 'Bridge/Core/brain.h', 'Bridge/Core/engine.c'
-$other = 'Bridge/Core/signals.h'
+$pilot = 'LumenCore/Core/growth.h'
+$protected = 'LumenCore/Core/brain.h', 'LumenCore/Core/engine.c'
+$other = 'LumenCore/Core/signals.h'
 $header = (Get-FileHash "$root/$pilot").Hash
 Push-Location -LiteralPath $scratch
 try {
-    foreach ($dir in 'Scripts','Bridge','Source/ThirdParty/Lumen','Tests/BlueprintField','Saved/CChecks') {
+    foreach ($dir in 'Scripts','LumenCore','Source/ThirdParty/Lumen','Tests/BlueprintField','Saved/CChecks') {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
     }
     Copy-Item "$root/Scripts/CChecks.ps1" Scripts
     Copy-Item "$root/Scripts/CChecks" Scripts -Recurse
-    Copy-Item "$root/Bridge/Core" Bridge -Recurse
-    Copy-Item "$root/Bridge/*.inc","$root/Bridge/LumenCore.c" Bridge
+    Copy-Item "$root/LumenCore/Core" LumenCore -Recurse
+    Copy-Item "$root/LumenCore/*.inc","$root/LumenCore/LumenCore.c" LumenCore
     Copy-Item "$root/Source/ThirdParty/Lumen/*.h" Source/ThirdParty/Lumen
     Copy-Item "$root/Tests/Probe.c","$root/Tests/Lab.h" Tests
     Copy-Item "$root/Tests/BlueprintField/*.h","$root/Tests/BlueprintField/Reader.c" Tests/BlueprintField
@@ -129,9 +129,9 @@ try {
     if ((Get-Content $pilot -Raw) -notmatch 'int  unstaged;\s+int new_edit;') { throw 'Expected hunk-only formatting' }
 
     Set-Content $pilot $text -NoNewline
-    Add-Content Bridge/LumenCore.c 'void bad_fill(char *p) { memset(p, 1000, 20); }'
+    Add-Content LumenCore/LumenCore.c 'void bad_fill(char *p) { memset(p, 1000, 20); }'
     $report = Join-Path $scratch 'negative.log'
-    Assert-Rejected { ./Scripts/CChecks.ps1 2>&1 | Tee-Object $report } 'clang-tidy failed in Bridge/LumenCore.c'
+    Assert-Rejected { ./Scripts/CChecks.ps1 2>&1 | Tee-Object $report } 'clang-tidy failed in LumenCore/LumenCore.c'
     if (!(Select-String -LiteralPath $report -SimpleMatch 'bugprone-suspicious-memset-usage,-warnings-as-errors')) {
         throw 'Expected an enforced clang-tidy finding'
     }

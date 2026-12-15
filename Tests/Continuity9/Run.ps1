@@ -27,7 +27,7 @@ try {
         $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
         Write-Host "MSVC $ver, Windows SDK $sdk"
         if($Phase -eq 'Timeline'){
-            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoBridge.obj "$root/Bridge/LumenCore.c"
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /c /FoBridge.obj "$root/LumenCore/LumenCore.c"
             if($LASTEXITCODE){throw 'Observer bridge compilation failed'}
             & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /fp:strict /MD /utf-8 /W4 /WX "/I$root/Source/ThirdParty/Lumen" /FoTimeline.obj /FeTimeline.exe "$PSScriptRoot/Timeline.cpp" Bridge.obj
             if($LASTEXITCODE){throw 'Timeline compilation failed'}
@@ -64,17 +64,17 @@ try {
             return
         }
         if($Phase -in 'All','Example'){
-            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$root/Bridge" /FoExample.obj /FeExample.exe "$PSScriptRoot/Example.c"
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$root/LumenCore" /FoExample.obj /FeExample.exe "$PSScriptRoot/Example.c"
             if($LASTEXITCODE){throw 'Example compilation failed'}
             & ./Example.exe
             if($LASTEXITCODE){throw 'Native regression or handoff failed'}
             if($Phase -eq 'Example'){return}
         }
-        foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen'){
+        foreach($source in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen'){
             $dest=New-Item -ItemType Directory -Force -Path "src/$source"
             Get-ChildItem -LiteralPath "$root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
         }
-        $material='src/Bridge/Core/materials.h'
+        $material='src/LumenCore/Core/materials.h'
         $body=(Get-Content -LiteralPath $material -Raw).Replace("`r`n","`n")
         $prototypes=@'
 static void paid_tick(Mote *a,int i,float saved);
@@ -95,7 +95,7 @@ static void on_link(int i,int j,Mote *a,int repair);
         Set-Content -Encoding utf8 -LiteralPath $material -Value $body
     }
     if($Phase -in 'All','Census'){
-        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/Bridge /FoSurvey.obj /FeSurvey.exe "$PSScriptRoot/Survey.c"
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/LumenCore /FoSurvey.obj /FeSurvey.exe "$PSScriptRoot/Survey.c"
         if($LASTEXITCODE){throw 'Census compilation failed'}
         foreach($seed in $seeds){
             foreach($social in 0,1){
@@ -124,15 +124,15 @@ static void supplied(float x,float y,int type);
                 @($material,("if(i>=0){`n            LLFrond *p=m->pieces+i;"), 'if(i>=0&&!omit_grab(a,i)){ LLFrond *p=m->pieces+i;'),
                 @($material,'return cost*(1-high)+effort;', 'cost_at(a,best,cost,high);return cost*(1-high)+effort;'),
                 @($material,'p->wear=mat_unit(p->wear+(.00049f+', 'weather(i,p->wet,n);p->wear=mat_unit(p->wear+(.00049f+'),
-                @('src/Bridge/Core/engine.c','/* TEST:light-declarations */','static void supplied(float x,float y,int type);'),
-                @('src/Bridge/Core/engine.c','/* TEST:light-added */','supplied(x,y,type);')
+                @('src/LumenCore/Core/engine.c','/* TEST:light-declarations */','static void supplied(float x,float y,int type);'),
+                @('src/LumenCore/Core/engine.c','/* TEST:light-added */','supplied(x,y,type);')
             )){
                 $file,$key,$replacement=$hook
                 $body=Get-Content -LiteralPath $file -Raw
                 if([regex]::Matches($body,[regex]::Escape($key)).Count -ne 1){throw "Check hook $key"}
                 Set-Content -Encoding utf8 -LiteralPath $file -Value ($body.Replace($key,$replacement))
             }
-            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/Bridge /FoFollow.obj /FeFollow.exe "$PSScriptRoot/Follow.c"
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/LumenCore /FoFollow.obj /FeFollow.exe "$PSScriptRoot/Follow.c"
             if($LASTEXITCODE){throw 'Follow-up compilation failed'}
             foreach($seed in $seeds){
                 foreach($social in 0,1){
@@ -145,20 +145,20 @@ static void supplied(float x,float y,int type);
         if($Phase -in 'All','Supply'){
             # Start again from clean source for the equal-input experiments.
             foreach($file in 'engine.c','materials.h'){
-                Copy-Item -LiteralPath "$root/Bridge/Core/$file" -Destination 'src/Bridge/Core'
+                Copy-Item -LiteralPath "$root/LumenCore/Core/$file" -Destination 'src/LumenCore/Core'
             }
             foreach($hook in @(
                 @($material,'#define LL_MATERIALS_H',("#define LL_MATERIALS_H"+[char]10+'static int suppress(Mote *a,LLFrond *p);')),
                 @($material,'if((m->controls&MAT_WILD_COVER)&&p->revision)continue;', 'if(suppress(a,p)||((m->controls&MAT_WILD_COVER)&&p->revision))continue;'),
-                @('src/Bridge/Core/engine.c','/* TEST:light-declarations */','static void supply(Light *l);'),
-                @('src/Bridge/Core/engine.c','/* TEST:light-added */','supply(s.lights+i);')
+                @('src/LumenCore/Core/engine.c','/* TEST:light-declarations */','static void supply(Light *l);'),
+                @('src/LumenCore/Core/engine.c','/* TEST:light-added */','supply(s.lights+i);')
             )){
                 $file,$key,$replacement=$hook
                 $body=Get-Content -LiteralPath $file -Raw
                 if([regex]::Matches($body,[regex]::Escape($key)).Count -ne 1){throw "Check hook $key"}
                 Set-Content -Encoding utf8 -LiteralPath $file -Value ($body.Replace($key,$replacement))
             }
-            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/Bridge /FoSupply.obj /FeSupply.exe "$PSScriptRoot/Supply.c"
+            & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/LumenCore /FoSupply.obj /FeSupply.exe "$PSScriptRoot/Supply.c"
             if($LASTEXITCODE){throw 'Supply compilation failed'}
             foreach($seed in $seeds){
                 foreach($social in 0,1){

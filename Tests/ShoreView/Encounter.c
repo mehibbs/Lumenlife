@@ -1,7 +1,7 @@
 // Test-only displacement-off copy. Check the frozen identity before undoing
 // just the two coordinates written by the resolver, as in ShoreCore/Compare.
 #include <assert.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 int observer_rebind(void *copy,int id,int pair,LLShoreGrip *out)
 {

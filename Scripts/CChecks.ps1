@@ -9,7 +9,7 @@ $pin = Import-PowerShellDataFile "$rules/LLVM.psd1"
 $llvm = "$root/Saved/CChecks/$($pin.Version)"
 
 # Admit individual files only after checking for source-sensitive probes.
-$files = @('Bridge/Core/growth.h', 'Bridge/Core/brain.h', 'Bridge/Core/engine.c')
+$files = @('LumenCore/Core/growth.h', 'LumenCore/Core/brain.h', 'LumenCore/Core/engine.c')
 if ($PSBoundParameters.ContainsKey('WholeFile')) {
     if (!$Apply -or $WholeFile -cnotin $files) { throw 'WholeFile requires -Apply and an exact opted-in path' }
     $files = @($WholeFile)
@@ -44,7 +44,7 @@ function Invoke-ContextChecks {
     # defined by the real sources, before they include the internal headers.
     $flags = '-xc', '-std=c11', '-O2', '-ffp-model=strict', '-fms-runtime-lib=dll'
     $units = [ordered]@{
-        'Bridge/LumenCore.c' = @()
+        'LumenCore/LumenCore.c' = @()
         'Tests/Probe.c' = @()
         'Tests/BlueprintField/Reader.c' = @('-I.')
     }

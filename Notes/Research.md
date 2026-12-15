@@ -1,12 +1,12 @@
 # Lumenlife research notes
 
-[Return to Lumenlife](../README.md) · [Neural controller](../Bridge/Core/brain.h) · [Study data](Data/) · [Building the tests](Build.md)
+[Return to Lumenlife](../README.md) · [Neural controller](../LumenCore/Core/brain.h) · [Study data](Data/) · [Building the tests](Build.md)
 
 **What would count as evidence that a Lume learned something?** A change in the weights is easy to measure. To find out whether it mattered, we need the same animal facing the same situation with a different learning history. To find out whether a new learning rule is worth keeping, we also need to know what happens to whole populations.
 
 ## One turn from input to motion
 
-In Opal Deep, Hal takes energy from Zora at tick 6,067. The [energy gain](../Bridge/Core/engine.c) stores his controls for up to two seconds. Zora is still young enough to imitate an adult. At tick 6,070 she selects Hal. The two animals come from different founding lines.
+In Opal Deep, Hal takes energy from Zora at tick 6,067. The [energy gain](../LumenCore/Core/engine.c) stores his controls for up to two seconds. Zora is still young enough to imitate an adult. At tick 6,070 she selects Hal. The two animals come from different founding lines.
 
 The [replay test](../Tests/Replay.c) keeps a checkpoint at 6,069. It checks a control against the uninterrupted simulation at **every tick from 5,921 through 7,030**. That checks the observer as well as the world. On a second copy, Zora still selects Hal and the lesson still appears in the history. We skip its movement and grip weight changes. This preserves the selection and its random draw.
 
@@ -31,7 +31,7 @@ What if only part of the lesson mattered? At twelve seconds, omitting motor imit
 
 ## How a decision changes the network
 
-Follow [`move()`](../Bridge/Core/engine.c) into [`decide()` and `respond()`](../Bridge/Core/brain.h). A Lume has its own weights, memory, eligibility traces and exploration draws. Its decisions share the simulation’s random stream with other animals. The [hand policy](../Bridge/Core/palm.h) has a separate stream.
+Follow [`move()`](../LumenCore/Core/engine.c) into [`decide()` and `respond()`](../LumenCore/Core/brain.h). A Lume has its own weights, memory, eligibility traces and exploration draws. Its decisions share the simulation’s random stream with other animals. The [hand policy](../LumenCore/Core/palm.h) has a separate stream.
 
 | Component | Inputs | Outputs | Adjustable weights |
 | --- | --- | --- | ---: |
@@ -40,7 +40,7 @@ Follow [`move()`](../Bridge/Core/engine.c) into [`decide()` and `respond()`](../
 | Critic | Same 42 values | Estimated future reward | 42 |
 | Hand | 8 material measurements, energy, reach, strength, a constant and 10 updated values | Grip and two movement adjustments | 66 |
 
-In **Second Nature** seas, [four additional inputs](../Bridge/Core/social.h) describe experience with the nearest visible neighbour. The actor gets 16 more weights and the critic gets four. This brings the total to 716. The extra inputs participate in the same prediction error, normalisation, imitation and trace updates. They bypass the recurrent layer. A Lume uses only experience recorded before the current sighting. Its own name, the other animal’s identity and their relationship in the family tree stay outside the network.
+In **Second Nature** seas, [four additional inputs](../LumenCore/Core/social.h) describe experience with the nearest visible neighbour. The actor gets 16 more weights and the critic gets four. This brings the total to 716. The extra inputs participate in the same prediction error, normalisation, imitation and trace updates. They bypass the recurrent layer. A Lume uses only experience recorded before the current sighting. Its own name, the other animal’s identity and their relationship in the family tree stay outside the network.
 
 A founder starts with all 20 extra weights at zero. Each starting social motor weight in a child is `0.97 × (parent’s starting weight + 0.68 × parent’s lifetime change)`. The new columns use no mutation draws. The critic, eligibility traces and personal records begin empty. [The controlled tests](Recognition.md) distinguish the ability to learn from an encounter from the possibility of a stable bond.
 
@@ -50,7 +50,7 @@ A founder starts with all 20 extra weights at zero. Each starting social motor w
 4. **Sample and record.** A juvenile may apply imitation. The actor adds 0.285 times the sum of three independent uniform draws on [−1, 1] per output. The policy update uses the score of this distribution with capped tails. The hand uses a scale of 0.35. The controller records new traces for future credit.
 5. **Pass credit through time.** `assign_hidden()` combines the policy signal with a smaller critic contribution. It uses cached inputs and activation slopes for up to four recurrent transitions, with the current recurrent matrix in the reverse pass. This approximation treats previous movements fed back through sensors as observations. The decaying traces can carry credit further.
 
-These two kinds of memory serve different purposes. Recurrent activity influences what a Lume does now. An eligibility trace affects which weights change when the consequences arrive. [Inheritance](../Bridge/Core/brain.h) passes on part of the change in policy weights while resetting both forms of memory and the critic. This is an explicit simulation rule. It lets us test how parental learning interacts with mutation and selection.
+These two kinds of memory serve different purposes. Recurrent activity influences what a Lume does now. An eligibility trace affects which weights change when the consequences arrive. [Inheritance](../LumenCore/Core/brain.h) passes on part of the change in policy weights while resetting both forms of memory and the critic. This is an explicit simulation rule. It lets us test how parental learning interacts with mutation and selection.
 
 ## Counting experiments
 

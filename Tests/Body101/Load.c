@@ -1,7 +1,7 @@
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
-#include "../../Bridge/Core/shore_load.h"
+#include "../../LumenCore/LumenCore.c"
+#include "../../LumenCore/Core/shore_load.h"
 #ifdef NDEBUG
 #error Enable assertions for the load fixtures
 #endif

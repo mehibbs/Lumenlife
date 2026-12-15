@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 
 typedef struct {
     int id,root,entered,death;

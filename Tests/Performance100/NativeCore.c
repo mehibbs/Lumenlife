@@ -1,7 +1,11 @@
 // Compile identically against the two unmodified source exports. DLLs keep
 // the internal single-threaded simulation pointers and scratch grids apart.
 #include <assert.h>
+#if __has_include("LumenCore/LumenCore.c")
+#include "LumenCore/LumenCore.c"
+#else
 #include "Bridge/LumenCore.c"
+#endif
 #include "NativeApi.h"
 
 static void start(void *ctx,LLHistory *log,unsigned int seed,int mode){

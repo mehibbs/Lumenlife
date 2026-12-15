@@ -9,7 +9,7 @@
 #undef IN
 #undef near
 #undef far
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #ifdef NDEBUG
 #error This reader requires assertions
 #endif

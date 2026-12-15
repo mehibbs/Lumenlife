@@ -1,15 +1,15 @@
 # Generate a study-only C11 bridge. Include the output directory first,
-# followed by the project root, Bridge and Bridge/Core. No in-place edits.
+# followed by the project root, LumenCore and LumenCore/Core. No in-place edits.
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$Out)
 $ErrorActionPreference='Stop'
 $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$generated=Join-Path $Out 'Bridge'
-if(Test-Path -LiteralPath $generated){throw 'Supply scratch output without an existing Bridge'}
+$generated=Join-Path $Out 'LumenCore'
+if(Test-Path -LiteralPath $generated){throw 'Supply scratch output without an existing LumenCore'}
 New-Item -ItemType Directory -Path "$generated/Core" | Out-Null
 
 function Write-MealSource([string]$File,[System.Collections.IDictionary]$Sites){
-    $source=(Get-Content -Raw -LiteralPath "$root/Bridge/$File").Replace([string][char]13,'')
+    $source=(Get-Content -Raw -LiteralPath "$root/LumenCore/$File").Replace([string][char]13,'')
     foreach($key in $Sites.Keys){
         # Multiline literals inherit the script's checkout line endings.
         $anchor=$key.Replace([string][char]13,'')

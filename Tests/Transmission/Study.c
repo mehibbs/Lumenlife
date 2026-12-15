@@ -12,7 +12,7 @@
 #error Assertions are part of this experiment
 #endif
 #define LL_LAB 1
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 enum { IDLE, CENSUS, FORK, REPLAY };
 enum { LIMIT=30*60*HZ, WINDOW=15*HZ, FOLLOW=6*HZ, SEQUENCE=12*HZ, NEXT=120*HZ,

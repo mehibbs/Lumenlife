@@ -115,7 +115,7 @@ The [runner](../Tests/TipTrials/Run.ps1) compiles a private copy under
 interventions. The original core and player saves are untouched.
 `ll_blueprint_step` supplies the pickup and all nine one-tip swaps.
 The unmodified and coincident forms must reproduce the native world
-byte for byte. The [solver](../Bridge/Core/tip_contact.h) keeps the
+byte for byte. The [solver](../LumenCore/Core/tip_contact.h) keeps the
 primary fixed. At equal force it transfers the second pull to that
 primary lever. Force vectors agree at a common input even though moments
 and subsequent poses can diverge. At half strength the unused share

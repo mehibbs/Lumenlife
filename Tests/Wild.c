@@ -2,7 +2,7 @@
 // below are separate from the unmodified wild worlds in the CSV.
 #include <stdio.h>
 #include <stdlib.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 
 #define CHECK(ok) do { if(!(ok)){fprintf(stderr,"Wild check failed at line %d: %s\n",__LINE__,#ok);exit(2);} } while(0)
 

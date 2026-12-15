@@ -6,7 +6,7 @@
 #define ll_lives_step replay_lives
 #define ll_history_step replay_history
 #define ll_shore_step replay_shore
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #undef ll_init_rules
 #undef ll_step
 #undef ll_lives_step

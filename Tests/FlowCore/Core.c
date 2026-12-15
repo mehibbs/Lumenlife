@@ -1,6 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 _Static_assert(offsetof(LLContext,blueprint)==2833280&&sizeof(World)==2607084,"Existing checkpoint layout");
 _Static_assert(sizeof(LLShoreTick)==50228&&LL_SHORE_ABI==102001,"Independent shore record");

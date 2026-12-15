@@ -30,7 +30,7 @@ try {
     if ($LASTEXITCODE) { throw 'Portable storage compilation failed' }
     & ./Storage.exe | Tee-Object -FilePath Results.txt
     if ($LASTEXITCODE) { throw 'Storage regression' }
-    & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
+    & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/LumenCore/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Native core compilation failed' }
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" "/I$source" `
         /FeGuide.exe "$PSScriptRoot/Replay.cpp" FieldGuide.obj FieldGuideStorage.obj FieldGuideFormat.obj `

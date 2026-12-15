@@ -1,5 +1,5 @@
 // Only the scratch bridge calls these hooks. No experimental switch in play.
-#include "Bridge/LumenCore.c"
+#include "LumenCore/LumenCore.c"
 #include "Tape.h"
 
 typedef struct {

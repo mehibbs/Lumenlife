@@ -2,7 +2,7 @@
 // ALumeStage advances 810 fixed 1/60 s draws after tick 9600. Population
 // includes draws 91..810 only, even where several ticks pass per draw.
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 static LLContext sea;
 static int endpoints(unsigned seed,unsigned rule,const char *mode){

@@ -19,7 +19,7 @@ try {
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     $cc="$vc/bin/Hostx64/x64/cl.exe"
     $flags='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8','/WX'
-    & $cc @flags /TC /std:c11 /c "/Fo$out/Bridge.obj" "$root/Bridge/LumenCore.c"
+    & $cc @flags /TC /std:c11 /c "/Fo$out/Bridge.obj" "$root/LumenCore/LumenCore.c"
     if($LASTEXITCODE){throw 'Native bridge compilation failed'}
     & $cc @flags /std:c++17 /EHsc /W4 "/Fo$out/Contract.obj" "/Fe$out/Contract.exe" "$PSScriptRoot/Contract.cpp" /link "$out/Bridge.obj"
     if($LASTEXITCODE){throw 'Footing contract failed to link'}

@@ -3,7 +3,7 @@
 #include "TipView.h"
 #include "LumenCore.h"
 #include "LumeSocial.h"
-#include "../../Bridge/Core/tip_line.h"
+#include "../../LumenCore/Core/tip_line.h"
 
 // Reconstruct one unmodified sea in cancellable slices. Terminal edits
 // are a separate projection and never enter the replay's native state.

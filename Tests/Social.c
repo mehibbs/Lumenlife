@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <assert.h>
 #define LL_LAB 1
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 enum { ALONE, COMPANY, VISIBLE, SHUFFLED, RANDOM, LEGACY };
 static const char *arms[]={"alone","company","visible","shuffled","random","legacy"};
 typedef struct {

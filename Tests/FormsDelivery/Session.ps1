@@ -60,7 +60,7 @@ function Get-DeliveryNative([string]$Candidate,[string]$NativeTag){
     $base="$Candidate/Saved/BlueprintPerformance/$NativeTag"
     $manifest=Get-Content -LiteralPath "$base/Seal.json" -Raw | ConvertFrom-Json -AsHashtable
     if($manifest.build.candidate -cnotmatch '^[a-f0-9]{40}$'){throw 'Missing native source revision'}
-    git -C $Candidate diff --quiet $manifest.build.candidate HEAD -- Bridge/LumenCore.c Bridge/Core 'Bridge/*.inc' 'Source/ThirdParty/Lumen/*.h'
+    git -C $Candidate diff --quiet $manifest.build.candidate HEAD -- LumenCore/LumenCore.c LumenCore/Core 'LumenCore/*.inc' Bridge/LumenCore.c Bridge/Core 'Bridge/*.inc' 'Source/ThirdParty/Lumen/*.h'
     if($LASTEXITCODE){throw 'Native sources differ between the candidate and reference reader'}
     foreach($file in 'Reader110.exe','Prior106.dll','Candidate110.dll','Build.json'){
         if((Get-FileHash -LiteralPath "$base/Bin/$file").Hash -cne $manifest.binaries[$file]){

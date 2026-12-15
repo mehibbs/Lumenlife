@@ -23,17 +23,17 @@ $sdk = Get-ChildItem "$kits/Include" -Directory | Where-Object { Test-Path "$($_
 if (!$sdk) { throw 'Install a Windows SDK' }
 $compiler = "$vc/bin/Hostx64/x64/cl.exe"
 $flags = '/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8','/WX'
-$native = '/TC','/std:c11',"/I$out","/I$root/Bridge","/I$root/Bridge/Core"
+$native = '/TC','/std:c11',"/I$out","/I$root/LumenCore","/I$root/LumenCore/Core"
 
 function Write-HabitSource([string]$File, [System.Collections.IDictionary]$Hooks) {
-    $text = (Get-Content -LiteralPath "$root/Bridge/$File" -Raw).Replace("`r",'')
+    $text = (Get-Content -LiteralPath "$root/LumenCore/$File" -Raw).Replace("`r",'')
     foreach ($key in $Hooks.Keys) {
         if ([regex]::Matches($text,[regex]::Escape($key)).Count -ne 1) {
             throw "Review the hook in $File at $key"
         }
         $text = $text.Replace($key,$Hooks[$key].Replace("`r",''))
     }
-    Set-Content -LiteralPath "Bridge/$File" -Value $text -Encoding utf8 -NoNewline
+    Set-Content -LiteralPath "LumenCore/$File" -Value $text -Encoding utf8 -NoNewline
 }
 
 $originalInclude = $env:INCLUDE
@@ -47,8 +47,8 @@ try {
     $env:LIB = "$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     Write-Output "MSVC $version SDK $sdk scratch $out"
     if ($Phase -ne 'View') {
-        New-Item -ItemType Directory -Path Bridge/Core | Out-Null
-        Copy-Item "$root/Bridge/LumenCore.c" Bridge
+        New-Item -ItemType Directory -Path LumenCore/Core | Out-Null
+        Copy-Item "$root/LumenCore/LumenCore.c" LumenCore
     }
     if ($Phase -eq 'Capture') {
         Write-HabitSource 'Core/engine.c' ([ordered]@{

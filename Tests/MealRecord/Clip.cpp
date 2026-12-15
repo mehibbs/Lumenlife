@@ -1,6 +1,6 @@
 #include "../../Source/Lumenlife/MealRecord.inl"
 #include "../FoodCatalogue/Examples.h"
-#include "../../Bridge/Core/food_yield.h"
+#include "../../LumenCore/Core/food_yield.h"
 #include <cassert>
 #include <cstdio>
 #ifdef NDEBUG

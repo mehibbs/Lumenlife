@@ -51,7 +51,7 @@ first gain, loss and tie per sea, plus the following exceptions.
 The native allocator supplied [4,228 singles and 420 pearls](Data/11.2/Meals/Supply.csv).
 There were no rejected arrivals. Of the singles, 2,475 were eaten, 1,490
 expired and 263 remained. Every comparison used those exact placements.
-The [catalogue](../Bridge/Core/food_catalogue.h) assigned profiles only
+The [catalogue](../LumenCore/Core/food_catalogue.h) assigned profiles only
 on success, from the original seed, era, slot, birth, generation and site.
 Each arrival contributes one light split between components A and B.
 Gross energy is determined at contact. No energy is credited at arrival.
@@ -77,7 +77,7 @@ era. At 7,864 a replacement founder, #59, ate a grain created at 6,577.
 
 ## What the copies change
 
-The [C11 and C++17 helper](../Bridge/Core/food_yield.h) uses version
+The [C11 and C++17 helper](../LumenCore/Core/food_yield.h) uses version
 112001 with catalogue 110001. `ll_food_birth` derives a signed allocation
 in eighths from a separate DIG/1 draw. Each bud has a 1/16 chance of
 stepping in each direction, with reflection at the ends. The separate
@@ -90,7 +90,7 @@ of a nonzero allocation. It was zero in 71013.
 
 `ll_food_offer` takes the habitat-adjusted base and exact native
 `tide_nutrition` result. It returns the latter directly for neutral
-inputs. The [native meal](../Bridge/Core/engine.c) still debits fertility,
+inputs. The [native meal](../LumenCore/Core/engine.c) still debits fertility,
 credits the eater, updates teaching on positive gain and removes the
 item once. Movement and signal costs are already paid. Grip and load
 are part of movement. Neither saturated nor unconverted energy is recycled.

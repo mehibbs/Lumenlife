@@ -20,9 +20,9 @@ try {
     # Observe the real debit before release, changes to links, or slot reuse.
     # The checkout's native files stay untouched.
     New-Item -ItemType Directory -Force -Path "$out/Core" | Out-Null
-    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination $out
-    Copy-Item -LiteralPath "$root/Bridge/Core/engine.c" -Destination "$out/Core"
-    $source=Get-Content -Raw -LiteralPath "$root/Bridge/Core/materials.h"
+    Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination $out
+    Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination "$out/Core"
+    $source=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/materials.h"
     foreach($hook in @(
         @('static float materials_cost(', 'static void observe_charge(const Mote *a,float effort);'),
         @('if(m->controls&MAT_NO_COVER)return cost+effort;', 'observe_charge(a,effort);')
@@ -32,7 +32,7 @@ try {
         $source=$source.Replace($match,$insert+[char]10+'    '+$match)
     }
     Set-Content -Encoding utf8 -LiteralPath "$out/Core/materials.h" -Value $source
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$out" "/I$root/Bridge" "/I$root/Bridge/Core" "/Fo$out/Controls.obj" "/Fe$out/Controls.exe" "$PSScriptRoot/Controls.c"
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 "/I$out" "/I$root/LumenCore" "/I$root/LumenCore/Core" "/Fo$out/Controls.obj" "/Fe$out/Controls.exe" "$PSScriptRoot/Controls.c"
     if($LASTEXITCODE){throw 'Attempt controls compilation failed'}
     & "$out/Controls.exe"
     if($LASTEXITCODE){throw 'Attempt controls failed'}

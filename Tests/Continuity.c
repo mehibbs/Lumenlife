@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 static uint64_t digest(uint64_t d,const void *addr,size_t len,FILE *raw){
     const byte *p=addr;
     if(raw&&fwrite(addr,1,len,raw)!=len)exit(2);

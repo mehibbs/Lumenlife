@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define LL_LAB 1
-#include <Bridge/LumenCore.c>
+#include <LumenCore/LumenCore.c>
 #include "Field.h"
 #include "Pickup.h"
 

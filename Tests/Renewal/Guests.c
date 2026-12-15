@@ -2,7 +2,7 @@
 // tick differs in the intervention. Both copies then use rule 105.
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #ifdef NDEBUG
 #error Assertions required
 #endif

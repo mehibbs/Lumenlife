@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <Bridge/LumenCore.c>
+#include <LumenCore/LumenCore.c>
 #include "Field.h"
 
 enum { WILD,REFERENCE,FIXED,INERT,ACTIVE,COUNT };

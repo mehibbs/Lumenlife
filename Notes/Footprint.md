@@ -36,7 +36,7 @@ At site 2 reed 173 wore out and its slot was replaced elsewhere at 27909. Three 
 
 ### Wear, joints and stronger shelter
 
-The [native calculation](../Bridge/Core/materials.h) uses distance to a finite shaft. Width and joint count increase shade radius. Wetness and joints raise the peak discount, and wear reduces it. Held reeds give no shade. A reed centre over 72 units away is excluded. Overlap matters because only the largest discount applies.
+The [native calculation](../LumenCore/Core/materials.h) uses distance to a finite shaft. Width and joint count increase shade radius. Wetness and joints raise the peak discount, and wear reduces it. Held reeds give no shade. A reed centre over 72 units away is excluded. Overlap matters because only the largest discount applies.
 
 | Site | Mean local wear, enrolment → end | End area at 20% | End area without joint bonus | End area without wear | End area from never-placed reeds alone |
 | --- | ---: | ---: | ---: | ---: | ---: |

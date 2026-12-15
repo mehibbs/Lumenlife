@@ -1,5 +1,5 @@
 // Build this untouched interpreter in its own module with its own globals.
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 
 __declspec(dllexport) int reference_open(void *ctx,unsigned bytes,unsigned seed,LLHistory *history){
     if(bytes!=ll_size()||!ll_init_rules(ctx,seed,LL_RULE_BLUEPRINT))return 0;

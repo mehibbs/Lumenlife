@@ -1,6 +1,6 @@
 # Shallow-water fixtures
 
-Run `./Tests/Screens/Run.ps1` using the [native Windows tools](../../Notes/Build.md#build-on-windows). The four C11 programs run serially and write build products under `Saved/Shore103H`. They construct terrain, lights and reed poses in Working Shore rule 100 storage and call [shore_flow.h](../../Bridge/Core/shore_flow.h) directly. A separate check uses the native current-only rule on a constructed scene.
+Run `./Tests/Screens/Run.ps1` using the [native Windows tools](../../Notes/Build.md#build-on-windows). The four C11 programs run serially and write build products under `Saved/Shore103H`. They construct terrain, lights and reed poses in Working Shore rule 100 storage and call [shore_flow.h](../../LumenCore/Core/shore_flow.h) directly. A separate check uses the native current-only rule on a constructed scene.
 
 ## What moves
 

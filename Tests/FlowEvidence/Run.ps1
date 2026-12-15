@@ -80,26 +80,26 @@ try {
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     if($Phase -eq 'Follow'){
-        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FeFollow.exe "$PSScriptRoot/Follow.c" "$root/Bridge/LumenCore.c"
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FeFollow.exe "$PSScriptRoot/Follow.c" "$root/LumenCore/LumenCore.c"
         if($LASTEXITCODE){throw 'Follow-up compilation failed'}
         & node "$PSScriptRoot/Follow.cjs"
         if($LASTEXITCODE){throw 'Follow-up failed'}
         return
     }
-    foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen','Tests/Social'){
+    foreach($source in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen','Tests/Social'){
         $dest=New-Item -ItemType Directory -Force -Path "src/$source"
         Get-ChildItem -LiteralPath "$root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
     }
     Copy-Item -LiteralPath "$root/Tests/Lab.h" -Destination src/Tests
-    Copy-Item -LiteralPath "$PSScriptRoot/Capture.h" -Destination src/Bridge/Core
+    Copy-Item -LiteralPath "$PSScriptRoot/Capture.h" -Destination src/LumenCore/Core
     # Import only the historical counters. Keep its original test entry
     # point and the shared sources untouched in the checkout.
     $prior=Get-Content -Raw -LiteralPath "$root/Tests/WorkingShore/Field.c"
     $entry=$prior.IndexOf('int main(int argc,char **argv)')
     if($entry -lt 1){throw 'Check historical field reader'}
     Set-Content -LiteralPath src/Tests/Social/FieldReader.h -Encoding utf8 -Value $prior.Substring(0,$entry)
-    $engine='src/Bridge/Core/engine.c'
-    $habitat='src/Bridge/Core/habitat.h'
+    $engine='src/LumenCore/Core/engine.c'
+    $habitat='src/LumenCore/Core/habitat.h'
     foreach($hook in @(
         @($engine,'/* TEST:before-habitat */','#include "Capture.h"'),
         @($engine,'/* TEST:light-offered */','audit.offered++;'),
@@ -113,11 +113,11 @@ try {
         Set-Content -LiteralPath $path -Encoding utf8 -NoNewline -Value $body.Replace($key,$replacement)
     }
     if($Phase -eq 'Build'){
-        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/Bridge /Isrc/Tests/Social /FoSurvey.obj /FeSurvey.exe "$PSScriptRoot/Survey.c"
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/LumenCore /Isrc/Tests/Social /FoSurvey.obj /FeSurvey.exe "$PSScriptRoot/Survey.c"
         if($LASTEXITCODE){throw 'Flow evidence compilation failed'}
         return
     }
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/Bridge /Isrc/Tests /FoFixture.obj /FeFixture.exe "$PSScriptRoot/Fixture.c"
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /Isrc/LumenCore /Isrc/Tests /FoFixture.obj /FeFixture.exe "$PSScriptRoot/Fixture.c"
     if($LASTEXITCODE){throw 'Flow audit compilation failed'}
     & ./Fixture.exe
     if($LASTEXITCODE){throw 'Flow audit failed'}

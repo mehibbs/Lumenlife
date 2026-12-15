@@ -31,13 +31,13 @@ try {
     if($LASTEXITCODE){throw 'Selection check failed'}
     # Add taps only in the private build, retaining the 9.6 suppression and
     # successful light allocation points.
-    foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen'){
+    foreach($source in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen'){
         $dest=New-Item -ItemType Directory -Force -Path "src/$source"
         Get-ChildItem -LiteralPath "$root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} |
             Copy-Item -Destination $dest.FullName
     }
-    $engine='src/Bridge/Core/engine.c'
-    $material='src/Bridge/Core/materials.h'
+    $engine='src/LumenCore/Core/engine.c'
+    $material='src/LumenCore/Core/materials.h'
     foreach($hook in @(
         @($engine,'/* TEST:light-declarations */','static void arrival(Light *p);'),
         @($engine,'/* TEST:light-added */','arrival(s.lights+i);'),
@@ -50,7 +50,7 @@ try {
         if([regex]::Matches($text,[regex]::Escape($key)).Count -ne 1){throw "Check the hook for $key"}
         Set-Content -LiteralPath $file -Encoding utf8 -Value ($text.Replace($key,$replacement))
     }
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /TC /std:c11 /Isrc/Bridge /FoDisrupt.obj /FeDisrupt.exe "$PSScriptRoot/Disrupt.c"
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /TC /std:c11 /Isrc/LumenCore /FoDisrupt.obj /FeDisrupt.exe "$PSScriptRoot/Disrupt.c"
     if($LASTEXITCODE){throw 'Disruption comparison compilation failed'}
     & ./Disrupt.exe
     if($LASTEXITCODE){throw 'Disruption comparison failed'}

@@ -2,7 +2,11 @@
 #include "LiveTrace.h"
 static const void *live100_world;
 static Live100Counts live100_totals;
+#if __has_include("LumenCore/LumenCore.c")
+#include "LumenCore/LumenCore.c"
+#else
 #include "Bridge/LumenCore.c"
+#endif
 
 void live100_begin(const void *world){
     live100_world=world;

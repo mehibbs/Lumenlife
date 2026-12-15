@@ -46,11 +46,11 @@ try {
             if($LASTEXITCODE){throw 'Service fixtures failed'}
             return
         }
-        foreach($source in 'Bridge','Bridge/Core','Source/ThirdParty/Lumen'){
+        foreach($source in 'LumenCore','LumenCore/Core','Source/ThirdParty/Lumen'){
             $dest=New-Item -ItemType Directory -Force -Path "src/$source"
             Get-ChildItem -LiteralPath "$root/$source" -File | Where-Object {$_.Extension -in '.c','.inc','.h'} | Copy-Item -Destination $dest.FullName
         }
-        $file='src/Bridge/Core/materials.h'
+        $file='src/LumenCore/Core/materials.h'
         $src=(Get-Content -LiteralPath $file -Raw).Replace([string][char]13,'')
         $decl=Get-Content -Raw -LiteralPath "$PSScriptRoot/Taps.h"
         foreach($hook in @(
@@ -74,7 +74,7 @@ try {
             $src=$src.Replace($key,$replacement)
         }
         Set-Content -LiteralPath $file -Encoding utf8 -NoNewline -Value $src
-        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /Isrc/Bridge /FoService.obj /FeService.exe "$PSScriptRoot/Service.c"
+        & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /Isrc/LumenCore /FoService.obj /FeService.exe "$PSScriptRoot/Service.c"
         if($LASTEXITCODE){throw 'Service reader compilation failed'}
         if($Phase -eq 'Build'){return}
         & ./Service.exe

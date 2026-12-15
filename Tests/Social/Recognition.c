@@ -15,7 +15,7 @@
 #undef far
 #endif
 #define LL_LAB 1
-#include "Bridge/LumenCore.c"
+#include "LumenCore/LumenCore.c"
 
 static LLContext field,twin,copy;
 static FILE *table(const char *name,const char *columns){

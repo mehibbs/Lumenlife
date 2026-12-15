@@ -48,9 +48,9 @@ try {
     if($LASTEXITCODE){throw 'Missing or changed historical reference'}
     # The copied engine resolves its quoted materials include beside itself.
     New-Item -ItemType Directory -Path Core -Force | Out-Null
-    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination Observed.h
-    Copy-Item -LiteralPath "$root/Bridge/Core/engine.c" -Destination Core
-    $material=Get-Content -LiteralPath "$root/Bridge/Core/materials.h" -Raw
+    Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination Observed.h
+    Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination Core
+    $material=Get-Content -LiteralPath "$root/LumenCore/Core/materials.h" -Raw
     $material=Add-OracleObservation $material 'static float materials_drag(Mote *a){' @'
 static void observe_turn(const Mote *a);
 static void before_pull(const Mote *a);
@@ -73,7 +73,7 @@ static float materials_drag(Mote *a){
     $env:INCLUDE="$vc/include;$kits/Include/$sdk/ucrt;$kits/Include/$sdk/shared;$kits/Include/$sdk/um"
     $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     Write-Output "MSVC $ver, Windows SDK $sdk"
-    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I. /I"$root/Bridge" /I"$root/Bridge/Core" /FeHistory.exe "$PSScriptRoot/History.c"
+    & "$vc/bin/Hostx64/x64/cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /W3 /WX /D_CRT_SECURE_NO_WARNINGS /I. /I"$root/LumenCore" /I"$root/LumenCore/Core" /FeHistory.exe "$PSScriptRoot/History.c"
     if($LASTEXITCODE){throw 'Native reader build failed'}
     $hash=(Get-FileHash -LiteralPath ./History.exe -Algorithm SHA256).Hash
     Write-Output "History SHA-256 $hash"

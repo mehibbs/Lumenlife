@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 
 static LLContext sea,start,replay,reference;
 static LLFaceHistory report;

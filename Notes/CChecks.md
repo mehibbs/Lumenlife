@@ -12,8 +12,8 @@ Git hook or system installation changes are needed.
 ./Scripts/CChecks.ps1         # Check formatting and lint, as in CI
 ```
 
-Formatting covers [growth.h](../Bridge/Core/growth.h), [brain.h](../Bridge/Core/brain.h)
-and [engine.c](../Bridge/Core/engine.c). Apply uses
+Formatting covers [growth.h](../LumenCore/Core/growth.h), [brain.h](../LumenCore/Core/brain.h)
+and [engine.c](../LumenCore/Core/engine.c). Apply uses
 unstaged Git hunks and skips deletions. Clang can extend a range to the enclosing
 statement. Review `git diff`. The command refuses staged changes in the file.
 Read-only checks cover the whole opted-in file and never apply lint fixes.
@@ -22,7 +22,7 @@ The [format rules](../Scripts/CChecks/.clang-format) keep include order and skip
 bodies. Before adding a file to the list in [CChecks.ps1](../Scripts/CChecks.ps1),
 review its macros and tests that rewrite scratch copies. For the first mechanical
 pass only, supply the exact path of a clean file, as in
-`./Scripts/CChecks.ps1 -Apply -WholeFile Bridge/Core/growth.h`.
+`./Scripts/CChecks.ps1 -Apply -WholeFile LumenCore/Core/growth.h`.
 Keep generated code, third-party files, historical fixtures and
 Unreal C++ outside this list.
 

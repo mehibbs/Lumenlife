@@ -16,7 +16,7 @@ static long long stamp(void){
 static long long sensing,learning,contacts,gridTime;
 static int choices;
 #endif
-#include "Bridge/LumenCore.c"
+#include "LumenCore/LumenCore.c"
 
 enum { WARM=9600, COUNT=2160, END=WARM+COUNT, PASSES=8 };
 typedef struct { LLContext ctx; LLHistory log; } Snapshot;

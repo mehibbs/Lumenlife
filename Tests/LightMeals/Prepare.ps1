@@ -3,7 +3,7 @@
 param([Parameter(Mandatory)][string]$Out, [switch]$Record)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
-$code = Get-Content -Raw -LiteralPath "$root/Bridge/Core/engine.c"
+$code = Get-Content -Raw -LiteralPath "$root/LumenCore/Core/engine.c"
 
 # Extract the entire solitary path before inserting any observers. Only the
 # offer to gain changes on these copies. Accounting uses the original amount.
@@ -55,6 +55,6 @@ foreach ($site in $sites.Keys) {
     $code = $code.Replace($site, $sites[$site])
 }
 New-Item -ItemType Directory -Path "$Out/Core" | Out-Null
-Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination $Out
+Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination $Out
 Set-Content -LiteralPath "$Out/Bite.inc" -Value $bite -Encoding utf8
 Set-Content -LiteralPath "$Out/Core/engine.c" -Value $code -Encoding utf8 -NoNewline

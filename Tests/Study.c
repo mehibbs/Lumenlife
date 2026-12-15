@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"Study failed at line %d: %s\n",__LINE__,#x);exit(1);}}while(0)
 

@@ -8,7 +8,11 @@
 #error The native gate requires byte comparisons and assertions
 #endif
 static void paired_haul(void);
+#if __has_include("LumenCore/LumenCore.c")
+#include "LumenCore/LumenCore.c"
+#else
 #include "Bridge/LumenCore.c"
+#endif
 #include "NativeApi.h"
 
 __declspec(dllimport) const NativeApi *native97(void);

@@ -24,7 +24,7 @@ try {
     Write-Output "MSVC $ver, SDK $sdk, scratch $out"
     & $compiler @common /std:c++17 /EHsc /W4 /c "$PSScriptRoot/Contract.cpp"
     if($LASTEXITCODE){throw 'Taste ABI compilation failed'}
-    & $compiler @common /TC /std:c11 /c "$root/Bridge/LumenCore.c"
+    & $compiler @common /TC /std:c11 /c "$root/LumenCore/LumenCore.c"
     if($LASTEXITCODE){throw 'Native compilation failed'}
     & $compiler /nologo /FeContract.exe Contract.obj LumenCore.obj
     if($LASTEXITCODE){throw 'Taste ABI link failed'}
@@ -37,14 +37,14 @@ try {
     if($Frozen){
         $studyRoot=(New-Item -ItemType Directory -Path Baseline).FullName
         $revision='9599316819df4835498236972e090ef75a2927a6'
-        & git -C $root archive --format=tar "--output=$out/Baseline.tar" $revision -- Bridge/Core Bridge/LumenCore.c 'Bridge/*.inc' Source/ThirdParty/Lumen Tests/Lab.h Tests/MealCore Tests/FoodCatalogue/Examples.h
+        & git -C $root archive --format=tar "--output=$out/Baseline.tar" $revision -- LumenCore/Core LumenCore/LumenCore.c 'LumenCore/*.inc' Source/ThirdParty/Lumen Tests/Lab.h Tests/MealCore Tests/FoodCatalogue/Examples.h
         if($LASTEXITCODE){throw 'Cannot export the frozen study'}
         & tar.exe -xf Baseline.tar -C $studyRoot
         if($LASTEXITCODE){throw 'Cannot extract the frozen study'}
         Write-Output "Frozen reference $revision"
     }
     & "$studyRoot/Tests/MealCore/Patch.ps1" -Out "$out/Study"
-    & $compiler @common /TC /std:c11 /LD "/I$out/Study" "/I$studyRoot" "/I$studyRoot/Bridge" "/I$studyRoot/Bridge/Core" /FeStudy.dll "$PSScriptRoot/Study.c"
+    & $compiler @common /TC /std:c11 /LD "/I$out/Study" "/I$studyRoot" "/I$studyRoot/LumenCore" "/I$studyRoot/LumenCore/Core" /FeStudy.dll "$PSScriptRoot/Study.c"
     if($LASTEXITCODE){throw 'Isolated study compilation failed'}
     & $compiler @common /TC /std:c11 "/I$root" /FeParity.exe "$PSScriptRoot/Parity.c" /link Study.lib
     if($LASTEXITCODE){throw 'Taste parity compilation failed'}

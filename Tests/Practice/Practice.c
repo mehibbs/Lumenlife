@@ -5,7 +5,7 @@
 #error Practice requires active assertions
 #endif
 #define LL_LAB 1
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #include "Courses.h"
 
 _Static_assert(6*HZ==LL_SHORE_OUTCOME_TICKS&&CHOICES==16,"Check decision and feeding windows");

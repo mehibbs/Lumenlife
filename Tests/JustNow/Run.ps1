@@ -28,7 +28,7 @@ try {
     Write-Output "MSVC $ver, Windows SDK $sdk, $($out.FullName)"
     $compiler="$vc/bin/Hostx64/x64/cl.exe"
     $flags='/nologo','/O2','/cgthreads1','/fp:strict','/MD','/utf-8'
-    & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/Bridge/LumenCore.c"
+    & $compiler @flags /TC /std:c11 /c /FoCore.obj "$root/LumenCore/LumenCore.c"
     if($LASTEXITCODE){throw 'Native core compilation failed'}
     & $compiler @flags /std:c++17 /EHsc /W4 /WX /Iinclude "/I$root/Source/ThirdParty/Lumen" "/I$source" `
         /FeReplay.exe "$PSScriptRoot/Replay.cpp" Core.obj Crypt32.lib

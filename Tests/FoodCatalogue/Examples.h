@@ -1,5 +1,5 @@
 #pragma once
-#include "../../Bridge/Core/food_catalogue.h"
+#include "../../LumenCore/Core/food_catalogue.h"
 
 // Two distinguishable compositions share an appearance. The last source
 // produces the balanced profile, also available from the first source.

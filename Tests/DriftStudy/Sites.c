@@ -1,6 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
-#include "../../Bridge/LumenCore.c"
+#include "../../LumenCore/LumenCore.c"
 #include "../Screens/Opening.h"
 
 typedef struct {

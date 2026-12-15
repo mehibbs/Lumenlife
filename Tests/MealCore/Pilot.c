@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #define LL_LAB 1
-#include <Bridge/LumenCore.c>
+#include <LumenCore/LumenCore.c>
 
 __declspec(dllimport) int meal_reference_init(void *world,size_t bytes,unsigned seed);
 __declspec(dllimport) int meal_reference_step(void *world,LLShoreTick *shore);

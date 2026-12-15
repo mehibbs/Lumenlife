@@ -2,8 +2,8 @@
 #define LL_MEAL_RECORDS_H
 
 // C11 study records, outside the native rule and player save layout.
-// The generated Bridge/LumenCore.c includes this header automatically.
-#include <Bridge/Core/food_yield.h>
+// The generated LumenCore/LumenCore.c includes this header automatically.
+#include <LumenCore/Core/food_yield.h>
 #include <Tests/FoodCatalogue/Examples.h>
 #include <Source/ThirdParty/Lumen/LumeShore.h>
 

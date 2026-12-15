@@ -31,9 +31,9 @@ try {
 
     # Capture owners and loads after earlier moves. Fail closed if the
     # native pickup order changes. No modified source is used by the game.
-    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
-    Copy-Item -LiteralPath "$root/Bridge/Core/engine.c" -Destination Core
-    $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/materials.h"
+    Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination .
+    Copy-Item -LiteralPath "$root/LumenCore/Core/engine.c" -Destination Core
+    $code=Get-Content -Raw -LiteralPath "$root/LumenCore/Core/materials.h"
     $hooks=[ordered]@{
         'static float materials_drag(Mote *a){'='static void trials_observe(Mote *);
 static int trials_pickup(Mote *);
@@ -48,7 +48,7 @@ static float materials_drag(Mote *a){
         $code=$code.Replace($anchor,$hooks[$anchor])
     }
     Set-Content -LiteralPath Core/materials.h -Encoding utf8 -Value $code
-    & $compiler /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /I. "/I$root/Bridge" "/I$root/Bridge/Core" /FeTrials.exe "$PSScriptRoot/Trials.c"
+    & $compiler /nologo /TC /std:c11 /O2 /cgthreads1 /fp:strict /MD /utf-8 /WX /I. "/I$root/LumenCore" "/I$root/LumenCore/Core" /FeTrials.exe "$PSScriptRoot/Trials.c"
     if($LASTEXITCODE){throw 'Tip trial compilation failed'}
     & ./Trials.exe
     if($LASTEXITCODE){throw 'Contact trial regression'}

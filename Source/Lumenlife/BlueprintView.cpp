@@ -2,7 +2,7 @@
 #if UE_BUILD_SHIPPING
 #line 4 "BlueprintView.cpp"
 #endif
-#include "../../Bridge/Core/growth.h"
+#include "../../LumenCore/Core/growth.h"
 
 namespace LumeBlueprint
 {

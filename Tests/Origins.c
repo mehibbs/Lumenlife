@@ -3,7 +3,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 
 static Mote* actor(int id){
     for(int i=0;i<s.n;i++) if(s.life[i].id==id)return &s.life[i];

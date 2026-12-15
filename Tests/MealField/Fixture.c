@@ -4,7 +4,7 @@
 #include <math.h>
 #include <assert.h>
 #define LL_LAB 1
-#include <Bridge/LumenCore.c>
+#include <LumenCore/LumenCore.c>
 #include <Tests/MealCore/MealRecords.h>
 #define REQUIRE assert
 #include "Ledger.h"

@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
-#include "../Bridge/LumenCore.c"
+#include "../LumenCore/LumenCore.c"
 enum { CONTROL, WITHOUT, MOTOR, HAND, ALL, SWAP, OTHER, CASES };
 static const char *names[]={"noop","one","movement","grip","all","swap","parent"};
 static const int mode[]={0,3,1,2,3,0,3};
