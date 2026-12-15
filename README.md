@@ -8,13 +8,13 @@ Follow a swimmer from its first meal to its last day. In Lumenlife, each creatur
 
 ## How do I play?
 
-**Lumenlife 13.6 · Lucky Thirteen** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
+**Lumenlife 13.7 · Lucky Thirteen** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
 
 1. **Pick a swimmer.** Let the opening finish in the default Wild sea. Click a Lume or press **Tab** to select one. Press **5** to follow it.
 2. **Watch a meeting.** Look for a flash when two swimmers get close. Which one gained energy? If they swim past each other, follow one a little longer.
 3. **Catch the turn.** Press **Enter**, then **J** for **Just now**. The sea pauses while you replay up to six seconds. Choose **Return to my view** to go back.
 
-Press **0** to open the Field Guide and keep a page. Press **S** during play to save the sea. This release keeps world saves in `Worlds136`. The [player guide](Notes/Guide.md) covers recordings, cameras, experiments and [returning to a saved world](Notes/Guide.md#worlds-and-saves).
+Press **0** to open the Field Guide and keep a page. Press **S** during play to save the sea. This release keeps world saves in `Worlds137`. The [player guide](Notes/Guide.md) covers recordings, cameras, experiments and [returning to a saved world](Notes/Guide.md#worlds-and-saves).
 
 ## How does it work?
 
