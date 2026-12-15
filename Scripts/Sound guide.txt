@@ -1,4 +1,4 @@
-Lumenlife 13.7   /   Lucky Thirteen
+Lumenlife 13.8   /   Lucky Thirteen
 
 Keep a question from a live sea, revisit the evidence after a long jump and share a picture story.
 
@@ -112,5 +112,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Tools/Audio. The recordings and effects work offline.
 
-This version keeps its own saves in Worlds137. Open older worlds in the
+This version keeps its own saves in Worlds138. Open older worlds in the
 version that saved them.
