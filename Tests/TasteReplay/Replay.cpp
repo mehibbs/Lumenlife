@@ -539,7 +539,7 @@ int main(int argc,char** argv)
     std::setvbuf(stdout,nullptr,_IONBF,0);
     assert(argc==2&&!FS::exists(*FPaths::ProjectSavedDir()));
     FCommandLine::Flags="-LumeProof";
-    assert(SaveFolder().EndsWith("ProofWorlds131",ESearchCase::CaseSensitive));
+    assert(SaveFolder().EndsWith("ProofWorlds132",ESearchCase::CaseSensitive));
     if(std::string(argv[1])=="Long")Long();
     else{
         assert(std::string(argv[1])=="Pilot");
