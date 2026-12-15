@@ -34,6 +34,7 @@ void ALumeStage::Restored()
 
 void ALumeStage::AutoSave()
 {
+    if (DeskVisit) return;
     if(!Simulation.Frame.bWild||Wild.Open||bBench||bProof||bWalkthrough||bAudioProof||Simulation.InPast()
         ||Simulation.Review||!Simulation.CanResume()||Simulation.Frame.Tick-SavedTick<16*10)return;
     if(Simulation.Export(true).IsEmpty())Note(TEXT("Autosave failed    /    S to retry manually"));

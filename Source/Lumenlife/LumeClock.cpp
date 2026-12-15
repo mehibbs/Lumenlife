@@ -843,7 +843,8 @@ void FLumeClock::Seek(double Tick)
             if(End%160==0)Store();
             if(!Site.Tick){
                 const int32 Trigger=ll_materials(Active.GetData())->firstSite;
-                if(Trigger)Preserve(Trigger);
+                // A dashboard visit starts a new, initially empty rewind window.
+                if(Trigger && Trigger >= Oldest())Preserve(Trigger);
             }
         }
     }
