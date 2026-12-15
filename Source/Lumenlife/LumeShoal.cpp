@@ -1704,8 +1704,11 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     // Foreground and kin take priority at every speed. Only lower the
     // angular cutoff and the number of detailed background subjects.
     const int32 NearBudget=Tier==0?2:1;
-    const int32 Budget=Tier==0?10:Tier==1?6:4;
-    const double MaxSize=(Frame.Time<155.f?55.:44.)*(Tier==0?1.:Tier==1?.82:.64);
+    const bool FastView = Tier == 2;
+    const int32 Budget = Tier == 0 ? 10 : Tier == 1 ? 6 : 2;
+    const int32 KinBudget = FastView ? 3 : 8;
+    const double MaxSize = (Frame.Time < 155.f ? 55. : 44.) * (Tier == 0 ? 1. : Tier == 1 ? .82 : .5);
+    const double KinRange = FastView ? 32. : 76.;
     int32 Close=0, Mid=0;
     // Keep the other participant detailed while the transfer is visible.
     // Spend a close slot rather than growing the geometry budget. A replay
@@ -1736,9 +1739,18 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     for (FEntry& Item : Entries)
     {
         if (Item.Detail==2) continue;
-        if (Item.Body->Id==Frame.Focus) Item.Detail=2;
-        else if (Item.Distance<(Tier==0?16.:12.) && Close<NearBudget) { Item.Detail=2; ++Close; }
-        else if (Item.Distance<76. && Focus && Mid<8 &&
+        // Distances are in body radii. At 10x spend the extra close slot
+        // on a real grip or a large foreground body. The chosen subject
+        // and a participant in its transfer always keep their full mesh.
+        const double CloseRange = Tier == 0 ? 16. : (FastView && !Item.Body->Holding ? 5. : 12.);
+        if (Item.Body->Id == Frame.Focus)
+            Item.Detail = 2;
+        else if (Item.Distance < CloseRange && Close < NearBudget)
+        {
+            Item.Detail = 2;
+            ++Close;
+        }
+        else if (Item.Distance < KinRange && Focus && Mid < KinBudget &&
             (Item.Body->Parent==Focus->Id || Item.Body->Id==Focus->Parent)) { Item.Detail=1; ++Mid; }
         else if (Item.Distance<MaxSize && Mid<Budget) { Item.Detail=1; ++Mid; }
     }
