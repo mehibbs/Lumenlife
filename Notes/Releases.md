@@ -4,7 +4,7 @@
 
 ## Lucky Thirteen
 
-The 13.x series keeps the rules, original recordings and save format of [The Long Return](Review129.md). Each release has a separate save folder. See the [baseline checks](Refactor.md) for the worlds and measurements used to compare builds.
+The 13.x series keeps the rules, original recordings and save format of [The Long Return](Review129.md). Each game build has a separate save folder. See the [baseline checks](Refactor.md) for the worlds and measurements used to compare builds.
 
 | Git tag | Work |
 | --- | --- |
@@ -18,6 +18,7 @@ The 13.x series keeps the rules, original recordings and save format of [The Lon
 | `v13.7` | Reorganised the guides around playing, reproducing a result and building. |
 | `v13.8` | [Compared performance](Review138.md) across simulation, playback, rendering and Explorer. |
 | `v13.9` | [Recreate and restore 12.9 saves](../Tests/SaveCompatibility/README.md) and check the integrated release against the original sea. |
+| `v13.9.1` | Documentation patch. The [README](../README.md#how-does-it-work) explains the simulation, rendering and reinforcement learning, and restores the [field study totals](../README.md#research). The game remains 13.9 and uses `Worlds139`. |
 
 ## Earlier releases
 
