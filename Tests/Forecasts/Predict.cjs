@@ -1,5 +1,5 @@
 'use strict';
-// No hooks in the distributed engine. Each anchor must occur exactly once.
+// Enable hooks only in the study copy. Each anchor must occur exactly once.
 module.exports=function(file,replace){
     if(file==='Bridge/Core/engine.c'){
         replace('#include "brain.h"',String.raw`static void upcoming(Mote *,const float *);
@@ -14,7 +14,9 @@ static void terminal(const Mote *);
         replace('tide_death(a);','terminal(a);tide_death(a);');
     }
     if(file==='Bridge/Core/brain.h'){
-        replace('Mote *teacher=sense(a,sensors);','Mote *teacher=sense(a,sensors);upcoming(a,sensors);');
-        replace('a->prior[k]=sat(prior);','if(!k)mu+=extra_turn(a,rate*delta,direction,eps);\n    a->prior[k]=sat(prior);');
+        const after='#ifdef LL_TEST_AFTER_SENSE';
+        const turn='#ifdef LL_TEST_TURN';
+        replace(after,'#define LL_TEST_AFTER_SENSE(actor,inputs) upcoming(actor,inputs)\n'+after);
+        replace(turn,'#define LL_TEST_TURN(actor,axis,mean,step,score,noise) if(!(axis)) (mean)+=extra_turn(actor,step,score,noise)\n'+turn);
     }
 };

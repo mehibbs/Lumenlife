@@ -69,12 +69,12 @@ Write-MealSource 'Core/wild.h' ([ordered]@{
   return base*habitat*(1.21f'
 })
 Write-MealSource 'Core/brain.h' ([ordered]@{
-    'Mote *other=0,*teacher=0;'='Mote *other=0,*teacher=0;
-  if(mealState)meal_view(slot(a),vision);'
-    'if(d<closest[k])'='if(mealState&&!k&&d<sq(vision))meal_visible(i,d);
-      if(d<closest[k])'
-    'if(remains)receptor(f+2,remains->x-x,remains->y-y,vision,dx,dy);'='if(remains)receptor(f+2,remains->x-x,remains->y-y,vision,dx,dy);
-    if(mealState)meal_decision(slot(a),idx[0],remains?remains->id:0,f[2]);'
+    '#ifdef LL_TEST_SCAN'='#define LL_TEST_SCAN(actor,vision) if(mealState) meal_view(slot(actor),vision)
+#ifdef LL_TEST_SCAN'
+    '#ifdef LL_TEST_LIGHT'='#define LL_TEST_LIGHT(index,kind,distance,vision) if(mealState && !(kind) && (distance)<sq(vision)) meal_visible(index,distance)
+#ifdef LL_TEST_LIGHT'
+    '#ifdef LL_TEST_SCENT'='#define LL_TEST_SCENT(actor,index,remains,cue) if(mealState) meal_decision(slot(actor),index,remains?remains->id:0,cue)
+#ifdef LL_TEST_SCENT'
 })
 Write-MealSource 'Core/working_shore.h' ([ordered]@{
     'm->x0,m->y0,m->x1,m->y1};'='m->x0,m->y0,m->x1,m->y1};

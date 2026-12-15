@@ -26,8 +26,9 @@ function copy(dir,filename){
             'if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);\n    on_turn(a);');
     }
     if(!bearing&&filename==='Bridge/Core/brain.h'){
-        add('.52f*(p->hidden','.52f*factor*(p->hidden');
-        add('.68f*(p->brain','.68f*factor*(p->brain');
+        // Scale both coefficients before multiplying by the learned change.
+        assert.equal(text.match(/\bLL_TEST_RETENTION\s*\(/g)?.length,3,'Check both inheritance sites and default');
+        text='#define LL_TEST_RETENTION(rate) ((rate)*factor)\n'+text;
     }
     if(!bearing&&filename==='Bridge/Core/palm.h')add('.6f*(p->palm.policy','.6f*factor*(p->palm.policy');
     const target=path.join(stage,filename);

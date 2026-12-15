@@ -3,6 +3,24 @@
 // Inputs 0..31 are local sensations, 32..41 are the creature's private memory.
 #ifndef LUMEN_BRAIN
 #define LUMEN_BRAIN
+// Only isolated test builds supply LL_TEST_* macros. Pass the operands at
+// each site so the study doesn't depend on local names or statement text.
+// Expression hooks keep the original operand and discard all other arguments.
+#ifndef LL_TEST_RETENTION
+#define LL_TEST_RETENTION(rate) rate
+#endif
+#ifndef LL_TEST_PULSE
+#define LL_TEST_PULSE(actor, peer, pulse) pulse
+#endif
+#ifndef LL_TEST_TIE
+#define LL_TEST_TIE(actor, peer, tie) tie
+#endif
+#ifndef LL_TEST_DRIVE
+#define LL_TEST_DRIVE(actor, social, axis, drive) drive
+#endif
+#ifndef LL_TEST_ACTION_DECAY
+#define LL_TEST_ACTION_DECAY(decay) decay
+#endif
 #define SIGMA .285f
 static float sat(float z){return z/root(1+z*z);}
 static float dot(const float *v,const float *w){
@@ -17,7 +35,7 @@ static void inherit(Mote *a,Mote *p){
     if(p){
       // Partial inheritance of *changes*, independently of mutation. Never
       // transfer a parent's hidden activations, critic or experience tape.
-      float retained=.52f*(p->hidden[j][i]-p->bornHidden[j][i]);
+      float retained=LL_TEST_RETENTION(.52f)*(p->hidden[j][i]-p->bornHidden[j][i]);
       w=limit(.986f*(p->bornHidden[j][i]+retained)+.055f*r,-1.25f,1.25f);
       a->neural[5]+=__builtin_fabsf(.986f*retained);
     }
@@ -26,7 +44,7 @@ static void inherit(Mote *a,Mote *p){
   for(int j=0;j<MOT;j++)for(int i=0;i<F;i++){
     float w=.155f*noise();
     if(p){
-      float retained=.68f*(p->brain[j][i]-p->base[j][i]);
+      float retained=LL_TEST_RETENTION(.68f)*(p->brain[j][i]-p->base[j][i]);
       w=.97f*(p->base[j][i]+retained)+.064f*noise();
       a->uptake+=__builtin_fabsf(.97f*retained);
     }
@@ -47,6 +65,9 @@ static Mote *sense(Mote *a,float *f){
   float closest[2]={sq(vision),sq(vision)},near=sq(vision),success=0;
   int idx[2]={-1,-1},crowd=0,z=grid(x,y),r=(int)(vision/120)+1;
   Mote *other=0,*teacher=0;
+#ifdef LL_TEST_SCAN
+  LL_TEST_SCAN(a,vision);
+#endif
   for(int cy=mx(0,z/15-r);cy<=mn(9,z/15+r);cy++)
   for(int cx=mx(0,z%15-r);cx<=mn(14,z%15+r);cx++){
     int cell=cy*15+cx;
@@ -54,6 +75,9 @@ static Mote *sense(Mote *a,float *f){
       Light *p=&s.lights[i];int k=p->type-1;
       if((uint)k>=2)continue;
       float d=d2(x,y,p->x,p->y);
+#ifdef LL_TEST_LIGHT
+      LL_TEST_LIGHT(i,k,d,vision);
+#endif
       if(d<closest[k]){idx[k]=i;closest[k]=d;}
     }
     for(int i=bodyHead[cell];i>=0;i=bodyNext[i]){
@@ -78,7 +102,13 @@ static Mote *sense(Mote *a,float *f){
 #ifdef LL_DESKTOP
   if(wild_sea()){
     LLRemains *remains=tide_scent(a,closest[0]);
+#ifdef LL_TEST_FOOD_CUE
+    LL_TEST_FOOD_CUE(a,idx[0],remains,f[2],vision,closest[0],teacher);
+#endif
     if(remains)receptor(f+2,remains->x-x,remains->y-y,vision,dx,dy);
+#ifdef LL_TEST_SCENT
+    LL_TEST_SCENT(a,idx[0],remains,f[2]);
+#endif
   }
   tide_course(a,other);
 #endif
@@ -86,12 +116,12 @@ static Mote *sense(Mote *a,float *f){
   if(other){
     receptor(f+8,other->x-x,other->y-y,vision,dx,dy);
     f[14]=other->clan==a->clan;
-    f[15]=affinity(a,other->id);
+    f[15]=LL_TEST_TIE(a,other,affinity(a,other->id));
     f[16]=(other->energy-a->energy)/100;
     f[17]=(other->vx*dx+other->vy*dy)/54;
     f[18]=(other->vy*dx-other->vx*dy)/54;
     f[26]=near<sq(rBody(a)+rBody(other)+8);
-    f[27]=other->calls[3]*f[10];
+    f[27]=LL_TEST_PULSE(a,other,other->calls[3])*f[10];
   }
   traces_receive(a,f);
   f[11]=mn(1,crowd*.18f);
@@ -102,6 +132,9 @@ static Mote *sense(Mote *a,float *f){
   f[24]=a->motor[0];f[25]=a->motor[1];
 #ifdef LL_DESKTOP
   if(activeContext->social.enabled)social_sense(a,other);
+#endif
+#ifdef LL_TEST_SCENE
+  LL_TEST_SCENE(a,other,teacher,f);
 #endif
   return teacher;
 }
@@ -164,6 +197,9 @@ static void learn_hidden(Mote *a,float step){
 // learning step separate also lets a test inject an arbitrary sensory task.
 static void respond(Mote *a,float *sensors,Mote *teacher){
   float f[F],origin[F];
+#ifdef LL_TEST_CAPACITY
+  const int activeCells=LL_TEST_CAPACITY(a);
+#endif
   for(int d=DEPTH-1;d>0;d--){
     memcpy(a->input[d],a->input[d-1],sizeof a->input[d]);
     memcpy(a->slope[d],a->slope[d-1],sizeof a->slope[d]);
@@ -175,6 +211,12 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
   // previous decision's traces receive credit, not the upcoming action.
   for(int j=0;j<HID;j++){
     float h=x[IN+j];
+#ifdef LL_TEST_CAPACITY
+    if(j>=activeCells){
+      f[IN+j]=0;
+      continue;
+    }
+#endif
     f[IN+j]=h+leak(j)*(sat(dot(a->hidden[j],x))-h);
   }
   float forecast=dot(a->value,f);
@@ -194,6 +236,12 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
   // Reevaluate from the SAME prior state after learning. The birth policy
   // sees the same 32 sensations and the same ten incoming memory values.
   for(int j=0;j<HID;j++){
+#ifdef LL_TEST_CAPACITY
+    if(j>=activeCells){
+      f[IN+j]=origin[IN+j]=a->slope[0][j]=a->memory[j]=0;
+      continue;
+    }
+#endif
     float h=x[IN+j],z=dot(a->hidden[j],x),inv=1/root(1+z*z);
     f[IN+j]=a->memory[j]=h+leak(j)*(z*inv-h);
     a->slope[0][j]=leak(j)*inv*inv*inv;
@@ -243,6 +291,9 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
     a->lessons++;s.lessons++;
     a->arrival=teacher->demo;a->mentor=teacher->id;
     record(TAUGHT,a,teacher,0);
+#ifdef LL_TEST_TAUGHT
+    LL_TEST_TAUGHT(a,teacher);
+#endif
   }
   a->baseline=dot(a->value,f);a->credit+=__builtin_fabsf(delta)*rate;a->reward=0;
 #ifdef LL_DESKTOP
@@ -256,6 +307,9 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
 #ifdef LL_LAB
   lab.decisions++;lab.clipped+=__builtin_fabsf(delta)>=1.5f;
   float scale=rate*delta;
+#ifdef LL_TEST_SCALE
+  LL_TEST_SCALE(scale);
+#endif
   if(lab.normalise||lab.cap){
     float length=0;
     for(int k=0;k<MOT;k++)length+=dot(a->elig[k],a->elig[k]);
@@ -314,17 +368,23 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
       }
     }
     float mu=dot(w,f),eps=noise(),direction=score(eps)*norm;
+#ifdef LL_TEST_EXPLORATION
+    LL_TEST_EXPLORATION(k,SIGMA*eps);
+#endif
     float prior=dot(a->base[k],origin);
 #ifdef LL_DESKTOP
     if(social){
       social->drive[k]=social_dot(social,social->brain[k]);
-      mu+=social->drive[k];
+      mu+=LL_TEST_DRIVE(a,social,k,social->drive[k]);
       prior+=social_dot(social,social->base[k]);
       for(int i=0;i<LL_SOCIAL_INPUTS;i++){
         social->elig[k][i]=TRACE_DECAY*social->elig[k][i]+direction*social->input[i];
         distance+=__builtin_fabsf(social->brain[k][i]-social->base[k][i]);
       }
     }
+#endif
+#ifdef LL_TEST_TURN
+    LL_TEST_TURN(a,k,mu,rate*delta,direction,eps);
 #endif
     a->prior[k]=sat(prior);a->probs[k]=sat(mu);
 #ifdef LL_LAB
@@ -339,7 +399,7 @@ static void respond(Mote *a,float *sensors,Mote *teacher){
     }
 #endif
     for(int i=0;i<F;i++){
-      el[i]=TRACE_DECAY*el[i]+direction*f[i];
+      el[i]=LL_TEST_ACTION_DECAY(TRACE_DECAY)*el[i]+direction*f[i];
       distance+=__builtin_fabsf(w[i]-a->base[k][i]);
     }
     for(int j=0;j<HID;j++)g[j]+=direction*w[IN+j];
@@ -362,14 +422,26 @@ static void decide(Mote *a){
     for(int i=0;i<count;i++)s.life[senders[i]].calls[3]=pulses[(i+1)%count];
   }
 #endif
+#ifdef LL_TEST_BEFORE_SENSE
+  LL_TEST_BEFORE_SENSE();
+#endif
   Mote *teacher=sense(a,sensors);
+#ifdef LL_TEST_AFTER_SENSE
+  LL_TEST_AFTER_SENSE(a,sensors);
+#endif
 #ifdef LL_LAB
   for(int i=0;i<count;i++)s.life[senders[i]].calls[3]=pulses[i];
   if(lab.mask&1)sensors[12]=sensors[13]=0;
   if(lab.mask&2)sensors[27]=0;
   if(lab.mask&4)memset(sensors+28,0,4*sizeof(float));
 #endif
+#ifdef LL_TEST_BEFORE_RESPONSE
+  LL_TEST_BEFORE_RESPONSE(a,sensors,teacher);
+#endif
   respond(a,sensors,teacher);
+#ifdef LL_TEST_AFTER_RESPONSE
+  LL_TEST_AFTER_RESPONSE(a);
+#endif
 }
 static int bounded(const float *p,int count,float bound){
   for(int i=0;i<count;i++)if(!(__builtin_fabsf(p[i])<=bound))return 0;

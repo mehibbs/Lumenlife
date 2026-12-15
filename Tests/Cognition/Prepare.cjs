@@ -26,11 +26,8 @@ function copy(file,from=file){
     if(phase==='Capacity'&&file==='Bridge/Core/brain.h'){
         // Keep the original matrix, draw count and mutation stream. Disable
         // both evaluations and the reverse path of the dormant cell.
-        edit('float f[F],origin[F];','float f[F],origin[F];int count=active_cells(a);');
-        edit('f[IN+j]=h+leak(j)*(sat(dot(a->hidden[j],x))-h);',
-            'f[IN+j]=j<count?h+leak(j)*(sat(dot(a->hidden[j],x))-h):0;');
-        edit('float h=x[IN+j],z=dot(a->hidden[j],x),inv=1/root(1+z*z);',
-            'if(j>=count){f[IN+j]=origin[IN+j]=a->slope[0][j]=a->memory[j]=0;continue;}\n    float h=x[IN+j],z=dot(a->hidden[j],x),inv=1/root(1+z*z);');
+        assert.equal(source.split('#ifdef LL_TEST_CAPACITY').length,4,'Check both cell evaluations');
+        source='#define LL_TEST_CAPACITY(actor) active_cells(actor)\n'+source;
     }
     const dest=path.join(dir,'src-'+phase,file);
     fs.mkdirSync(path.dirname(dest),{recursive:true});

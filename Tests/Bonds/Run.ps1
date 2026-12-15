@@ -32,12 +32,15 @@ if(!$ReportOnly){
         foreach($file in 'Bonds.c','Watch.h'){Copy-Item -LiteralPath "$PSScriptRoot/$file" -Destination 'src'}
         $file='src/Bridge/Core/brain.h'
         $code=Get-Content -LiteralPath $file -Raw
-        foreach($key in 'f[15]=affinity(a,other->id);','respond(a,sensors,teacher);'){
+        foreach($key in '#ifndef LL_TEST_TIE','#ifdef LL_TEST_AFTER_RESPONSE'){
             if([regex]::Matches($code,[regex]::Escape($key)).Count -ne 1){throw "Inspect anchor $key"}
         }
-        $code=$code.Replace('f[15]=affinity(a,other->id);','f[15]=read_tie(a,other,affinity(a,other->id));')
-        $code=$code.Replace('respond(a,sensors,teacher);','respond(a,sensors,teacher); watch_action(a);')
-        Set-Content -LiteralPath $file -Encoding utf8 -Value ('#include "../../Watch.h"'+[char]10+$code)
+        $hooks=@'
+#include "../../Watch.h"
+#define LL_TEST_TIE(actor,peer,tie) read_tie(actor,peer,tie)
+#define LL_TEST_AFTER_RESPONSE(actor) watch_action(actor)
+'@
+        Set-Content -LiteralPath $file -Encoding utf8 -Value ($hooks+[char]10+$code)
         & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoBonds.obj /FeBonds.exe src/Bonds.c
         if($LASTEXITCODE){throw 'Compilation failed'}
         $seeds=$first..($first+$count-1)

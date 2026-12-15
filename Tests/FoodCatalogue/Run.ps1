@@ -52,7 +52,8 @@ try {
         '<sq(ZONE_RADIUS))p->type=0;'='<sq(ZONE_RADIUS)){watch_end(i,BLIGHTED);p->type=0;}'
     }
     Add-FoodObservers 'brain.h' @{
-        'if(remains)receptor(f+2,'='watch_cue(a,idx[0],remains!=NULL,f[2]);if(remains)receptor(f+2,'
+        '#ifdef LL_TEST_FOOD_CUE'='#define LL_TEST_FOOD_CUE(actor,index,remains,cue,vision,distance,demo) watch_cue(actor,index,remains!=NULL,cue)
+#ifdef LL_TEST_FOOD_CUE'
     }
     & $compiler @flags /TC /std:c11 /I. "/I$PSScriptRoot" "/I$root/Bridge" "/I$root/Bridge/Core" /FeControls.exe "$PSScriptRoot/Controls.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Food controls compilation failed'}

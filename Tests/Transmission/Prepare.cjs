@@ -20,9 +20,14 @@ function copy(file) {
         insert('if(s.materials.count)a->palm.shown[0]=a->grip;', 'display(a,kind);');
         insert('if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);', 'acted(a);');
     } else if (file === 'Bridge/Core/brain.h') {
-        insert('f[27]=other->calls[3]*f[10];', 'f[27]=received(a,other)*f[10];', true);
-        insert('return teacher;', 'observe(a,other,teacher,f);\n  return teacher;', true);
-        insert('record(TAUGHT,a,teacher,0);', 'learned(a,teacher);');
+        for (const site of ['#ifndef LL_TEST_PULSE','#ifdef LL_TEST_SCENE','#ifdef LL_TEST_TAUGHT'])
+            assert.equal(body.split(site).length, 2, 'Check instrumentation at '+site);
+        body = [
+            '#define LL_TEST_PULSE(actor,peer,pulse) received(actor,peer)',
+            '#define LL_TEST_SCENE(actor,peer,teacher,inputs) observe(actor,peer,teacher,inputs)',
+            '#define LL_TEST_TAUGHT(actor,teacher) learned(actor,teacher)',
+            body
+        ].join('\n');
     } else if (file === 'Bridge/Core/signals.h') {
         insert('float p=b->calls[3];', 'float p=received(a,b);', true);
     }

@@ -1,4 +1,4 @@
-# Build a diagnostic copy only. The live bridge contains no test switches.
+# Enable the recognition hooks only in the diagnostic copy.
 [CmdletBinding()]
 param([string]$Root=(Join-Path $PSScriptRoot '../..'),[string]$Output,
       [ValidateRange(1,2)][int]$Workers=1,[switch]$Smoke,[switch]$ReportOnly,
@@ -34,23 +34,22 @@ if(!$ReportOnly){
         Copy-Item -LiteralPath "$PSScriptRoot/Recognition.c" -Destination 'src'
         $brain='src/Bridge/Core/brain.h'
         $engine='src/Bridge/Core/engine.c'
-        $prototypes=@'
+        $hooks=@'
 static void inspect_input(Mote *a,const float *sensors);
 static float inspect_drive(Mote *a,SocialBody *b,int k);
 static void inspect_motor(Mote *a);
+#define LL_TEST_AFTER_SENSE(actor,inputs) inspect_input(actor,inputs)
+#define LL_TEST_DRIVE(actor,social,axis,drive) inspect_drive(actor,social,axis)
 '@
-        foreach($hook in @(
-            @($brain,'#define LUMEN_BRAIN',("#define LUMEN_BRAIN"+[char]10+$prototypes)),
-            @($brain,'Mote *teacher=sense(a,sensors);','Mote *teacher=sense(a,sensors); inspect_input(a,sensors);'),
-            @($brain,'mu+=social->drive[k];','mu+=inspect_drive(a,social,k);'),
-            @($engine,'if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);',
-                'if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0); inspect_motor(a);')
-        )){
-            $file,$key,$change=$hook
-            $code=Get-Content -LiteralPath $file -Raw
+        $code=Get-Content -LiteralPath $brain -Raw
+        foreach($key in '#ifdef LL_TEST_AFTER_SENSE','#ifndef LL_TEST_DRIVE'){
             if([regex]::Matches($code,[regex]::Escape($key)).Count -ne 1){throw "Inspect anchor $key"}
-            Set-Content -LiteralPath $file -Encoding utf8 -Value ($code.Replace($key,$change))
         }
+        Set-Content -LiteralPath $brain -Encoding utf8 -Value ($hooks+[char]10+$code)
+        $key='if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);'
+        $code=Get-Content -LiteralPath $engine -Raw
+        if([regex]::Matches($code,[regex]::Escape($key)).Count -ne 1){throw "Inspect anchor $key"}
+        Set-Content -LiteralPath $engine -Encoding utf8 -Value ($code.Replace($key,$key+' inspect_motor(a);'))
         & "$vc\bin\Hostx64\x64\cl.exe" /nologo /TC /std:c11 /O2 /fp:strict /MD /utf-8 /FoRecognition.obj /FeRecognition.exe src/Recognition.c
         if($LASTEXITCODE){throw 'Compilation failed'}
         if($Confirm){& ./Recognition.exe confirm}else{& ./Recognition.exe train}
