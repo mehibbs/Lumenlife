@@ -30,11 +30,12 @@ function copy(file){
     }
     if(eco){
         if(file==='Bridge/Core/engine.c'){
-            replace('#include "wild.h"','#include "../../Tests/Opportunity.h"\n#include "wild.h"');
-            replace('if(x<0){','if(x<0){\n      if(fromRain)type=rain_type(type);');
-            replace('s.rain--;spawnLight(rnd()<.086f?2:1,-1,0);','s.rain--;fromRain=1;spawnLight(rnd()<.086f?2:1,-1,0);fromRain=0;');
-            replace('habitat_site(&x,&y);','habitat_site(&x,&y);if(!fromRain)extraLights++;');
-            replace('if(wild_sea())cost+=tide_cost(a);','if(wild_sea())cost+=tide_cost(a);charge(a,&cost);');
+            replace('/* TEST:before-wild */','#include "../../Tests/Opportunity.h"');
+            replace('/* TEST:random-light */','if(fromRain)type=rain_type(type);');
+            replace('/* TEST:before-rain */','fromRain=1;');
+            replace('/* TEST:after-rain */','fromRain=0;');
+            replace('/* TEST:light-site */','if(!fromRain)extraLights++;');
+            replace('/* TEST:after-tide-cost */','charge(a,&cost);');
         }
         if(file==='Bridge/Core/wild.h'){
             replace('height<=8?.16f:0;','height<=8?cover_bonus():0;');

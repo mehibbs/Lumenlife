@@ -46,8 +46,10 @@ try {
     }
     & node "$PSScriptRoot/Check.cjs" Pins
     if($LASTEXITCODE){throw 'Missing or changed historical reference'}
-    $core=Get-Content -LiteralPath "$root/Bridge/LumenCore.c" -Raw
-    $engine=Get-Content -LiteralPath "$root/Bridge/Core/engine.c" -Raw
+    # The copied engine resolves its quoted materials include beside itself.
+    New-Item -ItemType Directory -Path Core -Force | Out-Null
+    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination Observed.h
+    Copy-Item -LiteralPath "$root/Bridge/Core/engine.c" -Destination Core
     $material=Get-Content -LiteralPath "$root/Bridge/Core/materials.h" -Raw
     $material=Add-OracleObservation $material 'static float materials_drag(Mote *a){' @'
 static void observe_turn(const Mote *a);
@@ -57,9 +59,7 @@ static float materials_drag(Mote *a){
     observe_turn(a);
 '@
     $material=Add-OracleObservation $material 'mat_haul(a);' 'before_pull(a); mat_haul(a); after_pull(a);'
-    $engine=Add-OracleObservation $engine '#include "materials.h"' $material
-    $core=Add-OracleObservation $core '#include "Core/engine.c"' $engine
-    [IO.File]::WriteAllText("$out/Observed.h",$core)
+    [IO.File]::WriteAllText("$out/Core/materials.h",$material)
 
     $pf=[Environment]::GetFolderPath('ProgramFilesX86')
     $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath

@@ -103,12 +103,13 @@ try {
         Set-Content -LiteralPath src/Tests/Social/FieldReader.h -Encoding utf8 -Value $reader
         $engine='src/Bridge/Core/engine.c'
         foreach($hook in @(
-            @($engine,'#include "signals.h"',('#include "Taps.h"'+[char]10+'#include "signals.h"')),
-            @($engine,'static void spawnLight(int type,float x,float y){','static void spawnLight(int type,float x,float y){taps.offers++;'),
-            @($engine,'if(activeContext->shore.rules)activeContext->shore.generation[i]++;','if(activeContext->shore.rules)activeContext->shore.generation[i]++;supply_tap(i);'),
-            @($engine,'static void step(void){',('#include "Control.h"'+[char]10+'static void step(void){start_taps();')),
-            @($engine,'  materials_begin();','  materials_begin();capture_control();'),
-            @($engine,'  float x=a->x,y=a->y,pace=',('  memcpy(taps.motor[slot(a)],a->motor,sizeof a->motor);'+[char]10+'  float x=a->x,y=a->y,pace=')),
+            @($engine,'/* TEST:before-signals */','#include "Taps.h"'),
+            @($engine,'/* TEST:light-offered */','taps.offers++;'),
+            @($engine,'/* TEST:light-generation */','supply_tap(i);'),
+            @($engine,'/* TEST:step-declarations */','#include "Control.h"'),
+            @($engine,'/* TEST:before-tick */','start_taps();'),
+            @($engine,'/* TEST:after-upkeep */','capture_control();'),
+            @($engine,'/* TEST:before-motion */','memcpy(taps.motor[slot(a)],a->motor,sizeof a->motor);'),
             @('src/Bridge/Core/signals.h','  lab.light+=cost;','  lab.light+=cost;taps.signal[a-s.life]=cost;')
         )){
             $path,$key,$replacement=$hook
