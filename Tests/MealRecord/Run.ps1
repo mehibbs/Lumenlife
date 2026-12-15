@@ -36,37 +36,7 @@ try {
     & $cc @flags /TC /std:c11 /LD /FeReference.dll "$root/Tests/FoodCatalogue/Reference.c"
     if($LASTEXITCODE){throw 'Reference compilation failed'}
 
-    # Reuse the fixed-input meal pilot, including its plain DLL, accounting
-    # and native solitary copies. Only the scratch build sees the observers.
-    New-Item -ItemType Directory -Path Core | Out-Null
-    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
-    $engine="$root/Bridge/Core/engine.c"
-    $code=Get-Content -Raw -LiteralPath $engine
-    $start=$code.IndexOf('habitat_used(p->x,p->y,1);')
-    $end=$code.IndexOf('}else if(p->type==2 &&')
-    $gain='float value=gain(a,nutrition,1,0);'
-    if($start -lt 0 -or $end -le $start){throw 'Review native solitary boundaries'}
-    $bite=$code.Substring($start,$end-$start)
-    if(!$bite.Contains($gain) -or !$bite.Contains('shoreRecord->meal[')){throw 'Missing native solitary credit'}
-    $bite=$bite.Replace($gain,'float value=gain(a,price(base,nutrition,partA,units,strength,&offered),1,0);')
-    Set-Content -LiteralPath Bite.inc -Value $bite -Encoding utf8
-    Set-RecordSites $engine 'Core/engine.c' ([ordered]@{
-        'int i=pick(FOOD);'='attempt(type);int i=pick(FOOD);'
-        'if(activeContext->shore.rules)activeContext->shore.generation[i]++;'='if(activeContext->shore.rules)activeContext->shore.generation[i]++;arrive(i);'
-        'tide_birth(a,p);'='tide_birth(a,p);admit(slot(a),p?slot(p):-1);note_admission(slot(a));'
-        'tide_remove(i,s.n-1);'='tide_remove(i,s.n-1);remove_actor(i,s.n-1);'
-        'a->energy-=cost;a->reward-=cost;'='charge(slot(a),cost);a->energy-=cost;a->reward-=cost;'
-        'lab_gain(a,amount,kind);'='if(!copying)lab_gain(a,amount,kind);'
-        'habitat_used(p->x,p->y,1);'='before_meal(slot(a),i);habitat_used(p->x,p->y,1);'
-        $gain='float value=gain(a,marker(nutrition),1,0);note_single(slot(a),i,value);paid(slot(a),i,nutrition,value);'
-        'p->type=0;record(PAIR'='depart(i,0);p->type=0;record(PAIR'
-        'if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;'='if(s.tick-p->birth>HZ*(p->type==2?112:86)){if(p->type)depart(i,1);p->type=0;}'
-        'float otherValue=gain(near,right,2,a->id);'='float otherValue=gain(near,right,2,a->id);note_pair(i,a->id,near->id,value,otherValue);'
-        'tide_beat(LL_SCAVENGE,a,r->id,r->x,r->y,amount);'='note_remains(a->id,r->id,amount);tide_beat(LL_SCAVENGE,a,r->id,r->x,r->y,amount);'
-        'tide_attack(a,b,credited);'='note_drain(a->id,b->id,q,credited);tide_attack(a,b,credited);'
-        'lab.given+=q;'='note_gift(a->id,b->id,q);lab.given+=q;'
-        'if(shoreRecord)shoreRecord->mouth['='note_mouth(slot(a),radius+7);if(shoreRecord)shoreRecord->mouth['
-    })
+    & "$root/Tests/LightMeals/Prepare.ps1" -Out $out -Record
     Set-RecordSites "$root/Bridge/Core/brain.h" 'Core/brain.h' @{
         '#ifdef LL_TEST_FOOD_CUE'='#define LL_TEST_FOOD_CUE(actor,index,remains,cue,vision,distance,demo) note_decision(slot(actor),vision,index,remains!=NULL)
 #ifdef LL_TEST_FOOD_CUE'

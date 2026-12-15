@@ -557,6 +557,7 @@ static void tide_scavenge(Mote *a,float radius){
     TideBody *v=tide_body(a);
     float amount=gain(a,fall->mass*(.22f+.73f*v->genes[TIDE_ROT]),LL6_REMAINS,r->id);
     if(amount<=0)return;
+    /* TEST:remains-paid */
     tide_beat(LL_SCAVENGE,a,r->id,r->x,r->y,amount);
     v->scavenges++;
     tide_return(fall,fall->mass-amount);
@@ -751,6 +752,7 @@ static void meet(Mote *a,Mote *b){
     b->energy-=q;b->reward-=q;b->alarm=1;b->injury=1;
     float credited=gain(a,q*conversion,3,b->id);
 #ifdef LL_DESKTOP
+    /* TEST:drain-paid */
     tide_attack(a,b,credited);
     /* TEST:attack-recorded */
     if(activeContext->social.enabled)social_exchange(a,b,q,0);
@@ -769,6 +771,7 @@ static void meet(Mote *a,Mote *b){
     /* TEST:before-gift */
     a->energy-=q;a->reward-=q;b->energy+=q;b->reward+=q;
 #ifdef LL_LAB
+    /* TEST:gift-paid */
     lab.given+=q;
 #endif
     a->cool=s.tick+HZ*5;b->guard=s.tick+HZ;
@@ -853,6 +856,7 @@ static void contact(Mote *a){
 #endif
         float value=gain(a,left,2,near->id);
         float otherValue=gain(near,right,2,a->id);
+        /* TEST:pair-paid */
 #ifdef LL_DESKTOP
         if(activeContext->social.enabled){
           social_meal(a,near,value);
@@ -897,7 +901,8 @@ static void step(void){
   /* TEST:after-rain */
   if(!(s.tick%HZ))for(int i=0;i<FOOD;i++){
     Light *p=&s.lights[i];
-    if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;
+    if(s.tick-p->birth>HZ*(p->type==2?112:86))
+      /* TEST:light-expiring */ p->type=0; /* TEST:light-expired */
 #ifdef LL_DESKTOP
     if(activeContext->shore.rules==LL_RULE_TASTE&&!p->type)taste_clear(i);
 #endif

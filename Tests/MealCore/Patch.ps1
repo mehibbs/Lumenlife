@@ -42,10 +42,8 @@ Write-MealSource 'Core/engine.c' ([ordered]@{
     '/* TEST:solo-paid */'='nutrition=ordinary;
         if(mealState)meal_paid(slot(a),i,value);'
     '/* TEST:pair-consumed */'='if(mealState)meal_depart(i,MEAL_EATEN,a->id);'
-    'if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;'='if(s.tick-p->birth>HZ*(p->type==2?112:86)){
-      if(mealState&&p->type)meal_depart(i,MEAL_EXPIRED,0);
-      p->type=0;
-    }'
+    '/* TEST:light-expiring */'='{if(mealState&&p->type)meal_depart(i,MEAL_EXPIRED,0);'
+    '/* TEST:light-expired */'='}'
 })
 Write-MealSource 'Core/influence.h' ([ordered]@{
     'if(p->type==1 && d2(p->x,p->y,x,y)<sq(ZONE_RADIUS))p->type=0;'='if(p->type==1 && d2(p->x,p->y,x,y)<sq(ZONE_RADIUS)){

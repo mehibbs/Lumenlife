@@ -34,46 +34,7 @@ try {
     & $cc @flags /TC /std:c11 /LD /FeReference.dll "$root/Tests/FoodCatalogue/Reference.c"
     if($LASTEXITCODE){throw 'Reference compilation failed'}
 
-    # Keep the game sources untouched. A successful placement or removal
-    # can be invisible at both ends of a tick. Observe the operation itself.
-    New-Item -ItemType Directory -Path Core | Out-Null
-    Copy-Item -LiteralPath "$root/Bridge/LumenCore.c" -Destination .
-    $code=Get-Content -Raw -LiteralPath "$root/Bridge/Core/engine.c"
-    # Reuse the actual solitary block, from the debit through the receipt,
-    # on disposable pre-contact copies. Only its input to gain can change.
-    $begin='/* TEST:solo-begin */'
-    $end='/* TEST:solo-end */'
-    $offer='/* TEST:solo-offer */'
-    $paid='/* TEST:solo-paid */'
-    $last=-1
-    foreach($site in $begin,$offer,$paid,$end){
-        $position=$code.IndexOf($site)
-        if($position -le $last -or $position -ne $code.LastIndexOf($site)){throw "Review solitary boundary $site"}
-        $last=$position
-    }
-    $start=$code.IndexOf($begin)+$begin.Length
-    $bite=$code.Substring($start,$code.IndexOf($end)-$start)
-    $bite=$bite.Replace($offer,'const float ordinary=nutrition; nutrition=price(base,nutrition,partA,units,strength,&offered);')
-    $bite=$bite.Replace($paid,'nutrition=ordinary;')
-    Set-Content -LiteralPath Bite.inc -Value $bite -Encoding utf8
-    $sites=[ordered]@{
-        '/* TEST:before-light-search */'='attempt(type);'
-        '/* TEST:light-generation */'='arrive(i);'
-        '/* TEST:after-tide-birth */'='admit(slot(a),p?slot(p):-1);'
-        '/* TEST:after-tide-remove */'='remove_actor(i,s.n-1);'
-        '/* TEST:movement-charge */'='charge(slot(a),cost);'
-        '/* TEST:before-lab-gain */'='if(!copying)'
-        $begin='before_meal(slot(a),i);'
-        $offer='const float ordinary=nutrition; nutrition=marker(nutrition);'
-        $paid='nutrition=ordinary; paid(slot(a),i,nutrition,value);'
-        '/* TEST:pair-consumed */'='depart(i,0);'
-        'if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;'='if(s.tick-p->birth>HZ*(p->type==2?112:86)){if(p->type)depart(i,1);p->type=0;}'
-    }
-    foreach($site in $sites.Keys){
-        if([regex]::Matches($code,[regex]::Escape($site)).Count -ne 1){throw "Review meal observer at $site"}
-        $code=$code.Replace($site,$sites[$site])
-    }
-    Set-Content -LiteralPath Core/engine.c -Value $code -Encoding utf8 -NoNewline
+    & "$PSScriptRoot/Prepare.ps1" -Out $out
     & $cc @flags /TC /std:c11 /I. "/I$root/Bridge" "/I$root/Bridge/Core" /FePilot.exe "$PSScriptRoot/Pilot.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Meal pilot compilation failed'}
     & ./Pilot.exe

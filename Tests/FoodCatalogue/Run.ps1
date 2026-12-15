@@ -38,15 +38,16 @@ try {
         Set-Content -Encoding utf8 -NoNewline -LiteralPath "Core/$File" -Value $code
     }
     Add-FoodObservers 'engine.c' ([ordered]@{
-        '#include "traces.h"'=('#include "traces.h"'+[char]10+'#include "Capture.h"')
-        'int i=pick(FOOD);'='if(audit.run)audit.attempts[type]++;int i=pick(FOOD);'
-        'if(activeContext->shore.rules)activeContext->shore.generation[i]++;'='if(activeContext->shore.rules)activeContext->shore.generation[i]++;watch_added(i);'
-        'tide_birth(a,p);'='tide_birth(a,p);watch_birth(a,p);'
-        'tide_remove(i,s.n-1);'='tide_remove(i,s.n-1);watch_remove(i,s.n-1);'
-        'habitat_used(p->x,p->y,1);'='watch_before(a);habitat_used(p->x,p->y,1);'
-        'float value=gain(a,nutrition,1,0);'='float value=gain(a,nutrition,1,0);watch_paid(a,i,nutrition,value);'
-        'p->type=0;record(PAIR'='watch_end(i,EATEN);p->type=0;record(PAIR'
-        'if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;'='if(s.tick-p->birth>HZ*(p->type==2?112:86)){watch_end(i,EXPIRED);p->type=0;}'
+        '/* TEST:light-declarations */'='#include "Capture.h"'
+        '/* TEST:before-light-search */'='if(audit.run)audit.attempts[type]++;'
+        '/* TEST:light-generation */'='watch_added(i);'
+        '/* TEST:after-tide-birth */'='watch_birth(a,p);'
+        '/* TEST:after-tide-remove */'='watch_remove(i,s.n-1);'
+        '/* TEST:solo-begin */'='watch_before(a);'
+        '/* TEST:solo-paid */'='watch_paid(a,i,nutrition,value);'
+        '/* TEST:pair-consumed */'='watch_end(i,EATEN);'
+        '/* TEST:light-expiring */'='{watch_end(i,EXPIRED);'
+        '/* TEST:light-expired */'='}'
     })
     Add-FoodObservers 'influence.h' @{
         '<sq(ZONE_RADIUS))p->type=0;'='<sq(ZONE_RADIUS)){watch_end(i,BLIGHTED);p->type=0;}'
