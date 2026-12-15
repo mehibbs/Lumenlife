@@ -2,23 +2,8 @@
 # both trees and no time probes are inserted in the core.
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $prior='36b2598e14a5622590cedf85b1d711e6f53f90de'
-$inputs='LumenCore/LumenCore.c','LumenCore/Core','LumenCore/*.inc','Source/ThirdParty/Lumen/*.h'
-function Export-BlueprintCore([string]$Name,[string]$Revision){
-    $dest=(New-Item -ItemType Directory -Path $Name).FullName
-    $folder = if (git -C $root ls-tree --name-only $Revision -- LumenCore) { "LumenCore" } else { "Bridge" }
-    if ($LASTEXITCODE) { throw "Cannot identify core folder at $Revision" }
-    $inputs = "$folder/LumenCore.c", "$folder/Core", "$folder/*.inc", "Source/ThirdParty/Lumen/*.h"
-    & git -C $root archive --format=tar "--output=$dest.tar" $Revision -- @inputs
-    if($LASTEXITCODE){throw "Cannot export $Revision"}
-    & tar.exe -xf "$dest.tar" -C $dest
-    if($LASTEXITCODE){throw "Cannot extract $Revision"}
-    if (Test-Path -LiteralPath "$dest/LumenCore/LumenCore.c") {
-        # The frozen adapters include Bridge/LumenCore.c. Keep the exported
-        # source in place so public headers resolve their relative includes.
-        New-Item -ItemType Directory -Path "$dest/Bridge" | Out-Null
-        Set-Content -LiteralPath "$dest/Bridge/LumenCore.c" -Value '#include "../LumenCore/LumenCore.c"'
-    }
-}
+. "$PSScriptRoot/../NativeExport.ps1"
+$inputs = Get-NativeSourcePaths
 function New-BlueprintBinaries([string]$Bin){
     $candidate=git -C $root rev-parse HEAD
     if($LASTEXITCODE){throw 'Cannot read candidate revision'}
@@ -41,8 +26,8 @@ function New-BlueprintBinaries([string]$Bin){
         $env:LIB="$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
         $compiler="$vc/bin/Hostx64/x64/cl.exe"
         $flags='/nologo','/TC','/std:c11','/O2','/fp:strict','/MD','/utf-8','/cgthreads1','/WX'
-        Export-BlueprintCore r106 $prior
-        Export-BlueprintCore r110 $candidate
+        $null = Export-NativeSource $root $prior r106 -LegacyInclude
+        $null = Export-NativeSource $root $candidate r110 -LegacyInclude
         & $compiler @flags /Ir106 /LD /DENTRY=prior106 /FoPrior106.obj /FePrior106.dll "$PSScriptRoot/Adapter.c"
         if($LASTEXITCODE){throw 'Prior build failed'}
         & $compiler @flags /Ir110 /LD /DENTRY=candidate110 /FoCandidate110.obj /FeCandidate110.dll "$PSScriptRoot/Adapter.c"

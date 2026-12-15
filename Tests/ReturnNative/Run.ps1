@@ -19,7 +19,7 @@ function Get-ReturnSeal {
     }
     foreach($file in 'Bench.c','Clock.cpp','Clock.h','Build.ps1','Run.ps1','Check.cjs','Expected.csv',
         '../BlueprintPerformance/Adapter.c','../Performance100/NativeApi.h','../Performance100/FramesSession.ps1',
-        '../Performance107/Prepare.ps1','../Performance97/Session.ps1'){
+        '../NativeExport.ps1','../Performance97/Session.ps1'){
         $hashes[$file]=(Get-FileHash -LiteralPath "$PSScriptRoot/$file").Hash
     }
     $hashes | ConvertTo-Json

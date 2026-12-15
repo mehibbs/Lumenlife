@@ -20,7 +20,7 @@ function Get-BlueprintSeal {
     }
     $source=[ordered]@{}
     foreach($file in 'Adapter.c','Bench.c','Checkpoints.h','Reader.c','Check.cjs','Blueprint.csv','Run.ps1','Build.ps1',
-        '../Performance100/LiveTrace.h','../Performance100/NativeApi.h','../Performance100/FramesSession.ps1'){
+        '../NativeExport.ps1','../Performance100/LiveTrace.h','../Performance100/NativeApi.h','../Performance100/FramesSession.ps1'){
         $source[$file]=(Get-FileHash -LiteralPath "$PSScriptRoot/$file").Hash
     }
     $build=Get-Content -Raw -LiteralPath "$bin/Build.json" | ConvertFrom-Json

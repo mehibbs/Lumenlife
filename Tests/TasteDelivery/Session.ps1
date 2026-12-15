@@ -31,7 +31,7 @@ function Get-TasteInputs([string]$Out){
     $hashes=[ordered]@{}
     $scripts=Get-ChildItem -LiteralPath $PSScriptRoot -File | Sort-Object Name
     foreach($file in $scripts){$hashes[$file.Name]=(Get-FileHash -LiteralPath $file.FullName).Hash}
-    foreach($path in 'FormsDelivery/Common.cjs','FormsDelivery/Build.ps1','FormsDelivery/Session.ps1',
+    foreach($path in 'NativeExport.ps1','FormsDelivery/Common.cjs','FormsDelivery/Build.ps1','FormsDelivery/Session.ps1',
         'FormsDelivery/Measure.ps1','FormsDelivery/LiveProbe.inl','Performance97/Session.ps1',
         'Performance100/FramesSession.ps1','Performance100/LiveCore.c','Performance100/LiveTrace.h',
         'Performance100/LiveSmoke.c','Performance100/LiveNative.c','Performance100/NativeApi.h',
