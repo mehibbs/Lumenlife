@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -20,15 +22,31 @@ internal sealed class Frame
     internal readonly byte[] Terrain = new byte[181*118];
     internal int Count, Selected;
     internal int Value(int key) { return (int)Values[key]; }
-    internal int Tick { get { return Value(Metric.Tick); } }
-    internal static string Time(int tick)
+    internal long Tick { get; private set; }
+    // The dashboard packet reserves 256 map positions, followed by fronds.
+    // The population and charts describe the whole sea, even if it is larger.
+    internal const int MapSlots = 256;
+    internal int Visible { get { return Math.Min(MapSlots, Value(Metric.Living)); } }
+    internal void Read(Reply reply)
     {
-        TimeSpan t = TimeSpan.FromSeconds(tick/16);
-        return (t.Days > 0 ? t.Days + "d " : "") + t.ToString(@"hh\:mm\:ss");
+        Tick = reply.Tick;
+        reply.Values.CopyTo(Values, 0);
+        reply.Points.CopyTo(Points, 0);
+        reply.Series.CopyTo(Series, 0);
+        reply.Events.CopyTo(Events, 0);
+        reply.Terrain.CopyTo(Terrain, 0);
+        Count = reply.Count;
+        if (SelectedIndex() < 0) Selected = 0;
+    }
+    internal static string Time(long tick)
+    {
+        long seconds = tick / 16, days = seconds / 86400;
+        return (days > 0 ? days + "d " : "") + TimeSpan.FromSeconds(seconds % 86400).ToString(@"hh\:mm\:ss");
     }
     internal int SelectedIndex()
     {
-        for (int i=0; i<Value(Metric.Living); ++i)
+        if (Selected == 0) return -1;
+        for (int i=0; i<Visible; ++i)
             if (Points[i*6+2] == Selected) return i;
         return -1;
     }
@@ -54,6 +72,7 @@ internal sealed class Surface : FrameworkElement
     readonly string name;
     DrawingContext canvas;
     double width, height, mouse = -1;
+    int inspected = -1;
     internal int Mode;
     BitmapSource sea;
     double lastSeed = -1, lastLevel = -1;
@@ -64,7 +83,25 @@ internal sealed class Surface : FrameworkElement
         ClipToBounds=true;
         if (name=="Chart")
         {
-            MouseMove += delegate(object sender, System.Windows.Input.MouseEventArgs args) {
+            Focusable = true;
+            AutomationProperties.SetName(this, "Chart. Use left and right to inspect samples, Home for the oldest and End for the latest.");
+            GotKeyboardFocus += delegate { InvalidateVisual(); };
+            LostKeyboardFocus += delegate { inspected = -1; InvalidateVisual(); };
+            KeyDown += delegate(object sender, KeyEventArgs args) {
+                int last = frame.Count;
+                if (last > 0 && frame.Series[(last - 1) * 24] == frame.Tick) --last;
+                int current = inspected < 0 ? last : Math.Min(inspected, last);
+                if (args.Key == Key.Left) inspected = Math.Max(0, current - 1);
+                else if (args.Key == Key.Right) inspected = Math.Min(last, current + 1);
+                else if (args.Key == Key.Home) inspected = 0;
+                else if (args.Key == Key.End) inspected = -1;
+                else return;
+                mouse = -1;
+                args.Handled = true;
+                InvalidateVisual();
+            };
+            MouseMove += delegate(object sender, MouseEventArgs args) {
+                inspected = -1;
                 mouse=args.GetPosition(this).X;
                 InvalidateVisual();
             };
@@ -111,7 +148,9 @@ internal sealed class Surface : FrameworkElement
             double x=i*col;
             if(i>0) Line(x,16,x,height-16,GridLine);
             Text(labels[i],x+15,13,col<165?12:13,Muted);
-            Text(frame.Values[keys[i]].ToString("N0"),x+15,32,28,i==0?Mint:i==1?Gold:White,true);
+            string number=frame.Values[keys[i]].ToString("N0");
+            double size=Math.Min(26,(col-20)/(number.Length*.57));
+            Text(number,x+15,31,size,i==0?Mint:i==1?Gold:White,true);
         }
     }
 
@@ -136,7 +175,7 @@ internal sealed class Surface : FrameworkElement
     {
         string[] labels={"Links now","Fronds held","Joins made","Shared uses","Repairs"};
         int held=0;
-        for(int i=0;i<frame.Values[23];i++) if(frame.Points[(256+i)*6+5]>0) held++;
+        for(int i=0;i<frame.Values[23];i++) if(frame.Points[(Frame.MapSlots+i)*6+5]>0) held++;
         int[] numbers={frame.Value(8),held,frame.Value(13),frame.Value(12),frame.Value(14)};
         for(int i=0;i<5;i++)
         {
@@ -165,9 +204,12 @@ internal sealed class Surface : FrameworkElement
                 foreach(int k in keys) scale=Math.Max(scale,at(i,k));
             scale=Math.Ceiling(scale/4)*4;
         }
+        if (scale>=10000) left=77;
         Func<int,double> x=i=>left+(right-left)*(at(i,0)-start)/(end-start);
         Func<double,double> y=v=>bottom-(bottom-top)*v/scale;
-        int pick=samples-1;
+        int pick=inspected < 0 ? samples-1 : Math.Min(inspected, samples-1);
+        if (IsKeyboardFocused)
+            canvas.DrawRectangle(null,new Pen(Gold,1.5),new Rect(1,1,width-2,height-2));
         if(mouse>=left && mouse<=right)
         {
             for(int i=0;i<samples;i++)
@@ -182,7 +224,7 @@ internal sealed class Surface : FrameworkElement
         for(int i=0;i<=3;i++)
         {
             double t=start+(end-start)*i/3;
-            string label=Frame.Time((int)t);
+            string label=Frame.Time((long)t);
             if(end-start<16*60*60 && end<16*60*60) label=label.Substring(3);
             if(end-start<16*4 && i!=0 && i!=3) continue;
             Text(label,left+(right-left)*i/3,bottom+6,11,Muted,false,i/3.0);
@@ -191,7 +233,7 @@ internal sealed class Surface : FrameworkElement
         if(pick!=samples-1)
         {
             Line(x(pick),top,x(pick),bottom,Muted);
-            labelX+=Text(Frame.Time((int)at(pick,0)),labelX,6,12,Gold,true)+15;
+            labelX+=Text(Frame.Time((long)at(pick,0)),labelX,6,12,Gold,true)+15;
         }
         for(int j=0;j<keys.Length;j++)
         {
@@ -245,7 +287,7 @@ internal sealed class Surface : FrameworkElement
         var data=frame.Points;
         for(int i=0;i<frame.Values[23];i++)
         {
-            int offset=(256+i)*6;
+            int offset=(Frame.MapSlots+i)*6;
             double dx=data[offset+2]*Math.Cos(data[offset+3]);
             double dy=data[offset+2]*Math.Sin(data[offset+3]);
             double x=data[offset],y=data[offset+1];
@@ -253,7 +295,7 @@ internal sealed class Surface : FrameworkElement
             Line((x-dx)*width/1800,(y-dy)*height/1170,(x+dx)*width/1800,(y+dy)*height/1170,
                 used?Gold:Muted,used?1.6:.7);
         }
-        for(int i=0;i<frame.Values[1];i++)
+        for(int i=0;i<frame.Visible;i++)
         {
             var p=new Point(data[i*6]*width/1800,data[i*6+1]*height/1170);
             bool selected=frame.Selected==data[i*6+2];

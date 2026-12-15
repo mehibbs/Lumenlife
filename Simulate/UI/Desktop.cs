@@ -1,0 +1,202 @@
+using System;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using Drawing = System.Drawing;
+using Forms = System.Windows.Forms;
+
+internal sealed partial class Dashboard
+{
+    Forms.NotifyIcon tray;
+    Forms.ContextMenuStrip trayMenu;
+    bool visiting, retryIntro;
+    WindowState restoreState = WindowState.Normal;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool DestroyIcon(IntPtr handle);
+
+    static Drawing.Icon WaveIcon()
+    {
+        using (var bitmap = new Drawing.Bitmap(32, 32))
+        using (var graphics = Drawing.Graphics.FromImage(bitmap))
+        using (var pen = new Drawing.Pen(Drawing.Color.FromArgb(121, 227, 203), 3))
+        {
+            graphics.SmoothingMode = Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            graphics.Clear(Drawing.Color.FromArgb(11, 24, 31));
+            graphics.FillEllipse(Drawing.Brushes.PeachPuff, 17, 3, 7, 7);
+            foreach (int y in new[] { 16, 24 })
+                graphics.DrawBezier(pen, 2, y, 13, y - 11, 19, y + 11, 30, y);
+            IntPtr handle = bitmap.GetHicon();
+            try { return (Drawing.Icon)Drawing.Icon.FromHandle(handle).Clone(); }
+            finally { DestroyIcon(handle); }
+        }
+    }
+
+    void BindDesktop()
+    {
+        using (var icon = WaveIcon())
+            window.Icon = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty,
+                                                             BitmapSizeOptions.FromEmptyOptions());
+        Click("CancelClose", () => Overlay(null));
+        Click("Background", () => ConfirmClose("Tray"));
+        Click("SaveExit", () => ConfirmClose("Quit"));
+        window.StateChanged += delegate {
+            if (window.WindowState != WindowState.Minimized)
+                restoreState = window.WindowState;
+            else if (page == "Live" && Active && !busy && overlay == null)
+                Background();
+        };
+    }
+
+    void ChooseClose()
+    {
+        if (preferences.Close == "Quit") Quit();
+        else if (preferences.Close == "Tray") Background();
+        else
+        {
+            Option("Remember").IsChecked = false;
+            Overlay("ClosingChoice");
+        }
+    }
+
+    void ConfirmClose(string choice)
+    {
+        Overlay(null);
+        if (Option("Remember").IsChecked == true)
+        {
+            try
+            {
+                Store(new Preferences { Awake = preferences.Awake, Size = preferences.Size,
+                                        Zoom = preferences.Zoom, Close = choice });
+            }
+            catch (Exception error)
+            {
+                Inform("Could not remember your choice. " + error.Message);
+                return;
+            }
+        }
+        if (choice == "Tray") Background();
+        else Quit();
+    }
+
+    void Background()
+    {
+        if (tray == null)
+        {
+            trayMenu = new Forms.ContextMenuStrip();
+            trayMenu.Items.Add("Open Simulate", null, delegate { Restore(); });
+            trayMenu.Items.Add("Save and exit", null, delegate { Restore(); Quit(); });
+            tray = new Forms.NotifyIcon { Icon = WaveIcon(), ContextMenuStrip = trayMenu };
+            tray.MouseClick += delegate(object sender, Forms.MouseEventArgs args) {
+                if (args.Button == Forms.MouseButtons.Left) Restore();
+            };
+        }
+        UpdateTray();
+        tray.Visible = true;
+        window.Hide();
+    }
+
+    void UpdateTray()
+    {
+        if (tray == null) return;
+        string state = status.Extinct ? "Extinct" : status.Speed == 0 ? "Paused" :
+            "Running " + (status.Speed == -1 ? "Max" : status.Speed == -2 ? "¼×" : status.Speed + "×");
+        string text = "Lumenlife · " + state + (status.Warning.Length > 0 ? " · Warning" : "") + " · " + status.Name;
+        if (text.Length > 63) text = text.Substring(0, 62) + "…";
+        if (tray.Text != text) tray.Text = text;
+    }
+
+    void DisposeTray()
+    {
+        if (tray == null) return;
+        tray.Visible = false;
+        tray.Icon.Dispose();
+        tray.Dispose();
+        trayMenu.Dispose();
+    }
+
+    void Restore()
+    {
+        if (tray != null) tray.Visible = false;
+        if (!window.IsVisible) window.Show();
+        if (window.WindowState == WindowState.Minimized) window.WindowState = restoreState;
+        window.Activate();
+        skip = 5;
+    }
+
+    void Visit(bool intro)
+    {
+        Run("Pausing and saving your sea…", () => Explore(intro));
+    }
+
+    internal static string GamePath()
+    {
+        return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe");
+    }
+
+    ProcessStartInfo LaunchInfo(bool intro)
+    {
+        string arguments = "-LumeEngine=" + client.PipeName + " -LumeSession=" + status.Session +
+            " -LumeFocus=" + frame.Selected.ToString(CultureInfo.InvariantCulture) +
+            (intro ? " -LumeIntro" : "") + " -UserDir=\"" + Path.Combine(folder, "Explore") +
+            "\" -NoSplash -windowed " + DisplayArguments[Array.IndexOf(Sizes, preferences.Size)];
+        return new ProcessStartInfo(GamePath(), arguments) {
+            WorkingDirectory = Path.GetDirectoryName(GamePath()), UseShellExecute = false
+        };
+    }
+
+    async Task Explore(bool intro)
+    {
+        Accept(await Call("Pace", "", 0));
+        await ReadFrame();
+        if (status.SavedTick != status.Tick) Accept(await Call("Save"));
+        retryIntro = intro;
+        Inform("");
+        T("Progress").Text = intro ? "Opening the first tide in 3D…" : "Opening Explore…";
+        if (!File.Exists(GamePath()))
+            throw new IOException("Explore is missing from this installation. Your sea is paused in Simulate.");
+
+        Directory.CreateDirectory(Path.Combine(folder, "Explore"));
+        visiting = true;
+        bool opened = false;
+        int code;
+        try
+        {
+            using (var process = Process.Start(LaunchInfo(intro)))
+            {
+                // Keep the loading view until Unreal has a window. A failed
+                // or interrupted launch must leave a route back to the sea.
+                while (!process.HasExited)
+                {
+                    process.Refresh();
+                    if (!opened && process.MainWindowHandle != IntPtr.Zero)
+                    {
+                        opened = true;
+                        window.Hide();
+                    }
+                    await Task.Delay(250);
+                }
+                code = process.ExitCode;
+            }
+        }
+        finally
+        {
+            visiting = false;
+            Restore();
+        }
+        T("Progress").Text = "Returning to Simulate…";
+        // Pace uses the original session token. Never target a replacement
+        // world or rewind to the checkpoint taken before the visit.
+        Accept(await Call("Pace", "", 0));
+        await ReadFrame();
+        retryIntro = intro && status.Tick == 0;
+        if (status.SavedTick != status.Tick) Accept(await Call("Save"));
+        if (!opened || code != 0 || retryIntro)
+            Inform("Explore closed unexpectedly. Your sea is paused. You can try again from here.");
+        Focus("Explore");
+    }
+}
