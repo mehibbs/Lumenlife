@@ -69,8 +69,7 @@ static void meal(Mote *a,Mote *b,float credit);
             Add-Probe $social 'memcpy(b->input,m->trace' 'inspect(a,m); memcpy(b->input,m->trace'
             Add-Probe $social 'a->lastContact=b->lastContact=s.tick;' 'receipt(actor,peer,amount,gift); a->lastContact=b->lastContact=s.tick;'
             Add-Probe $social 'm->lastContact=s.tick;m->shared++;' 'meal(a,other,credit); m->lastContact=s.tick;m->shared++;'
-            $anchor='if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);'
-            Add-Probe $engine $anchor "$anchor motor(a);"
+            Add-Probe $engine '/* TEST:motors-ready */' 'motor(a);'
             & $cc @flags /FoField.obj /FeField.exe src/Field.c
             if($LASTEXITCODE){throw 'Field compilation failed'}
             foreach($seed in 71001..(71000+$count)){

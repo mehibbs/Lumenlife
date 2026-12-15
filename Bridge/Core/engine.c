@@ -1,5 +1,7 @@
 // Lumenlife. Deterministic 16 Hz simulation. All persistent state is one flat,
 // pointer-free object so a replay bookmark is an exact byte copy.
+// TEST markers name observation points in disposable test copies. Keep each
+// unique and on the same side of the operation when editing a phase.
 typedef unsigned int uint;
 typedef unsigned char byte;
 #ifdef LL_DESKTOP
@@ -65,7 +67,7 @@ enum {START=1,BORN,DIED,PAIR,DRAIN,TAUGHT,GIFT,TRUCE,LAND,ASHORE,EXTINCT,FEUD,BR
 typedef struct {int type,start,end;float x,y;} Zone;
 typedef struct {int id; float value;} Trust;
 typedef struct {float x,y; int type,birth;} Light;
-enum { PALM_INPUTS=22, PALM_AXES=3 };
+enum { PALM_INPUTS=22 /* TEST:extra-palm-inputs */, PALM_AXES=3 };
 typedef struct {
   float policy[PALM_AXES][PALM_INPUTS],origin[PALM_AXES][PALM_INPUTS],elig[PALM_AXES][PALM_INPUTS];
   float shown[PALM_AXES],atBirth,now,distance,retained,local[8];
@@ -378,28 +380,37 @@ static void senseGrid(void){
     lightNext[i]=lightHead[z];lightHead[z]=i;
   }
 }
+/* TEST:before-habitat */
 #include "habitat.h"
 #include "night.h"
 #ifdef LL_DESKTOP
+/* TEST:before-wild */
 #include "wild.h"
 #include "taste.h"
 #endif
+/* TEST:before-signals */
 #include "signals.h"
 #include "traces.h"
+/* TEST:light-declarations */
 static void spawnLight(int type,float x,float y){
+  /* TEST:light-offered */
 #ifdef LL_LAB
   if(lab.switching)return; // the lab offers a fixed, counterbalanced schedule
 #endif
   int i=pick(FOOD);
   for(int k=0;k<FOOD;k++,i=(i+1)%FOOD)if(!s.lights[i].type){
     if(x<0){
+      /* TEST:random-light */
       x=32+rnd()*(W-64);y=32+rnd()*(H-64);
       if(rnd()<.26f && !land(x,y)){x=32+rnd()*(W-64);y=32+rnd()*(H-64);}
       habitat_site(&x,&y);
+      /* TEST:light-site */
     }
     s.lights[i]=(Light){x,y,type,s.tick};
+    /* TEST:light-added */
 #ifdef LL_DESKTOP
     if(activeContext->shore.rules)activeContext->shore.generation[i]++;
+    /* TEST:light-generation */
     if(activeContext->shore.rules==LL_RULE_TASTE)taste_arrive(i);
 #endif
     return;
@@ -428,6 +439,7 @@ static void relate(Mote *a,Mote *b,float dv){
 #ifdef LL_DESKTOP
 #include "social.h"
 #endif
+/* TEST:before-brain */
 #include "brain.h"
 static void materials_sense(Mote *a,float *f);
 #include "palm.h"
@@ -615,7 +627,9 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
   if(a->think<=s.tick){
     int seen=a->lessons;
     decide(a);
+    /* TEST:decision-made */
     if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);
+    /* TEST:motors-ready */
 #ifdef LL_DESKTOP
     if(watch6&&watch6->decision.tick==s.tick&&a->id==watch6->key.pupil){
       LL6Decision *d=&watch6->decision;
@@ -623,6 +637,7 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
     }
 #endif
   }
+  /* TEST:before-motion */
   float x=a->x,y=a->y,pace=.93f+.67f*a->motor[1];
   float support=bearing?sampledDry:(frontier()?dryArea(a):(float)land(x,y));
   int on=a->walking?support>.36f:support>=.74f;
@@ -663,6 +678,7 @@ static void move_sample(Mote *a,float sampledDry,const ShoreFooting *bearing){
       (on?(frontier()?.094f:.33f)*(1-foot):.064f*foot)+(.094f*sq(a->motor[2])))/HZ;
 #ifdef LL_DESKTOP
   if(wild_sea())cost+=tide_cost(a);
+  /* TEST:after-tide-cost */
 #endif
   if(frontier())cost*=1-0.24f*a->stance;
   cost*=1-.68f*influenceAt(a->x,a->y,2);
@@ -694,6 +710,7 @@ static void move(Mote *a){move_sample(a,0,0);}
 #include "footing_step.h"
 #endif
 static void meet(Mote *a,Mote *b){
+  /* TEST:meet */
   if(a->cool>s.tick||b->guard>s.tick||b->energy<=0)return;
   float tap=a->motor[2];
   float q;
@@ -831,15 +848,19 @@ static void populate(int count){
   for(int i=0;i<58;i++)spawnLight(i%9?1:2,-1,0);
   record(START,0,0,s.epoch);
 }
+/* TEST:step-declarations */
 static void step(void){
-  s.tick++;night=darkness();zone_step();
+  /* TEST:before-tick */
+  s.tick++;/* TEST:tick-advanced */night=darkness();zone_step();
   if(!s.n && s.tick>=s.wipe)populate(30);
   if(s.tick==180*HZ)record(LAND,0,0,0);
   // Independent energy input. No survivor selection or species quota.
   float phase=(s.tick%(116*HZ))*(TAU/(116*HZ))-PI;
   s.rain+=(1.96f+.54f*sn(phase))/HZ;
   if(frontier())s.rain+=0.8f*limit((s.tick-s.firstLand)/(45.f*HZ),0,1)/HZ;
+  /* TEST:before-rain */
   while(s.rain>=1){s.rain--;spawnLight(rnd()<.086f?2:1,-1,0);}
+  /* TEST:after-rain */
   if(!(s.tick%HZ))for(int i=0;i<FOOD;i++){
     Light *p=&s.lights[i];
     if(s.tick-p->birth>HZ*(p->type==2?112:86))p->type=0;
@@ -854,17 +875,22 @@ static void step(void){
 #endif
   }
 #ifdef LL_DESKTOP
+  /* TEST:before-flow */
   if(flow_rule(activeContext->shore.rules))drift_lights();
 #endif
+  /* TEST:before-grid */
   senseGrid();
+  /* TEST:after-grid */
   for(int i=0;i<s.n;i++)signals_step(&s.life[i]);
   traces_step();
   materials_begin();
+  /* TEST:after-upkeep */
 #ifdef LL_DESKTOP
   if(footing_rule(activeContext->shore.rules)&&(footingRecord||s.materials.links))footing_move();
   else
 #endif
   for(int i=0;i<s.n;i++)move(&s.life[i]);
+  /* TEST:before-contacts */
   int offset=s.n?pick(s.n):0;
   for(int k=0;k<s.n;k++){
     Mote *a=&s.life[(k+offset)%s.n];
@@ -873,7 +899,9 @@ static void step(void){
       int t=a->trailN++%PATH;a->trail[t][0]=a->x;a->trail[t][1]=a->y;
     }
   }
+  /* TEST:after-contacts */
   if(s.materials.count)materials_end();
+  /* TEST:after-haul */
   for(int i=s.n-1;i>=0;i--){
     Mote *a=&s.life[i];
 #ifdef LL_DESKTOP
@@ -886,6 +914,7 @@ static void step(void){
     if(a->energy<=0 || s.tick-a->birth>=a->ageLimit){
       record(DIED,a,0,a->energy<=0?0:1);s.deaths++;
 #ifdef LL_DESKTOP
+      /* TEST:before-tide-death */
       tide_death(a);
       tide_remove(i,s.n-1);
       if(activeContext->shore.rules)shore_remove(i,s.n-1);

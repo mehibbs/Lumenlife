@@ -132,15 +132,8 @@ try {
             Copy-Item -Destination "Trace/$dir"
     }
     $engine = "$($run.FullName)/Trace/Bridge/Core/engine.c"
-    Edit-Once $engine 's.tick++;night=darkness();zone_step();' @'
-s.tick++;
-  if (activeContext == live100_world)
-    live100_totals.ticks++;
-  night=darkness();
-  zone_step();
-'@
-    Edit-Once $engine 'decide(a);' @'
-decide(a);
+    Edit-Once $engine '/* TEST:tick-advanced */' 'if(activeContext==live100_world)live100_totals.ticks++;'
+    Edit-Once $engine '/* TEST:decision-made */' @'
     if (activeContext == live100_world)
       live100_choice(&live100_totals, s.tick, a->id, (uint)a->neural[0]);
 '@

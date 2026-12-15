@@ -29,12 +29,8 @@ foreach($dir in 'Bridge','Bridge/Core'){
         Copy-Item -Destination "$src/$dir"
 }
 Copy-Item -LiteralPath "$PSScriptRoot/LiveProbe.inl","$PSScriptRoot/LiveTrace.h" -Destination $module
-Edit-Once "$src/Bridge/Core/engine.c" 's.tick++;night=darkness();zone_step();' @'
-s.tick++;if(activeContext==live100_world)live100_totals.ticks++;
-  night=darkness();zone_step();
-'@
-Edit-Once "$src/Bridge/Core/engine.c" 'decide(a);' @'
-decide(a);
+Edit-Once "$src/Bridge/Core/engine.c" '/* TEST:tick-advanced */' 'if(activeContext==live100_world)live100_totals.ticks++;'
+Edit-Once "$src/Bridge/Core/engine.c" '/* TEST:decision-made */' @'
     if(activeContext==live100_world)live100_choice(&live100_totals,s.tick,a->id,(uint)a->neural[0]);
 '@
 Edit-Once "$module/LifeLedger.h" 'int32 Num() const{return Rows.Num();}' @'

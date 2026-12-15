@@ -42,7 +42,15 @@ foreach($build in 'Reference','Candidate','Diagnostic'){
     & tar.exe -xf $archive -C $src.FullName
     if($LASTEXITCODE){throw "Source extraction failed for $build"}
 }
-Edit-Once "$out/Diagnostic/Bridge/Core/engine.c" 'if(s.materials.count)materials_end();' 'if(s.materials.count)paired_haul();'
+$engine="$out/Diagnostic/Bridge/Core/engine.c"
+if((Get-Content -Raw -LiteralPath $engine).Contains('/* TEST:')){
+    # Redirect this call only. Keep the engine's guard and the real function.
+    Edit-Once $engine '/* TEST:after-contacts */' '#define materials_end paired_haul'
+    Edit-Once $engine '/* TEST:after-haul */' '#undef materials_end'
+}else{
+    # Historical candidates predate the named sites.
+    Edit-Once $engine 'if(s.materials.count)materials_end();' 'if(s.materials.count)paired_haul();'
+}
 $pf=[Environment]::GetFolderPath('ProgramFilesX86')
 $vs=& "$pf/Microsoft Visual Studio/Installer/vswhere.exe" -products * -latest -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
 if(!$vs){throw 'Install MSVC Desktop C++ tools'}

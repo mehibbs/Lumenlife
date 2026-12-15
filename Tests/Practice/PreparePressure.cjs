@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'../..'),scratch=path.resolve('src');
 assert.equal(path.dirname(path.dirname(scratch)),path.join(root,'Saved','Practice102G'));
 fs.mkdirSync(scratch);
 const changes={
-    'Bridge/Core/engine.c':[['PALM_INPUTS=22','PALM_INPUTS=23']],
+    'Bridge/Core/engine.c':[['/* TEST:extra-palm-inputs */','+1']],
     'Bridge/Core/shore_body.h':[['PALM_INPUTS==22','PALM_INPUTS==23']],
     'Bridge/Core/palm.h':[
         // Spawn clears all weights. Preserve the original founder draws for

@@ -8,14 +8,17 @@ function New-DeliverySource([string]$Candidate,[string]$Head,[string]$Scratch){
     $module="$Scratch/Source/Lumenlife"
     $stage="$module/Landfall.cpp"
     Copy-Item -LiteralPath "$PSScriptRoot/LiveProbe.inl","$PSScriptRoot/../Performance100/LiveTrace.h" -Destination $module
-    Edit-Once "$Scratch/Bridge/Core/engine.c" 's.tick++;night=darkness();zone_step();' @'
-s.tick++;if(activeContext==live100_world)live100_totals.ticks++;
-  night=darkness();zone_step();
-'@
-    Edit-Once "$Scratch/Bridge/Core/engine.c" 'decide(a);' @'
-decide(a);
-    if(activeContext==live100_world)live100_choice(&live100_totals,s.tick,a->id,(uint)a->neural[0]);
-'@
+    $core="$Scratch/Bridge/Core/engine.c"
+    $tick='if(activeContext==live100_world)live100_totals.ticks++;'
+    $decision='if(activeContext==live100_world)live100_choice(&live100_totals,s.tick,a->id,(uint)a->neural[0]);'
+    if((Get-Content -Raw -LiteralPath $core).Contains('/* TEST:')){
+        Edit-Once $core '/* TEST:tick-advanced */' $tick
+        Edit-Once $core '/* TEST:decision-made */' $decision
+    }else{
+        # Historical candidates predate the named sites.
+        Edit-Once $core 's.tick++;night=darkness();zone_step();' "s.tick++;$tick night=darkness();zone_step();"
+        Edit-Once $core 'decide(a);' "decide(a);$decision"
+    }
     Edit-Once "$module/LumeClock.h" 'int32 Present() const{return ll_tick(Active.GetData());}' @'
 int32 Present() const{return ll_tick(Active.GetData());}
     const void* DeliverySource() const{return Source().GetData();}
