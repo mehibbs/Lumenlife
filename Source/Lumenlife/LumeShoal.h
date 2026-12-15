@@ -11,6 +11,8 @@ class FLumeShoal
 {
 public:
     void Init(AActor* Owner);
+    // Only the next draw may use this budget. Studies share the renderer.
+    void SetLiveCrowdDetail(bool Enabled);
     void Draw(const FLumeFrame& Frame, const FVector& Camera, const FVector& Look,int32 Tier);
 
     // Current support points of the observed animal, in world cm.

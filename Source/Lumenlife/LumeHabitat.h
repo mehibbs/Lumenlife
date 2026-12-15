@@ -12,7 +12,7 @@ class FLumeHabitat
 public:
     void Init(AActor* Owner);
     void Draw(const FLumeFrame& Frame,const FVector& Camera,const FVector& Look,double Film,bool bCalm,
-              TConstArrayView<FVector4> Pads={});
+              TConstArrayView<FVector4> Pads={}, bool bFastView=false);
 private:
     TSharedPtr<FLumeCoastStage> Stage;
 };
