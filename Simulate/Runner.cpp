@@ -36,7 +36,9 @@ struct Record
 constexpr int ObservationPrefix = sizeof(Packet) + ContextSize;
 constexpr int CheckpointPrefix = sizeof(Record) + ObservationPrefix;
 constexpr int FixedBytes = CheckpointPrefix + sizeof(unsigned);
-constexpr int EncodableRows = (INT_MAX - FixedBytes) / sizeof(Life);
+// Leave space for the managed byte array header and alignment below 2 GiB.
+constexpr int ManagedBufferBytes = INT_MAX - 64;
+constexpr int EncodableRows = (ManagedBufferBytes - FixedBytes) / sizeof(Life);
 
 int CheckpointBytes(int rows)
 {
@@ -365,24 +367,37 @@ bool ValidLives(State& state)
         const Life& row = state.People[a.id - 1];
         if (row.Death || row.Parent != a.parent || row.Parent != person.parent ||
             row.Gen != a.gen || row.Gen != person.gen || row.Root != person.root ||
-            row.Birth != a.birthTick || row.Clan != a.clan) return false;
+            row.Birth != a.birthTick || row.Clan != a.clan || row.Pairs != a.pairs ||
+            row.Hue != a.hue || row.Reach != a.reach || row.Power != a.power ||
+            std::memcmp(row.Gene, a.gene, sizeof row.Gene)) return false;
+        const float wild[] = {a.fang, a.plate, a.veil, a.burst, a.rot};
+        if (std::memcmp(row.Wild, wild, sizeof row.Wild)) return false;
     }
     return true;
+}
+
+bool ValidCounters(const WorldTotals& totals, const LLHistory& h)
+{
+    if (h.total < 1 || h.births != h.serial - FounderCount || h.generation < 1 ||
+        h.shoreBirths < 0 || h.shoreBirths > h.births || h.localBorn < 0 || h.localBorn > h.shoreBirths ||
+        h.localGifts < 0 || h.localGifts > h.gifts || h.localLessons < 0 || h.localLessons > h.lessons ||
+        totals.Joins < 0 || totals.Raids < 0 ||
+        std::max({totals.Joins, totals.Raids, h.gifts, h.lessons}) > totals.EventCursor ||
+        totals.Count != h.count || totals.Serial != h.serial || totals.Epoch != h.epoch ||
+        totals.Births != h.births || totals.Deaths != h.deaths || totals.Gifts != h.gifts ||
+        totals.Lessons != h.lessons || totals.Generation != h.generation) return false;
+    const auto& last = h.events[(h.total - 1) % LL_HISTORY_CAP];
+    return h.count || (last.type == LL_EXTINCT && last.tick == h.tick);
 }
 
 bool ValidCheckpoint(State& state)
 {
     const auto& p = state.Header;
     const auto& h = p.History;
-    const auto totals = Totals(state);
     if (p.Schema != Version || p.ContextBytes != ContextSize || p.Status || p.Focus ||
-        h.tick < 0 || h.tick > CoreTickLimit || p.Start != h.tick || !Synchronized(state) ||
-        h.total < 1 || h.births != h.serial - FounderCount || h.generation < 1 ||
-        totals.Count != h.count || totals.Serial != h.serial || totals.Epoch != h.epoch ||
-        totals.Births != h.births || totals.Deaths != h.deaths || totals.Gifts != h.gifts ||
-        totals.Lessons != h.lessons || totals.Generation != h.generation ||
-        !ValidRecord(state.Log, h)) return false;
-    return ll_rules(state.World) == LL_RULE_WILD && ll_valid(state.World) && ValidLives(state);
+        h.tick < 0 || h.tick > CoreTickLimit || p.Start != h.tick || !Synchronized(state)) return false;
+    return ValidCounters(Totals(state), h) && ValidRecord(state.Log, h) &&
+        ll_rules(state.World) == LL_RULE_WILD && ll_valid(state.World) && ValidLives(state);
 }
 }
 
