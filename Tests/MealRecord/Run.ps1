@@ -42,8 +42,8 @@ try {
 #ifdef LL_TEST_FOOD_CUE'
     }
     Set-RecordSites "$root/Tests/LightMeals/Pilot.c" 'Observed.c' @{
-        'for(int tick=1;tick<=9600;tick++){'='note_tick();for(int tick=1;tick<=9600;tick++){'
-        'if(tick==1920||tick==9600)checkpoint();'='note_tick();if(tick==1920||tick==9600)checkpoint();'
+        '/* TEST:pilot-initial */'='note_tick();'
+        '/* TEST:pilot-completed */'='note_tick();'
     }
     & $cc @flags /TC /std:c11 /I. "/I$root/LumenCore" "/I$root/LumenCore/Core" "/I$root/Tests/LightMeals" /FeRecord.exe "$PSScriptRoot/Record.c" /link Reference.lib
     if($LASTEXITCODE){throw 'Recorder compilation failed'}

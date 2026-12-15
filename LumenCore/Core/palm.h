@@ -23,11 +23,12 @@ static void palm_inherit(Mote *a,const Mote *p){
   a->originReach=p?p->reach:a->reach;
   a->originPower=p?p->power:a->power;
   LLPalm *h=&a->palm;
-  for(int j=0;j<PALM_AXES;j++)for(int i=0;i<PALM_INPUTS;i++){
+  // An appended study input starts at zero without consuming founder draws.
+  for(int j=0;j<PALM_AXES;j++)for(int i=0;i<PALM_INPUTS /* TEST:palm-inheritance-width */;i++){
     float w=palm_noise(&key);
     if(p){
       float old=p->palm.origin[j][i];
-      float keep=(s.handControl&HAND_NO_RETENTION)?0.f:.6f*(p->palm.policy[j][i]-old);
+      float keep=(s.handControl&HAND_NO_RETENTION)?0.f:LL_TEST_RETENTION(.6f)*(p->palm.policy[j][i]-old);
       float base=.98f*old+.059f*w;
       w=limit(base+keep,-2,2);
       h->retained+=__builtin_fabsf(w-limit(base,-2,2));
@@ -43,9 +44,15 @@ static float palm_dot(const float *a,const float *b){
 static void palm_decide(Mote *a,int mentor){
   LLPalm *h=&a->palm;
   float z[PALM_INPUTS]={0};
-  materials_sense(a,z);memcpy(h->local,z,sizeof h->local);
+#ifdef LL_TEST_PALM_SENSE
+  LL_TEST_PALM_SENSE(a,z);
+#else
+  materials_sense(a,z);
+#endif
+  memcpy(h->local,z,sizeof h->local);
   z[8]=1;z[9]=a->input[0][1];z[10]=2*a->reach-1;z[11]=2*a->power-1;
   for(int i=0;i<HID;i++)z[12+i]=a->memory[i];
+  /* TEST:palm-extra-input */
   float strength=mx(z[0],z[5]);
   float norm=1/(1+.29f*palm_dot(z,z));
   // Previous traces are credited by the ordinary energy TD error. The

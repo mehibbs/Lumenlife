@@ -76,7 +76,7 @@ typedef struct {
     int activePair,piece,born,revision,grabTick;  // zero when unheld
     float offset,x,y,slipX,slipY,load;
 } ShoreBodyPose;
-_Static_assert(PALM_AXES==3&&PALM_INPUTS==22&&
+_Static_assert(PALM_AXES==3&&PALM_INPUTS==22 /* TEST:shore-extra-inputs */ &&
                sizeof(((LLPalm*)0)->local)==sizeof(((ShoreBodyPose*)0)->local),
                "Check the body bindings when the hand policy changes");
 

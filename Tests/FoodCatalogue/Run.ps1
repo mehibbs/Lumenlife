@@ -50,7 +50,7 @@ try {
         '/* TEST:light-expired */'='}'
     })
     Add-FoodObservers 'influence.h' @{
-        '<sq(ZONE_RADIUS))p->type=0;'='<sq(ZONE_RADIUS)){watch_end(i,BLIGHTED);p->type=0;}'
+        '/* TEST:light-blighted */'='watch_end(i,BLIGHTED);'
     }
     Add-FoodObservers 'brain.h' @{
         '#ifdef LL_TEST_FOOD_CUE'='#define LL_TEST_FOOD_CUE(actor,index,remains,cue,vision,distance,demo) watch_cue(actor,index,remains!=NULL,cue)

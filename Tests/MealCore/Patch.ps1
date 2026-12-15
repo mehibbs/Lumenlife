@@ -23,14 +23,12 @@ function Write-MealSource([string]$File,[System.Collections.IDictionary]$Sites){
 }
 
 Copy-Item -LiteralPath "$PSScriptRoot/MealRecords.h","$PSScriptRoot/MealHooks.h","$PSScriptRoot/MealCore.inc" -Destination "$generated/Core"
-Write-MealSource 'LumenCore.c' ([ordered]@{
-    '#include "Core/engine.c"'='#include "Core/MealRecords.h"
-#include "Core/engine.c"'
-})
+Copy-Item -LiteralPath "$root/LumenCore/LumenCore.c" -Destination $generated
 Add-Content -LiteralPath "$generated/LumenCore.c" -Value ("`n"+'#include "Core/MealCore.inc"') -Encoding utf8
 
 Write-MealSource 'Core/engine.c' ([ordered]@{
-    '/* TEST:before-wild */'='#include "MealHooks.h"'
+    '/* TEST:before-wild */'='#include "MealRecords.h"
+#include "MealHooks.h"'
     '/* TEST:light-generation */'='if(mealState)meal_arrive(i);'
     '/* TEST:light-rejected */'='if(mealState)meal_reject(type);'
     '/* TEST:age-assigned */'='if(mealState)meal_admit(slot(a),p?slot(p):-1);'
@@ -46,14 +44,10 @@ Write-MealSource 'Core/engine.c' ([ordered]@{
     '/* TEST:light-expired */'='}'
 })
 Write-MealSource 'Core/influence.h' ([ordered]@{
-    'if(p->type==1 && d2(p->x,p->y,x,y)<sq(ZONE_RADIUS))p->type=0;'='if(p->type==1 && d2(p->x,p->y,x,y)<sq(ZONE_RADIUS)){
-        if(mealState)meal_depart(i,MEAL_BLIGHT,0);
-        p->type=0;
-      }'
+    '/* TEST:light-blighted */'='if(mealState)meal_depart(i,MEAL_BLIGHT,0);'
 })
 Write-MealSource 'Core/wild.h' ([ordered]@{
-    'return base*habitat*(1.21f'='if(mealState&&p->type==1)meal_base(base,base*habitat);
-  return base*habitat*(1.21f'
+    '/* TEST:before-food-traits */'='if(mealState&&p->type==1)meal_base(base,base*habitat);'
 })
 Write-MealSource 'Core/brain.h' ([ordered]@{
     '#ifdef LL_TEST_SCAN'='#define LL_TEST_SCAN(actor,vision) if(mealState) meal_view(slot(actor),vision)
@@ -64,6 +58,5 @@ Write-MealSource 'Core/brain.h' ([ordered]@{
 #ifdef LL_TEST_SCENT'
 })
 Write-MealSource 'Core/working_shore.h' ([ordered]@{
-    'm->x0,m->y0,m->x1,m->y1};'='m->x0,m->y0,m->x1,m->y1};
-        if(mealState)meal_push(m->light-1);'
+    '/* TEST:light-pushed */'='if(mealState)meal_push(m->light-1);'
 })

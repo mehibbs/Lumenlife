@@ -2,6 +2,7 @@
 // global lookup, rank, family relation or name reaches an animal as input.
 #ifndef LUMEN_SOCIAL_H
 #define LUMEN_SOCIAL_H
+/* TEST:social-declarations */
 static SocialBody *social_body(Mote *a){return activeContext->social.bodies+slot(a);}
 static void social_birth(Mote *a,Mote *p){
   SocialBody *b=social_body(a);
@@ -50,6 +51,7 @@ static void social_sense(Mote *a,Mote *other){
   if(!other){memset(b->input,0,sizeof b->input);return;}
   if(watchFaces)ll_face_event(LL_FACE_NEAREST,a->id,other->id,0,0);
   LLSocialMemory *m=social_recall(a,other->id);
+  /* TEST:before-social-read */
   memcpy(b->input,m->trace,sizeof b->input);
   // Count only occasions on which this was the animal's nearest visible
   // neighbour. A gap need not mean either animal travelled out of range.
@@ -59,6 +61,7 @@ static void social_sense(Mote *a,Mote *other){
 }
 static void social_exchange(Mote *actor,Mote *peer,float amount,int gift){
   LLSocialMemory *a=social_recall(actor,peer->id),*b=social_recall(peer,actor->id);
+  /* TEST:before-social-transfer */
   a->lastContact=b->lastContact=s.tick;
   if(gift){
     a->giftsOut++;a->given+=amount;b->giftsIn++;b->received+=amount;
@@ -70,6 +73,7 @@ static void social_exchange(Mote *actor,Mote *peer,float amount,int gift){
 }
 static void social_meal(Mote *a,Mote *other,float credit){
   LLSocialMemory *m=social_recall(a,other->id);
+  /* TEST:before-social-meal */
   m->lastContact=s.tick;m->shared++;
   m->trace[LL_TOGETHER]=mn(1,m->trace[LL_TOGETHER]+credit/10.f);
 }

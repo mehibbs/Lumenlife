@@ -221,6 +221,7 @@ static void replay(unsigned seed){
     assert(!memcmp(&world,&plain,sizeof world));
     assert(logbook.count[1].arrivals==51&&logbook.count[2].arrivals==7);
     check_tick();
+    /* TEST:pilot-initial */
     for(int tick=1;tick<=9600;tick++){
         meals=0;
         reference_step(&plain);
@@ -228,6 +229,7 @@ static void replay(unsigned seed){
         assert(frame.scope.seed==seed&&frame.scope.rules==rules&&frame.scope.epoch==s.epoch);
         assert(s.tick==tick&&!memcmp(&world,&plain,sizeof world));
         check_tick();
+        /* TEST:pilot-completed */
         if(tick==1920||tick==9600)checkpoint();
     }
     assert(logbook.moves&&logbook.expired);

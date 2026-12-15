@@ -4,10 +4,15 @@
 #include <stdlib.h>
 #define LL_LAB 1
 #include "../LumenCore/LumenCore.c"
+/* TEST:probe-declarations */
+#ifndef LL_TEST_PROBE_CONFIGURE
+#define LL_TEST_PROBE_CONFIGURE configure
+#define LL_TEST_PROBE_ARMS "norm","cap","bounded","slow"
+#endif
 static LLContext ctx;
 static FILE *report;
 static void episode(unsigned seed,const char *arm,int sign,int task,int gap){
-    configure(arm);
+    LL_TEST_PROBE_CONFIGURE(arm);
     ll_init_shore(&ctx,seed);
     Mote *a=s.life;
     const char *tasks[]={"remember","credit","reversal"};
@@ -67,12 +72,12 @@ static void episode(unsigned seed,const char *arm,int sign,int task,int gap){
     }
 }
 int main(void){
-    const char *arms[]={"active","frozen","readout","long","norm","cap","bounded","slow"};
+    const char *arms[]={"active","frozen","readout","long",LL_TEST_PROBE_ARMS};
     const int gaps[]={1,4,8,16,2,8,16,0};
     assert(!fopen_s(&report,"Probe.csv","w"));
     fprintf(report,"seed,arm,mapping,task,gap,through,attempts,correct,wipedCorrect,first16Errors,recovery,extreme,clipped,caps,saturated,updateL1\n");
     for(unsigned seed=65001;seed<=65064;seed++)for(int sign=-1;sign<=1;sign+=2)
-        for(int k=0;k<8;k++)for(int j=0;j<8;j++)
+        for(int k=0;k<8;k++)for(int j=0;j<(int)(sizeof arms/sizeof *arms);j++)
             episode(seed,arms[j],sign,k<4?0:k<7?1:2,gaps[k]);
     fclose(report);
     puts("PASS 64 paired seeds x two mappings, memory wipe, credit and reversal");

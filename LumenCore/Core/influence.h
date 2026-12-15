@@ -37,7 +37,10 @@ API(influence) int influence(int kind,float x,float y){
     if(kind==1)for(int i=0;i<8;i++)flowering(z);
     if(kind==3)for(int i=0;i<FOOD;i++){
       Light *p=s.lights+i;
-      if(p->type==1 && d2(p->x,p->y,x,y)<sq(ZONE_RADIUS))p->type=0;
+      if(p->type==1 && d2(p->x,p->y,x,y)<sq(ZONE_RADIUS)){
+        /* TEST:light-blighted */
+        p->type=0;
+      }
     }
     record(BLOOM+kind-1,0,0,k);
     Event *e=&s.events[(s.logN-1)%LOG];e->x=x;e->y=y;

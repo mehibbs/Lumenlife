@@ -90,6 +90,7 @@ static int choice(Mote *a,Cue *cue,int arm){
     respond(a,cue->old,NULL);
     return a->motor[0]>0?1:-1;
 }
+/* TEST:recognition-cues-end */
 static void session(FILE *out,uint seed,int mirror,int rule,int arm,Cue cues[N_CUES]){
     const char *names[]={"active","frozen","affinity","unrelated"};
     configure(arm==FROZEN?"frozen":"active");

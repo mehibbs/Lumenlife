@@ -42,7 +42,7 @@ if(!$ReportOnly){
         $flags=@('/nologo','/TC','/std:c11','/O2','/fp:strict','/MD','/utf-8')
         if($Study -ne 'Field'){
             # Reuse the exact fixed cues and choice routine of Recognition.
-            $parts=(Get-Content "$root/Tests/Social/Recognition.c" -Raw) -csplit 'static void session\('
+            $parts=(Get-Content "$root/Tests/Social/Recognition.c" -Raw) -csplit [regex]::Escape('/* TEST:recognition-cues-end */')
             if($parts.Count -ne 2){throw 'Review the Recognition task helpers'}
             Set-Content -LiteralPath 'src/Fixed.h' -Value $parts[0] -Encoding utf8
             $abi='src/Source/ThirdParty/Lumen/LumeSocial.h'
@@ -59,16 +59,15 @@ if(!$ReportOnly){
             $social='src/LumenCore/Core/social.h'
             $engine='src/LumenCore/Core/engine.c'
             $prototypes=@'
-#define LUMEN_SOCIAL_H
 static void inspect(Mote *a,LLSocialMemory *m);
 static void motor(Mote *a);
 static void receipt(Mote *a,Mote *b,float amount,int gift);
 static void meal(Mote *a,Mote *b,float credit);
 '@
-            Add-Probe $social '#define LUMEN_SOCIAL_H' $prototypes
-            Add-Probe $social 'memcpy(b->input,m->trace' 'inspect(a,m); memcpy(b->input,m->trace'
-            Add-Probe $social 'a->lastContact=b->lastContact=s.tick;' 'receipt(actor,peer,amount,gift); a->lastContact=b->lastContact=s.tick;'
-            Add-Probe $social 'm->lastContact=s.tick;m->shared++;' 'meal(a,other,credit); m->lastContact=s.tick;m->shared++;'
+            Add-Probe $social '/* TEST:social-declarations */' $prototypes
+            Add-Probe $social '/* TEST:before-social-read */' 'inspect(a,m);'
+            Add-Probe $social '/* TEST:before-social-transfer */' 'receipt(actor,peer,amount,gift);'
+            Add-Probe $social '/* TEST:before-social-meal */' 'meal(a,other,credit);'
             Add-Probe $engine '/* TEST:motors-ready */' 'motor(a);'
             & $cc @flags /FoField.obj /FeField.exe src/Field.c
             if($LASTEXITCODE){throw 'Field compilation failed'}
