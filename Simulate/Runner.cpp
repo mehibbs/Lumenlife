@@ -1,18 +1,20 @@
-// The Windows dashboard calls these functions serially, including all observations.
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
+// Only the engine calls into this library. It serialises all calls, including
+// the size query and copy for a checkpoint or read-only observation.
 #include "DeepTime.h"
 #include <algorithm>
-#include <cstddef>
+#include <climits>
+#include <cmath>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 using namespace DeepTime;
 
 namespace
 {
 constexpr int ContextSize = 2837384;
+constexpr int CoreTickLimit = 2000000000; // valid() in Core/engine.c
+constexpr int FounderCount = 30;
 constexpr int SampleColumns = 24;
 constexpr int ArchiveCount = 2048;
 constexpr int RecentCount = 256;
@@ -29,23 +31,71 @@ struct Record
     Event Notices[EventCount];
 };
 
+// The host uses signed byte counts for both buffers. Always leave room for
+// a complete checkpoint, which also guarantees a full observation fits.
+constexpr int ObservationPrefix = sizeof(Packet) + ContextSize;
+constexpr int CheckpointPrefix = sizeof(Record) + ObservationPrefix;
+constexpr int FixedBytes = CheckpointPrefix + sizeof(unsigned);
+constexpr int EncodableRows = (INT_MAX - FixedBytes) / sizeof(Life);
+
+int CheckpointBytes(int rows)
+{
+    if (rows < FounderCount || rows > EncodableRows) return 0;
+    return FixedBytes + rows * int(sizeof(Life));
+}
+
+// Stable IDs index the pages directly. Acquire space for the next tick
+// before calling the core, which cannot undo a failed admission callback.
+struct Ledger
+{
+    static constexpr int PageSize = 1024;
+    std::vector<std::unique_ptr<Life[]>> Pages;
+    int Count = 0;
+
+    void Prepare(int rows)
+    {
+        while (Pages.size() * PageSize < size_t(rows))
+            Pages.push_back(std::make_unique<Life[]>(PageSize));
+    }
+
+    Life& operator[](int index)
+    {
+        return Pages[index / PageSize][index % PageSize];
+    }
+
+    void Write(unsigned char* out, int from) const
+    {
+        while (from < Count)
+        {
+            const int offset = from % PageSize;
+            const int rows = std::min(PageSize - offset, Count - from);
+            std::memcpy(out, Pages[from / PageSize].get() + offset, rows * sizeof(Life));
+            out += rows * sizeof(Life);
+            from += rows;
+        }
+    }
+
+    void Read(const unsigned char* data, int rows)
+    {
+        Prepare(rows);
+        for (int i = 0; i < rows; i += PageSize)
+            std::memcpy(&(*this)[i], data + i * sizeof(Life), std::min(PageSize, rows - i) * sizeof(Life));
+        Count = rows;
+    }
+};
+
 struct State
 {
     Record Log;
     Packet Header;
-    unsigned char World[ContextSize];
-    Life People[MaxLives];
-    int Bytes() const { return int(offsetof(State, People) + sizeof(Life) * Header.History.serial); }
+    alignas(int) unsigned char World[ContextSize];
+    Ledger People;
+    bool Failed = false;
 };
-static_assert(offsetof(State, World) == sizeof(Record) + sizeof(Packet));
-static_assert(offsetof(State, People) == offsetof(State, World) + ContextSize);
-static_assert(sizeof(State) < MapBytes);
 
 std::unique_ptr<State> Sea;
 LLPicture View;
 int Roots[LL_LIVES_SLOTS], Counts[LL_LIVES_SLOTS];
-HANDLE Mapping = nullptr;
-Packet* Visit = nullptr;
 
 void Notice(Record& log, int tick, int type, int value)
 {
@@ -55,16 +105,19 @@ void Notice(Record& log, int tick, int type, int value)
 int Entry(void* caller, int tick, int id, const LLEntry* entry)
 {
     State& state = *static_cast<State*>(caller);
-    if (id < 1 || id > MaxLives) return 0;
-    Life& row = state.People[id - 1];
+    auto& people = state.People;
+    if (id < 1) return 0;
     if (!entry)
     {
-        row.Death = tick;
+        if (id > people.Count || people[id - 1].Death) return 0;
+        people[id - 1].Death = tick;
         return 1;
     }
-    if (entry->parent < 0 || entry->parent >= id) return 0;
+    if (id != people.Count + 1 || size_t(id) > people.Pages.size() * Ledger::PageSize ||
+        entry->parent < 0 || entry->parent >= id || entry->epoch != 1) return 0;
+    Life& row = people[people.Count++];
     row.Parent = entry->parent;
-    row.Root = row.Parent ? state.People[row.Parent - 1].Root : id;
+    row.Root = row.Parent ? people[row.Parent - 1].Root : id;
     row.Era = entry->epoch;
     row.Gen = entry->gen;
     row.Entered = tick;
@@ -161,97 +214,276 @@ void SampleNow(State& state)
     log.Series[log.Count++] = current;
 }
 
-int Advance(State& state, int target)
+// The core exposes the World prefix via ll_bytes. Its event cursor counts
+// all native events, including ones filtered out of LLHistory. The layout
+// check in Tests/EngineNative ties this read to the current C definition.
+struct WorldTotals
 {
-    auto& h = state.Header.History;
-    while (h.tick < target)
-    {
-        const int before = h.tick;
-        const int steps = std::min(target - before, Period - before % Period);
-        if (h.serial > MaxLives - LL_LIVES_SLOTS * steps) return 0;
-        if (!ll_lives_step(state.World, &h, steps, &state.Header.Watch, Entry, &state) ||
-            h.tick != before + steps || ll_tick(state.World) != h.tick) return -1;
-        const auto& m = *ll_materials(state.World);
-        const int first[] = {View.firstLanding, m.firstCarry, m.firstMove, m.firstBuild,
-            m.firstTool, m.firstShared, m.firstRepair, m.firstSite};
-        if (h.tick % Period == 0) SampleNow(state);
-        for (int i = 1; i < 8; ++i)
-            if (first[i] > before && first[i] <= h.tick) Notice(state.Log, first[i], 3+i, 0);
-        const int landing = h.marks[LL_LANDFALL].tick;
-        if (landing > before && landing <= h.tick) Notice(state.Log, landing, 3, 0);
-    }
-    return 1;
+    int Tick, Count, Serial, Epoch, Births, Deaths, Joins, Raids;
+    int Gifts, Lessons, Generation, EventCursor;
+};
+
+WorldTotals Totals(const State& state)
+{
+    WorldTotals totals;
+    std::memcpy(&totals, ll_bytes(state.World), sizeof totals);
+    return totals;
 }
 
-void Disconnect()
+bool CanAdvance(const State& state)
 {
-    if (Visit) UnmapViewOfFile(Visit);
-    if (Mapping) CloseHandle(Mapping);
-    Visit = nullptr;
-    Mapping = nullptr;
+    const LLHistory& h = state.Header.History;
+    if (!h.count || h.tick >= CoreTickLimit || h.serial > EncodableRows - h.count) return false;
+
+    // Reserve one whole tick. An actor can decide, exchange once (cooldown),
+    // settle one birth or death and generate related notices. Each food slot
+    // can pay once. History also emits at most one first meal per actor.
+    constexpr int EventRoom = 16 * LL_LIVES_SLOTS + 4 * 320;
+    if (Totals(state).EventCursor > INT_MAX - EventRoom ||
+        h.total > INT_MAX - EventRoom - LL_LIVES_SLOTS) return false;
+
+    // Per-frond counters are bounded by the corresponding sea-wide totals.
+    const auto& m = *ll_materials(state.World);
+    constexpr int MaterialRoom = LL_LIVES_SLOTS * (MAT_LINKS + 1);
+    return std::max({m.grips, m.moves, m.placements, m.useful, m.uses, m.joins}) <= INT_MAX - MaterialRoom;
+}
+
+void RecordTick(State& state)
+{
+    const auto& h = state.Header.History;
+    const auto& m = *ll_materials(state.World);
+    const int first[] = {h.marks[LL_LANDFALL].tick, m.firstCarry, m.firstMove, m.firstBuild,
+        m.firstTool, m.firstShared, m.firstRepair, m.firstSite};
+    for (int i = 0; i < 8; ++i)
+        if (first[i] == h.tick) Notice(state.Log, h.tick, 3 + i, 0);
+    if (h.tick % Period == 0) SampleNow(state);
+}
+
+bool Synchronized(const State& state)
+{
+    const auto& h = state.Header.History;
+    const auto& watch = state.Header.Watch;
+    return h.count >= 0 && h.count <= LL_LIVES_SLOTS && h.epoch == 1 &&
+        h.serial == state.People.Count && h.deaths == h.serial - h.count &&
+        watch.count == h.count && watch.serial == h.serial && ll_tick(state.World) == h.tick;
+}
+
+int Advance(State& state, int steps)
+{
+    auto& h = state.Header.History;
+    while (steps > 0 && CanAdvance(state))
+    {
+        // ll_lives_step consumes its entire request even after a callback
+        // fails or the last Lume dies. Never step into an empty world.
+        state.People.Prepare(h.serial + h.count);
+        const int before = h.tick;
+        if (!ll_lives_step(state.World, &h, 1, &state.Header.Watch, Entry, &state) ||
+            h.tick != before + 1 || !Synchronized(state))
+        {
+            state.Failed = true;
+            return -1;
+        }
+        state.Header.Start = h.tick;
+        RecordTick(state);
+        --steps;
+    }
+    return CanAdvance(state) ? 1 : 0;
+}
+
+void WriteObservation(const State& state, int from, unsigned char* out)
+{
+    std::memcpy(out, &state.Header, sizeof(Packet));
+    std::memcpy(out + sizeof(Packet), state.World, ContextSize);
+    state.People.Write(out + ObservationPrefix, from);
+}
+
+// Detect corruption of the entire native image, including sidecars and
+// inactive slots. The engine separately authenticates the private file.
+unsigned Checksum(const unsigned char* data, int bytes)
+{
+    unsigned hash = 2166136261u;
+    for (int i = 0; i < bytes; ++i) hash = (hash ^ data[i]) * 16777619u;
+    return hash;
+}
+
+bool ValidRecord(const Record& log, const LLHistory& h)
+{
+    int spacing = Period;
+    while (h.tick / spacing >= ArchiveCount) spacing *= 2;
+    if (log.Era != h.epoch || log.Deepest != h.generation ||
+        log.Spacing != spacing || log.Count != h.tick / spacing + 1 ||
+        log.Recent != h.tick / Period + 1 || log.Events < 1 || log.Events > h.serial + 8) return false;
+    for (int i = 0; i < log.Count; ++i)
+        if (log.Series[i].Values[0] != i * spacing) return false;
+    for (int i = std::max(0, log.Recent - RecentCount); i < log.Recent; ++i)
+        if (log.Tail[i % RecentCount].Values[0] != i * Period) return false;
+    return true;
+}
+
+bool ValidLives(State& state)
+{
+    const auto& h = state.Header.History;
+    int living = 0;
+    int deepest = 0;
+    int entered = 0;
+    for (int i = 0; i < h.serial; ++i)
+    {
+        const Life& row = state.People[i];
+        if (row.Era != h.epoch || row.Entered < entered || row.Entered > h.tick ||
+            (row.Death && (row.Death <= row.Entered || row.Death > h.tick)) ||
+            row.Clan < 0 || row.Clan >= 5 || row.Pairs < 2 || row.Pairs > 4 ||
+            !std::isfinite(row.Hue) || !(row.Reach >= 0 && row.Reach <= 1) ||
+            !(row.Power >= 0 && row.Power <= 1)) return false;
+        for (float gene : row.Gene) if (!(gene >= 0 && gene <= 1)) return false;
+        for (float gene : row.Wild) if (!(gene >= 0 && gene <= 1)) return false;
+        if (i < FounderCount)
+        {
+            if (row.Parent || row.Root != i + 1 || row.Gen != 1 || row.Entered ||
+                row.Birth > 0 || row.Birth < -24 * 16) return false;
+        }
+        else
+        {
+            if (row.Parent < 1 || row.Parent > i || row.Birth != row.Entered) return false;
+            const Life& parent = state.People[row.Parent - 1];
+            if (row.Root != parent.Root || row.Gen != parent.Gen + 1 ||
+                row.Entered <= parent.Entered || (parent.Death && row.Entered >= parent.Death)) return false;
+        }
+        entered = row.Entered;
+        deepest = std::max(deepest, row.Gen);
+        if (!row.Death) ++living;
+    }
+    if (living != h.count || deepest != h.generation) return false;
+    ll_view(state.World, &View);
+    if (View.seed != state.Header.Seed || View.count != h.count) return false;
+    for (int i = 0; i < h.count; ++i)
+    {
+        const auto& a = View.actors[i];
+        const auto& person = h.people[i];
+        if (a.id < 1 || a.id > h.serial || a.id != person.id ||
+            a.id != state.Header.Watch.ids[i]) return false;
+        for (int j = 0; j < i; ++j) if (h.people[j].id == a.id) return false;
+        const Life& row = state.People[a.id - 1];
+        if (row.Death || row.Parent != a.parent || row.Parent != person.parent ||
+            row.Gen != a.gen || row.Gen != person.gen || row.Root != person.root ||
+            row.Birth != a.birthTick || row.Clan != a.clan) return false;
+    }
+    return true;
+}
+
+bool ValidCheckpoint(State& state)
+{
+    const auto& p = state.Header;
+    const auto& h = p.History;
+    const auto totals = Totals(state);
+    if (p.Schema != Version || p.ContextBytes != ContextSize || p.Status || p.Focus ||
+        h.tick < 0 || h.tick > CoreTickLimit || p.Start != h.tick || !Synchronized(state) ||
+        h.total < 1 || h.births != h.serial - FounderCount || h.generation < 1 ||
+        totals.Count != h.count || totals.Serial != h.serial || totals.Epoch != h.epoch ||
+        totals.Births != h.births || totals.Deaths != h.deaths || totals.Gifts != h.gifts ||
+        totals.Lessons != h.lessons || totals.Generation != h.generation ||
+        !ValidRecord(state.Log, h)) return false;
+    return ll_rules(state.World) == LL_RULE_WILD && ll_valid(state.World) && ValidLives(state);
 }
 }
 
 #define DESK extern "C" __declspec(dllexport)
 DESK int StartSea(unsigned seed)
+try
 {
-    if (Mapping || ll_size() != ContextSize) return 0;
+    if (ll_size() != ContextSize) return 0;
     auto next = std::make_unique<State>();
     auto& p = next->Header;
     p.Schema = Version;
     p.ContextBytes = ContextSize;
     p.Seed = seed;
     next->Log.Spacing = Period;
+    next->People.Prepare(LL_LIVES_SLOTS);
     if (!ll_init_rules(next->World, seed, LL_RULE_WILD) ||
-        !ll_lives_init(next->World, &p.History, &p.Watch, Entry, next.get())) return 0;
+        !ll_lives_init(next->World, &p.History, &p.Watch, Entry, next.get()) ||
+        !Synchronized(*next) || p.History.serial != FounderCount) return 0;
     SampleNow(*next);
     std::copy_n(next->Log.Series[0].Values + 16, 5, next->Log.Founders);
     Sea = std::move(next);
     return 1;
 }
-
-DESK int StepSea(int steps)
+catch (const std::bad_alloc&)
 {
-    if (!Sea || Mapping || steps < 0 || steps > MaxTicks) return -1;
-    const auto& h = Sea->Header.History;
-    const int result = Advance(*Sea, std::min(MaxTicks, h.tick + steps));
-    return h.tick >= MaxTicks ? 0 : result;
+    return 0;
 }
 
-DESK int SeaTick() { return Sea->Header.History.tick; }
-DESK int SeaBytes() { return Sea->Bytes(); }
-DESK unsigned SeaHash() { return ll_hash(Sea->World); }
+DESK int StepSea(int steps)
+try
+{
+    if (!Sea || Sea->Failed || steps < 0) return -1;
+    return Advance(*Sea, steps);
+}
+catch (const std::bad_alloc&)
+{
+    // Allocation precedes the tick. The last completed tick is still intact.
+    return -1;
+}
+
+DESK int SeaTick() { return Sea ? Sea->Header.History.tick : 0; }
+DESK int SeaExtinct() { return Sea && !Sea->Failed && Sea->Header.History.count == 0; }
+DESK int SeaBytes() { return Sea && !Sea->Failed ? CheckpointBytes(Sea->People.Count) : 0; }
+DESK unsigned SeaHash() { return Sea && !Sea->Failed ? ll_hash(Sea->World) : 0; }
+
+DESK int ObservationBytes(int from)
+{
+    if (!Sea || Sea->Failed || from < 0 || from > Sea->People.Count) return 0;
+    return ObservationPrefix + (Sea->People.Count - from) * int(sizeof(Life));
+}
+
+DESK int ObserveSea(int from, void* data, int bytes)
+{
+    if (!data || bytes <= 0 || bytes != ObservationBytes(from)) return 0;
+    WriteObservation(*Sea, from, static_cast<unsigned char*>(data));
+    return 1;
+}
 
 DESK int CaptureSea(void* data, int bytes)
 {
-    if (bytes != Sea->Bytes() || Mapping) return 0;
-    std::memcpy(data, Sea.get(), bytes);
+    if (!data || bytes <= 0 || bytes != SeaBytes()) return 0;
+    auto out = static_cast<unsigned char*>(data);
+    std::memcpy(out, &Sea->Log, sizeof(Record));
+    WriteObservation(*Sea, 0, out + sizeof(Record));
+    const int payload = bytes - int(sizeof(unsigned));
+    const unsigned hash = Checksum(out, payload);
+    std::memcpy(out + payload, &hash, sizeof hash);
     return 1;
 }
 
-// Only called on an authenticated private checkpoint from this Windows profile.
+// An authenticated, matching-build engine checkpoint. Validate the length
+// before reading any rows, then validate the candidate before replacing Sea.
 DESK int LoadSea(const void* data, int bytes)
+try
 {
-    if (Mapping || ll_size() != ContextSize || bytes < int(offsetof(State, People)) ||
-        bytes > int(sizeof(State))) return 0;
+    if (!data || ll_size() != ContextSize || bytes < FixedBytes) return 0;
+    const auto in = static_cast<const unsigned char*>(data);
     auto next = std::make_unique<State>();
-    std::memcpy(next.get(), data, bytes);
     auto& p = next->Header;
-    const auto& h = p.History;
+    std::memcpy(&p, in + sizeof(Record), sizeof(Packet));
     if (p.Schema != Version || p.ContextBytes != ContextSize ||
-        h.serial < 0 || h.serial > MaxLives || next->Bytes() != bytes ||
-        h.count < 0 || h.count > LL_LIVES_SLOTS || h.tick < 0 || h.tick > MaxTicks ||
-        p.Watch.serial != h.serial || p.Watch.count != h.count ||
-        next->Log.Count < 1 || next->Log.Count > ArchiveCount || next->Log.Spacing < Period ||
-        next->Log.Recent < 1 || next->Log.Events < 0 ||
-        ll_tick(next->World) != h.tick || ll_rules(next->World) != LL_RULE_WILD ||
-        !ll_valid(next->World)) return 0;
+        CheckpointBytes(p.History.serial) != bytes) return 0;
+    const int payload = bytes - int(sizeof(unsigned));
+    unsigned hash;
+    std::memcpy(&hash, in + payload, sizeof hash);
+    if (Checksum(in, payload) != hash) return 0;
+    std::memcpy(&next->Log, in, sizeof(Record));
+    std::memcpy(next->World, in + sizeof(Record) + sizeof(Packet), ContextSize);
+    next->People.Read(in + CheckpointPrefix, p.History.serial);
+    if (!ValidCheckpoint(*next)) return 0;
     Sea = std::move(next);
     return 1;
+}
+catch (const std::bad_alloc&)
+{
+    return 0;
 }
 
 DESK void ReadSea(double* panel, double* points, int* events, unsigned char* height)
 {
+    if (!Sea || Sea->Failed || !panel || !points || !events || !height) return;
     auto sample = Observe(*Sea);
     std::copy_n(sample.Values, SampleColumns, panel);
     const auto& log = Sea->Log;
@@ -298,6 +530,7 @@ DESK void ReadSea(double* panel, double* points, int* events, unsigned char* hei
 
 DESK int ReadSeries(double* rows, int recent)
 {
+    if (!Sea || Sea->Failed || !rows) return 0;
     const auto& log = Sea->Log;
     const int n = recent ? std::min(log.Recent, RecentCount) : log.Count;
     for (int i = 0; i < n; ++i)
@@ -306,43 +539,4 @@ DESK int ReadSeries(double* rows, int recent)
         std::copy_n(row.Values, SampleColumns, rows+i*SampleColumns);
     }
     return n;
-}
-
-DESK int OfferSea(const wchar_t* name, int focus)
-{
-    if (Mapping || !Sea || SeaTick() > MaxTicks) return 0;
-    Mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, MapBytes, name);
-    if (!Mapping || GetLastError() == ERROR_ALREADY_EXISTS) { Disconnect(); return 0; }
-    Visit = static_cast<Packet*>(MapViewOfFile(Mapping, FILE_MAP_WRITE, 0, 0, MapBytes));
-    if (!Visit) { Disconnect(); return 0; }
-    std::memcpy(Visit, &Sea->Header, Sea->Bytes() - offsetof(State, Header));
-    Visit->Start = SeaTick();
-    Visit->Focus = focus;
-    InterlockedExchange(reinterpret_cast<LONG*>(&Visit->Status), Offered);
-    return 1;
-}
-
-DESK int VisitPhase()
-{
-    if (!Visit) return 0;
-    return InterlockedCompareExchange(reinterpret_cast<LONG*>(&Visit->Status), 0, 0);
-}
-
-DESK int AcceptSea()
-{
-    bool ok = false;
-    if (VisitPhase() == Returned && Visit->Start == SeaTick() &&
-        Visit->History.tick >= Visit->Start && Visit->History.tick <= MaxTicks)
-    {
-        // Only the visit interval is replayed, on a disposable copy. This fills
-        // dashboard trend samples and verifies all returned bytes before commit.
-        auto next = std::make_unique<State>(*Sea);
-        ok = Advance(*next, Visit->History.tick) == 1 &&
-             !std::memcmp(Visit->Context(), next->World, ContextSize) &&
-             !std::memcmp(&Visit->History, &next->Header.History, sizeof(LLHistory)) &&
-             !std::memcmp(&Visit->Watch, &next->Header.Watch, sizeof(LLLifeWatch));
-        if (ok) Sea = std::move(next);
-    }
-    Disconnect();
-    return ok ? 1 : 0;
 }
