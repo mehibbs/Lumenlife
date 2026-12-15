@@ -1,6 +1,6 @@
-# Live elapsed clock on the 12.8 runtime
+# Live elapsed clock on 12.8 and the reviewed 12.9 renderers
 
-Use PowerShell 7.4+, Node.js, MSVC x64 and the Windows SDK. Use a clean checkout containing this adapter and the exact v12.8 runtime. The module, config and native engine must match the annotated tag. Place every new export under a fresh short tag.
+Use PowerShell 7.4+, Node.js, MSVC x64 and the Windows SDK. Use a clean checkout containing this adapter, the annotated v12.8 tag and the selected commit. Place every export under a fresh short tag. The default remains 12.8. Use the original adapter at `d2cd343` for a session sealed at that commit.
 
 ```powershell
 $test = './Tests/ReturnLive/Run.ps1'
@@ -11,11 +11,28 @@ $test = './Tests/ReturnLive/Run.ps1'
 
 Check and Prepare use synthetic frame intervals on the real clock with the exported observer and native library. They exercise all seven playable rules on 71038 from 980 to 1020. A separate Two Lights case supplies a 375 ms stall and checks a proof autosave at 1045. Every rule is compared with an independent unmodified replay. These are functional tests. Audit rechecks the sealed files offline.
 
-Supply the directories containing Engine and Lumenlife for the 12.8 and 11.2 Windows archives. Prepare checks both inner Shipping digests and fingerprints the 12.8 cook. It exports the v12.8 source under Saved/ReturnLive/Live1/Probe and seals it with the reader and launch plan. Only the exported copy receives observation hooks. The prior archive is an identity control.
+Supply the directories containing Engine and Lumenlife for the candidate and 11.2 Windows archives. Prepare checks both inner Shipping digests and fingerprints the candidate cook. It exports the selected Git commit under Saved/ReturnLive/Live1/Probe and seals it with the reader, file identities and launch plan. Only the exported copy receives observation hooks. The prior archive is an identity control.
+
+For 12.9 choose one of these exact commit and inner Shipping SHA-256 pairs. The operator supplies archive provenance. The script checks the digest against both the reviewed value and the actual file.
+
+| Candidate commit | Inner Shipping SHA-256 |
+| --- | --- |
+| `76d781be0d5aa4fac5026df4ff599759fbaae60c` | `6875FD326600D6329548B5BC1881DF796328239F12235B55B9AF500E8F9ECD08` |
+| `d3adce706a2422ede54a078ce33731ad396197d8` | `7D451304E1DF6E50253C89DB98DB8B70D98D51B7F190D0596C4912CDA92C5977` |
+
+```powershell
+$revision = 'd3adce706a2422ede54a078ce33731ad396197d8'
+$digest = '7D451304E1DF6E50253C89DB98DB8B70D98D51B7F190D0596C4912CDA92C5977'
+& $test -Phase Check -Tag CPU2 -CandidateCommit $revision
+& $test -Phase Prepare -Tag Live2 -CandidateCommit $revision -CandidateSHA256 $digest -Windows $CandidateWindows -Prior $PriorWindows
+& $test -Phase Audit -Tag Live2
+```
+
+Runtime.json records the exact reviewed changes from 12.8 including project version, save schema, sibling proof and renderer files. The checks compare paths and Git blobs before applying hooks. Each 12.9 receipt carries the commit ID, and proof saves must use ProofWorlds129 and schema 129001. The schedule and seven native traces must match the original 12.8 controls byte for byte. Subsequent phases take the tag alone.
 
 ## Exclusive phases
 
-Reserve the build slot for Build and a separate idle, powered machine with full process visibility for Live. Use the same checkout and tag throughout. Build uses the existing Forms delivery helper, UBT Shipping and an isolated copy of the 12.8 cook. Supply -Engine to override the UE 5.8 installation. The resulting diagnostic executable has its own hash. Record the machine owner, exclusions and any background work alongside Host.json.
+Reserve the build slot for Build and a separate idle, powered machine with full process visibility for Live. Use the same checkout and tag throughout, replacing Live1 with Live2 for the second example. Build uses the existing Forms delivery helper, UBT Shipping and an isolated copy of the selected cook. Keep at least two processors visible to UE 5.8 during Build. Its helper queue can stall with single-processor affinity. Supply -Engine to override the UE 5.8 installation. The resulting diagnostic executable has its own hash. Record the machine owner, exclusions and any background work alongside Host.json.
 
 ```powershell
 & $test -Phase Build -Tag Live1

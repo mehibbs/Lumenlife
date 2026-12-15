@@ -4,12 +4,19 @@ function New-ReturnProbe([string]$Out, [string]$Revision) {
     New-Item -ItemType Directory -Path $scratch | Out-Null
     # Keep the original native code and module sources. The archive does
     # not need uncooked sound sources as Shipping uses the existing cook.
-    git -C $root archive --format=tar "--output=$Out/Source.tar" $Revision -- Source Config Lumenlife.uproject Bridge/Core Bridge/LumenCore.c 'Bridge/*.inc'
+    git -C $root --no-replace-objects archive --format=tar "--output=$Out/Source.tar" $Revision -- Source Config Lumenlife.uproject Bridge/Core Bridge/LumenCore.c 'Bridge/*.inc'
     if ($LASTEXITCODE) { throw 'Failed to export the reviewed revision' }
     tar.exe -xf "$Out/Source.tar" -C $scratch
     if ($LASTEXITCODE) { throw 'Failed to unpack the scratch source' }
+    foreach ($path in $runtime.blobs.Keys) {
+        $blob = git -C $root hash-object --no-filters -- "$scratch/$path"
+        if ($LASTEXITCODE -or $blob -cne $runtime.blobs[$path]) { throw "Exported blob mismatch at $path" }
+    }
     $module = "$scratch/Source/Lumenlife"
     Copy-Item -LiteralPath "$PSScriptRoot/LiveProbe.inl","$root/Tests/Performance100/LiveTrace.h" -Destination $module
+    if ($runtime.version -eq 129) {
+        Edit-Once "$module/LiveProbe.inl" 'LUMEN_RETURN_128' $runtime.receipt
+    }
     Edit-Once "$scratch/Bridge/Core/engine.c" 's.tick++;night=darkness();zone_step();' @'
 s.tick++;
   if (activeContext == live100_world)

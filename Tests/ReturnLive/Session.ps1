@@ -2,7 +2,7 @@
 # packages distinct. Never infer the release binary's provenance from a run.
 function Get-ReturnInputs([string]$Out) {
     $hashes = [ordered]@{}
-    foreach ($name in 'Plan.json','Fixture.csv','Toolchain.json','ReturnReader.exe','ReturnFixture.exe',
+    foreach ($name in 'Runtime.json','Source.tar','Plan.json','Fixture.csv','Toolchain.json','ReturnReader.exe','ReturnFixture.exe',
         'Probe/Lumenlife.uproject','Probe/LiveCore.c') {
         $hashes[$name] = (Get-FileHash -LiteralPath "$Out/$name").Hash
     }
@@ -15,16 +15,13 @@ function Get-ReturnInputs([string]$Out) {
     $hashes | ConvertTo-Json -Compress
 }
 
-function Test-ReturnCode {
-    if ((git -C $root cat-file -t v12.8) -cne 'tag' -or
-        (git -C $root rev-parse 'v12.8^{}') -cne $release) { throw '12.8 release identity changed' }
-    git -C $root diff --quiet $release -- Source Bridge Config Lumenlife.uproject Tests/Performance97 Tests/Performance100 Tests/FormsDelivery Tests/TasteDelivery Tests/ShoreReplay
-    if ($LASTEXITCODE) { throw 'Use the unmodified 12.8 runtime and historical test sources' }
-}
-
 function Confirm-ReturnSession {
     Test-ReturnCode
-    if ($seal.release -cne $release -or $seal.head -cne (Get-DeliveryHead $root) -or
+    Test-ReturnArchive $release $candidateHash
+    Test-ReturnControls $out
+    if ((Get-Content -LiteralPath "$out/Runtime.json" -Raw).Trim() -cne ($runtime | ConvertTo-Json -Compress) -or
+        $seal.reference -cne $priorHash -or $seal.shipping -cne $candidateHash -or
+        $seal.release -cne $release -or $seal.head -cne (Get-DeliveryHead $root) -or
         $seal.inputs -cne (Get-ReturnInputs $out)) { throw 'Changed export, plan, checkout or toolchain' }
     Test-DeliveryPackage $seal.windows $candidateHash $seal.cook
     if ((Get-FileHash -LiteralPath (Get-FrameBinary $seal.prior)).Hash -cne $priorHash) {
@@ -62,7 +59,7 @@ function Invoke-ReturnWindows {
             if ($states.Count -ne 3 -or $states[-1].event -cne 'finish' -or
                 [int]$states[-1].rule -ne $job.rule -or [int]$states[-1].seed -ne $job.seed -or
                 [double]$states[-1].speed -ne $job.speed -or [double]$states[-1].elapsed -lt $job.seconds -or
-                (Get-Content -LiteralPath "$dir/Saved/LiveDone.txt" -Raw).Trim() -cne 'LUMEN_RETURN_128') {
+                (Get-Content -LiteralPath "$dir/Saved/LiveDone.txt" -Raw).Trim() -cne $runtime.receipt) {
                 throw "Incomplete window in $name"
             }
             $saves = @(Get-ChildItem -LiteralPath "$dir/Saved" -Recurse -File -Filter '*.lumen' | Sort-Object Name)

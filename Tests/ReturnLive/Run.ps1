@@ -5,6 +5,8 @@
 param(
     [ValidateSet('Check','Prepare','Audit','Build','Live','Replay','Report')][string]$Phase = 'Check',
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]{1,24}$')][string]$Tag,
+    [ValidatePattern('^[0-9a-fA-F]{7,40}$')][string]$CandidateCommit,
+    [ValidatePattern('^[0-9a-fA-F]{64}$')][string]$CandidateSHA256,
     [string]$Windows,
     [string]$Prior,
     [string]$Engine = (Join-Path $env:ProgramFiles 'Epic Games/UE_5.8')
@@ -16,34 +18,44 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/../FormsDelivery/Build.ps1"
 . "$PSScriptRoot/../FormsDelivery/Measure.ps1"
 . "$PSScriptRoot/Prepare.ps1"
+. "$PSScriptRoot/Runtime.ps1"
 . "$PSScriptRoot/Session.ps1"
 
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
-$release = '4421df7ddc94018860e739acc1858b9cae1a80c1'
-$candidateHash = '847ECF550774282173B389110F96D41D61160C36AC41F4A6C0B66807A0A60B12'
-$priorHash = '67C15CF45F41C7A6324D99AA07D48BC9308358B8EEB5AA05E88E59825BDDD973'
 $out = "$root/Saved/ReturnLive/$Tag"
 $report = "$PSScriptRoot/Report.cjs"
 
+if ($Phase -ne 'Prepare' -and ($CandidateSHA256 -or $Windows -or $Prior)) {
+    throw 'Specify the archive inputs only during Prepare'
+}
 if ($Phase -in 'Check','Prepare') {
+    $runtime = Get-ReturnRuntime $CandidateCommit
+    $release = $runtime.release
     Test-ReturnCode
     if ($Phase -eq 'Prepare') {
+        if ([bool]$CandidateCommit -ne [bool]$CandidateSHA256) {
+            throw 'Supply both -CandidateCommit and -CandidateSHA256 for a new runtime'
+        }
+        $candidateHash = if ($CandidateSHA256) { $CandidateSHA256.ToUpperInvariant() } else { $baselineHash }
+        Test-ReturnArchive $release $candidateHash
         if (!$Windows -or !$Prior) { throw 'Supply the two reviewed Windows package directories' }
         $head = Get-DeliveryHead $root
         $Windows = (Resolve-Path -LiteralPath $Windows).Path
         $Prior = (Resolve-Path -LiteralPath $Prior).Path
         if ((Get-FileHash -LiteralPath (Get-FrameBinary $Windows)).Hash -cne $candidateHash -or
             (Get-FileHash -LiteralPath (Get-FrameBinary $Prior)).Hash -cne $priorHash) {
-            throw 'Expected the 12.8 and 11.2 inner Shipping binaries'
+            throw 'Candidate or 11.2 inner Shipping hash mismatch'
         }
     }
     New-Item -ItemType Directory -Path $out | Out-Null
     Write-Output "Preparing CPU controls from $release in $out"
+    $runtime | ConvertTo-Json -Compress | Set-Content -LiteralPath "$out/Runtime.json"
     & node $report plan > "$out/Plan.json"
     if ($LASTEXITCODE) { throw 'Schedule failed' }
     New-ReturnProbe $out $release
     & node $report fixtures $out
     if ($LASTEXITCODE) { throw 'Fixture parity failed' }
+    Test-ReturnControls $out
     if ($Phase -eq 'Check') { return }
     $seal = [ordered]@{
         release = $release
@@ -60,7 +72,11 @@ if ($Phase -in 'Check','Prepare') {
     Write-Output "Sealed $Tag at $head. No Unreal build or measurements."
     return
 }
+if ($CandidateCommit) { throw 'Use the sealed revision after Prepare' }
 $seal = Get-Content -LiteralPath "$out/Seal.json" -Raw | ConvertFrom-Json
+$runtime = Get-ReturnRuntime $seal.release
+$release = $runtime.release
+$candidateHash = $seal.shipping
 Confirm-ReturnSession
 if ($Phase -eq 'Audit') {
     & node $report fixtures $out
