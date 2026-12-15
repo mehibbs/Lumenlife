@@ -1,0 +1,12 @@
+Checks: >
+  -*,
+  bugprone-incorrect-roundings,
+  bugprone-suspicious-memset-usage,
+  bugprone-suspicious-semicolon,
+  bugprone-sizeof-expression
+# Report size comparisons for review, including the existing footprint assertion.
+WarningsAsErrors: >
+  bugprone-incorrect-roundings,
+  bugprone-suspicious-memset-usage,
+  bugprone-suspicious-semicolon
+HeaderFilterRegex: '.*[\\/]Bridge[\\/].*'

@@ -30,6 +30,12 @@ jobs:
           & "$dir/actionlint.exe"
       - name: Lint scripts and project data
         run: ./Scripts/Lint.ps1
+      - name: Verify pinned LLVM tools and check native C
+        shell: pwsh
+        run: |
+          ./Scripts/CChecks/Install.ps1
+          ./Tests/CChecks/Run.ps1 -ReadOnly
+          ./Scripts/CChecks.ps1
       - name: Compile and test the native core and replay
         run: ./Scripts/BuildCore.ps1 -Test -CheckEndpoints
       - name: Verify encounter histories and recorded journeys
