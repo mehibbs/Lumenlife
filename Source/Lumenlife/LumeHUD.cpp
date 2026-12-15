@@ -32,6 +32,114 @@
 #include "FrondSession.h"
 #include "RevisitSession.h"
 
+namespace
+{
+struct FReachPopulation
+{
+    int32 Nearby = 0;
+    int32 Lines = 0;
+};
+
+FReachPopulation ReadReachPopulation(const FLumeFrame& Frame, const LLHistory& History)
+{
+    const LLMemory& Coast = History.marks[LL_LANDFALL];
+    FReachPopulation Population;
+    TArray<int32, TInlineAllocator<24>> Roots;
+    // The displayed frame uses centimetres. The recorded landmark and radius use world units.
+    for (int32 Index = 0; Index < Frame.Bodies.Num(); ++Index)
+    {
+        const FVector Position = Frame.Bodies[Index].Position;
+        if (FMath::Square(.1 * Position.X - Coast.x) + FMath::Square(.1 * Position.Y - Coast.y) > LL_RADIUS * LL_RADIUS)
+            continue;
+        ++Population.Nearby;
+        Roots.AddUnique(History.people[Index].root);
+    }
+    Population.Lines = Roots.Num();
+    return Population;
+}
+
+FString ConnectionCaption(const LLMemory& Memory, uint32 Seed)
+{
+    const auto Name = [Seed](int32 Id) { return LumeName(Id, Seed); };
+    switch (Memory.type)
+    {
+    case LL_BORN: return Name(Memory.b) + TEXT(" had ") + Name(Memory.a);
+    case LL_MEAL: return Name(Memory.a) + TEXT(" first ate");
+    case LL_TAUGHT: return Name(Memory.a) + TEXT(" copied ") + Name(Memory.b);
+    case LL_DIED: return Name(Memory.a) + TEXT(" died");
+    case LL_GIFT: return Name(Memory.a) + TEXT(" gave to ") + Name(Memory.b);
+    case LL_ASHORE: return Name(Memory.a) + TEXT(" made landfall");
+    case LL_PAIR: return Name(Memory.a) + TEXT(" ate with ") + Name(Memory.b);
+    default: return {};
+    }
+}
+
+struct FFamilySummary
+{
+    struct FConnection
+    {
+        FString Caption;
+        int32 Tick;
+        bool IncludesFocus;
+    };
+
+    static constexpr int32 MaxRows = 5;
+    FString Heading;
+    FString Lineage;
+    TArray<FConnection, TInlineAllocator<MaxRows>> Connections;
+};
+
+FFamilySummary ReadFamilySummary(const LLHistory& History, const LLPerson& Person, uint32 Seed)
+{
+    FFamilySummary Family;
+    int32 Living = 0;
+    for (int32 Index = 0; Index < History.count; ++Index)
+        if (History.people[Index].root == Person.root) ++Living;
+    Family.Heading = FString::Printf(TEXT("Gen %d     /     %d living in %s's line"),
+        Person.gen, Living, *LumeName(Person.root, Seed));
+    for (int32 Index = 2; Index >= 0; --Index)
+        if (Person.forebears[Index])
+            Family.Lineage += LumeName(Person.forebears[Index], Seed) + TEXT("   /   ");
+    Family.Lineage += LumeName(Person.id, Seed);
+
+    // The five newest distinct captions win, even when two IDs share a name.
+    const int32 First = FMath::Max(0, History.total - LL_HISTORY_CAP);
+    auto& Rows = Family.Connections;
+    for (int32 Index = History.total - 1; Index >= First && Rows.Num() < FFamilySummary::MaxRows; --Index)
+    {
+        const LLMemory& Memory = History.events[Index % LL_HISTORY_CAP];
+        if (Memory.root != Person.root && Memory.otherRoot != Person.root) continue;
+        FString Caption = ConnectionCaption(Memory, Seed);
+        if (Caption.IsEmpty() || Rows.FindByPredicate([&Caption](const FFamilySummary::FConnection& Row){
+            return Row.Caption == Caption;
+        })) continue;
+        Rows.Add(FFamilySummary::FConnection{MoveTemp(Caption), Memory.tick, Memory.a == Person.id || Memory.b == Person.id});
+    }
+    return Family;
+}
+
+FString SocialMemoryCaption(const FLumeClock& Clock, int32 Id)
+{
+    // Match the neighbour at the last decision, even if it has moved away.
+    LLSocialView View{};
+    Clock.Remember(Id, Clock.Frame.Tick, View);
+    for (int32 Index = 0; Index < View.count; ++Index)
+    {
+        const auto& Peer = View.peers[Index];
+        if (Peer.id != View.neighbour) continue;
+        const FString Name = LumeName(Peer.id, Clock.Frame.Seed);
+        if (Peer.received > 0 && Peer.lost > 0)
+            return FString::Printf(TEXT("F10   %s gave %.1f and took %.1f"), *Name, Peer.received, Peer.lost);
+        if (Peer.giftsIn) return FString::Printf(TEXT("F10   Gifts from %s   /   %d"), *Name, Peer.giftsIn);
+        if (Peer.drainsIn) return FString::Printf(TEXT("F10   Lost %.1f to %s"), Peer.lost, *Name);
+        if (Peer.shared) return FString::Printf(TEXT("F10   Meals with %s   /   %d"), *Name, Peer.shared);
+        if (Peer.returns) return FString::Printf(TEXT("F10   %s is nearest again"), *Name);
+        break;
+    }
+    return FString::Printf(TEXT("F10   Social memory   /   %d of 5"), View.count);
+}
+}
+
 void ALandfallHUD::DrawHUD()
 {
     Super::DrawHUD();
@@ -575,15 +683,9 @@ void ALandfallHUD::DrawHUD()
         const LLHistory& Hist=Sim.Record();
         const auto& Coast=Hist.marks[LL_LANDFALL];
         const FString Cove=LumeBook::Reach(Hist,F.Seed);
-        int32 Local=0,Households=0;
-        TArray<int32,TInlineAllocator<24>> Roots;
+        FReachPopulation Population;
         if(Coast.tick&&(A->Shot>=2||A->bJournal)){
-            for(int32 I=0;I<F.Bodies.Num();I++){
-                const FVector P=F.Bodies[I].Position;
-                if(FMath::Square(.1*P.X-Coast.x)+FMath::Square(.1*P.Y-Coast.y)>LL_RADIUS*LL_RADIUS)continue;
-                Local++;Roots.AddUnique(Hist.people[I].root);
-            }
-            Households=Roots.Num();
+            Population = ReadReachPopulation(F, Hist);
             if(A->Shot>=2&&!SidePanel){
                 const FVector Site(Coast.x*10.,Coast.y*10.,F.Surface(Coast.x*10.,Coast.y*10.)+22.);
                 FVector2D Mark;
@@ -599,7 +701,7 @@ void ALandfallHUD::DrawHUD()
         if(A->Shot==3&&Coast.tick&&!SidePanel){
             Box(X0,113*K,375,116,Panel);
             Fit(Cove,X0+20*K,123*K,24,329,Gold);
-            Label(FString::Printf(TEXT("%d nearby    /    %d founding %s"),Local,Households,Households==1?TEXT("line"):TEXT("lines")),X0+20*K,158*K,18,White);
+            Label(FString::Printf(TEXT("%d nearby    /    %d founding %s"),Population.Nearby,Population.Lines,Population.Lines==1?TEXT("line"):TEXT("lines")),X0+20*K,158*K,18,White);
             Fit(FString::Printf(TEXT("%d land births     %d gifts     %d lessons"),Hist.localBorn,Hist.localGifts,Hist.localLessons),X0+20*K,191*K,17,337,Gray);
             Button(TEXT("Y   Return to view"),X0,233*K,200,EKeys::Y);
             Button(TEXT("Z   Lessons here"),X0+206*K,233*K,169,EKeys::Z);
@@ -611,50 +713,30 @@ void ALandfallHUD::DrawHUD()
             if(Coast.tick)Button(A->Shot==3?TEXT("Y   Return"):TEXT("Y   Visit shore"),PX+190*K,PY+65*K,163,EKeys::Y);
             else Label(TEXT("No landing yet"),PX+352*K,PY+72*K,16,Gray,1);
             if(Family){
-                const LLPerson* P=Sim.Person(F.Focus);
-                const auto PersonName=[&](int32 Who){return LumeName(Who,F.Seed);};
-                if(P&&Hero){
-                    int32 Related=0;
-                    for(int32 I=0;I<Hist.count;I++)if(Hist.people[I].root==P->root)Related++;
+                const LLPerson* Person = Sim.Person(F.Focus);
+                if (Person && Hero)
+                {
+                    const FFamilySummary Summary = ReadFamilySummary(Hist, *Person, F.Seed);
                     Fit(A->Subject(),PX+21*K,PY+119*K,24,329,White);
-                    Fit(FString::Printf(TEXT("Gen %d     /     %d living in %s's line"),P->gen,Related,*PersonName(P->root)),PX+21*K,PY+152*K,17,332,Mint);
-                    FString Lineage;
-                    for(int32 I=2;I>=0;I--)if(P->forebears[I])Lineage+=PersonName(P->forebears[I])+TEXT("   /   ");
-                    Fit(Lineage+PersonName(F.Focus),PX+21*K,PY+185*K,18,330,White);
+                    Fit(Summary.Heading,PX+21*K,PY+152*K,17,332,Mint);
+                    Fit(Summary.Lineage,PX+21*K,PY+185*K,18,330,White);
                     Rule(220);
                     Label(TEXT("Recent connections"),PX+21*K,PY+237*K,20,White);
-                    TArray<FString,TInlineAllocator<5>> Shown;
-                    int32 Rows=0;
-                    const int32 From=FMath::Max(0,Hist.total-LL_HISTORY_CAP);
-                    for(int32 I=Hist.total-1;I>=From&&Rows<5;I--){
-                        const LLMemory& M=Hist.events[I%LL_HISTORY_CAP];
-                        if((M.root!=P->root&&M.otherRoot!=P->root)||M.type==LL_LANDBORN)continue;
-                        const int32 Who=M.a,Other=M.b;
-                        FString Line;
-                        switch(M.type){
-                            case LL_BORN:Line=PersonName(Other)+TEXT(" had ")+PersonName(Who);break;
-                            case LL_MEAL:Line=PersonName(Who)+TEXT(" first ate");break;
-                            case LL_TAUGHT:Line=PersonName(Who)+TEXT(" copied ")+PersonName(Other);break;
-                            case LL_DIED:Line=PersonName(Who)+TEXT(" died");break;
-                            case LL_GIFT:Line=PersonName(Who)+TEXT(" gave to ")+PersonName(Other);break;
-                            case LL_ASHORE:Line=PersonName(Who)+TEXT(" made landfall");break;
-                            case LL_PAIR:Line=PersonName(Who)+TEXT(" ate with ")+PersonName(Other);break;
-                            default:continue;
-                        }
-                        if(Shown.Contains(Line))continue;
-                        Shown.Add(Line);
-                        const float Pos=PY+(274+Rows*33)*K;
-                        Label(Clock(M.tick/16),PX+21*K,Pos,16,Gray);
-                        Fit(Line,PX+97*K,Pos,17,254,Who==F.Focus||Other==F.Focus?Mint:White);
-                        Rows++;
+                    for (int32 Row = 0; Row < Summary.Connections.Num(); ++Row)
+                    {
+                        const auto& Connection = Summary.Connections[Row];
+                        const float Pos = PY + (274 + Row * 33) * K;
+                        Label(Clock(Connection.Tick / 16), PX + 21 * K, Pos, 16, Gray);
+                        Fit(Connection.Caption, PX + 97 * K, Pos, 17, 254, Connection.IncludesFocus ? Mint : White);
                     }
-                    if(!Rows)Label(TEXT("No recent family records"),PX+21*K,PY+275*K,17,Gray);
+                    if (Summary.Connections.IsEmpty())
+                        Label(TEXT("No recent family records"),PX+21*K,PY+275*K,17,Gray);
                 }
                 else Label(TEXT("Waiting for the next family"),PX+21*K,PY+126*K,19,Gray);
                 Rule(449);
                 Fit(Cove,PX+21*K,PY+463*K,22,330,Gold);
                 if(Coast.tick){
-                    Field(503,TEXT("Nearby Lumes"),FString::FromInt(Local),White);
+                    Field(503,TEXT("Nearby Lumes"),FString::FromInt(Population.Nearby),White);
                     Field(534,TEXT("Land births here"),FString::FromInt(Hist.localBorn),White);
                     Field(565,TEXT("Gifts  /  Lessons"),FString::Printf(TEXT("%d    /    %d"),Hist.localGifts,Hist.localLessons),White);
                 }else Fit(TEXT("The first to land will give this place a name."),PX+21*K,PY+504*K,17,332,Gray);
@@ -741,23 +823,7 @@ void ALandfallHUD::DrawHUD()
             const bool Notes=Reeds.count||A->bWorks;
             const float Width=Notes?481.f:318.f;
             if(Hero&&Sim.HasSocialMemory()){
-                // Identify the neighbour at the last decision, even if it has
-                // since moved away. Never infer a relationship from a name.
-                LLSocialView V{};
-                Sim.Remember(Hero->Id,F.Tick,V);
-                FString Caption=FString::Printf(TEXT("F10   Social memory   /   %d of 5"),V.count);
-                for(int32 I=0;I<V.count;I++){
-                    const auto& Peer=V.peers[I];
-                    if(Peer.id!=V.neighbour)continue;
-                    const FString Name=LumeName(Peer.id,F.Seed);
-                    if(Peer.received>0&&Peer.lost>0)
-                        Caption=FString::Printf(TEXT("F10   %s gave %.1f and took %.1f"),*Name,Peer.received,Peer.lost);
-                    else if(Peer.giftsIn)Caption=FString::Printf(TEXT("F10   Gifts from %s   /   %d"),*Name,Peer.giftsIn);
-                    else if(Peer.drainsIn)Caption=FString::Printf(TEXT("F10   Lost %.1f to %s"),Peer.lost,*Name);
-                    else if(Peer.shared)Caption=FString::Printf(TEXT("F10   Meals with %s   /   %d"),*Name,Peer.shared);
-                    else if(Peer.returns)Caption=FString::Printf(TEXT("F10   %s is nearest again"),*Name);
-                    break;
-                }
+                const FString Caption = SocialMemoryCaption(Sim, Hero->Id);
                 const float Free = (End - Left) / K - Width - ActionsWidth;
                 const float Span = FMath::Min(306.f, Free - 16.f);
                 const float MemoryX = Left + (ActionsWidth + .5f * (Free - Span)) * K;
