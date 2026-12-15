@@ -341,86 +341,102 @@ static void learn_hidden(Mote *actor, float step) {
     actor->neural[LL_NEURAL_HIDDEN_DISTANCE] = distance;
 }
 
-#define LL_BRAIN_EXPLORATION_SCALE .285f
-// Sensors are supplied exclusively by sense() during play. Keeping the
-// learning step separate also lets a test inject an arbitrary sensory task.
-static void respond(Mote *actor, float *sensors, Mote *teacher) {
-    float features[F], birthFeatures[F];
-#ifdef LL_TEST_CAPACITY
-    const int activeCells = LL_TEST_CAPACITY(actor);
+// Scratch space for a single response, never part of a world or checkpoint.
+// The current and inherited policies share the same incoming memory.
+typedef struct {
+    float features[F];
+    float birthFeatures[F];
+    float predictionError;
+    float learningRate;
+    float normalization;
+#ifdef LL_DESKTOP
+    SocialBody *social;
+    LL6Decision *observation;
 #endif
+#ifdef LL_LAB
+    float motorStep;
+#endif
+} LLBrainTurn;
+
+// Save the old memory before either evaluation. The reverse pass still needs
+// the inputs and slopes from the preceding decisions, newest first.
+static const float *brain_record_input(Mote *actor, const float *sensors, LLBrainTurn *turn) {
     for (int lag = DEPTH - 1; lag > 0; lag--) {
         memcpy(actor->input[lag], actor->input[lag - 1], sizeof actor->input[lag]);
         memcpy(actor->slope[lag], actor->slope[lag - 1], sizeof actor->slope[lag]);
     }
     float *incoming = actor->input[LL_BRAIN_NEWEST];
     for (int i = 0; i < IN; i++)
-        birthFeatures[i] = features[i] = incoming[i] = sensors[i];
+        turn->birthFeatures[i] = turn->features[i] = incoming[i] = sensors[i];
     for (int j = 0; j < HID; j++)
         incoming[IN + j] = actor->memory[j];
-    // Estimate the value of arriving here BEFORE applying any updates. The
-    // previous decision's traces receive credit, not the upcoming action.
-    for (int j = 0; j < HID; j++) {
+    return incoming;
+}
+
+// Predict before applying any updates. This first evaluation leaves the
+// actor's memory and activation slopes untouched.
+static float brain_forecast(Mote *actor, const float *incoming, int activeCells,
+                            LLBrainTurn *turn) {
+    for (int j = 0; j < activeCells; j++) {
         float priorMemory = incoming[IN + j];
-#ifdef LL_TEST_CAPACITY
-        if (j >= activeCells) {
-            features[IN + j] = 0;
-            continue;
-        }
-#endif
-        features[IN + j] =
+        turn->features[IN + j] =
             priorMemory + leak(j) * (sat(dot(actor->hidden[j], incoming)) - priorMemory);
     }
-    float forecast = dot(actor->value, features);
-#ifdef LL_DESKTOP
-    // Extra columns on the existing actor and critic. Their TD error, trace
-    // decay, imitation and exploration are shared with the original readout.
-    SocialBody *social = activeContext->social.enabled ? social_body(actor) : NULL;
-    if (social)
-        forecast += social_dot(social, social->value);
-#endif
-    float predictionError =
-        limit(actor->reward / 11 + .96f * forecast - actor->baseline, -1.5f, 1.5f);
-    float learningRate = .014f + .054f * actor->gene[LL_BRAIN_LEARNING_GENE];
-    actor->neural[LL_NEURAL_DECISIONS] += 1;
-    actor->neural[LL_NEURAL_LAST_REWARD] = actor->reward;
-#ifdef LL_LAB
-    if (!lab.freeze && !lab.readout)
-#endif
-        learn_hidden(actor, .75f * learningRate * predictionError);
-    // Reevaluate from the SAME prior state after learning. The birth policy
-    // sees the same 32 sensations and the same ten incoming memory values.
-    for (int j = 0; j < HID; j++) {
 #ifdef LL_TEST_CAPACITY
-        if (j >= activeCells) {
-            features[IN + j] = birthFeatures[IN + j] = actor->slope[LL_BRAIN_NEWEST][j] =
-                actor->memory[j] = 0;
-            continue;
-        }
+    for (int j = activeCells; j < HID; j++)
+        turn->features[IN + j] = 0;
 #endif
+    float forecast = dot(actor->value, turn->features);
+#ifdef LL_DESKTOP
+    turn->social = activeContext->social.enabled ? social_body(actor) : NULL;
+    if (turn->social)
+        forecast += social_dot(turn->social, turn->social->value);
+#endif
+    return forecast;
+}
+
+// After learning, evaluate again from the recorded input. Keep z * inv here
+// and sat() in the forecast and birth paths to preserve float rounding.
+static void brain_update_memory(Mote *actor, const float *incoming, int activeCells,
+                                LLBrainTurn *turn) {
+    for (int j = 0; j < activeCells; j++) {
         float priorMemory = incoming[IN + j];
         float z = dot(actor->hidden[j], incoming);
         float inv = 1 / root(1 + z * z);
-        features[IN + j] = actor->memory[j] = priorMemory + leak(j) * (z * inv - priorMemory);
+        turn->features[IN + j] = actor->memory[j] = priorMemory + leak(j) * (z * inv - priorMemory);
         actor->slope[LL_BRAIN_NEWEST][j] = leak(j) * inv * inv * inv;
-        birthFeatures[IN + j] =
+        turn->birthFeatures[IN + j] =
             priorMemory + leak(j) * (sat(dot(actor->bornHidden[j], incoming)) - priorMemory);
     }
-    float featureNorm2 = dot(features, features);
+#ifdef LL_TEST_CAPACITY
+    for (int j = activeCells; j < HID; j++) {
+        actor->memory[j] = 0;
+        actor->slope[LL_BRAIN_NEWEST][j] = 0;
+        turn->birthFeatures[IN + j] = 0;
+        turn->features[IN + j] = 0;
+    }
+#endif
+}
+
+// Credit the previous traces before recording the current features. A frozen
+// laboratory controller still advances the traces, including its social ones.
+static void brain_update_critic(Mote *actor, LLBrainTurn *turn) {
+    float featureNorm2 = dot(turn->features, turn->features);
 #ifdef LL_DESKTOP
+    SocialBody *social = turn->social;
     if (social)
         featureNorm2 += social_dot(social, social->input);
 #endif
-    float normalization = 1 / (1 + .29f * featureNorm2);
+    turn->normalization = 1 / (1 + .29f * featureNorm2);
 #ifdef LL_DESKTOP
     if (social)
         for (int i = 0; i < LL_SOCIAL_INPUTS; i++) {
 #ifdef LL_LAB
             if (!lab.freeze)
 #endif
-                social->value[i] =
-                    limit(social->value[i] + .022f * predictionError * social->trace[i], -2, 2);
-            social->trace[i] = .67f * social->trace[i] + normalization * social->input[i];
+                social->value[i] = limit(
+                    social->value[i] + .022f * turn->predictionError * social->trace[i], -2, 2);
+            social->trace[i] = .67f * social->trace[i] + turn->normalization * social->input[i];
         }
 #endif
     for (int i = 0; i < F; i++) {
@@ -428,18 +444,25 @@ static void respond(Mote *actor, float *sensors, Mote *teacher) {
         if (!lab.freeze)
 #endif
             actor->value[i] =
-                limit(actor->value[i] + .022f * predictionError * actor->trace[i], -2, 2);
-        actor->trace[i] = .67f * actor->trace[i] + normalization * features[i];
+                limit(actor->value[i] + .022f * turn->predictionError * actor->trace[i], -2, 2);
+        actor->trace[i] = .67f * actor->trace[i] + turn->normalization * turn->features[i];
     }
+}
+
+// Accepting a lesson and applying its motor update are distinct. A replay
+// may suppress copying while retaining the lesson event and its draw.
+static const Mote *brain_prepare_imitation(Mote *actor, Mote *teacher, const float *incoming,
+                                           LLBrainTurn *turn) {
     int imitate = teacher && s.tick - actor->birth < maturity(actor) &&
                   rnd() < .12f + .64f * actor->gene[LL_BRAIN_IMITATION_GENE];
     int copyAction = imitate;
 #ifdef LL_DESKTOP
-    LL6Decision *decision = 0;
+    turn->observation = NULL;
     if (imitate && watch6 && s.tick == watch6->key.tick && s.epoch == watch6->key.epoch &&
         actor->id == watch6->key.pupil && teacher->id == watch6->key.teacher) {
         watch6->matched++;
-        decision = &watch6->decision;
+        LL6Decision *decision = &watch6->decision;
+        turn->observation = decision;
         decision->tick = s.tick;
         decision->ordinal = actor->lessons + 1;
         decision->previous = actor->mentor;
@@ -471,20 +494,13 @@ static void respond(Mote *actor, float *sensors, Mote *teacher) {
         LL_TEST_TAUGHT(actor, teacher);
 #endif
     }
-    actor->baseline = dot(actor->value, features);
-    actor->credit += __builtin_fabsf(predictionError) * learningRate;
-    actor->reward = 0;
-#ifdef LL_DESKTOP
-    if (social)
-        actor->baseline += social_dot(social, social->value);
-#endif
-    // Shared hidden layer receives the policy score plus a smaller critic
-    // semi-gradient, both evaluated at the actual post-update decision.
-    float hiddenGradient[HID];
-    for (int j = 0; j < HID; j++)
-        hiddenGradient[j] = .35f * normalization * actor->value[IN + j];
-    float motorDistance = 0;
+    return copyAction ? teacher : 0;
+}
+
 #ifdef LL_LAB
+// These controls affect the ordinary motor columns only. The extra social
+// columns continue to use the original learning rate and prediction error.
+static float brain_lab_motor_step(const Mote *actor, float learningRate, float predictionError) {
     lab.decisions++;
     lab.clipped += __builtin_fabsf(predictionError) >= 1.5f;
     float motorStep = learningRate * predictionError;
@@ -503,125 +519,203 @@ static void respond(Mote *actor, float *sensors, Mote *teacher) {
             lab.caps++;
         }
     }
+    return motorStep;
+}
 #endif
-    for (int axis = 0; axis < MOT; axis++) {
-        float *weights = actor->brain[axis], *eligibility = actor->elig[axis];
+
+// Reinforce both sets of motor weights from their previous traces. Imitation
+// sees the resulting preference before any exploration noise is added.
+static void brain_learn_motor(Mote *actor, const LLBrainTurn *turn, int axis) {
+    float *weights = actor->brain[axis];
+    const float *eligibility = actor->elig[axis];
 #ifdef LL_LAB
-        if (!lab.freeze)
+    if (lab.freeze)
+        return;
 #endif
-            for (int i = 0; i < F; i++) {
+    for (int i = 0; i < F; i++) {
 #ifdef LL_LAB
-                float previous = weights[i];
-                weights[i] = limit(weights[i] + motorStep * eligibility[i] +
-                                       .0003f * (actor->base[axis][i] - weights[i]),
-                                   -2, 2);
-                lab.magnitude += __builtin_fabsf(weights[i] - previous);
-                lab.saturated += __builtin_fabsf(weights[i]) == 2;
+        float previous = weights[i];
+        weights[i] = limit(weights[i] + turn->motorStep * eligibility[i] +
+                               .0003f * (actor->base[axis][i] - weights[i]),
+                           -2, 2);
+        lab.magnitude += __builtin_fabsf(weights[i] - previous);
+        lab.saturated += __builtin_fabsf(weights[i]) == 2;
 #else
-            weights[i] = limit(weights[i] + learningRate * predictionError * eligibility[i] +
-                                   .0003f * (actor->base[axis][i] - weights[i]),
-                               -2, 2);
+        weights[i] =
+            limit(weights[i] + turn->learningRate * turn->predictionError * eligibility[i] +
+                      .0003f * (actor->base[axis][i] - weights[i]),
+                  -2, 2);
 #endif
-            }
+    }
 #ifdef LL_DESKTOP
-        if (social) {
-#ifdef LL_LAB
-            if (!lab.freeze)
+    SocialBody *social = turn->social;
+    if (social) {
+        for (int i = 0; i < LL_SOCIAL_INPUTS; i++) {
+            float old = social->brain[axis][i];
+            social->brain[axis][i] =
+                limit(old + turn->learningRate * turn->predictionError * social->elig[axis][i] +
+                          .0003f * (social->base[axis][i] - old),
+                      -2, 2);
+        }
+    }
 #endif
-                for (int i = 0; i < LL_SOCIAL_INPUTS; i++) {
-                    float old = social->brain[axis][i];
-                    social->brain[axis][i] =
-                        limit(old + learningRate * predictionError * social->elig[axis][i] +
-                                  .0003f * (social->base[axis][i] - old),
-                              -2, 2);
-                }
+}
+
+// Measure the teacher's influence against the preference after reinforcement.
+static void brain_copy_motor(Mote *actor, const LLBrainTurn *turn, const Mote *teacher, int axis) {
+    float *weights = actor->brain[axis];
+    float beforeCopy = dot(weights, turn->features);
+#ifdef LL_DESKTOP
+    SocialBody *social = turn->social;
+    if (social)
+        beforeCopy += social_dot(social, social->brain[axis]);
+#endif
+    float imitationError = teacher->shown[axis] - sat(beforeCopy);
+#ifdef LL_DESKTOP
+    if (social)
+        for (int i = 0; i < LL_SOCIAL_INPUTS; i++) {
+            float before = social->brain[axis][i];
+            social->brain[axis][i] =
+                limit(before + .044f * imitationError * actor->gene[LL_BRAIN_IMITATION_GENE] *
+                                   turn->normalization * social->input[i],
+                      -2, 2);
+            if (turn->observation)
+                turn->observation->change[axis] += __builtin_fabsf(social->brain[axis][i] - before);
         }
 #endif
-        if (copyAction) {
-            float beforeCopy = dot(weights, features);
+    for (int i = 0; i < F; i++) {
+        float before = weights[i];
+        weights[i] =
+            limit(weights[i] + .044f * imitationError * actor->gene[LL_BRAIN_IMITATION_GENE] *
+                                   turn->normalization * turn->features[i],
+                  -2, 2);
 #ifdef LL_DESKTOP
-            if (social)
-                beforeCopy += social_dot(social, social->brain[axis]);
+        if (turn->observation)
+            turn->observation->change[axis] += __builtin_fabsf(weights[i] - before);
 #endif
-            float imitationError = teacher->shown[axis] - sat(beforeCopy);
-#ifdef LL_DESKTOP
-            if (social)
-                for (int i = 0; i < LL_SOCIAL_INPUTS; i++) {
-                    float before = social->brain[axis][i];
-                    social->brain[axis][i] = limit(
-                        before + .044f * imitationError * actor->gene[LL_BRAIN_IMITATION_GENE] *
-                                     normalization * social->input[i],
-                        -2, 2);
-                    if (decision)
-                        decision->change[axis] += __builtin_fabsf(social->brain[axis][i] - before);
-                }
-#endif
-            for (int i = 0; i < F; i++) {
-                float before = weights[i];
-                weights[i] = limit(weights[i] + .044f * imitationError *
-                                                    actor->gene[LL_BRAIN_IMITATION_GENE] *
-                                                    normalization * features[i],
-                                   -2, 2);
-#ifdef LL_DESKTOP
-                if (decision)
-                    decision->change[axis] += __builtin_fabsf(weights[i] - before);
-#endif
-            }
-        }
-        float drive = dot(weights, features);
-        float noiseSample = noise();
-        float policyScore = score(noiseSample) * normalization;
+    }
+}
+
+#define LL_BRAIN_EXPLORATION_SCALE .285f
+// Draw one noise sample per axis. The eligibility traces use the score of that same
+// sample, even when a laboratory treatment changes the resulting command.
+static void brain_sample_motor(Mote *actor, const LLBrainTurn *turn, int axis,
+                               float *hiddenGradient, float *motorDistance) {
+    const float *weights = actor->brain[axis];
+    float *eligibility = actor->elig[axis];
+    float drive = dot(weights, turn->features);
+    float noiseSample = noise();
+    float policyScore = score(noiseSample) * turn->normalization;
 #ifdef LL_TEST_EXPLORATION
-        LL_TEST_EXPLORATION(axis, LL_BRAIN_EXPLORATION_SCALE * noiseSample);
+    LL_TEST_EXPLORATION(axis, LL_BRAIN_EXPLORATION_SCALE * noiseSample);
 #endif
-        float birthDrive = dot(actor->base[axis], birthFeatures);
+    float birthDrive = dot(actor->base[axis], turn->birthFeatures);
 #ifdef LL_DESKTOP
-        if (social) {
-            social->drive[axis] = social_dot(social, social->brain[axis]);
-            drive += LL_TEST_DRIVE(actor, social, axis, social->drive[axis]);
-            birthDrive += social_dot(social, social->base[axis]);
-            for (int i = 0; i < LL_SOCIAL_INPUTS; i++) {
-                social->elig[axis][i] =
-                    LL_BRAIN_TRACE_DECAY * social->elig[axis][i] + policyScore * social->input[i];
-                motorDistance += __builtin_fabsf(social->brain[axis][i] - social->base[axis][i]);
-            }
+    SocialBody *social = turn->social;
+    if (social) {
+        social->drive[axis] = social_dot(social, social->brain[axis]);
+        drive += LL_TEST_DRIVE(actor, social, axis, social->drive[axis]);
+        birthDrive += social_dot(social, social->base[axis]);
+        for (int i = 0; i < LL_SOCIAL_INPUTS; i++) {
+            social->elig[axis][i] =
+                LL_BRAIN_TRACE_DECAY * social->elig[axis][i] + policyScore * social->input[i];
+            *motorDistance += __builtin_fabsf(social->brain[axis][i] - social->base[axis][i]);
         }
+    }
 #endif
 #ifdef LL_TEST_TURN
-        LL_TEST_TURN(actor, axis, drive, learningRate * predictionError, policyScore, noiseSample);
+    LL_TEST_TURN(actor, axis, drive, turn->learningRate * turn->predictionError, policyScore,
+                 noiseSample);
 #endif
-        actor->prior[axis] = sat(birthDrive);
-        actor->probs[axis] = sat(drive);
+    actor->prior[axis] = sat(birthDrive);
+    actor->probs[axis] = sat(drive);
 #ifdef LL_LAB
-        if (axis == LL_MOTOR_TURN && lab.bias != 0)
-            actor->motor[axis] = sat(drive + lab.bias + LL_BRAIN_EXPLORATION_SCALE * noiseSample);
-        else
+    if (axis == LL_MOTOR_TURN && lab.bias != 0)
+        actor->motor[axis] = sat(drive + lab.bias + LL_BRAIN_EXPLORATION_SCALE * noiseSample);
+    else
 #endif
-            actor->motor[axis] = sat(drive + LL_BRAIN_EXPLORATION_SCALE * noiseSample);
+        actor->motor[axis] = sat(drive + LL_BRAIN_EXPLORATION_SCALE * noiseSample);
 #ifdef LL_DESKTOP
-        if (decision) {
-            decision->inherited[axis] = actor->prior[axis];
-            decision->preference[axis] = actor->probs[axis];
-            decision->exploration[axis] = LL_BRAIN_EXPLORATION_SCALE * noiseSample;
-            decision->sampled[axis] = actor->motor[axis];
-        }
-#endif
-        for (int i = 0; i < F; i++) {
-            eligibility[i] = LL_TEST_ACTION_DECAY(LL_BRAIN_TRACE_DECAY) * eligibility[i] +
-                             policyScore * features[i];
-            motorDistance += __builtin_fabsf(weights[i] - actor->base[axis][i]);
-        }
-        for (int j = 0; j < HID; j++)
-            hiddenGradient[j] += policyScore * weights[IN + j];
+    if (turn->observation) {
+        turn->observation->inherited[axis] = actor->prior[axis];
+        turn->observation->preference[axis] = actor->probs[axis];
+        turn->observation->exploration[axis] = LL_BRAIN_EXPLORATION_SCALE * noiseSample;
+        turn->observation->sampled[axis] = actor->motor[axis];
     }
-    assign_hidden(actor, hiddenGradient);
-    actor->neural[LL_NEURAL_MOTOR_DISTANCE] = motorDistance;
-    actor->probs[LL_BRAIN_ERROR] = predictionError;
-    actor->probs[LL_BRAIN_BASELINE] = actor->baseline;
-    actor->think = s.tick + LL_BRAIN_DECISION_TICKS;
+#endif
+    for (int i = 0; i < F; i++) {
+        eligibility[i] = LL_TEST_ACTION_DECAY(LL_BRAIN_TRACE_DECAY) * eligibility[i] +
+                         policyScore * turn->features[i];
+        *motorDistance += __builtin_fabsf(weights[i] - actor->base[axis][i]);
+    }
+    for (int j = 0; j < HID; j++)
+        hiddenGradient[j] += policyScore * weights[IN + j];
 }
 #undef LL_BRAIN_EXPLORATION_SCALE
 #undef LL_BRAIN_TRACE_DECAY
+
+static void brain_choose_motors(Mote *actor, LLBrainTurn *turn, const Mote *demonstrator) {
+    // Start with the critic's contribution. Accumulate the policy score
+    // for each sampled output before the single reverse pass through memory.
+    float hiddenGradient[HID];
+    for (int j = 0; j < HID; j++)
+        hiddenGradient[j] = .35f * turn->normalization * actor->value[IN + j];
+    float motorDistance = 0;
+#ifdef LL_LAB
+    turn->motorStep = brain_lab_motor_step(actor, turn->learningRate, turn->predictionError);
+#endif
+    for (int axis = 0; axis < MOT; axis++) {
+        brain_learn_motor(actor, turn, axis);
+        if (demonstrator)
+            brain_copy_motor(actor, turn, demonstrator, axis);
+        brain_sample_motor(actor, turn, axis, hiddenGradient, &motorDistance);
+    }
+    assign_hidden(actor, hiddenGradient);
+    actor->neural[LL_NEURAL_MOTOR_DISTANCE] = motorDistance;
+}
+
+// Play supplies the local scene from sense(). Tests can feed this same
+// learning step a recorded input without advancing the surrounding sea.
+static void respond(Mote *actor, float *sensors, Mote *teacher) {
+    LLBrainTurn turn;
+#ifdef LL_TEST_CAPACITY
+    const int activeCells = LL_TEST_CAPACITY(actor);
+#else
+    const int activeCells = HID;
+#endif
+
+    const float *incoming = brain_record_input(actor, sensors, &turn);
+    float forecast = brain_forecast(actor, incoming, activeCells, &turn);
+    turn.predictionError =
+        limit(actor->reward / 11 + .96f * forecast - actor->baseline, -1.5f, 1.5f);
+    turn.learningRate = .014f + .054f * actor->gene[LL_BRAIN_LEARNING_GENE];
+    actor->neural[LL_NEURAL_DECISIONS] += 1;
+    actor->neural[LL_NEURAL_LAST_REWARD] = actor->reward;
+
+    // Apply the error to the previous traces. Reevaluate from the saved
+    // memory exactly once before advancing the critic and motor traces.
+#ifdef LL_LAB
+    if (!lab.freeze && !lab.readout)
+#endif
+        learn_hidden(actor, .75f * turn.learningRate * turn.predictionError);
+    brain_update_memory(actor, incoming, activeCells, &turn);
+    brain_update_critic(actor, &turn);
+    const Mote *demonstrator = brain_prepare_imitation(actor, teacher, incoming, &turn);
+
+    // The next decision compares its forecast with this post-learning value.
+    actor->baseline = dot(actor->value, turn.features);
+    actor->credit += __builtin_fabsf(turn.predictionError) * turn.learningRate;
+    actor->reward = 0;
+#ifdef LL_DESKTOP
+    if (turn.social)
+        actor->baseline += social_dot(turn.social, turn.social->value);
+#endif
+
+    brain_choose_motors(actor, &turn, demonstrator);
+    actor->probs[LL_BRAIN_ERROR] = turn.predictionError;
+    actor->probs[LL_BRAIN_BASELINE] = actor->baseline;
+    actor->think = s.tick + LL_BRAIN_DECISION_TICKS;
+}
 
 static void decide(Mote *actor) {
     float sensors[IN] = {0};
