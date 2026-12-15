@@ -2,6 +2,12 @@
 
 [Wild repertoire](Score.md) · [Wildlife and water](LifeSounds.md) · [The First Tide](FirstTide.md) · [The first shared shelter](Weave.md) · [Player controls](../../Notes/Guide.md#audio)
 
+## From master to game
+
+Trace the rain layer from `S_Rain.wav` to the [Unreal importer](../../Content/Python/BuildLumeSound.py). It checks the channel count, sample rate, bit depth and length before importing a missing sound into `/Game/Lumen`. Existing sound assets keep their edits.
+
+The [audio build instructions](../../Notes/Build.md#rebuild-the-audio) explain how to check the masters and refresh an asset. The crossing credits and recording details follow.
+
 ## Landfall audio
 
 The source for the crossing is **Claude Debussy, Clair de lune**, from *Suite bergamasque*, Fromont, Paris, 1905, pages 16–17. This cue uses the opening part of Lumenlife 3.0’s electronic adaptation of bars 37–46. The public-domain piano engraving is [preserved by the Bibliothèque nationale de France](https://commons.wikimedia.org/wiki/File%3ASuite_bergamasque%2C_Claude_Debussy_-_n%C2%B0_1._Pr%C3%A9lude_%3B_n%C2%B0_2._Menuet_%3B_n%C2%B0_3._Clair_de_lune_%3B_n%C2%B0_4._Passepied_-_btv1b100770024_%2815_of_27%29.jpg). Lumenlife uses its own Web Audio instruments and no third-party recording.
