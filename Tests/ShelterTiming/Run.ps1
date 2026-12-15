@@ -15,10 +15,11 @@ try {
     $extra=@()
     if($Mode -eq 'Historical' -or $Use90){
         $version=if($Mode -eq 'Historical'){'f1a418e66ffcdd33760a4d7a41c907e212ae7b90'}else{'01462fd131e6c21c08f9cbb4074c18f34710b4a2'}
-        & git -C $root archive --format=zip --output="$dir/Source.zip" $version -- LumenCore/Core LumenCore/LumenCore.c 'LumenCore/*.inc' Source/ThirdParty/Lumen
+        # Both historical sources predate the LumenCore folder.
+        & git -C $root archive --format=zip --output="$dir/Source.zip" $version -- Bridge/Core Bridge/LumenCore.c 'Bridge/*.inc' Source/ThirdParty/Lumen
         if($LASTEXITCODE){throw "This replay requires commit $version"}
         Expand-Archive -LiteralPath Source.zip -DestinationPath Source -Force
-        $bridge="$dir/Source/LumenCore"
+        $bridge="$dir/Source/Bridge"
         if($Mode -eq 'Historical'){$extra+='/DHISTORICAL'}
     }
     if($Mode -eq 'FollowUp'){$extra+='/DFOLLOW_UP'}

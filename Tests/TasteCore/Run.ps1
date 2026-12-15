@@ -34,17 +34,21 @@ try {
     # Compare to an isolated research DLL. A shallow checkout can still
     # use the checked-in pilot and its six historical endpoints.
     $studyRoot=$root
+    $studyFolder='LumenCore'
     if($Frozen){
+        $studyFolder='Bridge'
         $studyRoot=(New-Item -ItemType Directory -Path Baseline).FullName
         $revision='9599316819df4835498236972e090ef75a2927a6'
-        & git -C $root archive --format=tar "--output=$out/Baseline.tar" $revision -- LumenCore/Core LumenCore/LumenCore.c 'LumenCore/*.inc' Source/ThirdParty/Lumen Tests/Lab.h Tests/MealCore Tests/FoodCatalogue/Examples.h
+        & git -C $root archive --format=tar "--output=$out/Baseline.tar" $revision -- Bridge/Core Bridge/LumenCore.c 'Bridge/*.inc' Source/ThirdParty/Lumen Tests/Lab.h Tests/MealCore Tests/FoodCatalogue/Examples.h
         if($LASTEXITCODE){throw 'Cannot export the frozen study'}
         & tar.exe -xf Baseline.tar -C $studyRoot
         if($LASTEXITCODE){throw 'Cannot extract the frozen study'}
         Write-Output "Frozen reference $revision"
     }
     & "$studyRoot/Tests/MealCore/Patch.ps1" -Out "$out/Study"
-    & $compiler @common /TC /std:c11 /LD "/I$out/Study" "/I$studyRoot" "/I$studyRoot/LumenCore" "/I$studyRoot/LumenCore/Core" /FeStudy.dll "$PSScriptRoot/Study.c"
+    # The scratch generator and its include root come from the same revision.
+    $include="$studyRoot/$studyFolder"
+    & $compiler @common /TC /std:c11 /LD "/I$out/Study/$studyFolder" "/I$out/Study" "/I$studyRoot" "/I$include" "/I$include/Core" /FeStudy.dll "$PSScriptRoot/Study.c"
     if($LASTEXITCODE){throw 'Isolated study compilation failed'}
     & $compiler @common /TC /std:c11 "/I$root" /FeParity.exe "$PSScriptRoot/Parity.c" /link Study.lib
     if($LASTEXITCODE){throw 'Taste parity compilation failed'}

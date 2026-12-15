@@ -1,7 +1,13 @@
 // The clock links this once. Native timing links two separate DLLs so
 // pointers, scratch buffers and RNG state stay with their own revision.
 #include <assert.h>
+// Replay tests compile the current checkout. The 10.7 timing harness supplies
+// an older source export on the include path instead.
+#if __has_include("LumenCore/LumenCore.c")
+#include "LumenCore/LumenCore.c"
+#else
 #include "Bridge/LumenCore.c"
+#endif
 
 #ifdef ENTRY
 #include "../Performance100/NativeApi.h"
