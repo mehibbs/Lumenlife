@@ -574,31 +574,34 @@ static void spawnLight(int type, float x, float y) {
         return; // the lab offers a fixed, counterbalanced schedule
 #endif
     /* TEST:before-light-search */
+    // Draw the starting slot even in a full pool. Random coordinates are
+    // drawn only for an accepted offer with no supplied location (x < 0).
     int i = pick(FOOD);
-    for (int attempt = 0; attempt < FOOD; attempt++, i = (i + 1) % FOOD)
-        if (!s.lights[i].type) {
-            if (x < 0) {
-                /* TEST:random-light */
+    for (int attempt = 0; attempt < FOOD; attempt++, i = (i + 1) % FOOD) {
+        if (s.lights[i].type)
+            continue;
+        if (x < 0) {
+            /* TEST:random-light */
+            x = 32 + rnd() * (W - 64);
+            y = 32 + rnd() * (H - 64);
+            if (rnd() < .26f && !land(x, y)) {
                 x = 32 + rnd() * (W - 64);
                 y = 32 + rnd() * (H - 64);
-                if (rnd() < .26f && !land(x, y)) {
-                    x = 32 + rnd() * (W - 64);
-                    y = 32 + rnd() * (H - 64);
-                }
-                habitat_site(&x, &y);
-                /* TEST:light-site */
             }
-            s.lights[i] = (Light){x, y, type, s.tick};
+            habitat_site(&x, &y);
+            /* TEST:light-site */
+        }
+        s.lights[i] = (Light){x, y, type, s.tick};
         /* TEST:light-added */
 #ifdef LL_DESKTOP
-            if (activeContext->shore.rules)
-                activeContext->shore.generation[i]++;
-            /* TEST:light-generation */
-            if (activeContext->shore.rules == LL_RULE_TASTE)
-                taste_arrive(i);
+        if (activeContext->shore.rules)
+            activeContext->shore.generation[i]++;
+        /* TEST:light-generation */
+        if (activeContext->shore.rules == LL_RULE_TASTE)
+            taste_arrive(i);
 #endif
-            return;
-        }
+        return;
+    }
     /* TEST:light-rejected */
 }
 #include "influence.h"
@@ -1317,8 +1320,9 @@ static void populate(int count) {
         spawnLight(i % 9 ? LIGHT_SINGLE : LIGHT_PEARL, -1, 0);
     record(START, 0, 0, s.epoch);
 }
+
 /* TEST:step-declarations */
-static void step(void) {
+static void begin_tick(void) {
     /* TEST:before-tick */
     s.tick++; /* TEST:tick-advanced */
     night = darkness();
@@ -1327,18 +1331,26 @@ static void step(void) {
         populate(30);
     if (s.tick == 180 * HZ)
         record(LAND, 0, 0, 0);
+}
+
+static void replenish_lights(void) {
     // Independent energy input. No survivor selection or species quota.
     float rainAngle = (s.tick % RAIN_PERIOD_TICKS) * (TAU / RAIN_PERIOD_TICKS) - PI;
     /* TEST:before-rain-accrual */
     s.rain += (1.96f + .54f * sn(rainAngle)) / HZ;
     if (frontier())
         s.rain += 0.8f * limit((s.tick - s.firstLand) / (45.f * HZ), 0, 1) / HZ;
+    // Rain is a fractional count of offers. A full pool still spends the offer.
     /* TEST:before-rain */
     while (s.rain >= 1) {
         s.rain--;
         spawnLight(rnd() < .086f ? LIGHT_PEARL : LIGHT_SINGLE, -1, 0);
     }
     /* TEST:after-rain */
+}
+
+// Check whole seconds only. A light exactly at its lifetime survives this check.
+static void expire_lights(void) {
     if (!(s.tick % HZ))
         for (int i = 0; i < FOOD; i++) {
             Light *p = &s.lights[i];
@@ -1350,6 +1362,12 @@ static void step(void) {
                 taste_clear(i);
 #endif
         }
+}
+
+static void update_resources(void) {
+    // Offer first, so expiring slots cannot be reused by this tick's rain.
+    replenish_lights();
+    expire_lights();
     if (!(s.tick % HZ)) {
         habitat_step();
         night_grow();
@@ -1363,15 +1381,43 @@ static void step(void) {
     if (flow_rule(activeContext->shore.rules))
         drift_lights();
 #endif
+}
+
+static void resolve_contacts(int offset) {
+    for (int k = 0; k < s.n; k++) {
+        Mote *a = &s.life[(k + offset) % s.n];
+        if (a->energy > 0)
+            contact(a);
+        // Record every other tick, including actors awaiting removal.
+        if (!(s.tick % 2)) {
+            int trailIndex = a->trailN++ % PATH;
+            a->trail[trailIndex][0] = a->x;
+            a->trail[trailIndex][1] = a->y;
+        }
+    }
+}
+
+static void settle_population(void);
+
+static void step(void) {
+    begin_tick();
+    update_resources();
+
+    // Freeze cell membership before movement. Contacts use this same grid
+    // but read positions and energy as each actor changes them.
     /* TEST:before-grid */
     senseGrid();
     /* TEST:after-grid */
+
+    // Finish all emissions and upkeep before the first actor can decide.
     for (int i = 0; i < s.n; i++)
         signals_step(&s.life[i]);
     traces_step();
     /* TEST:traces-ready */
     materials_begin();
     /* TEST:after-upkeep */
+
+    // Footing uses one shared support sample. Both routes move actors in slot order.
 #ifdef LL_DESKTOP
     if (footing_rule(activeContext->shore.rules) && (footingRecord || s.materials.links))
         footing_move();
@@ -1380,23 +1426,54 @@ static void step(void) {
         /* TEST:ordinary-move */
         for (int i = 0; i < s.n; i++)
             move(&s.life[i]);
+
+    // Rotate the contact order with one draw, skipped when the sea is empty.
     /* TEST:before-contacts */
     int offset = s.n ? pick(s.n) : 0;
     /* TEST:contact-order */
-    for (int k = 0; k < s.n; k++) {
-        Mote *a = &s.life[(k + offset) % s.n];
-        if (a->energy > 0)
-            contact(a);
-        if (!(s.tick % 2)) {
-            int trailIndex = a->trailN++ % PATH;
-            a->trail[trailIndex][0] = a->x;
-            a->trail[trailIndex][1] = a->y;
-        }
-    }
+    resolve_contacts(offset);
     /* TEST:after-contacts */
+
+    // Hauling can still change the world before deaths and births are resolved.
     if (s.materials.count)
         materials_end();
     /* TEST:after-haul */
+    settle_population();
+}
+
+static void remove_dead(Mote *a, int i) {
+    record(DIED, a, 0, a->energy <= 0 ? 0 : 1);
+    s.deaths++;
+#ifdef LL_DESKTOP
+    /* TEST:before-tide-death */
+    tide_death(a);
+    /* TEST:before-tide-remove */
+    tide_remove(i, s.n - 1);
+    /* TEST:after-tide-remove */
+    if (activeContext->shore.rules)
+        shore_remove(i, s.n - 1);
+    if (activeContext->shore.rules == LL_RULE_TASTE)
+        taste_remove(i, s.n - 1);
+    if (activeContext->social.enabled)
+        social_remove(i, s.n - 1);
+    if (!wild_sea())
+#endif
+        if (a->energy > 14)
+            spawnLight(LIGHT_SINGLE, a->x, a->y);
+    // The side arrays have already copied the last slot. Compact the body array last.
+    --s.n;
+    if (i != s.n)
+        *a = s.life[s.n];
+    memset(&s.life[s.n], 0, sizeof(Mote));
+    if (!s.n) {
+        s.wipe = s.tick + REPOPULATE_DELAY_TICKS;
+        record(EXTINCT, 0, 0, s.epoch);
+    }
+}
+
+static void settle_population(void) {
+    // Walk backwards. The last slot can hold a newborn or a survivor already
+    // visited this tick. Moving it into a vacancy must not give it another turn.
     for (int i = s.n - 1; i >= 0; i--) {
         Mote *a = &s.life[i];
 #ifdef LL_DESKTOP
@@ -1409,32 +1486,7 @@ static void step(void) {
         }
 #endif
         if (a->energy <= 0 || s.tick - a->birth >= a->ageLimit) {
-            record(DIED, a, 0, a->energy <= 0 ? 0 : 1);
-            s.deaths++;
-#ifdef LL_DESKTOP
-            /* TEST:before-tide-death */
-            tide_death(a);
-            /* TEST:before-tide-remove */
-            tide_remove(i, s.n - 1);
-            /* TEST:after-tide-remove */
-            if (activeContext->shore.rules)
-                shore_remove(i, s.n - 1);
-            if (activeContext->shore.rules == LL_RULE_TASTE)
-                taste_remove(i, s.n - 1);
-            if (activeContext->social.enabled)
-                social_remove(i, s.n - 1);
-            if (!wild_sea())
-#endif
-                if (a->energy > 14)
-                    spawnLight(LIGHT_SINGLE, a->x, a->y);
-            --s.n;
-            if (i != s.n)
-                *a = s.life[s.n];
-            memset(&s.life[s.n], 0, sizeof(Mote));
-            if (!s.n) {
-                s.wipe = s.tick + REPOPULATE_DELAY_TICKS;
-                record(EXTINCT, 0, 0, s.epoch);
-            }
+            remove_dead(a, i);
         } else if (a->energy >= BREED_THRESHOLD && s.tick >= a->breed && s.n < MAX) {
             spawn(&s.life[s.n], a, a->clan);
             s.n++;
@@ -1445,6 +1497,7 @@ static void step(void) {
         }
     }
 }
+
 API(init) void init(uint seed, int n) {
     memset(&s, 0, sizeof s);
     s.rng = seed;
