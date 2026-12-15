@@ -639,6 +639,67 @@ static void materials_sense(Mote *a, float *f);
 /* TEST:before-palm */
 #include "palm.h"
 /* TEST:after-palm */
+
+static void init_founder(Mote *founder) {
+    // After 16 retries the last position stands, even if crowded. Each retry uses two draws.
+    founder->birth -= pick(24 * HZ);
+    founder->x = 55 + rnd() * (W - 110);
+    founder->y = 46 + rnd() * (H - 92);
+    for (int retry = 0; retry < 16; retry++) {
+        int clear = 1;
+        for (int j = 0; j < slot(founder); j++)
+            if (d2(founder->x, founder->y, s.life[j].x, s.life[j].y) < 5400)
+                clear = 0;
+        if (clear)
+            break;
+        founder->x = 55 + rnd() * (W - 110);
+        founder->y = 46 + rnd() * (H - 92);
+    }
+    founder->energy = 54 + 39 * rnd();
+    founder->hue = 8 * noise();
+    for (int i = 0; i < G; i++)
+        founder->parentGene[i] = founder->gene[i] = .16f + .68f * rnd();
+}
+
+static void init_offspring(Mote *child, Mote *parent) {
+    parent->lastKid = child->id;
+    parent->kids++;
+    parent->breed = s.tick + BREED_INTERVAL_TICKS;
+    child->parent = parent->id;
+    child->gen = parent->gen + 1;
+    child->x = limit(parent->x + cs(child->angle) * 22, 26, W - 26);
+    child->y = limit(parent->y + sn(child->angle) * 22, 26, H - 26);
+    child->energy = NEWBORN_ENERGY;
+    parent->energy -= BIRTH_COST;
+    child->hue = limit(parent->hue + noise() * 3, -17, 17);
+    float mutationScale = rnd() < .05f ? .19f : .044f;
+    for (int i = 0; i < G; i++) {
+        child->parentGene[i] = parent->gene[i];
+        child->gene[i] = limit(parent->gene[i] + noise() * mutationScale, .025f, .975f);
+    }
+    // A large mutation can start a branch only if a palette slot is free.
+    // Report the branch before the birth that established it.
+    float geneDistanceSquared = 0;
+    for (int i = 0; i < G; i++)
+        geneDistanceSquared += sq(parent->gene[i] - child->gene[i]);
+    if (geneDistanceSquared > .12f) {
+        int occupiedClans = 0;
+        for (int i = 0; i < s.n; i++)
+            occupiedClans |= 1 << s.life[i].clan;
+        for (int i = 0; i < K; i++)
+            if (!(occupiedClans & (1 << i))) {
+                child->clan = i;
+                record(BRANCH, child, parent, 0);
+                break;
+            }
+    }
+    relate(child, parent, .39f);
+    relate(parent, child, .39f);
+    s.births++;
+    record(BORN, child, parent, child->gen);
+}
+
+// The caller adds this slot to the population only after inheritance completes.
 static void spawn(Mote *a, Mote *p, int clan) {
     memset(a, 0, sizeof *a);
     a->id = ++s.serial;
@@ -651,61 +712,12 @@ static void spawn(Mote *a, Mote *p, int clan) {
     a->angle = rnd() * TAU - PI;
     a->steerX = cs(a->angle);
     a->steerY = sn(a->angle);
-    if (!p) {
-        a->birth -= pick(24 * HZ);
-        a->x = 55 + rnd() * (W - 110);
-        a->y = 46 + rnd() * (H - 92);
-        for (int retry = 0; retry < 16; retry++) {
-            int clear = 1;
-            for (int j = 0; j < slot(a); j++)
-                if (d2(a->x, a->y, s.life[j].x, s.life[j].y) < 5400)
-                    clear = 0;
-            if (clear)
-                break;
-            a->x = 55 + rnd() * (W - 110);
-            a->y = 46 + rnd() * (H - 92);
-        }
-        a->energy = 54 + 39 * rnd();
-        a->hue = 8 * noise();
-        for (int i = 0; i < G; i++)
-            a->parentGene[i] = a->gene[i] = .16f + .68f * rnd();
-    } else {
-        p->lastKid = a->id;
-        p->kids++;
-        p->breed = s.tick + BREED_INTERVAL_TICKS;
-        a->parent = p->id;
-        a->gen = p->gen + 1;
-        a->x = limit(p->x + cs(a->angle) * 22, 26, W - 26);
-        a->y = limit(p->y + sn(a->angle) * 22, 26, H - 26);
-        a->energy = NEWBORN_ENERGY;
-        p->energy -= BIRTH_COST;
-        a->hue = limit(p->hue + noise() * 3, -17, 17);
-        float mutationScale = rnd() < .05f ? .19f : .044f;
-        for (int i = 0; i < G; i++) {
-            a->parentGene[i] = p->gene[i];
-            a->gene[i] = limit(p->gene[i] + noise() * mutationScale, .025f, .975f);
-        }
-        // A major inherited change may found a new observable branch. Only
-        // assign a new palette slot when one is unoccupied, never replace a lineage.
-        float geneDistanceSquared = 0;
-        for (int i = 0; i < G; i++)
-            geneDistanceSquared += sq(p->gene[i] - a->gene[i]);
-        if (geneDistanceSquared > .12f) {
-            int occupiedClans = 0;
-            for (int i = 0; i < s.n; i++)
-                occupiedClans |= 1 << s.life[i].clan;
-            for (int i = 0; i < K; i++)
-                if (!(occupiedClans & (1 << i))) {
-                    a->clan = i;
-                    record(BRANCH, a, p, 0);
-                    break;
-                }
-        }
-        relate(a, p, .39f);
-        relate(p, a, .39f);
-        s.births++;
-        record(BORN, a, p, a->gen);
-    }
+
+    if (!p)
+        init_founder(a);
+    else
+        init_offspring(a, p);
+
     a->ancestorClan = p ? p->clan : clan;
     a->ancestorHue = p ? p->hue : a->hue;
     a->groundBorn = a->walking = frontier() ? (dryArea(a) >= .74f) : land(a->x, a->y);
@@ -722,6 +734,7 @@ static void spawn(Mote *a, Mote *p, int clan) {
     if (activeContext->social.enabled)
         social_birth(a, p);
 #endif
+    // Inherit in this order. The controller draws mutations before the lifespan draw.
     /* TEST:before-signals-birth */
     signals_birth(a, p);
     /* TEST:before-inherit */
@@ -926,29 +939,24 @@ static void materials_end(void) {
 #else
 typedef void ShoreFooting;
 #endif
-static void move_sample(Mote *a, float sampledDry, const ShoreFooting *bearing) {
-    if (a->think <= s.tick) {
-        int priorLessons = a->lessons;
-        decide(a);
-        /* TEST:decision-made */
-        if (s.materials.count)
-            palm_decide(a, a->lessons != priorLessons ? a->mentor : 0);
-        /* TEST:motors-ready */
-#ifdef LL_DESKTOP
-        if (watch6 && watch6->decision.tick == s.tick && a->id == watch6->key.pupil) {
-            LL6Decision *d = &watch6->decision;
-            memcpy(d->actual, a->motor, sizeof a->motor);
-            d->actual[MOT] = a->grip;
-        }
-#endif
-    }
-    /* TEST:before-motion */
-    float x = a->x, y = a->y;
-    float pace = .93f + .67f * a->motor[MOVE_MOTOR_PACE];
-    float support = bearing ? sampledDry : (frontier() ? dryArea(a) : (float)land(x, y));
-    // Hysteresis keeps a walker on land until support drops to 36%.
-    int on = a->walking ? support > .36f : support >= .74f;
 
+static void refresh_motors(Mote *a) {
+    int priorLessons = a->lessons;
+    decide(a);
+    /* TEST:decision-made */
+    if (s.materials.count)
+        palm_decide(a, a->lessons != priorLessons ? a->mentor : 0);
+    /* TEST:motors-ready */
+#ifdef LL_DESKTOP
+    if (watch6 && watch6->decision.tick == s.tick && a->id == watch6->key.pupil) {
+        LL6Decision *d = &watch6->decision;
+        memcpy(d->actual, a->motor, sizeof a->motor);
+        d->actual[MOT] = a->grip;
+    }
+#endif
+}
+
+static void turn_and_reflect(Mote *a, float x, float y) {
     a->angle = diff(a->angle + .085f * a->motor[MOVE_MOTOR_TURN]);
     // Soft elastic collision with the edge of the medium.
     if ((x <= 23 && cs(a->angle) < 0) || (x >= W - 23 && cs(a->angle) > 0)) {
@@ -959,6 +967,48 @@ static void move_sample(Mote *a, float sampledDry, const ShoreFooting *bearing) 
         a->angle = -a->angle;
         a->vy *= -.85f;
     }
+}
+
+static void integrate_velocity(Mote *a, float x, float y, float speed) {
+    // Velocity is in world units per second. Integrate one tick before charging.
+    a->vx += .31f * (cs(a->angle) * speed - a->vx);
+    a->vy += .31f * (sn(a->angle) * speed - a->vy);
+    a->x = limit(x + a->vx / HZ, 22, W - 22);
+    a->y = limit(y + a->vy / HZ, 22, H - 22);
+    travel(a, x, y);
+#ifdef LL_DESKTOP
+    if (watch6 && a->id == watch6->key.pupil && s.tick >= watch6->key.tick)
+        watch6->moment.travel += root(d2(x, y, a->x, a->y));
+#endif
+}
+
+static void fade_after_motion(Mote *a) {
+    a->alarm *= .972f;
+    a->boost *= .965f;
+    a->injury *= .89f;
+    a->flash *= .88f;
+    if (!(s.tick % HZ)) {
+        for (int i = 0; i < EDGE; i++)
+            a->ties[i].value *= .994f;
+#ifdef LL_DESKTOP
+        if (activeContext->social.enabled)
+            social_fade(social_body(a));
+#endif
+    }
+}
+
+static void move_sample(Mote *a, float sampledDry, const ShoreFooting *bearing) {
+    // Between decisions the actor keeps its previous motor outputs.
+    if (a->think <= s.tick)
+        refresh_motors(a);
+    /* TEST:before-motion */
+    float x = a->x, y = a->y;
+    float pace = .93f + .67f * a->motor[MOVE_MOTOR_PACE];
+    float support = bearing ? sampledDry : (frontier() ? dryArea(a) : (float)land(x, y));
+    // Hysteresis keeps a walker on land until support drops to 36%.
+    int on = a->walking ? support > .36f : support >= .74f;
+
+    turn_and_reflect(a, x, y);
     /* TEST:heading-applied */
     float footingTrait = a->gene[BODY_GENE_FOOTING];
     float speedTrait = a->gene[BODY_GENE_SPEED];
@@ -982,16 +1032,10 @@ static void move_sample(Mote *a, float sampledDry, const ShoreFooting *bearing) 
         }
     }
 #endif
-    // Velocity is in world units per second. Integrate one tick before charging.
-    a->vx += .31f * (cs(a->angle) * speed - a->vx);
-    a->vy += .31f * (sn(a->angle) * speed - a->vy);
-    a->x = limit(x + a->vx / HZ, 22, W - 22);
-    a->y = limit(y + a->vy / HZ, 22, H - 22);
-    travel(a, x, y);
-#ifdef LL_DESKTOP
-    if (watch6 && a->id == watch6->key.pupil && s.tick >= watch6->key.tick)
-        watch6->moment.travel += root(d2(x, y, a->x, a->y));
-#endif
+    integrate_velocity(a, x, y, speed);
+
+    // Convert base cost from energy per second to energy per tick. Keep the
+    // pre-move support decision, then apply local influences at the new position.
     float cost = (.243f + .225f * speedTrait * speedTrait * pace * pace + .13f * sizeTrait +
                   .12f * a->gene[BODY_GENE_SENSES] + .05f * a->gene[BODY_GENE_LEARNING] +
                   (on ? (frontier() ? .094f : .33f) * (1 - footingTrait) : .064f * footingTrait) +
@@ -1026,19 +1070,9 @@ static void move_sample(Mote *a, float sampledDry, const ShoreFooting *bearing) 
         lab.distance += root(d2(x, y, a->x, a->y));
     }
 #endif
-    a->alarm *= .972f;
-    a->boost *= .965f;
-    a->injury *= .89f;
-    a->flash *= .88f;
-    if (!(s.tick % HZ)) {
-        for (int i = 0; i < EDGE; i++)
-            a->ties[i].value *= .994f;
-#ifdef LL_DESKTOP
-        if (activeContext->social.enabled)
-            social_fade(social_body(a));
-#endif
-    }
+    fade_after_motion(a);
 }
+
 static void move(Mote *a) {
     move_sample(a, 0, 0);
 }
