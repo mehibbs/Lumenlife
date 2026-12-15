@@ -43,8 +43,7 @@ static void inspect_motor(Mote *a);
             @($brain,'#define LUMEN_BRAIN',("#define LUMEN_BRAIN"+[char]10+$prototypes)),
             @($brain,'Mote *teacher=sense(a,sensors);','Mote *teacher=sense(a,sensors); inspect_input(a,sensors);'),
             @($brain,'mu+=social->drive[k];','mu+=inspect_drive(a,social,k);'),
-            @($engine,'if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0);',
-                'if(s.materials.count)palm_decide(a,a->lessons!=seen?a->mentor:0); inspect_motor(a);')
+            @($engine,'/* TEST:motors-ready */','inspect_motor(a);')
         )){
             $file,$key,$change=$hook
             $code=Get-Content -LiteralPath $file -Raw
