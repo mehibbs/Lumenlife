@@ -1,5 +1,20 @@
 # Build, test and capture Lumenlife 13.5
 
+## Lucky Thirteen verification
+
+Keep the original 12.9 commit in local history. The [comparison protocol](Refactor.md) covers the paired native run and the [C checks](CChecks.md) describe the pinned tools. From a full checkout, run the following checks in PowerShell 7.
+
+```powershell
+./Scripts/CChecks/Install.ps1
+./Tests/CChecks/Run.ps1 -ReadOnly
+./Scripts/CChecks.ps1
+node Tests/ProbeSites.cjs
+./Tests/Contracts/Run.ps1
+./Tests/Parity/Run.ps1
+```
+
+The site check finds missing or duplicated measurements before compiling studies. The contract test builds the same client as C11 and C++17. Parity compares each tick with the original source, then reconstructs from seed and replays a copied snapshot. Keep all three results. A stable layout alone says nothing about the order of a decision.
+
 ## The Long Return verification
 
 See [the measured results and omissions](Review129.md). Run `node Tests/ReturnFrames/CheckReview.cjs` to check the saved tables without launching the game. The final 12.9 comparisons use [RunCrowd.ps1](../Tests/ReturnFrames/RunCrowd.ps1) and the reviewed package identity. Use a fresh run tag on an idle powered Windows system. Supply the original packaged Windows folders and the inner Shipping hash. The example below assumes `$Prior` holds the 11.2 folder and `$Previous` holds 12.8.

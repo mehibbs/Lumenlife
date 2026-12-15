@@ -36,7 +36,7 @@ $pair = @{
 ./Tests/ReturnNative/Run.ps1 @pair -Phase Report
 ```
 
-The [original benchmark](../Tests/ReturnNative/README.md) uses 112 and 128 as fixed arm identifiers. In comparison mode those columns mean 12.9 and the requested candidate. Read the actual revisions from `Saved/ReturnNative/<tag>/Bin/Build.json`. Each independent DLL comes from a Git export. Only the folder name in the temporary candidate export is adapted for the historical compiler includes.
+The [original benchmark](../Tests/ReturnNative/README.md) uses 112 and 128 as fixed arm identifiers. In comparison mode those columns mean 12.9 and the requested candidate. Read the actual revisions from `Saved/ReturnNative/<tag>/Bin/Build.json`. Each independent DLL comes from a Git export. The [export helper](../Tests/NativeExport.ps1) selects the native folder from each Git tree. In the temporary export a one-line forwarding include lets the frozen 12.9 adapter read the current source without moving it.
 
 Run alone on an idle powered machine. Retain the 12.9 threshold from the [two earlier runs](Data/12.9/). Investigate any paired median increase above 20% over eight alternating rounds per rule and seed. Keep maxima and both orders. A single slow sample warrants inspection even when typical costs agree. Compare the job's peak working set and private bytes separately. The clock seek includes copying and replay. These measures cannot establish a frame rate.
 
@@ -45,6 +45,12 @@ Run alone on an idle powered machine. Retain the 12.9 threshold from the [two ea
 The [12.9 self-comparison](Data/13.0/Native.csv) ran 192 measured arms on a Ryzen 7 7735HS under Windows 10.0.26300. The first attempt had no detected overlap or power change. Peak working set was 246,890,496 bytes and maximum sampled private memory was 242,188,288 bytes for the combined process.
 
 In the [paired summary](Data/13.0/Summary.csv), the largest median increases were 1.49% for raw simulation, 1.86% with history, 5.89% for p95 tick time and 14.81% for p99. Four maximum-tick comparisons exceeded 20% despite identical source. The largest was 72.04% in Body study at 91932. Preserve these observations and check repeatability before attributing a peak to a change. Recalculate with `node Tests/ReturnNative/Check.cjs report Notes/Data/13.0/Native.csv`.
+
+## Rerun a study
+
+Use `node Tests/ProbeSites.cjs` to check the named observation sites and guarded hooks in the active tree. Run the actual study as well. The site checker cannot tell whether a measurement moved across an update. For example, compare `./Tests/TasteCore/Run.ps1` with `./Tests/TasteCore/Run.ps1 -Frozen`. Each checks the same six endpoints. Run `./Tests/ShelterTiming/Run.ps1 -Mode Historical` for the original 97 rows.
+
+Export helpers choose the folder present at the requested commit. Earlier exports keep their original includes. Prepare new directories for a changed harness. Old seals describe the original run. For a release-specific live timing probe such as [ReturnLive](../Tests/ReturnLive/README.md), use its reviewed 12.9 checkout and package.
 
 ## Source-sensitive studies at 12.9
 

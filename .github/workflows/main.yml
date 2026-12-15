@@ -14,6 +14,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The byte comparator builds the original 12.9 source from Git.
+          fetch-depth: 0
       # The checked-in PCM masters depend on the numerical runtime.
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
@@ -38,6 +40,14 @@ jobs:
           ./Scripts/CChecks.ps1
       - name: Compile and test the native core and replay
         run: ./Scripts/BuildCore.ps1 -Test -CheckEndpoints
+      - name: Check study hooks, public layouts and 12.9 equivalence
+        run: |
+          node Tests/ProbeSites.cjs
+          if ($LASTEXITCODE) { exit 1 }
+          ./Tests/Contracts/Run.ps1
+          ./Tests/Parity/Run.ps1
+          node Tests/ReturnFrames/CheckReview.cjs
+          if ($LASTEXITCODE) { exit 1 }
       - name: Verify encounter histories and recorded journeys
         run: |
           ./Tests/FamiliarFaces.ps1
