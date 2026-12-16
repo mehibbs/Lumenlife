@@ -10,6 +10,9 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Threading;
 
+[assembly: AssemblyFileVersion("14.3.1.0")]
+[assembly: AssemblyInformationalVersion("14.3.1")]
+
 internal sealed partial class Dashboard
 {
     readonly EngineClient client;

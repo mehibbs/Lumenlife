@@ -377,7 +377,6 @@ internal sealed class MindGraph : FrameworkElement
         if (reading.HandDecisions == 0)
             Label(dc, "Inactive", Muted, (split + ActualWidth) / 2, ActualHeight - 12);
 
-        DrawTip(dc);
         if (!pulse) return;
         pulse = false;
         // One compositor fade for all changed readings. Never queue frames
@@ -426,7 +425,7 @@ internal sealed class MindGraph : FrameworkElement
     HelpRegion hoveredLabel;
     string hintTitle, hintBody;
     Point hintAnchor;
-    static readonly Brush HintBackground = Paint(0x173943), HintBorder = Paint(0x51818B);
+    internal event Action<Point, string, string> HintChanged;
 
     void CaptionHelp(DrawingContext dc, string title, Brush ink, double x, double y, string help,
                      double align = .5, bool rotated = false)
@@ -459,28 +458,10 @@ internal sealed class MindGraph : FrameworkElement
             hintBody = MindHelp.Unit(hover);
         }
         AutomationProperties.SetHelpText(this, hintBody ?? "");
+        if (HintChanged != null) HintChanged(hintAnchor, hintTitle, hintBody);
     }
 
-    void DrawTip(DrawingContext dc)
-    {
-        if (hintTitle == null) return;
-        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        double inner = Math.Min(302, ActualWidth - 40);
-        var title = new FormattedText(hintTitle, Culture, FlowDirection.LeftToRight, Face, 14, Positive, dpi);
-        var body = new FormattedText(hintBody, Culture, FlowDirection.LeftToRight,
-            new Typeface("Segoe UI"), 13, Text, dpi);
-        title.MaxTextWidth = body.MaxTextWidth = inner;
-        double width = Math.Max(title.Width, body.Width) + 24;
-        double height = title.Height + body.Height + 23;
-        double x = Math.Max(5, Math.Min(hintAnchor.X - width / 2, ActualWidth - width - 5));
-        double y = hintAnchor.Y + 21;
-        if (y + height > ActualHeight - 5) y = Math.Max(5, hintAnchor.Y - 21 - height);
-        dc.DrawRoundedRectangle(HintBackground, new Pen(HintBorder, 1), new Rect(x, y, width, height), 7, 7);
-        dc.DrawText(title, new Point(x + 12, y + 9));
-        dc.DrawText(body, new Point(x + 12, y + 14 + title.Height));
-    }
-
-    void HoverAt(Point location)
+    internal void HoverAt(Point location)
     {
         int id = Hit(location);
         HelpRegion label = null;

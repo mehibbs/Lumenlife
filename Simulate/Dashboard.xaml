@@ -552,8 +552,8 @@
                       <Border Name="MindCanvas" Style="{StaticResource Section}" Padding="8,8,8,6" Background="#0D212B">
                         <DockPanel>
                           <WrapPanel DockPanel.Dock="Bottom" Margin="6,4,0,0">
-                            <TextBlock Foreground="#79E3CB" FontSize="12" ToolTip="A positive value raises the sum it feeds. The colour indicates the sign, regardless of whether the outcome is helpful." Margin="0,0,14,0">＋ Positive</TextBlock>
-                            <TextBlock Foreground="#FFC475" FontSize="12" ToolTip="A negative value lowers the sum it feeds. Positive and negative contributions can cancel each other out." Margin="0,0,14,0">− Negative</TextBlock>
+                            <TextBlock Foreground="#79E3CB" FontSize="12" ToolTip="A mint circle has a positive value. A mint line adds to the receiving sum after weighting." Margin="0,0,14,0">＋ Positive</TextBlock>
+                            <TextBlock Foreground="#FFC475" FontSize="12" ToolTip="An amber circle has a negative value. An amber line subtracts from the receiving sum after weighting." Margin="0,0,14,0">− Negative</TextBlock>
                             <TextBlock Style="{StaticResource Muted}" Name="MindLegend"/>
                           </WrapPanel>
                           <Grid>
@@ -645,6 +645,14 @@
         </Grid>
       </ScrollViewer>
     </DockPanel>
+    <Canvas Name="HintLayer" ClipToBounds="True" IsHitTestVisible="False">
+      <Border Name="MindHint" Visibility="Collapsed" Background="#173943" Padding="12,9" BorderBrush="#51818B" BorderThickness="1" CornerRadius="7">
+        <StackPanel Width="302">
+          <TextBlock Name="HintTitle" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="#79E3CB"/>
+          <TextBlock Name="HintBody" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="#E0EFF4"/>
+        </StackPanel>
+      </Border>
+    </Canvas>
     <ScrollViewer Name="Shade" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="#D009141B" Visibility="Collapsed">
       <Border Style="{StaticResource Section}" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="26">
         <StackPanel MaxWidth="620">

@@ -41,6 +41,7 @@ internal sealed partial class Dashboard
         };
         network = new MindGraph();
         network.Picked += ChooseUnit;
+        network.HintChanged += ShowMindHint;
         ((Border)Element("MindPlot")).Child = network;
         var map = (Border)Element("MindMap");
         liveMap = new Surface(frame, "Map");
@@ -57,12 +58,45 @@ internal sealed partial class Dashboard
         Element("MindPanel").IsVisibleChanged += delegate { SyncMind(); };
         network.SizeChanged += delegate { SyncMind(); };
         window.StateChanged += delegate { SyncMind(); };
-        ((ScrollViewer)Element("MindScroll")).ScrollChanged += delegate { SyncMind(); };
-        ((ScrollViewer)Element("Viewport")).ScrollChanged += delegate {
-            if (mindOpen) SyncMind();
-        };
+        ((ScrollViewer)Element("MindScroll")).ScrollChanged += OnMindScroll;
+        ((ScrollViewer)Element("Viewport")).ScrollChanged += OnMindScroll;
         Option("MindStill").IsChecked = !SystemParameters.ClientAreaAnimation;
         ((CheckBox)Element("MindStill")).Click += delegate { PaintDecision(false); };
+    }
+
+    void OnMindScroll(object sender, ScrollChangedEventArgs args)
+    {
+        if (!mindOpen) return;
+        if (args.OriginalSource == sender && args.VerticalChange != 0)
+            network.HoverAt(new Point(-1, -1));
+        SyncMind();
+    }
+
+    // Put the card above the scrolling dashboard. Even when only a few
+    // rows of the network are visible, the entire explanation can fit.
+    void ShowMindHint(Point anchor, string title, string body)
+    {
+        var hint = Element("MindHint");
+        if (title == null || !plotVisible || !mindVisible)
+        {
+            hint.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var layer = Element("HintLayer");
+        Point at = network.TranslatePoint(anchor, layer);
+        T("HintTitle").Text = title;
+        T("HintBody").Text = body;
+        hint.LayoutTransform = Element("ContentArea").LayoutTransform;
+        hint.Visibility = Visibility.Visible;
+        hint.Measure(layer.RenderSize);
+        double w = hint.DesiredSize.Width, h = hint.DesiredSize.Height;
+        double gap = 22;
+        double x = Math.Max(5, Math.Min(at.X - w / 2, layer.ActualWidth - w - 5));
+        double y = at.Y + gap;
+        if (y + h > layer.ActualHeight - 5) y = at.Y - gap - h;
+        y = Math.Max(5, Math.Min(y, layer.ActualHeight - h - 5));
+        Canvas.SetLeft(hint, x);
+        Canvas.SetTop(hint, y);
     }
 
     void LayoutMind(double width, bool heightAuto)

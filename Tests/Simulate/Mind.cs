@@ -116,15 +116,20 @@ internal static partial class DesktopProof
             {
                 Require(title.Contains("forecast") && body.Contains("future reward"), "Critic confused with preference");
             }
-            if (id == 4 || id == 22 || id == 60)
+            if (id == 4 || id == 22 || id == 60 || (layout == "Enlarged" && id == 2))
             {
-                string kind = id == 4 ? "Critic" : id == 22 ? "Sense" : "Hand";
+                string kind = id == 4 ? "Critic" : id == 22 ? "Sense" : id == 2 ? "Exchange" : "Hand";
                 // Capture() arranges at the requested size. Send the hover after
                 // that resize, using the node's actual final screen location.
                 Capture("Live", layout + kind + "Help", width, height, () => {
                     hover.Invoke(graph, new object[] { points[id] });
                 });
                 Require((int)Get(graph, "hover") == id, "Tooltip disappeared during capture");
+                var hint = (FrameworkElement)window.FindName("MindHint");
+                var layer = (FrameworkElement)window.FindName("HintLayer");
+                var bounds = hint.TransformToAncestor(layer).TransformBounds(new Rect(hint.RenderSize));
+                Require(hint.IsVisible && bounds.Height > 30 && bounds.Width > 0 &&
+                    new Rect(layer.RenderSize).Contains(bounds), "Clipped or empty tooltip " + kind);
             }
         }
         var regions = (IList)Get(graph, "helpRegions");
@@ -204,6 +209,16 @@ internal static partial class DesktopProof
         Click("MindAll");
         Click("Pause");
         WaitFor(() => Decisions.Count >= 4, "Live stream did not advance");
+        var graph = Get(dashboard, "network");
+        var hover = graph.GetType().GetMethod("HoverAt", Instance);
+        var points = (Point[])Get(graph, "points");
+        hover.Invoke(graph, new object[] { points[4] });
+        int previous = (int)Get(Sample(0), "Ordinal");
+        WaitFor(() => (int)Get(Sample(0), "Ordinal") > previous, "No decision while hovering");
+        Capture("Live", "LiveForecast", 1280, 840, () => hover.Invoke(graph, new object[] { points[4] }));
+        Require(((FrameworkElement)window.FindName("MindHint")).IsVisible &&
+            ((TextBlock)window.FindName("HintTitle")).Text.Contains("forecast"), "Lost live tooltip");
+        hover.Invoke(graph, new object[] { new Point(-1,-1) });
         Click("HoldDecision");
         object sample = Get(dashboard,"heldDecision");
         int count = Decisions.Count;
@@ -275,6 +290,7 @@ internal static partial class DesktopProof
         ((CheckBox)window.FindName("Zoom")).IsChecked = true;
         Click("Apply");
         CaptureMind("Enlarged", 1024, 720);
+        CheckMindHelp("Enlarged", 1024, 720);
         CaptureMind("Small", 650, 480);
         ((FrameworkElement)window.FindName("MindSide")).BringIntoView();
         Pump(120);

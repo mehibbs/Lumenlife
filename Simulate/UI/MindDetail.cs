@@ -23,7 +23,6 @@ internal sealed partial class Dashboard
         MindHelp.Attach(B("MindHandInputs"), MindHelp.HandInputs);
         MindHelp.Attach(Element("MindCommands"), MindHelp.Commands);
         MindHelp.Attach(Element("MindStatus"), MindHelp.Decision + " " + MindHelp.Timing);
-        MindHelp.Attach(Element("TermsTotal"), MindHelp.Terms);
         MindHelp.Attach(Element("MindTips"), MindHelp.Hand);
         MindHelp.Attach(Element("MindLegend"), "A line shows one input multiplied by its weight. Thicker lines show larger contributions. A faint path can have little or no effect on this reading.");
         for (int i = 0; i < motorKeys.Length; ++i)
@@ -224,7 +223,7 @@ internal sealed partial class Dashboard
         {
             values = "Reward      " + MindLabels.Number(sample.Reward) + "\nError       " +
                 MindLabels.Number(sample.Error) + "\nBaseline    " + MindLabels.Number(sample.Baseline);
-            explanation = "The critic predicts future reward. A positive error means things look better than expected. The baseline is its updated forecast.";
+            explanation = "The critic predicts future reward. Error shows how surprising the outcome was. Baseline is the updated forecast after learning.";
         }
         else if (target < 15)
         {
@@ -257,7 +256,9 @@ internal sealed partial class Dashboard
         string key = target == 4 ? MindHelp.Reward + "\n" + MindHelp.Error + "\n" + MindHelp.Baseline :
             target < 4 || target == 15 ? "Birth policy uses inherited weights on the same readings. Preference is the current choice before exploration. Command is the final request sent to the body." :
             MindHelp.Unit(target);
-        MindHelp.Attach(T("UnitValues"), key);
+        MindHelp.Attach(T("UnitValues"), active ? key : MindHelp.Inactive);
+        MindHelp.Attach(T("TermsTotal"), !active ? MindHelp.Inactive :
+            input ? "The number of units that receive this signal. Each uses its own weight." : MindHelp.Terms);
         MindHelp.Attach(T("TermHeading"), input ? "The unit that receives this signal." : "Where this value came from. Double-click a row to follow it.");
         T("UnitValues").Text = values;
         T("UnitExplanation").Text = explanation;
