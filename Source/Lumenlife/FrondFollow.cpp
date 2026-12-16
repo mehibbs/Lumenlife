@@ -131,7 +131,7 @@ void ALumeStage::BrowseFronds()
     Picker->Choices.List(Simulation.Frame, FrondRun(), PlayerView.State().View.Aim);
     if (Picker->Choices.Items.empty())
     {
-        Note(TEXT("There are no fronds at this point in the sea."));
+        Note(TEXT("There are no fronds at this time."));
         return;
     }
     ShowFrondPicker(Picker);

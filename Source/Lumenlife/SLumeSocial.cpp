@@ -330,7 +330,7 @@ namespace LumeSocial
             return Empty(M,TEXT("A life on record"),FString::Printf(TEXT("%s died at tick %d. Choose an earlier moment in Family to look for a living memory."),
                 *M->Label(Subject->Id),Subject->Death));
         const auto Unavailable=[M]{
-            return Empty(M,TEXT("No memory at this moment"),TEXT("The family record can outlast the sea’s five-minute rewind. Choose a more recent moment in Family."));
+            return Empty(M,TEXT("No memory at this moment"),TEXT("The family record can outlast the world’s five-minute rewind. Choose a more recent moment in Family."));
         };
         if(!Subject||V.version!=LL_SOCIAL_ABI||V.id!=Subject->Id||V.epoch!=Subject->Era||
             V.seed!=M->Seed||V.tick!=M->State.Tick||V.decision>V.tick||V.count<0||V.count>LL_SOCIAL_SLOTS)return Unavailable();

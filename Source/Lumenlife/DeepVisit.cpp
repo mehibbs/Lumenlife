@@ -154,7 +154,7 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
     FParse::Value(Args, TEXT("LumeFocus="), Focus);
     Frame.Focus = Frame.Get(Focus) ? Focus : Frame.Bodies.IsEmpty() ? 0 : Frame.Bodies[0].Id;
     Restored();
-    WorldLabel = FString::Printf(TEXT("Sea %u"), Frame.Seed);
+    WorldLabel = FString::Printf(TEXT("World %u"), Frame.Seed);
     FString Name;
     if (FParse::Value(Args, TEXT("LumeWorld="), Name) && !Name.IsEmpty() && Name.Len() <= 64)
         WorldLabel = Name;
@@ -179,7 +179,7 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
     else
     {
         bStartFlight = WatchMode() == LumeWatch::EMode::FreeRoam;
-        Note(Frame.Bodies.IsEmpty() ? TEXT("Life has ended in this sea    /    F11   Simulate")
+        Note(Frame.Bodies.IsEmpty() ? TEXT("Life has ended in this world    /    F11   Simulate")
             : TEXT("Paused    /    Space   Play    /    WASD   Fly    /    Right-click   Mouse look or cursor"));
     }
     const auto Ready = DeskVisit->Channel.Call(ECommand::Ready);
@@ -274,7 +274,7 @@ bool ALumeStage::UpdateDesk()
         if (Simulation.Frame.Bodies.IsEmpty() && !bFreeze)
         {
             bFreeze = true;
-            Note(TEXT("Life has ended in this sea    /    F11   Simulate"));
+            Note(TEXT("Life has ended in this world    /    F11   Simulate"));
         }
         // Modal readers retain exactly the picture they opened on. Pause the
         // engine too, then collect its acknowledged endpoint on dismissal.

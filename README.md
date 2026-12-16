@@ -18,19 +18,19 @@ Eventually we’d love to see populations evolve in isolation on a finite planet
 
 ## How do I play?
 
-**Lumenlife 14.1 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
+**Lumenlife 14.2 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
 
-1. **Start a sea.** Choose **New World** for the cinematic opening in 3D or **New World · Quick Start** to watch a fresh sea at 100× in Simulate.
-2. **Spot a change.** Watch the population and the number of surviving founding lines. Select a Lume on the map to pause, then choose **Open in 3D**.
+1. **Start a world.** Choose **New World** for the cinematic opening in 3D or **New World · Quick Start** to watch a new world at 1× in Simulate.
+2. **Spot a change.** Watch the population and the number of surviving founding lines. Select a Lume on the map to see its age, energy and family while time keeps moving. Compare walking and swimming on **Movement**, or choose **Open in 3D** to pause and visit.
 3. **Follow a swimmer.** Use **Space** to run or pause and **5** to follow your selection. Fly with **WASD**, look with the mouse and right-click for the cursor. Press **Ctrl+S** to save or **F11** to return to Simulate.
 
-**Load World** reopens a saved sea paused. One standalone engine keeps the same world alive across both views. The [Deep Time guide](Simulate/README.md) covers controls, background play, saves and limits.
+**Load World** reopens a saved world paused. One standalone engine keeps the same world alive across both views. The [Deep Time guide](Simulate/README.md) covers controls, background play, saves and limits.
 
 ## How does it work?
 
 [**LumenCore**](LumenCore/README.md) simulates the world in C at **16 ticks per simulated second**. It controls the tide and food supply, moves the animals and runs their neural networks.
 
-The [standalone engine](Simulate/Engine/Engine.cs) owns the clock, history and saves. Simulate shows the live map and charts. [Unreal Engine 5](Source/Lumenlife/README.md) reads observations from the same engine and renders the sea. Switching views keeps your progress without replaying the visit.
+The [standalone engine](Simulate/Engine/Engine.cs) owns the clock, history and saves. Simulate shows the live map and charts. [Unreal Engine 5](Source/Lumenlife/README.md) reads observations from the same engine and renders the world. Switching views keeps your progress without replaying the visit.
 
 The same C code runs our experiments without rendering a single frame. Given the same starting seed and rules, we can reproduce a decision you saw on screen. Then we can copy the world, switch off learning in one copy and follow both populations for generations.
 
@@ -38,7 +38,7 @@ The same C code runs our experiments without rendering a single frame. Given the
 
 **There’s food off to one side. Which way should the Lume turn?**
 
-A **controller** is the part of a Lume that turns what it senses into what it does. **Wild** is the set of rules used when you start a new sea in Deep Time. So “the Wild controller” means the decision-making machinery inside **one** of those swimmers. Every Lume has its own copy, with its own memory and its own adjustable numbers.
+A **controller** is the part of a Lume that turns what it senses into what it does. **Wild** is the set of rules used when you start a new world in Deep Time. So “the Wild controller” means the decision-making machinery inside **one** of those swimmers. Every Lume has its own copy, with its own memory and its own adjustable numbers.
 
 A **neural network** is a collection of small calculations connected together. The result of one calculation can become an input to several others. Let’s follow a single turn from the water to the muscles.
 

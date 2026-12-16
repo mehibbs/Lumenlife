@@ -4,7 +4,9 @@
 
 ## Deep Time
 
-**14.1** brings free flight to [Explore](../Simulate/README.md#fly-around-the-sea). Fly with **WASD** and look around with the mouse, even while paused. Use **Q/E** to descend or rise, **Shift** to boost and the wheel to adjust speed. Right-click for the cursor or click the centre dot to inspect a Lume. **Ctrl+S** saves. Keep 14.0 for its worlds. New saves go into `DeepTime141`.
+**14.2** starts Quick Start at 1×. Select a Lume on **Your World** to inspect it at the current speed. **Movement** compares walking and swimming over time. **Building** explains connections, shared uses and repairs. This build uses `DeepTime142`. Keep 14.1 for its worlds.
+
+**14.1** brings free flight to [Explore](../Simulate/README.md#fly-around-the-world). Fly with **WASD** and look around with the mouse, even while paused. Use **Q/E** to descend or rise, **Shift** to boost and the wheel to adjust speed. Right-click for the cursor or click the centre dot to inspect a Lume. **Ctrl+S** saves. Keep 14.0 for its worlds. New saves go into `DeepTime141`.
 
 **14.0** introduces one persistent engine for the [desktop and 3D views](../Simulate/README.md). Start with the cinematic or go directly to the dashboard. Each Wild sea has independent saves and a recovery copy. Observe changes, select a Lume and visit it in 3D. The final death ends a run. The desktop save format is specific to this build.
 

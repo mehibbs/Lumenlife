@@ -20,10 +20,10 @@ try {
     $env:LIB = "$vc/lib/x64;$kits/Lib/$sdk/ucrt/x64;$kits/Lib/$sdk/um/x64"
     $compiler = "$vc/bin/Hostx64/x64/cl.exe"
     $flags = '/nologo','/O2','/fp:strict','/MD','/utf-8','/WX'
-    Write-Output "MSVC $version, native DLL SHA256 $((Get-FileHash Sea141.dll).Hash)"
+    Write-Output "MSVC $version, native DLL SHA256 $((Get-FileHash Sea142.dll).Hash)"
     & $compiler @flags /std:c11 /TC /c "$PSScriptRoot/Fixture.c"
     if ($LASTEXITCODE) { throw 'Core reference failed to compile' }
-    & $compiler @flags /std:c++17 /EHsc /W4 "$PSScriptRoot/Check.cpp" Fixture.obj "$root/Intermediate/Simulate/Sea141.lib" /Fe:Check.exe
+    & $compiler @flags /std:c++17 /EHsc /W4 "$PSScriptRoot/Check.cpp" Fixture.obj "$root/Intermediate/Simulate/Sea142.lib" /Fe:Check.exe
     if ($LASTEXITCODE) { throw 'Engine checks failed to compile' }
     & ./Check.exe
     if ($LASTEXITCODE) { throw 'Engine checks failed' }

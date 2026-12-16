@@ -1030,7 +1030,7 @@ namespace LumeFamily
             if(!R->Death&&Model->State.Tick==Model->Entry){
                 Actions->AddSlot()[Key(TEXT("Follow ")+Model->Name(Id),[this,Id]{Model->Send(ELifeAction::Follow,Id);},true,TEXT("LifeFollow"))];
             }else if(!R->Death&&Model->State.Tick>=Model->Oldest){
-                Actions->AddSlot()[Key(TEXT("View in sea"),[this,Id]{Model->Send(ELifeAction::View,Id);},true,TEXT("LifeView"))];
+                Actions->AddSlot()[Key(TEXT("View in 3D"),[this,Id]{Model->Send(ELifeAction::View,Id);},true,TEXT("LifeView"))];
             }else if(R->Death>Model->Oldest){
                 Actions->AddSlot()[Key(TEXT("Last moment"),[this,T=R->Death-1]{Model->At(T);},false,TEXT("LifeLast"))];
             }else{
@@ -1098,7 +1098,7 @@ namespace LumeFamily
                 List->AddSlot().AutoHeight()
                 [Note(Model->bEngineView ? TEXT("No encounter details are available for this date.") :
                     !InRange?TEXT("This time is outside the five-minute rewind."):
-                    Model->State.Tick!=Model->Entry?TEXT("Open this moment in the sea to inspect its encounters."):
+                    Model->State.Tick!=Model->Entry?TEXT("Open this moment in the world to inspect its encounters."):
                     TEXT("No encounters remain in the available recording."))];
                 return;
             }

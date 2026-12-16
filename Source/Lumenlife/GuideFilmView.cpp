@@ -84,7 +84,7 @@ EResult FFilm::ReadFrame(int Index, FFilmFrame& Out, bool FromPage) const
     const auto& Shot = Sequence[Index];
     const auto& Entry = *Source.Find(Shot.Entry);
     const auto& World = Source.World;
-    Out.Source = World.Origin == EOrigin::Example ? "Recorded example" : "Personal sea";
+    Out.Source = World.Origin == EOrigin::Example ? "Recorded example" : "Personal world";
     Out.Source += " · " + Storage::Hex(World.Lineage) + " · Era " + to_string(World.Era);
     if (Recipe)
         Out.Source += " · Seed " + to_string(World.Seed) + " · Rule " + to_string(World.Rules);

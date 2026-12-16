@@ -23,7 +23,7 @@ void ALumeStage::Restored()
     SavedTick=Saved.Tick;
     ResetAudio(Saved.Seed,Saved.Tick);
     Landing=Saved.FirstLanding;Hero=Saved.Pioneer;LiveFocus=0;Idle=0.f;StoryTick=Saved.Tick;StoryDelay=0.f;
-    WorldLabel=Saved.Seed==306?TEXT("Opal Deep"):Saved.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Saved.Seed);
+    WorldLabel=Saved.Seed==306?TEXT("Opal Deep"):Saved.Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("World %u"),Saved.Seed);
     Shot=0;bAutoCamera=false;bLibrary=bHelp=bWorks=bJournal=bPanel=bFamily=bHiddenUI=false;bFreeze=true;Rate=1;
     Choose(Saved.Focus);
     bFrameChoice = false;
@@ -62,7 +62,7 @@ bool ALumeStage::LibraryInput(FKey Button)
         if(Key(EKeys::S)){
             const FString File = Simulation.Export();
             if(File.IsEmpty()){
-                SaveError=TEXT("Save failed. Your current sea is still open.");
+                SaveError=TEXT("Save failed. Your current world is still open.");
                 return true;
             }
             if(Simulation.CanResume()&&!Simulation.InPast())LastKeep=Simulation.Frame.Tick;

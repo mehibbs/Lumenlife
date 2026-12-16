@@ -34,7 +34,7 @@ bool FGuideHost::Check(LumeGuide::EResult Result)
     switch (Result)
     {
     case EResult::Ok: return true;
-    case EResult::Missing: Status = TEXT("Record unavailable. Your sea is unchanged."); break;
+    case EResult::Missing: Status = TEXT("Record unavailable. Your world is unchanged."); break;
     case EResult::Full: Status = TEXT("Unsaved. Start another page or free space for pictures."); break;
     case EResult::Stale: Status = TEXT("Unsaved. Return to the live date or open All pages from Worlds."); break;
     case EResult::Incompatible: Status = TEXT("This record belongs to another version or source."); break;
@@ -96,7 +96,7 @@ void ALumeStage::RestoreGuideSave(const FSeaSave& Item)
         if (Linked && Item.Leaf == Guide->MatchedLeaf)
             Guide->Reopen = Guide->Shelf.Page.Id;
         else
-            Note(TEXT("Sea restored. The guide link is unavailable."));
+            Note(TEXT("World restored. The guide link is unavailable."));
     }
     Guide->Shelf = {};
 }
@@ -548,11 +548,11 @@ void ALumeStage::GuideAction(FKey Key)
         Simulation.Render();
         const FString File = Simulation.Export();
         if (File.IsEmpty())
-            Host.Status = TEXT("Unsaved. Your current sea is still open.");
+            Host.Status = TEXT("Unsaved. Your current world is still open.");
         else
         {
             LastKeep = Simulation.Frame.Tick;
-            Host.Status = BindGuideSave(File) ? TEXT("Manual save linked to this sea.") : TEXT("Sea saved. Link unavailable.");
+            Host.Status = BindGuideSave(File) ? TEXT("Manual save linked to this world.") : TEXT("World saved. Link unavailable.");
             if (bLibrary)
             {
                 Seas = Simulation.Library();

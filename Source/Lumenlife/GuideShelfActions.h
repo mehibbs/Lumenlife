@@ -33,7 +33,7 @@ inline TArray<FChoice> Choices(const FShelf& Shelf, bool CanLoad, bool HasPhoto)
         Add(EKeys::F, TEXT("F"), TEXT("Search"));
         Add(EKeys::Q, TEXT("Q"), Shelf.Query.Questions ? TEXT("Any topic") : TEXT("Questions"));
         Add(EKeys::R, TEXT("R"), Shelf.Query.IncludeArchived ? TEXT("Hide archive") : TEXT("Show archive"));
-        Add(EKeys::A, TEXT("A"), Shelf.All ? TEXT("This sea") : TEXT("All pages"), CanLoad);
+        Add(EKeys::A, TEXT("A"), Shelf.All ? TEXT("This world") : TEXT("All pages"), CanLoad);
         Add(EKeys::B, TEXT("B"), Shelf.NextSubject().Kind == ESubject::Piece ? TEXT("Use frond")
             : Shelf.NextSubject().Kind == ESubject::Event ? TEXT("Use event")
             : Shelf.NextSubject().Kind == ESubject::Life ? TEXT("Use life") : TEXT("Use place"),
@@ -70,7 +70,7 @@ inline TArray<FChoice> Choices(const FShelf& Shelf, bool CanLoad, bool HasPhoto)
         break;
     }
     case EPane::Tools:
-        Add(EKeys::S, TEXT("S"), TEXT("Save sea"), Live);
+        Add(EKeys::S, TEXT("S"), TEXT("Save world"), Live);
         Add(EKeys::L, TEXT("L"), TEXT("Find save"), CanLoad);
         Add(EKeys::V, TEXT("V"), TEXT("Revisit"), Here && Entry);
         Add(EKeys::F, TEXT("F"), Text.Starred ? TEXT("Unstar") : TEXT("Star"), Live || Shelf.All);

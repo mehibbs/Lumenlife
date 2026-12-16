@@ -266,7 +266,7 @@ namespace LumePopulation
         Page=FMath::Clamp(Page,0,Pages-1);
         auto Results=SNew(SVerticalBox);
         Results->AddSlot().AutoHeight().Padding(7,1)
-        [ChangeCells({TEXT("Tick"),TEXT("Time"),Compact?TEXT("Alive"):TEXT("Sea alive"),
+        [ChangeCells({TEXT("Tick"),TEXT("Time"),Compact?TEXT("Alive"):TEXT("Total alive"),
           Compact?TEXT("Line"):TEXT("Line alive"),Compact?TEXT("Founders"):TEXT("Founders in"),TEXT("Born"),TEXT("Died")},true,Compact)];
         for(int I=Count-1-Page*PageSize;I>=0 && I>=Count-(Page+1)*PageSize;--I)
         {
@@ -287,7 +287,7 @@ namespace LumePopulation
         [
             SNew(SHorizontalBox)
             +SHorizontalBox::Slot().FillWidth(1.f).VAlign(VAlign_Center)
-            [Text(Compact?TEXT("Select a change to view that tick."):TEXT("Select a change to view the sea through that tick."),13,Muted)]
+            [Text(Compact?TEXT("Select a change to view that tick."):TEXT("Select a change to view the world through that tick."),13,Muted)]
             +SHorizontalBox::Slot().AutoWidth()[ExplorerButton(TEXT("Newer"),[Flip](){Flip(-1);},false,13)]
             +SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(16,0)
                 [Text(FString::Printf(TEXT("%d / %d"),Page+1,Pages),13)]
@@ -329,7 +329,7 @@ namespace LumePopulation
             [
                 SNew(STextBlock).Font(Font(14,true)).ColorAndOpacity(Mint)
                 .Text_Lambda([Model,Data](){
-                    return FText::FromString(FString::Printf(TEXT("Sea   %d alive"),Data->At(CursorTick(Model)).Alive));
+                    return FText::FromString(FString::Printf(TEXT("World   %d alive"),Data->At(CursorTick(Model)).Alive));
                 })
             ];
             Top->AddSlot().FillWidth(1).Padding(20,0).VAlign(VAlign_Center)
@@ -351,7 +351,7 @@ namespace LumePopulation
         else
         {
             Top->AddSlot().AutoWidth().VAlign(VAlign_Center)[Text(TEXT("Living population"),18,White,true)];
-            Top->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(22,0,12,0)[Text(TEXT("Whole sea"),14,Mint,true)];
+            Top->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(22,0,12,0)[Text(TEXT("Whole world"),14,Mint,true)];
             Top->AddSlot().AutoWidth().VAlign(VAlign_Center)
              [Text(FString::Printf(TEXT("  – –   %s’s line"),*Model->Label(Data->Root)),14,Gold)];
             Top->AddSlot().FillWidth(1.f).HAlign(HAlign_Right).VAlign(VAlign_Center).Padding(8,0,18,0)

@@ -907,7 +907,7 @@ void ALandfallHUD::DrawHUD()
             {TEXT("Click   /   Tab   /   J"),TEXT("Select, cycle the selection or follow a relative")},
             {TEXT("5   /   6   /   7   /   Period"),TEXT("Follow, mark this view with Stay here, lock or revisit")},
             {TEXT("Click rib   /   9   /   Backspace"),TEXT("Select a frond, browse fronds or return to your view")},
-            {TEXT("Middle drag   /   Shift + arrows"),TEXT("Pan across the sea. Any camera movement takes over.")},
+            {TEXT("Middle drag   /   Shift + arrows"),TEXT("Pan across the map. Any camera movement takes over.")},
             {Sim.HasSocialMemory()?TEXT("I   /   F10   /   G   /   F   /   H"):TEXT("I   /   G   /   F   /   H"),
                 Sim.HasSocialMemory()?TEXT("Inspect, social memory, journal, family or hide"):TEXT("Inspect, journal, family history or hide the display")},
             {TEXT("Z   /   B   /   X"),TEXT("Review a lesson, open field notes or follow a carrier")},
@@ -920,7 +920,7 @@ void ALandfallHUD::DrawHUD()
             {TEXT("Left   /   Right   /   End"),TEXT("Back or forward 10 seconds, or return to live")},
             {TEXT("R   /   U   /   Enter"),TEXT("Replay Landfall or Civilisation here, or skip a film")},
             {TEXT("0   /   Home   /   S   /   L"),TEXT("Field guide, Worlds, save or load the latest save")},
-            {TEXT("T   /   O   /   K   /   N"),TEXT("First Tide, Landfall, Sapphire or a fresh sea")},
+            {TEXT("T   /   O   /   K   /   N"),TEXT("First Tide, Landfall, Sapphire or a fresh world")},
             {TEXT("A   /   F2   /   F3   /   F4"),TEXT("Atlas, captions, highlights or pursuit log")},
             {TEXT("Esc"),TEXT("Close a panel, skip a film or open settings and quit options")}
         };

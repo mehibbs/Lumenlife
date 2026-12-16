@@ -33,7 +33,7 @@ namespace LumeBook
         switch(I){
            case LL_FIRST_CHILD:return A+TEXT(" was born to ")+B+TEXT(".");
            case LL_OUTSIDE_LESSON:return A+TEXT(" copied ")+B+TEXT(", from another family.");
-           case LL_THIRD_GEN:return A+TEXT(" is the first grandchild born in this sea.");
+           case LL_THIRD_GEN:return A+TEXT(" is the first grandchild born in this world.");
            case LL_LANDFALL:return A+TEXT(" made the crossing. Y returns to this shore.");
            case LL_FIRST_LAND_CHILD:return A+TEXT(" was born on dry ground to ")+B+TEXT(".");
            case LL_HARBOUR:return A+TEXT(" is the third born on land near the first crossing.");

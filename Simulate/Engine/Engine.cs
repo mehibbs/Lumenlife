@@ -14,7 +14,7 @@ internal sealed partial class Engine : IDisposable
 {
     static class Core
     {
-        const string Dll = "Sea141.dll";
+        const string Dll = "Sea142.dll";
         [DllImport(Dll)] internal static extern int StartSea(uint seed);
         [DllImport(Dll)] internal static extern int StepSea(int steps);
         [DllImport(Dll)] internal static extern int SeaTick();
@@ -71,7 +71,7 @@ internal sealed partial class Engine : IDisposable
         this.profile = profile;
         interval = AutosaveInterval();
         timer = new Timer(Autosave, null, Timeout.Infinite, Timeout.Infinite);
-        clock = new Thread(Drive) { IsBackground = true, Name = "Wild sea" };
+        clock = new Thread(Drive) { IsBackground = true, Name = "Wild world" };
         clock.Start();
     }
 

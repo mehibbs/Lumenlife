@@ -93,7 +93,7 @@ public:
         constexpr float Degrees = 57.2957795f;
         const FApproach& Turn = Current();
         FCard Card;
-        Card.Origin = FString::Printf(TEXT("Wild recording   /   Sea %u   /   %s #%d"),
+        Card.Origin = FString::Printf(TEXT("Wild recording   /   World %u   /   %s #%d"),
             Source.Seed, *LumeName(Source.Id, Source.Seed), Source.Id);
         Card.Summary = FString::Printf(TEXT("Turned towards the light on %d of %d approaches"),
             Left.Toward + Right.Toward, Count);

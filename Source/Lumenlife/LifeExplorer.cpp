@@ -242,7 +242,7 @@ private:
         Background->SetBorderBackgroundColor(FLinearColor(.002f,.007f,.012f,Model->Social?.56f:.91f));
         const FLifePage& Page=Model->State;
         const FString Sea=FString::Printf(TEXT("%s %u    /    %s"),
-            Model->bWild?TEXT("SEA"):TEXT("CLASSIC"),Model->Seed,Page.Tick==Model->Entry?TEXT("PAUSED"):TEXT("PAST"));
+            Model->bWild?TEXT("WORLD"):TEXT("CLASSIC"),Model->Seed,Page.Tick==Model->Entry?TEXT("PAUSED"):TEXT("PAST"));
         if(Model->Social){
             auto Body=Help?Instructions(InModel):BuildLumeSocial(InModel);
             if(Zoom>0)Body=SNew(SDPIScaler).DPIScale(1.f+.5f*Zoom)[Body];
@@ -415,7 +415,7 @@ private:
                 +SHorizontalBox::Slot().FillWidth(1.f)[SNew(STextBlock).Font(Font(15)).Text(FText::FromString(Copy)).AutoWrapText(true).ColorAndOpacity(White)]
             ];
         };
-        List->AddSlot().AutoHeight().Padding(0,0,0,14)[Text(TEXT("Exploring your sea"),26,White,true)];
+        List->AddSlot().AutoHeight().Padding(0,0,0,14)[Text(TEXT("Exploring your world"),26,White,true)];
         Line(TEXT("Find a Lume"),TEXT("Press / to search by name or #ID. Combine Alive or Dead with a founder, generation or any of the five inherited traits."));
         Line(TEXT("Family tree"),TEXT("Pick a relative to centre its branch. Track a Lume to find it again or compare traits. Marks last until you restart or load a world."));
         Line(TEXT("Outline"),TEXT("Choose Outline or press O on a branch to see dated relatives. Pick a parent, sibling or child to explore their branch. Back restores the previous list and date."));
@@ -423,15 +423,15 @@ private:
             Line(TEXT("Social memory"),TEXT("Press M on a life card. H switches between memory and the pair’s history. Page Up and Page Down scroll the history or an enlarged pane."));
             Line(TEXT("History"),TEXT("Use Left and Right to change neighbours. R filters for a second sighting as nearest after more than 300 units apart. V opens the other Lume’s memory when available."));
         }
-        Line(TEXT("Population"),TEXT("Choose a founder to compare a line with the whole sea. Select a trait bar for the exact list of living Lumes in that interval."));
+        Line(TEXT("Population"),TEXT("Choose a founder to compare a line with the whole world. Select a trait bar for the exact list of living Lumes in that interval."));
         Line(TEXT("Siblings"),TEXT("Press S on a branch or life card. Compare children of the same parent through the selected tick. Left and Right page through siblings. Page Up and Page Down scroll."));
         if(M->bShowBodies)Line(TEXT("Bodies"),TEXT("Press B on a life card to compare three generations. M matches growth to the selected Lume or restores actual ages. The recorded poses keep their own dates."));
         Line(TEXT("Time"), M->bEngineView
-            ? TEXT("The slider changes the family record. The sea stays paused at the present.")
-            : TEXT("The slider changes the record without moving the sea. Enter a tick for a precise view. The last five minutes can be revisited. Recent recordings have a separate limit."));
+            ? TEXT("The slider changes the family record. The world stays paused at the present.")
+            : TEXT("The slider changes the record without moving the world. Enter a tick for a precise view. The last five minutes can be revisited. Recent recordings have a separate limit."));
         Line(TEXT("Keyboard"),TEXT("Tab moves between controls. Enter or Space activates a button. Esc takes you back one step. F5 closes the explorer."));
         Line(TEXT("Return"), M->bEngineView
-            ? TEXT("Follow a living Lume or close the explorer to see the sea again. F11 returns to Simulate.")
+            ? TEXT("Follow a living Lume or close the explorer to see the world again. F11 returns to Simulate.")
             : TEXT("Follow a living Lume or visit a moment on pause. Close restores your earlier view. Press End in play to return to live time."));
         List->AddSlot().AutoHeight().Padding(0,12).HAlign(HAlign_Left)[ExplorerButton(
             M->bReduced?TEXT("Reduced motion on"):TEXT("Reduced motion off"),

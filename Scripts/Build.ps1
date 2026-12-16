@@ -202,7 +202,7 @@ try{
     # folders opens the desktop menu and connects to the independent engine.
     $windows = Join-Path $Archive 'Windows'
     & "$root\Simulate\Build.ps1" -Destination $windows
-    foreach($name in 'Lumenlife.exe','Engine.exe','Sea141.dll'){
+    foreach($name in 'Lumenlife.exe','Engine.exe','Sea142.dll'){
         $source = Join-Path $windows $name
         Copy-Item -LiteralPath $source -Destination $stage -Force
         if((Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath (Join-Path $stage $name)).Hash){

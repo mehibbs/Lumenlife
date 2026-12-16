@@ -277,18 +277,18 @@ void ALumeStage::Enter(ALandfallController* Controller)
     }else if(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof&&!Social&&
              !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&FParse::Param(FCommandLine::Get(),TEXT("LumeBram"))){
         if(!VisitBram()){
-            BeginWild(709u);Note(TEXT("Could not verify Bram’s grain. Opened the ordinary sea."));
+            BeginWild(709u);Note(TEXT("Could not verify Bram’s grain. Opened the ordinary world."));
         }
     }else if(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof&&!Social&&
              !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&FParse::Param(FCommandLine::Get(),TEXT("LumeYael"))){
         if(!VisitYael()){
-            BeginWild(709u);Note(TEXT("Could not verify Yael’s grip. Opened the ordinary sea."));
+            BeginWild(709u);Note(TEXT("Could not verify Yael’s grip. Opened the ordinary world."));
         }
     }else if(!bProof&&!bBench&&!bWalkthrough&&!bAudioProof&&!Social&&
              !FParse::Param(FCommandLine::Get(),TEXT("LumeReference"))&&
              (FParse::Param(FCommandLine::Get(),TEXT("LumePippa"))||FParse::Param(FCommandLine::Get(),TEXT("LumeGale")))){
         if(!VisitCarrier(FParse::Param(FCommandLine::Get(),TEXT("LumeGale")))){
-            BeginWild(709u);Note(TEXT("This carry could not be verified. Opened the ordinary sea."));
+            BeginWild(709u);Note(TEXT("This carry could not be verified. Opened the ordinary world."));
         }
     }else if(bExplorerProof||bOpenFamily){
         Visit(ExplicitSeed?Seed:709u,9600,false,true);
@@ -414,7 +414,7 @@ void ALumeStage::Visit(uint32 Seed,int32 AtTick,bool bIntro,bool bUseWild,bool S
     Patient.Reset();
     bReturnFromCrossing = false;
     PlayerView = {};
-    WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("Sea %u"),Seed);
+    WorldLabel=Seed==306?TEXT("Opal Deep"):Seed==101?TEXT("Sapphire"):FString::Printf(TEXT("World %u"),Seed);
     Landing=Simulation.Frame.FirstLanding;Hero=Simulation.Frame.Pioneer;
     FlashTime=0;Rate=1;bFreeze=false;bAutoCamera=false;bHelp=false;bPanel=false;
     if(!bUseWild&&Seed==306&&AtTick==3500){

@@ -67,7 +67,7 @@ void ALumeStage::MarkPlace()
     Site->Lens = State.Lens;
     Site->Vacancy.Observe(Site->Then.Area, Simulation.Sample());
     MarkedPlace = Site;
-    Note(TEXT("Place marked for this sea. Use Revisit to compare it later."));
+    Note(TEXT("Place marked for this world. Use Revisit to compare it later."));
 }
 
 void ALumeStage::ObservePlace()
