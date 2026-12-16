@@ -11,10 +11,44 @@ internal sealed partial class Dashboard
 {
     ListBox worlds;
 
+    void LayoutLibrary(bool compact)
+    {
+        bool populated = worlds.Items.Count > 0;
+        Show("LibraryHead", !compact && populated);
+        Show("LibraryBanner", populated);
+        Show("LibraryArt", populated && !compact);
+        Show("OpenHint", populated && !compact);
+        Show("Worlds", populated);
+        Show("Open", populated);
+        Element("Browser").Margin = new Thickness(compact ? 18 : 40, 16, compact ? 18 : 40, 16);
+        Element("EmptyArt").Margin = compact ? new Thickness(0,0,0,20) : new Thickness(0,0,48,0);
+        Element("EmptyArt").MaxHeight = compact ? 112 : 234;
+        Grid.SetColumnSpan(Element("EmptyArt"), compact ? 2 : 1);
+        Grid.SetColumn(Element("EmptyActions"), compact ? 0 : 1);
+        Grid.SetColumnSpan(Element("EmptyActions"), compact ? 2 : 1);
+        Grid.SetRow(Element("EmptyActions"), compact ? 1 : 0);
+        foreach (ListBoxItem item in worlds.Items)
+        {
+            var content = (Grid)item.Content;
+            content.Children[0].Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            content.Children[1].Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
     void BindLibrary()
     {
         worlds = (ListBox)Element("Worlds");
+        // Match the row's 18-unit padding and two-unit focus outline. The
+        // viewport excludes any vertical scrollbar from the header width.
+        worlds.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(
+            delegate(object sender, ScrollChangedEventArgs args) {
+                if (args.ViewportWidth <= 40) return;
+                Element("LibraryHead").HorizontalAlignment = HorizontalAlignment.Left;
+                Element("LibraryHead").Width = args.ViewportWidth - 40;
+            }));
         Click("Load", Browse);
+        Click("EmptyNew", () => StartWorld(true));
+        Click("EmptyQuick", () => StartWorld(false));
         Click("Back", () => Page("Home", "Load"));
         Click("Open", OpenSelected);
         worlds.MouseDoubleClick += delegate(object sender, MouseButtonEventArgs args) {
@@ -40,13 +74,24 @@ internal sealed partial class Dashboard
         foreach (string value in fields)
         {
             row.Children.Add(new TextBlock {
-                Text = value, ToolTip = value, Margin = new Thickness(0, 0, 6, 0),
+                Text = value, ToolTip = value, Margin = new Thickness(0, 0, row.Children.Count == 4 ? 23 : 8, 0),
+                FontSize = row.Children.Count == 0 ? 15 : 14,
+                FontWeight = row.Children.Count == 0 ? FontWeights.SemiBold : FontWeights.Normal,
                 TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = row.Children.Count == 0 ? Surface.Mint : Surface.White
             });
         }
-        var item = new ListBoxItem { Content = row, Tag = world.Id };
-        AutomationProperties.SetName(item, String.Join(", ", fields));
+        var content = new Grid();
+        content.Children.Add(row);
+        string details = String.Format("Age {1}   ·   Population {2}   ·   Deepest generation {3}\nLast played {4}", fields);
+        var compact = new StackPanel { Margin = new Thickness(0,0,22,0) };
+        compact.Children.Add(new TextBlock { Text = fields[0], Foreground = Surface.Mint,
+            FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        compact.Children.Add(new TextBlock { Text = details, Foreground = Surface.White,
+            TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(compact);
+        var item = new ListBoxItem { Content = content, Tag = world.Id };
+        AutomationProperties.SetName(item, fields[0] + ", " + details);
         return item;
     }
 
@@ -58,6 +103,9 @@ internal sealed partial class Dashboard
             worlds.Items.Clear();
             foreach (WorldInfo world in list.Worlds) worlds.Items.Add(Preview(world));
             bool any = worlds.Items.Count > 0;
+            T("LoadHint").Text = any && worlds.Items.Count > 1
+                ? worlds.Items.Count + " worlds, most recently played first. Each opens paused in Simulate."
+                : "Return to your saved sea, paused in Simulate.";
             B("Open").IsEnabled = any;
             Show("Empty", !any);
             if (any)
@@ -65,7 +113,7 @@ internal sealed partial class Dashboard
                 worlds.SelectedIndex = 0;
                 worlds.ScrollIntoView(worlds.SelectedItem);
             }
-            Page("Browser", any ? "Worlds" : "Back");
+            Page("Browser", any ? "Worlds" : "EmptyNew");
         });
     }
 
@@ -115,6 +163,7 @@ internal sealed partial class Dashboard
         preferences = value;
         double zoom = value.Zoom ? 1.25 : 1;
         Element("ContentArea").LayoutTransform = new ScaleTransform(zoom, zoom);
+        Element("ClosingChoice").LayoutTransform = new ScaleTransform(zoom, zoom);
         FitPage();
     }
 

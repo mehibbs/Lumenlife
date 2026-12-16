@@ -81,18 +81,37 @@ internal sealed partial class Dashboard
         Focus(focus);
     }
 
-    // Give field notes and the world picker a bounded viewport of their own.
-    // Only scroll the whole page when the zoomed controls no longer fit.
+    // Work in unscaled units so larger text gets the same reflow as a narrower window.
     void FitPage()
     {
         var content = Element("ContentArea");
         var viewport = Element("Viewport");
         double scale = preferences != null && preferences.Zoom ? 1.25 : 1;
-        double available = viewport.ActualHeight;
-        if (viewport.ActualWidth < content.MinWidth * scale)
-            available -= SystemParameters.HorizontalScrollBarHeight;
-        content.MinHeight = page == "Live" ? 610 : 490;
-        if (available > 0) content.Height = Math.Floor(available / scale);
+        double width = Math.Floor(viewport.ActualWidth / scale);
+        double height = Math.Floor(viewport.ActualHeight / scale);
+        bool narrow = width < 820;
+        content.MinHeight = page == "Home" ? (narrow ? 612 : 402) : page == "Settings" ? 510 : 325;
+        if (page == "Browser" && worlds.Items.Count == 0)
+            content.MinHeight = width < 860 ? 520 : 380;
+        // With too little space for a graph below the pinned toolbar, scroll
+        // the page as one instead of showing a sliver of each observation.
+        bool scrollPage = page == "Live" && height < (narrow ? 488 : 400);
+        if (scrollPage || height < content.MinHeight)
+            width -= Math.Ceiling(SystemParameters.VerticalScrollBarWidth / scale);
+        content.Width = Math.Max(width, content.MinWidth);
+        content.Height = scrollPage ? Double.NaN : Math.Max(height, content.MinHeight);
+        if (page == "Live") LayoutLive(width, scrollPage);
+        if (page == "Browser") LayoutLibrary(width < 860);
+        if (page == "Home")
+        {
+            Element("Home").Margin = new Thickness(narrow ? 22 : 50, 0, narrow ? 22 : 50, 0);
+            Element("Introduction").Margin = new Thickness(0, 0, narrow ? 0 : 42, narrow ? 12 : 0);
+            Grid.SetColumnSpan(Element("Introduction"), narrow ? 2 : 1);
+            Grid.SetColumn(Element("Choices"), narrow ? 0 : 1);
+            Grid.SetColumnSpan(Element("Choices"), narrow ? 2 : 1);
+            Grid.SetRow(Element("Choices"), narrow ? 1 : 0);
+            Element("Sunset").MaxHeight = narrow ? 112 : 235;
+        }
     }
 
     void Show(string name, bool visible)
