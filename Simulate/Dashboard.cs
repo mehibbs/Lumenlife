@@ -10,11 +10,13 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Threading;
 
-[assembly: AssemblyFileVersion("14.3.1.0")]
-[assembly: AssemblyInformationalVersion("14.3.1")]
+[assembly: AssemblyFileVersion("14.4.0.0")]
+[assembly: AssemblyInformationalVersion("14.4")]
 
 internal sealed partial class Dashboard
 {
+    static readonly string Title = "Lumenlife " + Assembly.GetExecutingAssembly()
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
     readonly EngineClient client;
     readonly Window window;
     readonly string folder;
@@ -78,6 +80,7 @@ internal sealed partial class Dashboard
     void Page(string name, string focus)
     {
         page = name;
+        window.Title = Title + (Active ? "  ·  Simulate  ·  " + status.Name : "  ·  Deep Time");
         foreach (var item in new[] { "Home", "Live", "Browser", "Settings" })
             Show(item, name == item);
         FitPage();
@@ -137,13 +140,15 @@ internal sealed partial class Dashboard
     {
         if (overlay == null && name != null) previousFocus = Keyboard.FocusedElement;
         overlay = name;
-        foreach (var item in new[] { "ClosingChoice", "Waiting", "Offline" })
+        foreach (var item in new[] { "ClosingChoice", "Confirmation", "Waiting", "Offline" })
             Show(item, name == item);
+        if (name != "Confirmation") pendingAction = null;
         Show("Shade", name != null);
         SyncMind();
         Element("Pages").IsEnabled = name == null;
         if (name == "Offline") B("Reconnect").Focus();
         if (name == "ClosingChoice") B("CancelClose").Focus();
+        if (name == "Confirmation") B("CancelAction").Focus();
         if (name == null && previousFocus != null)
         {
             previousFocus.Focus();
@@ -291,7 +296,7 @@ internal sealed partial class Dashboard
 
     void StartWorld(bool cinematic)
     {
-        Run("Preparing a new Wild world…", async () => {
+        Run("Preparing a new world…", async () => {
             Accept(await Call("New"));
             Page("Live", "Pause");
             if (cinematic) await Explore(true);
@@ -332,7 +337,7 @@ internal sealed partial class Dashboard
         if (visiting) { cancelVisit = true; return; }
         if (busy) return;
         if (overlay == "Offline") Finish();
-        else if (overlay == "ClosingChoice") Overlay(null);
+        else if (overlay == "ClosingChoice" || overlay == "Confirmation") Overlay(null);
         else if (Active) ChooseClose();
         else Quit();
     }
@@ -346,7 +351,7 @@ internal sealed partial class Dashboard
             return;
         }
         if (busy || args.IsRepeat) return;
-        if (overlay == "ClosingChoice" && args.Key == Key.Escape) Overlay(null);
+        if ((overlay == "ClosingChoice" || overlay == "Confirmation") && args.Key == Key.Escape) Overlay(null);
         else if (overlay != null) return;
         else if (page == "Settings" && args.Key == Key.Escape) EndSettings();
         else if (page == "Browser" && args.Key == Key.Escape) Page("Home", "Load");

@@ -175,7 +175,7 @@ void CheckShelf()
     FBytes Pixels;
     assert(Cold.Pixels(Page, First, Shelf.Scope(), Pixels) == Ok && Pixels.front() == 7);
     assert(!FS::exists(Saved / "FieldGuide1") && !FS::exists(Saved / "Worlds143"));
-    assert(FS::remove(Saved / "ProofWorlds143" / Leaf.c_str()));
+    assert(FS::remove(Saved / "ProofWorlds144" / Leaf.c_str()));
     assert(Cold.Lookup(Leaf, Link) != Ok && Cold.Read(Page, Shelf.Scope(), Shelf.Page) == Ok);
     assert(Cold.Detach(Page, Shelf.Scope(), Second) == Ok && Cold.Remove(Page, true) == Ok);
     std::puts("PASS keep, duplicate, Unicode, retry, search, question, reorder, clipping, restart, cold restore and missing save");

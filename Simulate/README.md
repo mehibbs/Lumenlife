@@ -1,11 +1,11 @@
-# Lumenlife 14.3.1 · Deep Time
+# Lumenlife 14.4 · Deep Time
 
 Open **Lumenlife.exe** in the complete Windows folder. Keep the engine, the DLL and the Lumenlife subfolder together.
 
 ## Start a world
 
 - **New World** opens the cinematic in 3D. Press **Enter** to skip the introduction. Stay in Explore or choose **Open Simulate**.
-- **New World · Quick Start** goes straight to the dashboard at 1×. Each route draws a fresh Wild seed.
+- **New World · Quick Start** goes straight to the dashboard at 1×. Both routes use the same simulation rules and draw a fresh random seed.
 - **Load World** opens the selected world paused. Its name, age, population, deepest generation and last played time help you find the right one. Only the active world can advance.
 
 ## Follow a change
@@ -48,13 +48,17 @@ Click to inspect what’s under the centre dot. **Right-click** switches between
 
 ## Leave it running
 
-Closing the dashboard offers background play or save and exit. You can remember the choice and change it later in Settings. Click the tray icon to return. While the simulation runs, the engine requests that Windows stay awake by default. The display can still turn off. Change this in Settings.
+Choose **Exit…** in Simulate for all three options, even if you’ve set a default for closing the window. You can remember **Continue in background** or **Save and exit** and change that choice later in Settings. Click the tray icon to return. While the simulation runs, the engine requests that Windows stay awake by default. The display can still turn off. Change this in Settings.
+
+**Exit without saving…** asks for confirmation every time. It keeps the latest completed save or autosave and discards progress after that point. A new world already has a starting save. Returning to the **Main menu** still saves first.
+
+To remove a world, go to **Load World**, select it and choose **Delete world…**. Check the name before confirming. This permanently deletes its save and recovery copy. Cancel keeps the world.
 
 ## Protect your discoveries
 
 The engine autosaves every five real minutes in either view. Save manually before leaving if you want a specific point protected. Each save replaces the present and keeps one recovery copy. A failed autosave leaves the simulation running and retries. Check the warning and save again before quitting. Unsaved progress can be lost if the engine stops unexpectedly.
 
-This desktop patch uses the same engine and worlds as 14.3. Close the previous dashboard with **Save and exit** before starting 14.3.1. Worlds are private to your Windows account under `%LOCALAPPDATA%\Lumenlife\DeepTime143\Worlds`. This build uses its own save format. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
+14.4 starts with a separate save folder under `%LOCALAPPDATA%\Lumenlife\DeepTime144\Worlds`. Earlier worlds stay with their original builds. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
 
 If the last Lume dies, the run ends. The empty world remains available. Choose **New World** to try again.
 

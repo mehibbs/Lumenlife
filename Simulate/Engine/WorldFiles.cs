@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using Microsoft.Win32.SafeHandles;
 
 internal sealed class WorldFiles
 {
@@ -85,26 +88,83 @@ internal sealed class WorldFiles
         using (var sha = SHA256.Create()) return sha.ComputeHash(file);
     }
 
+    Checkpoint Verify(FileStream file, Func<Checkpoint, byte[], bool> restore)
+    {
+        try { return Checkpoint.Read(file, Id, restore); }
+        catch (EndOfStreamException) { }
+        catch (InvalidDataException) { }
+        catch (CryptographicException) { }
+        catch (ArgumentOutOfRangeException) { }
+        return null;
+    }
+
     Checkpoint Read(string path, Func<Checkpoint, byte[], bool> restore)
     {
         if (!Exists(path, false)) return null;
         using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            try
-            {
-                Checkpoint valid = Checkpoint.Read(file, Id, restore);
-                if (valid != null) return valid;
-            }
-            catch (EndOfStreamException) { }
-            catch (InvalidDataException) { }
-            catch (CryptographicException) { }
-            catch (ArgumentOutOfRangeException) { }
+            Checkpoint valid = Verify(file, restore);
+            if (valid != null) return valid;
             // A sealed file can still fail native validation. Record the
             // exact bytes rejected on this handle before trying the backup.
             // Sharing failures, out of memory and other I/O errors propagate.
             if (restore != null && path == present) rejectedPresent = Fingerprint(file);
             return null;
         }
+    }
+
+    // Lock both slots before removing either. Delete through the handles
+    // we authenticated, so a later path lookup cannot target another file.
+    [DllImport("kernel32.dll")]
+    static extern bool SetFileInformationByHandle(SafeFileHandle handle, int infoClass,
+        ref byte deleteFile, uint size);
+
+    static FileStream LockSlot(string path)
+    {
+        if (!Exists(path, false)) return null;
+        return new FileStream(path, FileMode.Open, FileSystemRights.Read | FileSystemRights.Delete,
+            FileShare.None, 4096, FileOptions.None);
+    }
+
+    static bool SetRemoval(FileStream file, byte delete)
+    {
+        const int FileDispositionInfo = 4;
+        return SetFileInformationByHandle(file.SafeFileHandle, FileDispositionInfo, ref delete, 1);
+    }
+
+    internal static void Delete(string profile, string key)
+    {
+        var world = new WorldFiles(profile, key.Split(':')[0]);
+        try
+        {
+            CheckPath(world.folder);
+            using (var current = LockSlot(world.present))
+            using (var backup = LockSlot(world.previous))
+            {
+                Checkpoint latest = current == null ? null : world.Verify(current, null);
+                Checkpoint recovery = backup == null ? null : world.Verify(backup, null);
+                Checkpoint listed = latest ?? recovery;
+                if (listed == null || listed.World.DeleteKey != key)
+                    throw new InvalidOperationException("The save changed. Reopen Load World and check your selection.");
+                // Never touch an unidentified file, even in a known slot.
+                if (recovery != null && !SetRemoval(backup, 1)) throw new IOException();
+                if (latest != null && !SetRemoval(current, 1))
+                {
+                    // Undo the pending removal while the recovery handle is open.
+                    if (recovery != null) SetRemoval(backup, 0);
+                    throw new IOException();
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            if (!(error is IOException || error is UnauthorizedAccessException)) throw;
+            throw new IOException("Could not finish deleting this world. Check folder access and reopen Load World.");
+        }
+        // Only remove an empty directory. Preserve unrelated files and snapshots.
+        try { Directory.Delete(world.folder); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     internal Checkpoint Open(Func<Checkpoint, byte[], bool> restore)

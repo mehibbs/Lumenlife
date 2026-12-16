@@ -20,6 +20,7 @@ internal sealed partial class Dashboard
         Show("OpenHint", populated && !compact);
         Show("Worlds", populated);
         Show("Open", populated);
+        Show("DeleteWorld", populated);
         Element("Browser").Margin = new Thickness(compact ? 18 : 40, 16, compact ? 18 : 40, 16);
         Element("EmptyArt").Margin = compact ? new Thickness(0,0,0,20) : new Thickness(0,0,48,0);
         Element("EmptyArt").MaxHeight = compact ? 112 : 234;
@@ -51,6 +52,7 @@ internal sealed partial class Dashboard
         Click("EmptyQuick", () => StartWorld(false));
         Click("Back", () => Page("Home", "Load"));
         Click("Open", OpenSelected);
+        Click("DeleteWorld", DeleteSelected);
         worlds.MouseDoubleClick += delegate(object sender, MouseButtonEventArgs args) {
             if (ItemsControl.ContainerFromElement(worlds, args.OriginalSource as DependencyObject) is ListBoxItem)
                 OpenSelected();
@@ -90,16 +92,30 @@ internal sealed partial class Dashboard
         compact.Children.Add(new TextBlock { Text = details, Foreground = Surface.White,
             TextWrapping = TextWrapping.Wrap });
         content.Children.Add(compact);
-        var item = new ListBoxItem { Content = content, Tag = world.Id };
+        var item = new ListBoxItem { Content = content, Tag = world };
         AutomationProperties.SetName(item, fields[0] + ", " + details);
         return item;
     }
 
-    void Browse()
+    void Browse() { RefreshLibrary(null); }
+
+    void DeleteSelected()
     {
-        Run("Finding your saved worlds…", async () => {
+        var item = worlds.SelectedItem as ListBoxItem;
+        if (item == null) return;
+        var world = (WorldInfo)item.Tag;
+        Confirm("Delete " + world.Name + "?",
+            "This permanently deletes the saved world and its recovery copy. You can’t undo this.",
+            "Delete world", () => RefreshLibrary(world));
+    }
+
+    void RefreshLibrary(WorldInfo remove)
+    {
+        Run(remove == null ? "Finding your saved worlds…" : "Deleting " + remove.Name + "…", async () => {
+            if (remove != null) await Call("Delete", remove.DeleteKey);
             Reply list = await Call("List");
             Accept(list);
+            Inform("");
             worlds.Items.Clear();
             foreach (WorldInfo world in list.Worlds) worlds.Items.Add(Preview(world));
             bool any = worlds.Items.Count > 0;
@@ -122,7 +138,7 @@ internal sealed partial class Dashboard
         var item = worlds.SelectedItem as ListBoxItem;
         if (item == null) return;
         Run("Opening your world paused…", async () => {
-            Accept(await Call("Load", (string)item.Tag));
+            Accept(await Call("Load", ((WorldInfo)item.Tag).Id));
             await ReadFrame();
             Page("Live", "Pause");
         });
@@ -164,6 +180,7 @@ internal sealed partial class Dashboard
         double zoom = value.Zoom ? 1.25 : 1;
         Element("ContentArea").LayoutTransform = new ScaleTransform(zoom, zoom);
         Element("ClosingChoice").LayoutTransform = new ScaleTransform(zoom, zoom);
+        Element("Confirmation").LayoutTransform = new ScaleTransform(zoom, zoom);
         FitPage();
     }
 

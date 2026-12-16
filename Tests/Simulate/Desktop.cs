@@ -299,6 +299,8 @@ internal static partial class DesktopProof
         Capture("Browser", "Empty");
         Click("Back");
         Click("Quick");
+        Require(window.Title.Contains("14.4") && window.Title.Contains("Simulate") &&
+            !((TextBlock)window.FindName("Status")).Text.Contains("Wild"), "Simulate version or footer");
         Require((int)Get(Get(dashboard, "status"), "Speed") == 1 &&
             ((TextBlock)window.FindName("SeaTitle")).Text == "Your World", "Quick Start or map heading");
         InspectRunning();
@@ -332,11 +334,46 @@ internal static partial class DesktopProof
         Require((int)Get(dashboard, "requested") == 1, "Loaded world did not default to 1×");
         Require(cancel.Cancel && (string)Get(dashboard, "overlay") == "ClosingChoice", "Close prompt");
         Capture("Live", "Close");
-        Click("CancelClose");
+        Click("DiscardExit");
+        Capture("Live", "Discard");
+        Click("CancelAction");
+        Require(!(bool)Get(dashboard, "finished") && (string)Get(dashboard, "overlay") == null,
+            "Cancelling discard did not return to Simulate");
         Click("Menu");
         CheckMovement();
-        Click("Exit");
-        Require((bool)Get(dashboard, "finished"), "Exit");
+        Click("HomeSettings");
+        ((CheckBox)window.FindName("Zoom")).IsChecked = true;
+        ((RadioButton)window.FindName("Quit")).IsChecked = true;
+        Click("Apply");
+        Click("Load");
+        worlds.SelectedIndex = 1;
+        Capture("Browser", "TwoWorlds", 650, 480);
+        Click("DeleteWorld");
+        Require(((TextBlock)window.FindName("ConfirmTitle")).Text.Contains((string)Get(state, "Name")),
+            "Confirmation did not identify the selected world");
+        Capture("Browser", "Delete", 650, 480);
+        Click("CancelAction");
+        Require(worlds.Items.Count == 2 && worlds.SelectedIndex == 1, "Cancelled delete lost selection");
+        Click("DeleteWorld");
+        Click("ConfirmAction");
+        Require(worlds.Items.Count == 1 && (string)Get(((ListBoxItem)worlds.Items[0]).Tag, "Id") != id,
+            "Wrong world deleted");
+        Click("DeleteWorld");
+        Click("ConfirmAction");
+        Require(worlds.Items.Count == 0 && ((Button)window.FindName("DeleteWorld")).Visibility == Visibility.Collapsed,
+            "Deleting final world did not restore the empty list");
+        Click("EmptyQuick");
+        Thread.Sleep(400);
+        Click("Pause");
+        string fresh = (string)Get(Get(dashboard, "status"), "Id");
+        string save = Path.Combine(profile, "Worlds", fresh, "Present.sea");
+        Click("ExitOptions");
+        Capture("Live", "CloseLarge", 650, 480);
+        ((CheckBox)window.FindName("Remember")).IsChecked = true;
+        Click("DiscardExit");
+        Click("ConfirmAction");
+        Require((bool)Get(dashboard, "finished") && File.Exists(save) && !File.Exists(save + ".previous") &&
+            File.ReadAllText(Path.Combine(profile, "Desktop.settings")).Contains("Quit"), "Discard saved or changed settings");
         Console.WriteLine("PASS menu, settings, empty list, Quick Start, charts, held sample, field notes, focus, larger text, save/load, close and exit");
     }
 

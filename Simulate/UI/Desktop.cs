@@ -14,6 +14,7 @@ internal sealed partial class Dashboard
     Forms.NotifyIcon tray;
     Forms.ContextMenuStrip trayMenu;
     bool visiting, retryIntro, cancelVisit;
+    Action pendingAction;
     WindowState restoreState = WindowState.Normal;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -44,6 +45,20 @@ internal sealed partial class Dashboard
             window.Icon = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty,
                                                              BitmapSizeOptions.FromEmptyOptions());
         Click("CancelClose", () => Overlay(null));
+        Click("ExitOptions", ShowExitOptions);
+        Click("CancelAction", () => Overlay(null));
+        Click("ConfirmAction", () => {
+            Action confirmed = pendingAction;
+            Overlay(null);
+            if (confirmed != null) confirmed();
+        });
+        Click("DiscardExit", () => Confirm("Exit without saving?",
+            "You’ll lose any progress in " + status.Name + " since the last save. " +
+            "The latest save or autosave will still be available in Load World.",
+            "Exit without saving", () => Run("Closing Lumenlife…", async () => {
+                await Call("Discard");
+                Finish();
+            })));
         Click("Background", () => ConfirmClose("Tray"));
         Click("SaveExit", () => ConfirmClose("Quit"));
         window.StateChanged += delegate {
@@ -58,13 +73,24 @@ internal sealed partial class Dashboard
     {
         if (preferences.Close == "Quit") Quit();
         else if (preferences.Close == "Tray") Background();
-        else
-        {
-            Option("Remember").IsChecked = false;
-            T("CloseMessage").Text = status.Name + (status.Speed == 0 ? " will stay paused" : " will keep running") +
-                " in the background. Use the Lumenlife icon in the notification area to return.";
-            Overlay("ClosingChoice");
-        }
+        else ShowExitOptions();
+    }
+
+    void ShowExitOptions()
+    {
+        Option("Remember").IsChecked = false;
+        T("CloseMessage").Text = status.Name + (status.Speed == 0 ? " will stay paused" : " will keep running") +
+            " in the background. Use the Lumenlife icon in the notification area to return.";
+        Overlay("ClosingChoice");
+    }
+
+    void Confirm(string title, string message, string label, Action action)
+    {
+        T("ConfirmTitle").Text = title;
+        T("ConfirmMessage").Text = message;
+        B("ConfirmAction").Content = label;
+        pendingAction = action;
+        Overlay("Confirmation");
     }
 
     void ConfirmClose(string choice)

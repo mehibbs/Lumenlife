@@ -14,7 +14,7 @@ internal sealed partial class Engine : IDisposable
 {
     static class Core
     {
-        const string Dll = "Sea143.dll";
+        const string Dll = "Sea144.dll";
         [DllImport(Dll)] internal static extern int StartSea(uint seed);
         [DllImport(Dll)] internal static extern int StepSea(int steps);
         [DllImport(Dll)] internal static extern int SeaTick();
@@ -155,7 +155,11 @@ internal sealed partial class Engine : IDisposable
                 changed.Set();
                 return Status();
             }
-            if (request.Verb == "New" || request.Verb == "Load")
+            if (request.Verb == "Delete")
+            {
+                if (saved != null) throw new InvalidOperationException("Return to Load World before deleting a save.");
+            }
+            else if (request.Verb == "New" || request.Verb == "Load")
             {
                 if (saved != null) throw new InvalidOperationException("Return to the menu before opening another world.");
             }
@@ -214,6 +218,9 @@ internal sealed partial class Engine : IDisposable
                             if (stopped && remaining != 0) throw new InvalidOperationException(StopMessage);
                         }
                         return Status();
+                    case "Discard":
+                        if (visit.Length != 0) throw new InvalidOperationException("Close Explore before exiting.");
+                        break;
                     case "Save":
                     case "Menu":
                         break;
@@ -226,7 +233,20 @@ internal sealed partial class Engine : IDisposable
 
         lock (writer)
         {
-            if (request.Verb == "New" || request.Verb == "Load")
+            if (request.Verb == "Delete")
+                WorldFiles.Delete(profile, request.Value);
+            else if (request.Verb == "Discard")
+            {
+                // An autosave already publishing may finish. Stop the clock
+                // and detach under both locks before any retry can start.
+                lock (native)
+                {
+                    Pace(0);
+                    LeaveWorld();
+                    stopping = true;
+                }
+            }
+            else if (request.Verb == "New" || request.Verb == "Load")
                 Open(request.Verb == "New", request.Value);
             else
             {

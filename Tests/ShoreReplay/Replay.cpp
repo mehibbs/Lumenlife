@@ -147,7 +147,7 @@ namespace
         for(const auto* Flag:{"-LumeProof","-LumeAudioProof","-LumeDawnProof","-LumeLearnProof",
             "-LumeWatch","-LumeCapture","-LumeBench","-LumeTour"}){
             FCommandLine::Flags=Flag;
-            assert(SaveFolder()=="ReplayFixture/ProofWorlds143");
+            assert(SaveFolder()=="ReplayFixture/ProofWorlds144");
         }
         FCommandLine::Flags="";
         assert(SaveFolder()=="ReplayFixture/Worlds143");

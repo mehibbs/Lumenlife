@@ -1,4 +1,4 @@
-Lumenlife 14.3   /   Deep Time
+Lumenlife 14.4   /   Deep Time
 
 Keep a question from a live world, revisit the evidence after a long jump and share a picture story.
 
@@ -111,5 +111,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Tools/Audio. The recordings and effects work offline.
 
-The desktop engine keeps its worlds in DeepTime143. Open older worlds in the
+The desktop engine keeps its worlds in DeepTime144. Open older worlds in the
 version that saved them.

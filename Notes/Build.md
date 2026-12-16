@@ -1,4 +1,4 @@
-# Build, test and capture Lumenlife 14.3.1
+# Build, test and capture Lumenlife 14.4
 
 ## Deep Time
 
@@ -23,7 +23,9 @@ For the complete game, use a fresh archive path. The release phase builds the ed
 
 Open **Saved/DeepRelease/Windows/Lumenlife.exe**. The root launcher uses the default staged package. When that package is in use, add `-IsolatedStage` and a fresh `-Tag` to the release command. This stages under `Saved/Checks/<tag>/Stage`, leaves the running game alone and launches from the new archive when you open its Lumenlife.exe. The inner Shipping executable needs a live session for ordinary play. The new [player guide](../Simulate/README.md) describes the routes and saves. The older sections below also cover standalone research and previous releases. Use their original versions for version-specific instructions.
 
-The 14.3.1 patch updates the desktop application and guide. The engine, Unreal runtime and save location remain at 14.3. For the Mind viewer, the `mind` phase drives a non-activating offscreen WPF window against an isolated engine. It checks the first decision fixture, individual controls, hand availability, switching subjects, inactive views and extinction. Use `-Phase pace` on a quiet machine for short repeated comparisons at each speed. It alternates the order of never opened, closed and visible Mind views. Timings include UI work and are sensitive to machine load.
+The root **Play Lumenlife.cmd** checks for the 14.4 engine library and both views in the default stage. An isolated build leaves that shortcut unchanged. Run a normal Release to update it. The engine and view checks use disposable profiles to test exit without saving and confirmed deletion.
+
+For the Mind viewer, the `mind` phase drives a non-activating offscreen WPF window against an isolated engine. It checks the first decision fixture, individual controls, hand availability, switching subjects, inactive views and extinction. Use `-Phase pace` on a quiet machine for short repeated comparisons at each speed. It alternates the order of never opened, closed and visible Mind views. Timings include UI work and are sensitive to machine load.
 
 For Explore, run `./Tests/WatchView/Run.ps1` for flight geometry and camera transitions. The packaged `pair` check above drives WASD and mouse axes through the controller while paused, checks the pointer toggle, Ctrl+S and Follow, then verifies the engine continues exactly. Inspect `Flight.png` under each visit’s saved directory. In a window, check that moving the mouse past the screen edge keeps turning, Alt+Tab releases the pointer, and right-click lets you resume flight. Check that the centre dot selects a Lume and that the cursor can still reach Help and Save.
 

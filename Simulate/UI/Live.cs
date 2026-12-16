@@ -36,7 +36,7 @@ internal sealed partial class Dashboard
     {
         ((ScrollViewer)Element("Observations")).VerticalScrollBarVisibility =
             scrollPage ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
-        bool splitHeader = width < 810;
+        bool splitHeader = width < 880;
         DockPanel.SetDock(Element("Actions"), splitHeader ? Dock.Bottom : Dock.Right);
         Element("Actions").Margin = new Thickness(0, splitHeader ? 8 : 0, 0, 0);
         DockPanel.SetDock(Element("Clock"), splitHeader ? Dock.Top : Dock.Left);
@@ -326,7 +326,7 @@ internal sealed partial class Dashboard
         AutomationProperties.SetName(draws["Stats"], summaryStats);
         string cadence = mindOpen ? "Decisions every 6 ticks   ·   16 ticks per world second" :
             "Chart interval " + (recent ? 4 : frame.Values[Metric.Spacing] / 16) + " world seconds";
-        string summary = "Wild   ·   Autosaves every 5 real minutes   ·   " + cadence;
+        string summary = "Autosaves every 5 real minutes   ·   " + cadence;
         if ((DateTime.UtcNow - manualSave).TotalSeconds < 6) summary = "World saved.";
         if (status.Extinct) summary = "The last Lume has died. This run has ended.";
         T("Status").ToolTip = T("Status").Text = summary;

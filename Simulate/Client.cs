@@ -16,6 +16,10 @@ internal sealed class WorldInfo
     internal long Tick;
     internal int Population, Depth;
     internal DateTime PlayedUtc;
+    internal string DeleteKey
+    {
+        get { return Id + ":" + PlayedUtc.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture); }
+    }
 }
 
 // Exact LLDecision layout on Windows x64. The host copies one record while
@@ -113,7 +117,7 @@ internal sealed class EngineClient
         string test = Environment.GetEnvironmentVariable("LUMENLIFE_PROFILE");
         if (!String.IsNullOrWhiteSpace(test)) return Path.GetFullPath(test);
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Lumenlife", "DeepTime143");
+            "Lumenlife", "DeepTime144");
     }
 
     internal Reply Connect()
@@ -189,7 +193,7 @@ internal static class EngineWire
         using (var sha = SHA256.Create())
         {
             byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(identity + "|" + path));
-            return "Lumen143-" + BitConverter.ToString(hash, 0, 16).Replace("-", "");
+            return "Lumen144-" + BitConverter.ToString(hash, 0, 16).Replace("-", "");
         }
     }
 

@@ -135,6 +135,63 @@ internal static class Check
         Console.WriteLine("Wild 709 decision 34 at 202 through 35 at 208, selection and memory exact");
     }
 
+    static void CheckWorldManagement()
+    {
+        client.Call("Menu");
+        ExpectRefusal(delegate { client.Call("Discard"); });
+        ExpectRefusal(delegate { client.Call("Delete", "..:1"); });
+        int count = client.Call("List").Worlds.Length;
+        Reply world = client.Call("New", "709");
+        ExpectRefusal(delegate { client.Call("Delete", client.Call("List").Worlds[0].DeleteKey); });
+        string ticket = client.Call("BeginVisit").Visit;
+        ExpectRefusal(delegate { client.Call("Discard"); });
+        client.Call("EndVisit", ticket);
+        Step(32);
+        Reply saved = client.Call("Save");
+        string file = Path.Combine(profile, "Worlds", world.Id, "Present.sea");
+        string backup = file + ".previous";
+        byte[] presentBytes = File.ReadAllBytes(file);
+        byte[] backupBytes = File.ReadAllBytes(backup);
+        using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Step(64);
+            ExpectRefusal(delegate { client.Call("Quit"); });
+            client.Call("Discard");
+        }
+        Thread.Sleep(500);
+        client = new EngineClient(profile);
+        Require(client.Connect().Session == "" && File.ReadAllBytes(file).SequenceEqual(presentBytes) &&
+            File.ReadAllBytes(backup).SequenceEqual(backupBytes), "Discard changed the save or recovery copy");
+        string stale = client.Call("List").Worlds.Single(w => w.Id == world.Id).DeleteKey;
+        Reply loaded = client.Call("Load", world.Id);
+        Require(loaded.Tick == saved.Tick && loaded.Hash == saved.Hash, "Discard lost the last save");
+        Step(16);
+        client.Call("Menu");
+        ExpectRefusal(delegate { client.Call("Delete", stale); });
+        string key = client.Call("List").Worlds.Single(w => w.Id == world.Id).DeleteKey;
+        using (File.Open(backup, FileMode.Open, FileAccess.Read, FileShare.None))
+            ExpectRefusal(delegate { client.Call("Delete", key); });
+        Require(File.Exists(file) && File.Exists(backup), "Locked deletion removed a slot");
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+        try { ExpectRefusal(delegate { client.Call("Delete", key); }); }
+        finally { File.SetAttributes(file, FileAttributes.Normal); }
+        Require(File.Exists(backup), "Failed deletion lost recovery");
+        File.WriteAllText(file + ".protected", "keep");
+        client.Call("Delete", key);
+        Require(!File.Exists(file) && !File.Exists(backup) && File.ReadAllText(file + ".protected") == "keep" &&
+            client.Call("List").Worlds.Length == count, "Deletion affected the wrong files");
+        ExpectRefusal(delegate { client.Call("Load", world.Id); });
+        Reply damaged = client.Call("New", "710");
+        client.Call("Menu");
+        string corrupt = Path.Combine(profile, "Worlds", damaged.Id, "Present.sea");
+        File.WriteAllText(corrupt, "unrecognised");
+        string recoveryKey = client.Call("List").Worlds.Single(w => w.Id == damaged.Id).DeleteKey;
+        client.Call("Delete", recoveryKey);
+        Require(File.ReadAllText(corrupt) == "unrecognised" && !File.Exists(corrupt + ".previous"),
+            "Deletion must leave unsupported files untouched");
+        Console.WriteLine("Discard after failed save, cold restore, stale and locked deletion, protected files passed");
+    }
+
     static void CheckRecovery()
     {
         Reply previous = client.Call("Save");
@@ -350,6 +407,7 @@ internal static class Check
         CheckRetry();
         if (phase == "engine") CheckDecisions();
         CheckExtinction();
+        if (phase == "engine") CheckWorldManagement();
     }
 
     static int Main(string[] args)

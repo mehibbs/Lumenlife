@@ -18,14 +18,14 @@ Eventually we’d love to see populations evolve in isolation on a finite planet
 
 ## How do I play?
 
-**Lumenlife 14.3.1 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
+**Lumenlife 14.4 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. In a source checkout, [build the game](#how-do-i-build-or-contribute) and open **Play Lumenlife.cmd**. The Simulate title bar shows the version and world name.
 
 1. **Start a world.** Choose **New World** for the cinematic opening in 3D or **New World · Quick Start** to watch a new world at 1× in Simulate.
 2. **Spot a change.** Watch the population and the number of surviving founding lines. Select a Lume on the map to see its age, energy and family while time keeps moving. Compare walking and swimming on **Movement**, or choose **Open in 3D** to pause and visit.
 3. **Watch a decision.** Select **Mind** in the Lume tab or press **M**. Pick a row to hold a decision and choose **Turn** to see how senses and memory shaped the command. **Latest** returns to the stream. [Explore the whole network](Simulate/README.md#inside-a-decision).
 4. **Follow a swimmer.** Use **Space** to run or pause and **5** to follow your selection. Fly with **WASD**, look with the mouse and right-click for the cursor. Press **Ctrl+S** to save or **F11** to return to Simulate.
 
-**14.3.1 uses your existing 14.3 worlds.** If the previous desktop is open, choose **Save and exit** before launching the patch. **Load World** reopens a saved world paused. One standalone engine keeps the same world alive across both views. The [Deep Time guide](Simulate/README.md) covers controls, background play, saves and limits.
+**14.4 starts with its own save folder.** Earlier worlds stay with their original builds. In Simulate, **Exit… → Exit without saving…** keeps your last save or autosave. **Load World** lets you reopen a world paused or permanently delete it and its recovery copy. One standalone engine keeps the same world alive across both views. The [Deep Time guide](Simulate/README.md) covers controls, background play, saves and limits.
 
 ## How does it work?
 
