@@ -193,6 +193,28 @@ static void Contact()
 #include "Tide.inl"
 #include "Grace.inl"
 
+#ifndef REFERENCE
+static void CheckKelp(FLumeFrame Frame)
+{
+    FPatch First, Later;
+    KelpBed(Frame,First);
+    Frame.Time = 133.f;
+    KelpBed(Frame,Later);
+    Validate(First);
+    Validate(Later);
+    assert(First.P.Num() > 0 && First.P.Num() == Later.P.Num());
+    for (int I = 0; I < First.P.Num(); ++I)
+    {
+        // Growth stays below the swimming plane. Only the material bends
+        // with time, and the displacement never raises the tip.
+        assert((First.P[I] - Later.P[I]).Size() == 0.);
+        assert(First.P[I].Z < -180.);
+        if (First.UV[I].Y == 0.) assert(First.P[I].Z == PelagicFloor);
+    }
+    std::printf("PASS stable submerged kelp bed, %d triangles\n",First.Tri.Num()/3);
+}
+#endif
+
 int main()
 {
     std::setvbuf(stdout,nullptr,_IONBF,0);
@@ -202,11 +224,13 @@ int main()
     Terrain(Route,false);
     Terrain(Route,true);
     auto Wild=World(709,LL_RULE_WILD,0);
-    Terrain(Read(Wild),false);
+    const auto Opening = Read(Wild);
+    Terrain(Opening,false);
     Historical();
     Sweep(71028,23838,302,51,{172,23526,18},true);
     Sweep(71002,13315,122,63,{281,12353,8},false);
 #ifndef REFERENCE
+    CheckKelp(Opening);
     Pearl();
 #endif
 }

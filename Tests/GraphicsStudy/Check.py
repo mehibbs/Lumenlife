@@ -17,6 +17,7 @@ sys.modules["unreal"] = types.SimpleNamespace(MaterialEditingLibrary=None, Edito
 
 import BuildLumeLight
 import GraphicsStudy
+import Discovery
 
 
 class Graph:
@@ -44,11 +45,11 @@ class Graph:
 
 def compile_expression(prop, expression, compiler, workspace):
     _, inputs, code = expression
-    dimensions = {"Site": 3, "BedCentre": 3, "Dye": 3, "ViewRay": 3, "FilmNormal": 3,
+    dimensions = {"Site": 3, "BedCentre": 3, "Dye": 3, "ViewRay": 3, "FilmNormal": 3, "SunDirection": 3,
                   "SurfaceUV": 2, "TissueUV": 2}
     fields = ["float%d %s : TEXCOORD%d" % (dimensions.get(key, 1), key, i)
               for i, key in enumerate(inputs)]
-    size = 1 if prop == "ROUGHNESS" else 3
+    size = 3 if prop in ("NORMAL", "BASE_COLOR", "EMISSIVE_COLOR", "WORLD_POSITION_OFFSET") else 1
     source = "#define PIXELSHADER 1\nfloat%d main(%s) : SV_Target {\n%s\n}" % (
         size, ", ".join(fields), code)
     path = workspace / "Expression.hlsl"
@@ -93,6 +94,25 @@ def check(study, folder):
             assert changes == outputs[key]
 
 
+def check_explore():
+    # Simulate only the volume node connections made through the editor.
+    # Compile the actual expression strings and verify the generated assets.
+    water = next(row for row in Discovery.PRESETS if row[0] == "Water14")
+    assert water[1] == "MSM_SINGLE_LAYER_WATER"
+    outputs = []
+    Discovery.volume_output = outputs.append
+    with tempfile.TemporaryDirectory() as temp:
+        for key, _, _, build_graph in Discovery.PRESETS:
+            graph = Graph(build_graph, f"Lumen/M_{key}.uasset")
+            for prop, expression in graph.outputs.items():
+                compile_expression(prop, expression, sys.argv[1], Path(temp))
+            print("Explore", key, len(graph.outputs), "expressions")
+            if key == "Water14":
+                assert outputs == [graph]
+                assert "SunDirection" in graph.outputs["EMISSIVE_COLOR"][1]
+
+
 if __name__ == "__main__":
     GraphicsStudy.build = check
     GraphicsStudy.build_study(BuildLumeLight.PRESETS)
+    check_explore()

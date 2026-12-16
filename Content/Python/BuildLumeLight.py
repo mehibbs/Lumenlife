@@ -7,6 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from BuildLumeMaterials import build
 import LivingSea as sea
 import LivingTissue as tissue
+import Discovery
 
 PRESETS = (
     ("Skin8", "MSM_DEFAULT_LIT", "BLEND_OPAQUE", tissue.skin),
@@ -23,12 +24,13 @@ PRESETS = (
 
 if __name__ == "__main__":
     flags = ue.SystemLibrary.get_command_line().lower().split()
-    selected = [p for p in PRESETS if "-lumelight=" + p[0].lower() in flags]
+    available = PRESETS + Discovery.PRESETS
+    selected = [p for p in available if "-lumelight=" + p[0].lower() in flags]
     if not selected and any(flag.startswith("-lumelight=") for flag in flags):
         raise RuntimeError("Unknown Living Light material")
     if "-lumegraphicsstudy" in flags:
         from GraphicsStudy import build_study
         build_study(PRESETS)
     else:
-        build(selected or PRESETS)
+        build(selected or available)
     ue.log("LUMEN_LIGHT_OK")

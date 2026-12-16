@@ -181,8 +181,8 @@ static void BuildBed(const FLumeFrame& F,FPatch& M)
             // The dry crowns keep rusty, wind-scoured ridges above a
             // cooler band of green as the water exposes the shelf.
             const float High=Fade(15.f,52.f,H/8.7f+7.f*V);
-            C=Mix(C,FLinearColor(.37f,.139f,.062f)*(.59f+.84f*Mineral),.83f*High);
-            C=Mix(C,FLinearColor(.061f,.203f,.148f),.41f*(1.f-High)*Lichen);
+            C=Mix(C,FLinearColor(.35f,.167f,.086f)*(.59f+.84f*Mineral),.72f*High);
+            C=Mix(C,FLinearColor(.052f,.252f,.164f),.60f*(1.f-High)*Lichen);
         }
         if(H>-210.f)C=Strata(F,X,Y,H/8.7f+ShelfDatum,V,C);
         C.A=.26f+.35f*Lichen;
@@ -192,6 +192,57 @@ static void BuildBed(const FLumeFrame& F,FPatch& M)
 }
 
 #include "CoastDetail.inl"
+
+// A submerged backdrop below the swimmers. One static batch, no collision,
+// handles or food lights. Its shader bends only the tips using viewed time.
+constexpr double PelagicFloor = -485.;
+constexpr float KelpFadeEnd = 166.f;
+static void KelpBed(const FLumeFrame& Frame, FPatch& Mesh)
+{
+    FRandomStream Sites(int32(Frame.Seed ^ 0xd73b321fu));
+    constexpr int32 Segments = 12;
+    for (int32 Site = 0; Site < 640; ++Site)
+    {
+        const float X = Sites.FRandRange(-500.f, FLumeFrame::Width + 500.f);
+        const float Y = Sites.FRandRange(-500.f, FLumeFrame::Depth + 500.f);
+        const float Patch = Grain(X*.0011, Y*.0017);
+        if (Patch < -.17f) continue;
+        FRandomStream Local(int32(Frame.Seed ^ (uint32(Site) * 0x9e3779b9u)));
+        const float Heading = .42f + 1.72f*Patch;
+        const float Size = Local.FRandRange(128.f, 254.f);
+        const FLinearColor Tip = Mix(FLinearColor(.024f,.239f,.213f,.59f),
+                                     FLinearColor(.124f,.118f,.283f,.47f), Fade(-.09f,.48f,Patch));
+        const int32 Count = Local.RandRange(7, 14);
+        for (int32 Blade = 0; Blade < Count; ++Blade)
+        {
+            const float Phase = Local.FRand()*Tau;
+            const float Reach = Local.FRandRange(.43f,1.f)*Size;
+            const float Width = Reach*Local.FRandRange(.067f,.194f);
+            const FVector Along = Azimuth(Heading + Local.FRandRange(-.64f,.64f));
+            const FVector Root = FVector(X,Y,PelagicFloor) + Azimuth(Phase)*Local.FRandRange(6.f,102.f);
+            const float Twist = Local.FRandRange(-1.8f,1.8f);
+            for (int32 J = 0; J <= Segments; ++J)
+            {
+                const float T = float(J)/Segments;
+                const float Arc = T*(.60f*T+.18f*FMath::Sin(Phase+6.f*T));
+                const FVector P = Root + (Along*Arc + Up*T)*Reach;
+                const FVector Side = Azimuth(Heading + Twist*T + Phase);
+                const FVector Normal = FVector::CrossProduct(Side,Up+Along*Arc).GetSafeNormal();
+                const float Flute = .86f+.14f*FMath::Cos(Phase+31.f*T);
+                const float Half = Width*Flute*(.035f+FMath::Sin(.5f*Tau*T));
+                const FVector Edge = Side*Half;
+                const int32 First = Mesh.V(P-Edge,Normal,Tip,FVector2D(0,T));
+                Mesh.V(P+Normal*(Half*.42f),Normal,Tip,FVector2D(.5,T));
+                Mesh.V(P+Edge,Normal,Tip,FVector2D(1,T));
+                if (J > 0)
+                {
+                    Mesh.Strip(First-3,3);
+                    Mesh.Strip(First-2,3);
+                }
+            }
+        }
+    }
+}
 
 // The central basin opens eastward. A low pass leaves room for the solar
 // reflection, while the closer reef breaks into unconnected, eroded islands.
@@ -410,7 +461,10 @@ struct FSurface
         const int32 CentreIndex=FMath::Clamp(I,Edge,Count-Edge-1);
         const float A=static_cast<float>(I-CentreIndex);
         const float Span=FMath::Max(0.f,FMath::Abs(A)-7.f);
-        return (CentreIndex-Edge)*100.f+A*100.f+FMath::Sign(A)*Span*Span*543.f;
+        // Extend just the outer skirt behind the headlands. At a low
+        // viewing angle the old far edge left a line of sky below the pass.
+        const float Horizon=FMath::Max(0.f,Span-8.f);
+        return (CentreIndex-Edge)*100.f+A*100.f+FMath::Sign(A)*(Span*Span*543.f+Horizon*Horizon*9800.f);
     }
     void Init(const FLumeFrame& F)
     {
@@ -847,6 +901,8 @@ struct FLumeCoastStage
     LumeCoast::FWetBank Bank;
     UProceduralMeshComponent* Sea=nullptr;
     UProceduralMeshComponent* Floor=nullptr;
+    UProceduralMeshComponent* Kelp=nullptr;
+    UMaterialInstanceDynamic* Blades=nullptr;
     UMaterialInstanceDynamic* Deep=nullptr;
     UMaterialInstanceDynamic* Basalt=nullptr;
     float LastDepth=-1;
@@ -900,7 +956,8 @@ void FLumeHabitat::Init(AActor* Owner)
     S.Key->SetRelativeRotation(FRotator(-8.,-163.,0.));
     S.Key->SetAtmosphereSunLight(true);
     S.Key->SetAtmosphereSunLightIndex(0);
-    S.Key->SetLightSourceAngle(1.64f);
+    S.Key->SetLightSourceAngle(2.15f);
+    S.Key->ContactShadowLength = .035f;
     S.Key->SetSpecularScale(.78f);
     S.Key->SetDynamicShadowDistanceMovableLight(21800.f);
     S.Key->SetVolumetricScatteringIntensity(1.14f);
@@ -910,8 +967,9 @@ void FLumeHabitat::Init(AActor* Owner)
     S.Fill=Part<UDirectionalLightComponent>(Owner,TEXT("CoastPlanetshine"));
     S.Fill->SetAtmosphereSunLight(false);
     S.Fill->SetCastShadows(false);
+    S.Fill->SetSpecularScale(.28f);
     S.Fill->SetRelativeRotation(FRotator(-50.,-31.,0.));
-    S.Fill->SetLightColor(FLinearColor(.343f,.559f,1.f));
+    S.Fill->SetLightColor(FLinearColor(.29f,.62f,1.f));
     S.Fill->SetIntensity(1.32f);
     S.Fill->RegisterComponent();
     // The second atmospheric light keeps the sea and the dark side of the
@@ -921,7 +979,8 @@ void FLumeHabitat::Init(AActor* Owner)
     S.Moon->SetAtmosphereSunLightIndex(1);
     S.Moon->SetRelativeRotation(FRotator(-18.,-127.,0.));
     S.Moon->SetCastShadows(false);
-    S.Moon->SetLightSourceAngle(3.28f);
+    S.Moon->SetLightSourceAngle(5.f);
+    S.Moon->SetSpecularScale(.46f);
     S.Moon->SetLightColor(FLinearColor(.237f,.59f,1.f));
     S.Moon->SetIntensity(0.f);
     S.Moon->RegisterComponent();
@@ -935,9 +994,9 @@ void FLumeHabitat::Init(AActor* Owner)
     S.Mist=Part<UExponentialHeightFogComponent>(Owner,TEXT("CoastMist"));
     S.Mist->SetFogHeightFalloff(.325f);
     S.Mist->SetFogDensity(.023f);
-    S.Mist->SetFogMaxOpacity(.78f);
-    S.Mist->SetStartDistance(1480.f);
-    S.Mist->SetFogCutoffDistance(92000.f);
+    S.Mist->SetFogMaxOpacity(.59f);
+    S.Mist->SetStartDistance(927.f);
+    S.Mist->SetFogCutoffDistance(0.f);
     S.Mist->SetDirectionalInscatteringExponent(10.f);
     S.Mist->SetDirectionalInscatteringStartDistance(1900.f);
     S.Mist->SetVolumetricFog(true);
@@ -966,8 +1025,12 @@ void FLumeHabitat::Init(AActor* Owner)
     FPatch Plain;
     for(int32 Y=-1;Y<2;Y+=2)
     for(int32 X=-1;X<2;X+=2)
-        Plain.V(Centre+FVector(80000.*X,80000.*Y,-485.),Up,FLinearColor::White);
+        Plain.V(Centre+FVector(80000.*X,80000.*Y,PelagicFloor),Up,FLinearColor::White);
     Plain.Strip(0,2);Plain.Publish(S.Floor);
+    S.Kelp=Geometry(Owner,TEXT("KelpBed"),TEXT("Kelp"),false);
+    S.Kelp->SetTranslucentSortPriority(-40);
+    S.Blades=S.Kelp->CreateDynamicMaterialInstance(0);
+    S.Kelp->SetVisibility(false);
     S.Rock=Geometry(Owner,TEXT("IntertidalStone"),TEXT("Stone"),true);
     S.Damp=Geometry(Owner,TEXT("WetBank"),TEXT("Glass"),false);
     S.Damp->SetTranslucentSortPriority(-1);
@@ -1020,6 +1083,8 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
         S.LastTime=-1.f;
         S.LastParticles=INDEX_NONE;
         S.LastDay=-1.f;
+        S.LastDepth=-1.f;
+        S.Kelp->ClearAllMeshSections();
         FPatch Soil,Plants,Lanterns;
         BuildBed(F,Soil);
         S.Bank.Cache(Soil);
@@ -1031,6 +1096,16 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
         S.Ocean.Init(F);
     }
     const float Depth=1.f-Fade(156.f,180.f,F.Time);
+    const bool Underwater = F.Time < KelpFadeEnd;
+    if (Underwater && !S.Kelp->GetNumSections())
+    {
+        FPatch Forest;
+        KelpBed(F,Forest);
+        Forest.Publish(S.Kelp);
+    }
+    if (S.Kelp->IsVisible() != Underwater) S.Kelp->SetVisibility(Underwater);
+    if (Underwater && S.Blades && S.LastTime != F.Time)
+        S.Blades->SetScalarParameterValue(TEXT("LumeTime"),F.Time);
     const FSquall Gale(F,Film,bCalm);
     const bool WeatherChange=Gale.Rain!=S.Storm||Gale.Light!=S.Light;
     const bool bTide=S.LastTide!=F.Level;
@@ -1103,14 +1178,21 @@ void FLumeHabitat::Draw(const FLumeFrame& F,const FVector& Camera,const FVector&
         // Keep the low sun in the crossing. On subsequent days a higher
         // arc lights the landward side of the shelf and shortens shadows.
         const FCoastLight Light(F);
-        S.Key->SetRelativeRotation(FRotator(Light.Pitch,Light.Yaw,0.));
-        S.Key->SetIntensity((.21f+(11.2f-4.8f*Light.Rise)*Sun)*(1.f-.89f*Depth)*(1.f-.73f*Gale.Rain));
+        const FRotator Direction(Light.Pitch,Light.Yaw,0.);
+        S.Key->SetRelativeRotation(Direction);
+        if (S.Waves)
+        {
+            const FVector ToSun = -Direction.Vector();
+            S.Waves->SetVectorParameterValue(TEXT("SunDirection"),
+                FLinearColor(float(ToSun.X),float(ToSun.Y),float(ToSun.Z)));
+        }
+        S.Key->SetIntensity((.21f+(11.2f-3.1f*Light.Rise)*Sun)*(1.f-.89f*Depth)*(1.f-.73f*Gale.Rain));
         S.Moon->SetIntensity(2.37f*(1.f-Fade(.035f,.78f,Sun)));
-        S.Key->SetLightColor(Mix(FLinearColor(.19f,.34f,1.f),FLinearColor(1.f,.739f,.54f),Sun));
-        S.Fill->SetIntensity(1.39f+.37f*Sun-.61f*Depth+.61f*Gale.Rain+2.13f*Gale.Light);
-        S.Mist->SetFogDensity(.026f-.023f*Depth+.020f*Gale.Rain);
+        S.Key->SetLightColor(Mix(FLinearColor(.19f,.34f,1.f),FLinearColor(1.f,.781f,.596f),Sun));
+        S.Fill->SetIntensity(1.23f+.24f*Sun-.41f*Depth+.76f*Gale.Rain+2.13f*Gale.Light);
+        S.Mist->SetFogDensity(.030f-.027f*Depth+.018f*Gale.Rain);
         S.Sky->SetIntensity((1.18f-.91f*Depth)*(1.f-.39f*Gale.Rain));
-        S.Mist->SetFogInscatteringColor(Mix(FLinearColor(.039f,.122f,.229f),FLinearColor(.195f,.249f,.341f),Sun));
+        S.Mist->SetFogInscatteringColor(Mix(FLinearColor(.044f,.132f,.263f),FLinearColor(.165f,.31f,.421f),Sun));
         S.Mist->SetDirectionalInscatteringColor(Mix(FLinearColor(.084f,.143f,.226f),FLinearColor(.64f,.358f,.191f),Sun*(1.f-.71f*Gale.Rain)));
         S.LastDay=F.Daylight;
     }

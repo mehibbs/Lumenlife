@@ -21,6 +21,9 @@ function Write-CoastGeometry([string]$Folder){
     @(
         Get-CoastSection $text 'static float Unit(' 'template<class T> static T* Part'
         Get-CoastSection $text 'static float Shelf(' '#include "CoastDetail.inl"'
+        if ($text.Contains('static void KelpBed(')) {
+            Get-CoastSection $text 'constexpr double PelagicFloor' 'static void SeaArch('
+        }
         Get-CoastSection (Get-Content -Raw "$Folder/CoastDetail.inl") 'static float ShelfPoint(' 'static void Ledge('
         Get-CoastSection $text 'struct FWave' '#include "CoastWater.inl"'
         Get-Content -Raw "$Folder/CoastWater.inl"

@@ -250,9 +250,9 @@ namespace LumeAnatomy
                     const float Flank=Ease(FMath::Abs(Y),.46f,.92f)*Ease(.48f-X,0.f,.6f);
                     const float Saddle=Ease(Z,.08f,.68f)*(1.f-.65f*Ease(X,.42f,.89f));
                     const float Pattern=.5f+.5f*FMath::Cos(24.f*X-5.f*Z+3.f*X*Z);
-                    Pigment=Tint(Diffuse,FLinearColor(.071f,.033f,.144f,Diffuse.A),
-                                 .36f*Saddle+.28f*Flank*Pattern);
-                    Pigment=Tint(Pigment,FLinearColor(.84f,.67f,.51f,Diffuse.A),.53f*Throat);
+                    Pigment=Tint(Diffuse,FLinearColor(.043f,.026f,.123f,Diffuse.A),
+                                 .47f*Saddle+.35f*Flank*Pattern);
+                    Pigment=Tint(Pigment,FLinearColor(.97f,.78f,.56f,Diffuse.A),.63f*Throat);
                     if(Cheeks>0.f)
                     {
                         // Pigment wraps from the lateral line into the orbit.
@@ -766,7 +766,7 @@ namespace LumeAnatomy
             const FVector Across=FVector::CrossProduct(Axes.Z,Out).GetSafeNormal();
             const FAxes Lens{Out,Across,FVector::CrossProduct(Out,Across)};
             const FLinearColor Dark(.004f,.009f,.025f);
-            const float Aperture=(.181f+.024f*Body.Juvenile)*R;
+            const float Aperture=(.194f+.024f*Body.Juvenile)*R;
             constexpr float Dome=.42f;
             if (Detail>0)
             {
@@ -828,7 +828,7 @@ namespace LumeAnatomy
             {
                 // A single small catchlight and the wet lower crescent both
                 // follow the blink. The eye shader reflects the broad sky.
-                const float Size=.014f*R*Open;
+                const float Size=.019f*R*Open;
                 const FVector Glint=Gaze+Lens.Dir(.386f,-.235f,.332f*Open)*Aperture;
                 Oval(Glow,Glint,Lens,FVector(.48,1.13,.80)*Size,
                      Dye(Pale,.81f,.39f),Dye(FLinearColor::White,.94f,.89f),10,6);
@@ -1719,8 +1719,8 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     // angular cutoff and the number of detailed background subjects.
     const int32 NearBudget=Tier==0?2:1;
     const bool FastView = Tier == 2;
-    const int32 Budget = Crowd ? 4 : Tier == 0 ? 10 : Tier == 1 ? 6 : 2;
-    const int32 KinBudget = Crowd ? 5 : FastView ? 3 : 8;
+    const int32 Budget = Crowd ? 6 : Tier == 0 ? 10 : Tier == 1 ? 6 : 2;
+    const int32 KinBudget = Crowd ? 7 : FastView ? 3 : 8;
     const double MaxSize = (Frame.Time < 155.f ? 55. : 44.) * (Tier == 0 ? 1. : Tier == 1 ? .82 : .5);
     const double KinRange = Crowd ? 44. : FastView ? 32. : 76.;
     int32 Close=0, Mid=0;
@@ -1758,7 +1758,7 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
         // and a participant in its transfer always keep their full mesh.
         double CloseRange = Tier == 0 ? 16. : 12.;
         if (!Item.Body->Holding && (Crowd || FastView))
-            CloseRange = Crowd ? 7. : 5.;
+            CloseRange = Crowd ? 10. : 5.;
         if (Item.Body->Id == Frame.Focus)
             Item.Detail = 2;
         else if (Item.Distance < CloseRange && Close < NearBudget)

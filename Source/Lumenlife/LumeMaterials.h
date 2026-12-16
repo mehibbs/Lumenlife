@@ -9,8 +9,8 @@
 #include "Misc/Parse.h"
 #include "UObject/UObjectGlobals.h"
 
-// Living Light uses its own generated assets so a rebuild cannot silently
-// pick up one of the archived graphs. Orbit and Planet retain the originals.
+// Bind explicit graph revisions. The volume test and original sky assets
+// stay independently reproducible when the Explore materials are rebuilt.
 // Access on the game thread when binding a new mesh or creating its MID.
 // Mesh material slots hold the live UObject references. The lookup cache is weak.
 namespace ULumeMaterials
@@ -28,8 +28,13 @@ namespace ULumeMaterials
         }
 
         FString Leaf = FString(TEXT("M_")) + Key.ToString();
-        if(Key==TEXT("Water")&&FParse::Param(FCommandLine::Get(),TEXT("LumeLagoon")))Leaf=TEXT("M_Lagoon");
-        if(Key!=TEXT("Orbit")&&Key!=TEXT("Planet")&&Key!=TEXT("Deep"))Leaf+=TEXT("8");
+        if (Key == TEXT("Water") && FParse::Param(FCommandLine::Get(), TEXT("LumeLagoon")))
+            Leaf = TEXT("M_Lagoon8");
+        else if (Key == TEXT("Water") || Key == TEXT("Stone") || Key == TEXT("Glass") ||
+                 Key == TEXT("Eye") || Key == TEXT("Bloom") || Key == TEXT("Kelp"))
+            Leaf += TEXT("14");
+        else if (Key != TEXT("Orbit") && Key != TEXT("Planet") && Key != TEXT("Deep"))
+            Leaf += TEXT("8");
         const FString Package = FString(TEXT("/Game/Lumen/")) + Leaf;
         UMaterialInterface* Result = nullptr;
         if (FPackageName::DoesPackageExist(Package, nullptr, false))

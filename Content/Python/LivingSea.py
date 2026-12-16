@@ -218,6 +218,10 @@ def water(m):
 
 def lagoon(m):
     surface(m, True)
+    volume_output(m)
+
+
+def volume_output(m):
     # UE coefficients are per cm. Extinguish warm wavelengths first.
     values=((.00039,.0022,.0062),(.023,.009,.0024),.06,(.85,1.09,1.25))
     sources=[]

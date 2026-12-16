@@ -29,6 +29,14 @@ For the Mind viewer, the `mind` phase drives a non-activating offscreen WPF wind
 
 For Explore, run `./Tests/WatchView/Run.ps1` for flight geometry and camera transitions. The packaged `pair` check above drives WASD and mouse axes through the controller while paused, checks the pointer toggle, Ctrl+S and Follow, then verifies the engine continues exactly. Inspect `Flight.png` under each visit’s saved directory. Check that Explore opens full screen by default, the first movement explains wheel speed and a centre click still selects a Lume without a dot. In a window, check that moving the mouse past the screen edge keeps turning, Alt+Tab releases the pointer, and right-click lets you resume flight. Check that the cursor can still reach Help and Save.
 
+### Check Explore graphics
+
+The Windows cook includes the six Discovery materials from `Content/Lumen`. [Discovery.py](../Content/Python/Discovery.py) builds the water, stone, leaves, underwater kelp, eye and outer film. [LumeMaterials.h](../Source/Lumenlife/LumeMaterials.h) selects each revision. Other surfaces still use the earlier graphs. In a scratch checkout, move only the affected `M_*14.uasset` files outside Content and run `./Scripts/Build.ps1 -Phase Light -Tag RebuildArt`. The builder preserves existing assets.
+
+Run `python -B Tests/GraphicsStudy/Check.py <path-to-x64-dxc.exe>` with the Windows SDK compiler. It compares generated expressions with the saved material packages and compiles each expression separately. Use `./Tests/CoastView/Run.ps1` for the terrain, kelp and water geometry and `./Tests/ContactView/Run.ps1 -CheckRib -RecordedEvents` for contact with fronds.
+
+For a visual comparison use the [nine gallery frames](#reproduce-the-views) and check the reference CSV for identical cameras, subjects, ticks and world hashes. Examine the submerged view, a crowded bank, the storm reflection and night. Check an ordinary attached flight as well. The gallery uses extra detail. For a 1× timing run use `-LumeBench -LumeLive -LumePace1 -LumeSeed=91638` with the [packaged benchmark flags](#checks). This diagnostic uses a fixed simulation step and measures frame intervals, including rendering waits. It does not measure the standalone engine’s maximum speed.
+
 ## Build storage
 
 Successful Compile, Prepare and Package steps in a linked Git worktree automatically clear the Win64 precompiled headers and object files written during that step. Use one build at a time per checkout. The primary checkout keeps its incremental build cache. Package and Release report free space on the build drive and warn below 50 GiB.
@@ -253,7 +261,7 @@ To profile a long history, add `-Measure` to the Shipping explorer command or ad
 The v8 materials are included in the project. To regenerate just the graphics in a working copy, move the affected `Content/Lumen/M_*8.uasset` files to a backup directory outside Content, then run `./Scripts/Build.ps1 -Phase Light -Tag optics`. A repeat run preserves existing graphs. Look for `LUMEN_LIGHT_OK` and check how many assets were built. The commandlet's Python runs only in the editor.
 
 - **Anatomy.** `LivingTissue.py` interprets a second UV channel on the shared skin and glass meshes. The first coordinate distinguishes mantle, plate, sole, fin, bell and contact patches. The second contains local thickness, surface relief or moisture. Both mesh creation and vertex updates supply these values.
-- **Habitat.** `LivingSea.py` gives the bell and water column a shared clock. Wetness varies with elevation and rain. The water mesh sends signed depth and wake strength through UV0. The normal launch uses the opaque water material to preserve the sun path in the storm. Add `-LumeLagoon` to compare the Single Layer Water experiment. It reveals the lit bed and reflects the outer coast, but can darken water at low angles.
+- **Habitat.** `LivingSea.py` gives the bell and water column a shared clock. Wetness varies with elevation and rain. The water mesh sends signed depth and wake strength through UV0. The original Living Light build used opaque water. Discovery uses Single Layer Water with a reflection driven by the directional light. The earlier experiment remains available with `-LumeLagoon`.
 - **Framing.** The wildlife camera scores lines of sight at contact and holds its choice for the replay. A return pursuit tries to keep each animal on the same side. The labels for two simultaneous transfers remain independent. The photography shortcut leaves the same replay in control.
 
 ### Reproduce the views

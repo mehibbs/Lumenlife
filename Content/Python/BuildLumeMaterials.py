@@ -46,6 +46,8 @@ class Surface:
                 "TissueUV": ("TextureCoordinate", dict(coordinate_index=1)),
                 "Site": ("WorldPosition", {}),
                 "ViewRay": ("CameraVectorWS", {}),
+                "SunDirection": ("VectorParameter", dict(parameter_name=ue.Name("SunDirection"),
+                                                       default_value=ue.LinearColor(.94, .29, .14, 1.))),
                 "Viewport": ("ScreenPosition", {}),
                 "Squall": ("ScalarParameter", dict(parameter_name=ue.Name("Squall"), default_value=0.0)),
                 "Corona": ("ScalarParameter", dict(parameter_name=ue.Name("Corona"), default_value=0.0)),
@@ -71,7 +73,7 @@ class Surface:
         self.wire(n, prop)
 
     def shader(self, prop, label, names, code):
-        vector = prop in ("BASE_COLOR", "EMISSIVE_COLOR", "NORMAL")
+        vector = prop in ("BASE_COLOR", "EMISSIVE_COLOR", "NORMAL", "WORLD_POSITION_OFFSET")
         kind = ue.CustomMaterialOutputType
         inputs = []
         for name in names:

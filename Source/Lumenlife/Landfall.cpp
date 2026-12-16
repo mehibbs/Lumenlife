@@ -80,13 +80,13 @@ ALumeStage::ALumeStage()
     P.bOverride_AutoExposureMethod=true;P.AutoExposureMethod=AEM_Manual;
     P.bOverride_AutoExposureApplyPhysicalCameraExposure=true;P.AutoExposureApplyPhysicalCameraExposure=false;
     P.bOverride_AutoExposureBias=true;P.AutoExposureBias=-.8f;
-    P.bOverride_BloomIntensity=true;P.BloomIntensity=.248f;
+    P.bOverride_BloomIntensity=true;P.BloomIntensity=.322f;
     P.bOverride_BloomThreshold=true;P.BloomThreshold=1.15f;
     P.bOverride_VignetteIntensity=true;P.VignetteIntensity=.16f;
     P.bOverride_LensFlareIntensity=true;P.LensFlareIntensity=0.f;
-    P.bOverride_ColorSaturation=true;P.ColorSaturation=FVector4(1.012,1.005,.99,1.);
+    P.bOverride_ColorSaturation=true;P.ColorSaturation=FVector4(1.025,1.012,1.,1.074);
     P.bOverride_FilmShoulder=true;P.FilmShoulder=.295f;
-    P.bOverride_ColorContrast=true;P.ColorContrast=FVector4(1.,1.,1.,1.028);
+    P.bOverride_ColorContrast=true;P.ColorContrast=FVector4(1.,1.,1.,1.057);
     P.bOverride_DepthOfFieldFocalDistance=true;
     P.bOverride_DepthOfFieldFstop=true;P.DepthOfFieldFstop=3.2f;
     P.bOverride_DepthOfFieldSensorWidth=true;P.DepthOfFieldSensorWidth=36.f;

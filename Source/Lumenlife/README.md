@@ -6,4 +6,6 @@ The local clock's stepping and replay paths remain available to isolated diagnos
 
 [ExploreFlight.cpp](ExploreFlight.cpp) takes over from the last presented camera transform. Mouse movement rotates the lens in place. Translation uses elapsed display time, so the player can fly around a paused scene. The view stores the exact lens for inspection and a separate point on the terrain for place-based shots.
 
-From the repository root, run `./Scripts/Build.ps1 -Phase Compile` to build the native library and editor target. See [Build on Windows](../../Notes/Build.md#build-on-windows).
+[LumeHabitat.cpp](LumeHabitat.cpp) places the submerged kelp and [shore vegetation](CoastDetail.inl) from the world seed. Kelp bends with observed time and fades as the sea opens. The same light direction drives the sun and its reflection. These plants and stones are scenery. The fronds that Lumes can actually move come from the engine and are drawn by [LumeWorks.cpp](LumeWorks.cpp).
+
+From the repository root, run `./Scripts/Build.ps1 -Phase Compile` to build the native library and editor target. See [Build on Windows](../../Notes/Build.md#build-on-windows) and [Check Explore graphics](../../Notes/Build.md#check-explore-graphics).
