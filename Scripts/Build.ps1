@@ -6,6 +6,7 @@ param(
  [int]$Width=2560,[int]$Height=1440,
  [string]$EditorHost='',
  [string]$Archive='',
+ [switch]$IsolatedStage,
  [string[]]$Extra=@()
 )
 $ErrorActionPreference='Stop'
@@ -166,10 +167,12 @@ try{
   }
   if($Phase -in 'Package','Release'){
     if(!$Archive){$Archive="$root\Saved\Package"}
+    # Keep a running desktop and its engine intact during a separate playtest build.
+    $stageRoot=if($IsolatedStage){"$logs\Stage"}else{"$root\Saved\StagedBuilds"}
     $env:uebp_LogFolder="$logs\UAT"
     $env:uebp_FinalLogFolder="$logs\UAT"
     $env:uebp_EngineSavedFolder="$logs\Artifacts"
-    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" -WaitForUATMutex BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-WaitMutex -UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
+    & "$Engine\Engine\Build\BatchFiles\RunUAT.bat" -WaitForUATMutex BuildCookRun "-project=$project" -noP4 -unattended -platform=Win64 -clientconfig=Shipping -build -cook -map=/Engine/Maps/Entry -nodebuginfo -stage "-stagingdirectory=$stageRoot" -pak -iostore -archive "-archivedirectory=$Archive" -skipbuildeditor -utf8output -nocompileuat -nocompile "-ubtargs=-WaitMutex -UBARootDir=$root\Intermediate\UBA -UBAHost=127.0.0.1 -UBADisableRemote -NoUBTMakefiles -MaxParallelActions=4" -ddc=InstalledNoZenLocalFallback -additionalcookeroptions=-NoSound
     if($LASTEXITCODE){throw 'Unreal packaging failed'}
     # Slate's widget metadata can retain the machine's checkout path.
     $binary=Join-Path $Archive 'Windows\Lumenlife\Binaries\Win64\Lumenlife-Win64-Shipping.exe'
@@ -188,7 +191,7 @@ try{
         }
     }
     $relative='Binaries\Win64\Lumenlife-Win64-Shipping.exe'
-    $stage=Join-Path $root 'Saved\StagedBuilds\Windows'
+    $stage=Join-Path $stageRoot 'Windows'
     $rootHash=(Get-FileHash -LiteralPath "$root\$relative" -Algorithm SHA256).Hash
     foreach($file in $binary,"$stage\Lumenlife\$relative"){
         if((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $rootHash){

@@ -173,7 +173,7 @@ static void Canvas()
         for(float Scale:{1.f,1.5f,2.f}){
             P.TextScale=Scale;P.Reduced=false;
             Screen.Paint(P);
-            assert(Screen.Controls.size()==9&&Screen.Says(L"RECORDED SEA")&&Screen.Says(L"Wet contact"));
+            assert(Screen.Controls.size()==9&&Screen.Says(L"RECORDED WORLD")&&Screen.Says(L"Wet contact"));
             assert(Screen.Says(L"Opening   4.00")&&Screen.Says(L"#12    25% worn")&&Screen.Says(L"#14    60% worn"));
             assert(!Screen.Says(L"Guest")&&!Screen.Says(L"energy"));
             const auto Normal=Screen.Strokes.size();
