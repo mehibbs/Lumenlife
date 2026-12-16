@@ -26,6 +26,7 @@ internal sealed partial class Engine : IDisposable
         [DllImport(Dll)] internal static extern void ReadSea([Out] double[] panel, [Out] double[] points,
             [Out] int[] events, [Out] byte[] height, int focus);
         [DllImport(Dll)] internal static extern int ReadSeries([Out] double[] rows, int recent);
+        [DllImport(Dll)] internal static extern int ReadDecision(int id, [Out] byte[] data, int bytes);
         [DllImport(Dll)] internal static extern int ObservationBytes(int from);
         [DllImport(Dll)] internal static extern int ObserveSea(int from, [Out] byte[] data, int bytes);
     }
@@ -184,6 +185,8 @@ internal sealed partial class Engine : IDisposable
                     case "Pace":
                         Pace(request.Number);
                         return Status();
+                    case "Mind":
+                        return ReadMind(request.Number);
                     case "Frame":
                         Reply frame = Status();
                         ReadPanel(frame);
@@ -293,6 +296,20 @@ internal sealed partial class Engine : IDisposable
         if (saveWarning != "") reply.Warning = saveWarning;
         if (stopped || broken) reply.Warning = StopMessage + " " + reply.Warning;
         return reply;
+    }
+
+    // Caller holds native. Observe the requested ID without changing focus,
+    // computing the world hash or waiting on a pipe while the clock is locked.
+    Reply ReadMind(int id)
+    {
+        if (id < 0) throw new InvalidDataException("Invalid selection.");
+        var result = new Reply { Session = session, Tick = tick, Focus = id, Extinct = extinct };
+        if (extinct || id == 0) return result;
+        var record = new byte[MindSample.RecordBytes];
+        int found = Core.ReadDecision(id, record, record.Length);
+        if (found < 0) throw new InvalidOperationException("The decision is unavailable.");
+        if (found == 1) result.MindRecord = record;
+        return result;
     }
 
     static void ReadPanel(Reply frame)
