@@ -284,13 +284,13 @@ internal sealed partial class Dashboard
 
     void StartWorld(bool cinematic)
     {
-        Run("Preparing a new Wild sea…", async () => {
+        Run("Preparing a new Wild world…", async () => {
             Accept(await Call("New"));
             Page("Live", "Pause");
             if (cinematic) await Explore(true);
             else
             {
-                Accept(await Call("Pace", "", 100));
+                Accept(await Call("Pace", "", StartSpeed));
                 await ReadFrame();
             }
         });

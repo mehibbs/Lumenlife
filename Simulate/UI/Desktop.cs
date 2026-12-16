@@ -134,7 +134,7 @@ internal sealed partial class Dashboard
 
     void Visit(bool intro)
     {
-        Run("Pausing and saving your sea…", () => Explore(intro));
+        Run("Pausing and saving your world…", () => Explore(intro));
     }
 
     internal static string GamePath()
@@ -163,7 +163,7 @@ internal sealed partial class Dashboard
         Inform("");
         T("Progress").Text = intro ? "Opening the first tide in 3D…" : "Opening Explore…";
         if (!File.Exists(GamePath()))
-            throw new IOException("Explore is missing from this installation. Your sea is paused in Simulate.");
+            throw new IOException("Explore is missing from this installation. Your world is paused in Simulate.");
 
         Directory.CreateDirectory(Path.Combine(folder, "Explore"));
         Accept(await Call("BeginVisit"));
@@ -213,10 +213,10 @@ internal sealed partial class Dashboard
         await ReadFrame();
         retryIntro = intro && status.Tick == 0;
         if (status.SavedTick != status.Tick) Accept(await Call("Save"));
-        if (timedOut) Inform("Explore took too long to open. Your sea is paused. You can try again.");
-        else if (cancelVisit) Inform("Your sea is paused in Simulate.");
+        if (timedOut) Inform("Explore took too long to open. Your world is paused. You can try again.");
+        else if (cancelVisit) Inform("Your world is paused in Simulate.");
         else if (!opened || code != 0 || retryIntro)
-            Inform("Explore closed unexpectedly. Your sea is paused. You can try again from here.");
+            Inform("Explore closed unexpectedly. Your world is paused. You can try again from here.");
         Focus("Explore");
     }
 }

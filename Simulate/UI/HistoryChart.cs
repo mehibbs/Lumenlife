@@ -9,9 +9,14 @@ internal sealed partial class Surface
 {
     static readonly int[] Population = { Metric.Living, Metric.Lines };
     static readonly int[] Averages = { Metric.Trait, Metric.Trait+1, Metric.Trait+2, Metric.Trait+3, Metric.Trait+4 };
-    static readonly int[] Shore = { Metric.Links, Metric.Shared, Metric.Repairs };
+    // Swimming is derived from the same sample as walking, including the
+    // held endpoint. It is never an index in the engine's history buffer.
+    const int Swimming = -1;
+    static readonly int[] Movement = { Metric.Ashore, Swimming };
+    static readonly string[] MovementNames = { "Walking", "Swimming" };
+    static readonly int[] Building = { Metric.Links, Metric.Shared, Metric.Repairs };
     static readonly string[] PopulationNames = { "Lumes", "Founding lines" };
-    static readonly string[] ShoreNames = { "Links now", "Shared uses", "Repairs" };
+    static readonly string[] BuildingNames = { "Connections", "Shared uses", "Repairs" };
     static readonly Brush Track = Paint("#152D37");
 
     // Each history ends at the live observation, which may fall between samples.
@@ -107,6 +112,7 @@ internal sealed partial class Surface
 
     double Sample(int index, int key)
     {
+        if (key == Swimming) return Sample(index, Metric.Living) - Sample(index, Metric.Ashore);
         return index < frame.Count ? frame.Series[index * 24 + key] : frame.Values[key];
     }
 
@@ -118,6 +124,7 @@ internal sealed partial class Surface
 
     double Reading(int key)
     {
+        if (key == Swimming) return Reading(Metric.Living) - Reading(Metric.Ashore);
         return inspectedTick.HasValue ? held[key] : Sample(pick, key);
     }
 
@@ -132,8 +139,9 @@ internal sealed partial class Surface
         samples = LastSample() + 1;
         start = Sample(0, Metric.Tick);
         end = frame.Tick;
-        int[] keys = Mode == 0 ? Population : Mode == 1 ? Averages : Shore;
-        string[] names = Mode == 0 ? PopulationNames : Mode == 1 ? Traits : ShoreNames;
+        bool paired = Mode == 0 || Mode == 3;
+        int[] keys = Mode == 0 ? Population : Mode == 1 ? Averages : Mode == 2 ? Building : Movement;
+        string[] names = Mode == 0 ? PopulationNames : Mode == 1 ? Traits : Mode == 2 ? BuildingNames : MovementNames;
         bool traits = Mode == 1;
         double low = traits ? 100 : 0, high = 0;
         for (int i = 0; i < samples; ++i)
@@ -149,12 +157,12 @@ internal sealed partial class Surface
         if (inspectedTick.HasValue && (!traits || held[Metric.Living] > 0))
             foreach (int key in keys)
             {
-                high = Math.Max(high, held[key]);
-                low = Math.Min(low, held[key]);
+                high = Math.Max(high, Reading(key));
+                low = Math.Min(low, Reading(key));
             }
-        left = Mode == 0 ? (high < 10000 ? 40 : 82) : (high < 10000 ? 139 : 178);
+        left = paired ? (high < 10000 ? 40 : 82) : (high < 10000 ? 139 : 178);
         right = width - 9;
-        top = Mode == 0 ? 45 : 31;
+        top = paired ? 45 : 31;
         bottom = height - 26;
         if (bottom <= top || right <= left) return;
 
@@ -164,7 +172,7 @@ internal sealed partial class Surface
         string time = Frame.Time((long)Reading(Metric.Tick));
         bool readingSample = hovering || IsKeyboardFocused || inspectedTick.HasValue;
         string prompt = readingSample ? (width >= 480 ? "Sample " : "") + time :
-            width >= 510 ? "Hover to inspect   ·   Click to hold" : "Click to inspect";
+            width >= 520 ? "Hover to inspect   ·   Click to hold" : "Click to inspect";
         Text(prompt, width - (inspectedTick.HasValue ? 70 : 5), 6, 12,
              readingSample ? White : Muted, readingSample, 1);
         string[] values = new string[keys.Length];
@@ -177,7 +185,7 @@ internal sealed partial class Surface
         }
         AutomationProperties.SetItemStatus(this, reading.ToString());
 
-        if (Mode == 0) PopulationChart(high, values);
+        if (paired) PairedChart(keys, names, high, values);
         else HistoryRows(keys, names, values, low, high);
         TimeAxis();
         if (IsKeyboardFocused)
@@ -206,17 +214,17 @@ internal sealed partial class Surface
         return pen;
     }
 
-    void PopulationChart(double high, string[] values)
+    void PairedChart(int[] keys, string[] names, double high, string[] values)
     {
         double step = Math.Max(1, Math.Ceiling(high * 1.10 / 4));
         if (step >= 5) step = Math.Ceiling(step / 5) * 5;
         double legend = 4;
-        for (int j = 0; j < Population.Length; ++j)
+        for (int j = 0; j < keys.Length; ++j)
         {
             Brush colour = TraitColours[j];
             canvas.DrawLine(TracePen(colour, j == 1), new Point(legend, 15), new Point(legend+20, 15));
             legend += 26;
-            string label = j == 1 && width < 490 ? "Lines" : PopulationNames[j];
+            string label = Mode == 0 && j == 1 && width < 490 ? "Lines" : names[j];
             legend += Text(label, legend, 5, 14, White) + 6;
             legend += Text(values[j], legend, 2, 18, colour, true) + 22;
         }
@@ -227,8 +235,8 @@ internal sealed partial class Surface
             Text((step * i).ToString("N0"), left - 8, y - 9, 12, Muted, false, 1);
         }
         if (Reading(Metric.Tick) != end) Line(CursorX(), top, CursorX(), bottom, Muted);
-        Trace(Metric.Living, Mint, top, bottom, 0, 4 * step, false);
-        Trace(Metric.Lines, Gold, top, bottom, 0, 4 * step, true);
+        Trace(keys[0], Mint, top, bottom, 0, 4 * step, false);
+        Trace(keys[1], Gold, top, bottom, 0, 4 * step, true);
     }
 
     // Traits share one percentage range. Current links can be orders of
@@ -246,8 +254,9 @@ internal sealed partial class Surface
         }
         else
         {
-            heading = high == 0 ? "All three counts are zero" : "Current links and cumulative totals";
+            heading = "Connections now · Other totals to date";
         }
+        if (!traits && width < 520) heading = "Now · Totals to date";
         Text(heading, 4, 5, 13, White, true);
         double row = (bottom - top) / keys.Length;
         for (int j = 0; j < keys.Length; ++j)

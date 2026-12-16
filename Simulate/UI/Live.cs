@@ -16,9 +16,14 @@ internal sealed partial class Dashboard
     readonly Stopwatch speedClock = new Stopwatch();
     static readonly string[] Speeds = { "P1", "P10", "P100", "P300", "Pmax" };
     static readonly int[] Rates = { 1, 10, 100, 300, -1 };
-    static readonly string[] Charts = { "People", "Traits", "Work" };
+    static readonly string[] Charts = { "People", "Traits", "Work", "Movement" };
     static readonly Brush Highlight = Surface.Paint("#29504F"), Normal = Surface.Paint("#1A303A");
-    int requested = 100, measuredSpeed;
+    const int StartSpeed = 1;
+    const string BuildingHelp =
+        "Lumes can carry fallen leaves called fronds. Connections are joins still intact. Held counts fronds being carried.\n\n" +
+        "Totals count all joins made, uses of cover that saved energy for a different Lume, and repairs when a previously broken piece is joined again.";
+    int requested = StartSpeed, measuredSpeed;
+    bool inspectingLume;
     long lastTick;
     int[] lastEvents;
     bool recent;
@@ -26,7 +31,7 @@ internal sealed partial class Dashboard
     int missingLume;
 
     // Keep commands above the scrollable observations. On a narrow desktop,
-    // put the selectable sea first and give each graph the full width.
+    // put the world map first and give each graph the full width.
     void LayoutLive(double width, bool scrollPage)
     {
         ((ScrollViewer)Element("Observations")).VerticalScrollBarVisibility =
@@ -87,9 +92,14 @@ internal sealed partial class Dashboard
             Click(name, () => ChooseSpeed(Rates[Array.IndexOf(Speeds, name)]));
         foreach (string name in Charts)
             Click(name, () => {
+                inspectingLume = false;
                 draws["Chart"].Mode = Array.IndexOf(Charts, name);
                 Display();
             });
+        Click("Lume", () => { inspectingLume = true; Display(); });
+        Element("Builds").ToolTip = B("Work").ToolTip = BuildingHelp;
+        AutomationProperties.SetHelpText(B("Work"), BuildingHelp);
+        AutomationProperties.SetHelpText(Element("Builds"), BuildingHelp);
         Click("Pause", TogglePause);
         draws["Chart"].InspectionChanged += held => {
             Show("Latest", held);
@@ -113,8 +123,7 @@ internal sealed partial class Dashboard
         map.KeyDown += MapKeys;
         map.MouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs args) {
             map.Focus();
-            var picture = draws["Map"];
-            Select(picture.NearestLume(args.GetPosition(picture)));
+            SelectAt(args.GetPosition(draws["Map"]));
         };
     }
 
@@ -145,14 +154,19 @@ internal sealed partial class Dashboard
         Select((int)frame.Points[index * 6 + 2]);
     }
 
+    void SelectAt(Point position)
+    {
+        Select(draws["Map"].NearestLume(position));
+    }
+
     void Select(int id)
     {
         Run(null, async () => {
-            if (id != 0 && status.Speed != 0) Accept(await Call("Pace", "", 0));
             Accept(await Call("Focus", "", id));
-            missingLume = 0;
-            frame.Selected = id;
+            inspectingLume = id != 0;
             await ReadFrame();
+            if (inspectingLume && Grid.GetRow(Element("Trends")) > 2)
+                Element("Trends").BringIntoView();
         });
     }
 
@@ -198,10 +212,11 @@ internal sealed partial class Dashboard
 
     void ResetDisplay()
     {
+        inspectingLume = false;
         frame.Selected = 0;
         missingLume = 0;
         ((ScrollViewer)Element("Observations")).ScrollToHome();
-        requested = 100;
+        requested = StartSpeed;
         lastEvents = null;
         recent = retryIntro = false;
         manualSave = DateTime.MinValue;
@@ -218,8 +233,8 @@ internal sealed partial class Dashboard
         frame.Selected = following;
         frame.Read(view);
         draws["Chart"].CheckRange();
-        if (following != 0 && frame.Selected == 0) missingLume = following;
-        if (frame.Selected != 0) missingLume = 0;
+        missingLume = frame.Selected == 0 ? following : 0;
+        if (following == 0) inspectingLume = false;
         Display();
     }
 
@@ -250,12 +265,14 @@ internal sealed partial class Dashboard
 
     void Display()
     {
-        foreach (var surface in draws.Values) surface.InvalidateVisual();
+        foreach (var surface in draws.Values)
+            if (!inspectingLume || surface != draws["Chart"]) surface.InvalidateVisual();
         if (Array.IndexOf(Rates, status.Speed) >= 0) requested = status.Speed;
         foreach (var name in Speeds) Mark(name, Rates[Array.IndexOf(Speeds, name)] == requested);
-        foreach (var name in Charts) Mark(name, Array.IndexOf(Charts, name) == draws["Chart"].Mode);
+        foreach (var name in Charts) Mark(name, !inspectingLume && Array.IndexOf(Charts, name) == draws["Chart"].Mode);
         Mark("All", !recent);
         Mark("Recent", recent);
+        Element("Chart").ToolTip = draws["Chart"].Mode == 2 ? BuildingHelp : null;
 
         bool running = status.Speed != 0;
         T("WorldName").ToolTip = T("WorldName").Text = status.Name;
@@ -271,14 +288,15 @@ internal sealed partial class Dashboard
         MeasurePace();
 
         int selected = frame.SelectedIndex();
-        T("SeaTitle").Text = selected < 0 ? "Your sea" : "Following #" + frame.Selected;
+        ShowInspector(selected);
+        T("SeaTitle").Text = selected < 0 ? "Your World" : "Following #" + frame.Selected;
         T("SeaTitle").Foreground = selected < 0 ? Surface.White : Surface.Gold;
         Show("Clear", selected >= 0 || missingLume != 0);
-        B("Explore").ToolTip = selected < 0 ? "Pause and explore the current sea (F11)" :
+        B("Explore").ToolTip = selected < 0 ? "Pause and explore the current world (F11)" :
             "Pause and visit Lume #" + frame.Selected + " in 3D (F11)";
         UpdateMapLabel();
         string description = frame.Visible == 0 ? "No living Lumes" :
-            "Click a Lume to pause and follow   ·   Largest line #" + frame.Value(Metric.Root) +
+            "Select a Lume to inspect it   ·   Largest line #" + frame.Value(Metric.Root) +
             " (" + frame.Value(Metric.Family) + ")";
         if (missingLume != 0) description = "Lume #" + missingLume + " is no longer on the map.";
         if (selected >= 0)
@@ -302,11 +320,46 @@ internal sealed partial class Dashboard
         Notes();
     }
 
+    void ShowInspector(int selected)
+    {
+        Show("Lume", selected >= 0 || missingLume != 0);
+        Mark("Lume", inspectingLume);
+        Show("History", !inspectingLume);
+        Show("Ranges", !inspectingLume);
+        Show("Inspector", inspectingLume);
+        if (!inspectingLume) return;
+
+        // A Lume can disappear between a pointer press and the next engine frame.
+        // Never reuse another occupant's data, even when the slot stays full.
+        Show("LumeFacts", selected >= 0);
+        if (selected < 0)
+        {
+            T("Subject").Text = "Lume #" + missingLume;
+            T("Motion").Text = "";
+            T("FollowHint").Text = "This Lume is no longer on the map. Select another Lume or clear the selection.";
+            return;
+        }
+        int offset = selected * 6;
+        int root = (int)frame.Points[offset + 4];
+        int members = 0;
+        for (int i = 0; i < frame.Visible; ++i)
+            if (frame.Points[i * 6 + 4] == root) ++members;
+        T("Subject").Text = "Lume #" + frame.Selected;
+        T("Motion").Text = frame.Value(Metric.Walking) == 1 ? "Walking" : "Swimming";
+        T("Age").Text = Frame.Time(frame.Value(Metric.AgeTicks));
+        T("Energy").Text = frame.Values[Metric.Energy].ToString("0.0");
+        T("Carrying").Text = frame.Points[offset + 5] > 0 ? "Frond" : "Nothing";
+        T("Generation").Text = frame.Points[offset + 3].ToString("N0");
+        T("Founder").Text = "#" + root;
+        T("Relatives").Text = members.ToString("N0");
+        T("FollowHint").Text = "Use the arrow keys on the map to switch Lumes. Press F11 to visit in 3D.";
+    }
+
     static readonly Brush RunningLamp = Surface.Paint("#20463E"), PausedLamp = Surface.Paint("#423424");
 
     void UpdateMapLabel()
     {
-        T("MapLabel").Text = (Element("Latest").Visibility == Visibility.Visible ? "Present   ·   " : "") +
+        T("MapLabel").Text = (!inspectingLume && Element("Latest").Visibility == Visibility.Visible ? "Present   ·   " : "") +
             (frame.Visible < frame.Value(Metric.Living) ? frame.Visible + " shown   ·   " : "") +
             frame.Value(Metric.Ashore) + " on land";
     }
@@ -320,7 +373,8 @@ internal sealed partial class Dashboard
                 await ReadFrame();
             }
             var chart = draws["Chart"];
-            chart.Mode = kind >= 4 ? 2 : 0;
+            inspectingLume = false;
+            chart.Mode = kind == 3 ? 3 : kind >= 4 ? 2 : 0;
             Display();
             chart.Inspect(tick);
             T("NoteContext").ToolTip = T("NoteContext").Text =

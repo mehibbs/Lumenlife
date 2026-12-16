@@ -217,6 +217,14 @@ internal static class Check
         int selected = (int)live.Points[live.Values[1] > 1 ? 8 : 2];
         client.Call("Focus", "", selected);
         Require(new EngineClient(profile).Connect().Focus == selected, "Lost selection on reconnect");
+        Reply focused = client.Call("Frame");
+        Require(focused.Focus == selected && focused.Hash == live.Hash && focused.Tick == live.Tick &&
+            focused.Values.Take(37).SequenceEqual(live.Values.Take(37)) &&
+            focused.Values[37] >= 0 && focused.Values[37] <= live.Tick + 24 * 16 && focused.Values[38] > 0 &&
+            (focused.Values[39] == 0 || focused.Values[39] == 1), "Selection changed world data or lost its subject");
+        client.Call("Focus", "", Int32.MaxValue);
+        Compare(live, client.Call("Frame"));
+        client.Call("Focus", "", selected);
         // A cancelled process can still wake after the next launch.
         Reply pending = client.Call("BeginVisit");
         Require(!pending.ViewReady && pending.Visit.Length == 32, "Premature readiness");
@@ -237,7 +245,7 @@ internal static class Check
             "Incremental observation diverged");
         client.Call("EndVisit", ticket);
         ExpectRefusal(delegate { Observe(ticket, 1, 2); });
-        Compare(live, client.Call("Frame"));
+        Compare(focused, client.Call("Frame"));
         if (phase == "pair")
         {
             Visit(live, false);
@@ -269,6 +277,7 @@ internal static class Check
         Require(String.IsNullOrEmpty(client.Connect().Session), "Restart did not return to menu");
         Reply loaded = client.Call("Load", saved.Id);
         Require(loaded.Speed == 0 && loaded.Session != saved.Session, "Cold session state");
+        client.Call("Focus", "", saved.Focus);
         Compare(saved, client.Call("Frame"));
         ExpectRefusal(delegate { stale.Call("Save"); });
         Reply continued = Step(960);

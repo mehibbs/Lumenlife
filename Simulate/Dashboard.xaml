@@ -222,9 +222,9 @@
               <Button Name="New" Style="{StaticResource Primary}" Content="New World" FontSize="17" Height="48"/>
               <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="4,7,0,20">Watch the first tide and explore in 3D.</TextBlock>
               <Button Name="Quick" Content="New World  ·  Quick Start" Height="46" FontSize="16"/>
-              <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="4,7,0,20">Start a new Wild sea in Simulate at 100×.</TextBlock>
+              <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="4,7,0,20">Start a new Wild world in Simulate at 1×.</TextBlock>
               <Button Name="Load" Content="Load World" Height="43" FontSize="16"/>
-              <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="4,7,0,25">Open a saved sea paused in Simulate.</TextBlock>
+              <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="4,7,0,25">Open a saved world paused in Simulate.</TextBlock>
               <UniformGrid Columns="2">
                 <Button Name="HomeSettings" Content="Settings"/>
                 <Button Name="Exit" Content="Exit"/>
@@ -303,7 +303,7 @@
                     <ContentControl Template="{StaticResource Tide}" Width="34" Height="29" Focusable="False"/>
                     <TextBlock Style="{StaticResource Heading}" FontSize="36" Margin="14,0,0,0">Load World</TextBlock>
                   </StackPanel>
-                  <TextBlock FontSize="15" Foreground="#C3D8DC" Margin="0,12,0,24" TextWrapping="Wrap">No saved worlds yet. Start a new sea and it will appear here when you return.</TextBlock>
+                  <TextBlock FontSize="15" Foreground="#C3D8DC" Margin="0,12,0,24" TextWrapping="Wrap">No saved worlds yet. Start a new world and it will appear here when you return.</TextBlock>
                   <Button Name="EmptyNew" Content="New World" FontSize="16" Style="{StaticResource Primary}" Height="44" Margin="0"/>
                   <TextBlock Style="{StaticResource Muted}" FontSize="13" Margin="0,6,0,16">Watch the first tide and explore in 3D.</TextBlock>
                   <Button Name="EmptyQuick" Content="New World  ·  Quick Start" FontSize="16" Height="44" Margin="0"/>
@@ -354,7 +354,7 @@
                   <Button Name="Menu" Content="Main menu" ToolTip="Save this world and return to the main menu (Esc)"/>
                   <Button Name="GameSettings" Content="Settings"/>
                   <Button Name="Save" Content="Save" ToolTip="Save the current world (Ctrl+S)"/>
-                  <Button Name="Explore" Style="{StaticResource Primary}" Content="Open in 3D   ↗" ToolTip="Pause and explore the current sea (F11)"/>
+                  <Button Name="Explore" Style="{StaticResource Primary}" Content="Open in 3D   ↗" ToolTip="Pause and explore the current world (F11)"/>
                 </StackPanel>
                 <Viewbox Height="29" Width="34" Margin="0,0,10,0">
                   <ContentControl Template="{StaticResource Tide}" Width="34" Height="29" Focusable="False"/>
@@ -381,7 +381,7 @@
                   <Button Name="P10" Style="{StaticResource Tab}" Content="10×"/>
                   <Button Name="P100" Style="{StaticResource Tab}" Content="100×"/>
                   <Button Name="P300" Style="{StaticResource Tab}" Content="300×"/>
-                  <Button Name="Pmax" Style="{StaticResource Tab}" Content="Max" ToolTip="Advance as fast as the computer allows. Actual speed varies with the sea."/>
+                  <Button Name="Pmax" Style="{StaticResource Tab}" Content="Max" ToolTip="Advance as fast as the computer allows. Actual speed varies with the world."/>
                   <Button Name="Pause" FontSize="14" ToolTip="Run or pause (Ctrl+Space)" Padding="7,0" Width="112" Content="Pause" Margin="7,0,0,0"/>
                 </StackPanel>
               </DockPanel>
@@ -398,37 +398,76 @@
                         ToolTip="Founders start at generation 1. Deepest generation includes past lives in this era. A founding line survives while any of its members are alive."/>
                 <Border Name="Trends" Style="{StaticResource Section}" Grid.Row="2">
                   <DockPanel>
-                    <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                       <StackPanel Orientation="Horizontal">
                         <Button Name="People" Style="{StaticResource Tab}" Content="Population"/>
                         <Button Name="Traits" Style="{StaticResource Tab}" Content="Traits"/>
-                        <Button Name="Work" Style="{StaticResource Tab}" Content="Shore"/>
+                        <Button Name="Work" Style="{StaticResource Tab}" Content="Building"/>
+                        <Button Name="Movement" Style="{StaticResource Tab}" Content="Movement" ToolTip="Compare how many Lumes are walking or swimming at each sample. These counts add up to the living population."/>
+                        <Button Name="Lume" Style="{StaticResource Tab}" Content="Lume" Visibility="Collapsed" ToolTip="Show the selected Lume as it is now."/>
                       </StackPanel>
-                      <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                      <StackPanel Name="Ranges" Margin="14,0,0,0" Orientation="Horizontal">
                         <Button Name="All" Style="{StaticResource Tab}" Content="All time"/>
                         <Button Name="Recent" Style="{StaticResource Tab}" Content="Recent" ToolTip="Last 256 samples, approximately 17 minutes of world time"/>
                       </StackPanel>
-                    </Grid>
-                    <TextBlock Name="NoteContext" DockPanel.Dock="Top" Foreground="#FFCC74" FontSize="12"
-                               Margin="4,1,0,4" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
+                    </WrapPanel>
                     <Grid>
-                      <Border Name="Chart" Background="Transparent" Cursor="Cross" AutomationProperties.Name="World history"/>
-                      <Button Name="Latest" Style="{StaticResource Tab}" Height="26" HorizontalAlignment="Right" VerticalAlignment="Top"
-                              Content="Latest" Visibility="Collapsed" ToolTip="Return to the latest chart reading (End). The map always shows the present."/>
+                      <DockPanel Name="History">
+                        <TextBlock Name="NoteContext" DockPanel.Dock="Top" Foreground="#FFCC74" FontSize="12"
+                                   Margin="4,1,0,4" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
+                        <Grid>
+                          <Border Name="Chart" Background="Transparent" Cursor="Cross" AutomationProperties.Name="World history"/>
+                          <Button Name="Latest" Style="{StaticResource Tab}" Height="26" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                  Content="Latest" Visibility="Collapsed" ToolTip="Return to the latest chart reading (End). The map always shows the present."/>
+                        </Grid>
+                      </DockPanel>
+                      <DockPanel Name="Inspector" Visibility="Collapsed" Margin="4,3,4,3">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                          <TextBlock Name="Motion" DockPanel.Dock="Right" Foreground="#79E3CB" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                          <TextBlock Name="Subject" FontFamily="Georgia" FontSize="24" Foreground="#FFC475"/>
+                        </DockPanel>
+                        <TextBlock Name="FollowHint" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#ACC1C9" FontSize="13" Margin="0,8,0,0"/>
+                        <UniformGrid Name="LumeFacts" Columns="3" Rows="2">
+                          <StackPanel VerticalAlignment="Center" ToolTip="Age in world time. Founders can already be up to 24 seconds old at the start.">
+                            <TextBlock Style="{StaticResource Muted}">Age</TextBlock>
+                            <TextBlock Name="Age" Style="{StaticResource Title}"/>
+                          </StackPanel>
+                          <StackPanel VerticalAlignment="Center" ToolTip="Current energy reserve. Moving costs energy and eating can replenish it.">
+                            <TextBlock Style="{StaticResource Muted}">Energy</TextBlock>
+                            <TextBlock Name="Energy" Style="{StaticResource Title}"/>
+                          </StackPanel>
+                          <StackPanel VerticalAlignment="Center" ToolTip="A frond is a fallen leaf that a Lume can carry.">
+                            <TextBlock Style="{StaticResource Muted}">Carrying</TextBlock>
+                            <TextBlock Name="Carrying" Style="{StaticResource Title}"/>
+                          </StackPanel>
+                          <StackPanel VerticalAlignment="Center" ToolTip="Founders are generation 1. Each birth adds one generation along that line.">
+                            <TextBlock Style="{StaticResource Muted}">Generation</TextBlock>
+                            <TextBlock Name="Generation" Style="{StaticResource Title}"/>
+                          </StackPanel>
+                          <StackPanel VerticalAlignment="Center" ToolTip="The original founder of this Lume’s line.">
+                            <TextBlock Style="{StaticResource Muted}">Founding line</TextBlock>
+                            <TextBlock Name="Founder" Style="{StaticResource Title}"/>
+                          </StackPanel>
+                          <StackPanel VerticalAlignment="Center" ToolTip="Living Lumes in this founding line, including the one selected.">
+                            <TextBlock Style="{StaticResource Muted}">Alive in this line</TextBlock>
+                            <TextBlock Name="Relatives" Style="{StaticResource Title}"/>
+                          </StackPanel>
+                        </UniformGrid>
+                      </DockPanel>
                     </Grid>
                   </DockPanel>
                 </Border>
                 <Border Name="SeaPanel" Style="{StaticResource Section}" Grid.Row="2" Grid.Column="2">
                   <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                      <TextBlock Name="SeaTitle" Style="{StaticResource Title}">Your sea</TextBlock>
+                      <TextBlock Name="SeaTitle" Style="{StaticResource Title}">Your World</TextBlock>
                       <TextBlock Name="MapLabel" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
                     </Grid>
                     <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0" MinHeight="26">
                       <Button DockPanel.Dock="Right" Name="Clear" Height="26" Style="{StaticResource Tab}" Content="Clear" Visibility="Collapsed" ToolTip="Stop following this Lume"/>
                       <TextBlock Name="MapInfo" Style="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </DockPanel>
-                    <Border Name="Map" Focusable="True" AutomationProperties.Name="Living Lumes. Use left or right to select, F11 to explore." Cursor="Hand" Background="Transparent" ClipToBounds="True" ToolTip="Click a Lume or use the arrow keys to pause and follow it. Rings mark its founding line. Gold strokes show held or connected fronds. Lighter water is shallower."/>
+                    <Border Name="Map" Focusable="True" AutomationProperties.Name="Living Lumes. Use left or right to select, F11 to explore." Cursor="Hand" Background="Transparent" ClipToBounds="True" ToolTip="Click a Lume or use the arrow keys to inspect it at the current speed. Rings mark its founding line. Gold strokes show held or connected fronds. Lighter water is shallower."/>
                   </DockPanel>
                 </Border>
                 <Grid Name="Details" Grid.Row="4">
@@ -440,9 +479,9 @@
                     </DockPanel>
                   </Border>
                   <Border Style="{StaticResource Section}" Grid.Column="2">
-                    <DockPanel><TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}">On the shore</TextBlock>
-                      <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,2,0,6">Current counts and totals</TextBlock>
-                      <Border Name="Builds"/>
+                    <DockPanel><TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}">Building</TextBlock>
+                      <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,2,0,6">Fronds  ·  now and all time</TextBlock>
+                      <Border Name="Builds" Cursor="Help"/>
                     </DockPanel>
                   </Border>
                 </Grid>
@@ -480,7 +519,7 @@
             <TextBlock Name="Progress" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <ProgressBar Height="3" Foreground="#79E3CB" Background="#29504F" BorderThickness="0" IsIndeterminate="True" Margin="0,16,0,0"/>
             <Button Name="CancelVisit" Content="Return to Simulate" Margin="0,16,0,0"
-                    Visibility="Collapsed" ToolTip="Close this visit and keep the same sea paused."/>
+                    Visibility="Collapsed" ToolTip="Close this visit and keep the same world paused."/>
           </StackPanel>
           <StackPanel Name="Offline" Visibility="Collapsed">
             <TextBlock Style="{StaticResource Heading}">Connection interrupted</TextBlock>

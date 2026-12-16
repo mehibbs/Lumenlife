@@ -12,7 +12,8 @@ internal static class Metric
     public const int Tick=0, Living=1, Lines=2, Depth=3, Era=4, Births=5, Deaths=6,
         Lessons=7, Links=8, Grips=9, Placements=10, Uses=11, Shared=12, Joins=13,
         Repairs=14, Ashore=15, Trait=16, Root=21, Family=22, Fronds=23, Level=24,
-        Site=25, Useful=26, Breaks=27, Lives=28, Seed=29, Events=30, Spacing=31, Original=32;
+        Site=25, Useful=26, Breaks=27, Lives=28, Seed=29, Events=30, Spacing=31, Original=32,
+        AgeTicks=37, Energy=38, Walking=39;
 }
 
 internal sealed class Frame
@@ -171,7 +172,7 @@ internal sealed partial class Surface : FrameworkElement
 
     void Builds()
     {
-        string[] labels={"Links now","Fronds held","Total joins","Total shared uses","Total repairs"};
+        string[] labels={"Connections now","Held now","Joins made","Shared uses","Repairs"};
         int held=0;
         for(int i=0;i<frame.Values[23];i++) if(frame.Points[(Frame.MapSlots+i)*6+5]>0) held++;
         int[] numbers={frame.Value(8),held,frame.Value(13),frame.Value(12),frame.Value(14)};
@@ -182,7 +183,7 @@ internal sealed partial class Surface : FrameworkElement
             Text(numbers[i].ToString("N0"),width,y-10,14,i<2?Gold:White,true,1);
             labels[i] += " " + numbers[i].ToString("N0");
         }
-        AutomationProperties.SetName(this, "On the shore. " + String.Join(". ", labels));
+        AutomationProperties.SetName(this, "Building. " + String.Join(". ", labels));
     }
 
 }

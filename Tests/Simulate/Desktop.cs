@@ -6,6 +6,7 @@ using System.Collections;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -125,6 +126,48 @@ internal static class DesktopProof
         }
     }
 
+    static void InspectRunning()
+    {
+        Click("Movement");
+        Capture("Live", "Movement");
+        var frame = Get(dashboard, "frame");
+        var map = ((IDictionary)Get(dashboard, "draws"))["Map"];
+        int id = (int)((double[])Get(frame, "Points"))[2];
+        object point = map.GetType().GetMethod("Location", Instance).Invoke(map, new object[] { 0 });
+        dashboard.GetType().GetMethod("SelectAt", Instance).Invoke(dashboard, new[] { point });
+        Complete();
+        object state = Get(dashboard, "status");
+        long start = (long)Get(state, "Tick");
+        Require((int)Get(state, "Speed") == 1 && (int)Get(state, "Focus") == id &&
+            ((TextBlock)window.FindName("Subject")).Text == "Lume #" + id &&
+            ((FrameworkElement)window.FindName("Inspector")).Visibility == Visibility.Visible,
+            "Map hit must open the live Lume without pausing");
+        Thread.Sleep(300);
+        Click("P10");
+        state = Get(dashboard, "status");
+        Require((long)Get(state, "Tick") > start && (int)Get(state, "Speed") == 10 &&
+            (int)Get(state, "Focus") == id, "World stopped while watching the Lume");
+        double[] values = (double[])Get(frame, "Values");
+        Require(values[37] > 0 && values[38] > 0 &&
+            ((TextBlock)window.FindName("Energy")).Text == values[38].ToString("0.0") &&
+            ((TextBlock)window.FindName("Motion")).Text == (values[39] == 1 ? "Walking" : "Swimming"),
+            "Inspector differs from the live observation");
+        KeyPress((UIElement)window.FindName("Map"), Key.Right);
+        state = Get(dashboard, "status");
+        Require((int)Get(state, "Speed") == 10 && (int)Get(state, "Focus") != id,
+            "Keyboard selection changed speed or kept the old subject");
+        Capture("Live", "Running", 1180, 804);
+        Click("Work");
+        Require(((FrameworkElement)window.FindName("History")).Visibility == Visibility.Visible &&
+            ((Button)window.FindName("Work")).ToolTip.ToString().Contains("fronds"), "Building explanation missing");
+        Click("Lume");
+        Click("Clear");
+        Require((int)Get(Get(dashboard, "status"), "Speed") == 10 &&
+            ((Button)window.FindName("Lume")).Visibility == Visibility.Collapsed &&
+            (int)Get(((IDictionary)Get(dashboard, "draws"))["Chart"], "Mode") == 2, "Clear lost the chart or speed");
+        Console.WriteLine("PASS live pointer hit test, keyboard selection, Lume inspector, Building and clear at speed");
+    }
+
     static void InspectHistory(long firstTick)
     {
         object chart = ((IDictionary)Get(dashboard, "draws"))["Chart"];
@@ -139,6 +182,17 @@ internal static class DesktopProof
         Require((long)Get(chart, "inspectedTick") == pinned &&
             (double)surface.GetMethod("Reading", Instance).Invoke(chart, new object[] { 0 }) == firstTick,
             "Held sample changed as the world advanced");
+        Click("Movement");
+        Capture("Live", "HeldMovement");
+        double[] held = (double[])Get(chart, "held");
+        string readout = AutomationProperties.GetItemStatus((UIElement)chart);
+        Require(readout.Contains("Walking " + held[15].ToString("N0")) &&
+            readout.Contains("Swimming " + (held[1] - held[15]).ToString("N0")),
+            "Movement totals do not match the held sample");
+        KeyPress((UIElement)window.FindName("Map"), Key.Right);
+        Click("Movement");
+        Require((long)Get(chart, "inspectedTick") == pinned, "Inspecting a Lume lost the held chart");
+        Click("Clear");
         Click("Latest");
         KeyPress((UIElement)chart, Key.Home);
         Require((long)Get(chart, "inspectedTick") == 0, "Home did not find the first sample");
@@ -163,18 +217,53 @@ internal static class DesktopProof
         KeyPress((UIElement)window.FindName("Map"), Key.Right);
         Require(subject > 0 && (int)Get(Get(dashboard, "status"), "Focus") == subject,
             "The engine lost the map selection");
+        Require((int)Get(Get(dashboard, "status"), "Speed") == 0, "Selection resumed a paused world");
         Capture("Live", "Selected", 1280, 720);
+        dashboard.GetType().GetMethod("Select", Instance).Invoke(dashboard, new object[] { Int32.MaxValue });
+        Complete();
+        Require(((FrameworkElement)window.FindName("LumeFacts")).Visibility == Visibility.Collapsed &&
+            ((TextBlock)window.FindName("FollowHint")).Text.Contains("no longer"), "Stale subject still shown");
         Click("Clear");
         Require((int)Get(frame, "Selected") == 0, "Selection did not clear");
         Click("GameSettings");
         ((CheckBox)window.FindName("Zoom")).IsChecked = true;
         Click("Apply");
+        KeyPress((UIElement)window.FindName("Map"), Key.Right);
+        Capture("Live", "ZoomLume", 980, 670);
+        Click("Movement");
         Capture("Live", "Zoom", 980, 670);
         Capture("Live", "Narrow", 640, 460);
+        Click("Lume");
+        ((FrameworkElement)window.FindName("Inspector")).BringIntoView();
+        Capture("Live", "NarrowLume", 640, 460);
+        Click("Clear");
         Click("GameSettings");
         Require(((CheckBox)window.FindName("Zoom")).IsChecked == true, "Larger text setting lost");
         ((CheckBox)window.FindName("Zoom")).IsChecked = false;
         Click("Apply");
+    }
+
+    static void CheckMovement()
+    {
+        var call = client.GetType().GetMethod("Call", Instance);
+        call.Invoke(client, new object[] { "New", "91638", 0 });
+        call.Invoke(client, new object[] { "Step", "", 9600 });
+        dashboard.GetType().GetMethod("Connect", Instance).Invoke(dashboard, null);
+        Complete();
+        Click("Movement");
+        Capture("Live", "Landfall", 1280, 800);
+        var chart = (UIElement)((IDictionary)Get(dashboard, "draws"))["Chart"];
+        string counts = AutomationProperties.GetItemStatus(chart);
+        Require(counts.Contains("Walking 50") && counts.Contains("Swimming 12"), "Wild 91638 movement at 9600");
+        KeyPress(chart, Key.Home);
+        Click("Recent");
+        Click("All");
+        Click("Work");
+        Capture("Live", "Building", 1280, 800);
+        KeyPress((UIElement)window.FindName("Map"), Key.Right);
+        Capture("Live", "Adult", 1280, 800);
+        Click("Menu");
+        Console.WriteLine("PASS Wild 91638 at tick 9600, 50 walking and 12 swimming");
     }
 
     static void Run(string profile)
@@ -196,7 +285,9 @@ internal static class DesktopProof
         Capture("Browser", "Empty");
         Click("Back");
         Click("Quick");
-        Require((int)Get(Get(dashboard, "status"), "Speed") == 100, "Quick Start");
+        Require((int)Get(Get(dashboard, "status"), "Speed") == 1 &&
+            ((TextBlock)window.FindName("SeaTitle")).Text == "Your World", "Quick Start or map heading");
+        InspectRunning();
         Thread.Sleep(650);
         Click("Pause");
         var state = Get(dashboard, "status");
@@ -224,10 +315,12 @@ internal static class DesktopProof
             (int)Get(state, "Speed") == 0, "Load World must return paused");
         var cancel = new CancelEventArgs();
         type.GetMethod("Closing", Instance).Invoke(dashboard, new object[] { window, cancel });
+        Require((int)Get(dashboard, "requested") == 1, "Loaded world did not default to 1×");
         Require(cancel.Cancel && (string)Get(dashboard, "overlay") == "ClosingChoice", "Close prompt");
         Capture("Live", "Close");
         Click("CancelClose");
         Click("Menu");
+        CheckMovement();
         Click("Exit");
         Require((bool)Get(dashboard, "finished"), "Exit");
         Console.WriteLine("PASS menu, settings, empty list, Quick Start, charts, held sample, field notes, focus, larger text, save/load, close and exit");
@@ -238,6 +331,7 @@ internal static class DesktopProof
     {
         output = Path.GetDirectoryName(args[0]);
         Environment.SetEnvironmentVariable("LUMENLIFE_PROFILE", args[0]);
+        Environment.SetEnvironmentVariable("LUMENLIFE_TEST", "1");
         var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         try

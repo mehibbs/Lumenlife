@@ -105,7 +105,7 @@ internal sealed partial class Dashboard
             bool any = worlds.Items.Count > 0;
             T("LoadHint").Text = any && worlds.Items.Count > 1
                 ? worlds.Items.Count + " worlds, most recently played first. Each opens paused in Simulate."
-                : "Return to your saved sea, paused in Simulate.";
+                : "Return to your saved world, paused in Simulate.";
             B("Open").IsEnabled = any;
             Show("Empty", !any);
             if (any)
