@@ -374,9 +374,15 @@ internal sealed partial class Dashboard
             // Let the range picker handle Escape and Enter before page shortcuts.
             if (chartRange.IsDropDownOpen) return;
             if (args.Key == Key.F1) OpenGuide(mindOpen);
+            else if (args.Key == Key.Escape && familyId != 0) CloseFamily();
             else if (args.Key == Key.Escape && mindOpen) CloseMind();
             else if (args.Key == Key.Escape) MainMenu();
-            else if (args.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && frame.Selected > 0)
+            else if (args.Key == Key.F5 && !mindOpen && (FamilySelection > 0 || familyId != 0))
+            {
+                if (familyId != 0) CloseFamily();
+                else OpenFamily();
+            }
+            else if (args.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && frame.Selected > 0 && familyId == 0)
             {
                 if (mindOpen) CloseMind();
                 else OpenMind();

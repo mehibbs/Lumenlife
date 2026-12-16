@@ -54,18 +54,59 @@ int CheckpointBytes(int rows)
 struct Ledger
 {
     static constexpr int PageSize = 1024;
-    std::vector<std::unique_ptr<Life[]>> Pages;
+    struct Page
+    {
+        Life Rows[PageSize];
+        int Jump[PageSize];
+    };
+    std::vector<std::unique_ptr<Page>> Pages;
+    int LineTotals[FounderCount]{};
     int Count = 0;
 
     void Prepare(int rows)
     {
         while (Pages.size() * PageSize < size_t(rows))
-            Pages.push_back(std::make_unique<Life[]>(PageSize));
+            Pages.push_back(std::make_unique<Page>());
     }
 
     Life& operator[](int index)
     {
-        return Pages[index / PageSize][index % PageSize];
+        return Pages[index / PageSize]->Rows[index % PageSize];
+    }
+
+    int& Jump(int id)
+    {
+        return Pages[(id - 1) / PageSize]->Jump[(id - 1) % PageSize];
+    }
+
+    // Derived only, rebuilt as each loaded row passes validation. Combine
+    // two equal skips and one parent edge into a longer skip. This takes
+    // one extra int per life, with no walks up the family at birth.
+    void IndexLife(int id)
+    {
+        const Life& row = (*this)[id - 1];
+        ++LineTotals[row.Root - 1];
+        const int parent = row.Parent;
+        if (!parent)
+        {
+            Jump(id) = id;
+            return;
+        }
+        const int first = Jump(parent);
+        const int second = Jump(first);
+        const int middle = (*this)[first - 1].Gen;
+        Jump(id) = (*this)[parent - 1].Gen - middle == middle - (*this)[second - 1].Gen ? second : parent;
+    }
+
+    // Follow skips without crossing the requested generation.
+    int AncestorAt(int id, int generation)
+    {
+        while ((*this)[id - 1].Gen > generation)
+        {
+            const int skip = Jump(id);
+            id = (*this)[skip - 1].Gen >= generation ? skip : (*this)[id - 1].Parent;
+        }
+        return id;
     }
 
     void Write(unsigned char* out, int from) const
@@ -74,7 +115,7 @@ struct Ledger
         {
             const int offset = from % PageSize;
             const int rows = std::min(PageSize - offset, Count - from);
-            std::memcpy(out, Pages[from / PageSize].get() + offset, rows * sizeof(Life));
+            std::memcpy(out, Pages[from / PageSize]->Rows + offset, rows * sizeof(Life));
             out += rows * sizeof(Life);
             from += rows;
         }
@@ -119,7 +160,8 @@ int Entry(void* caller, int tick, int id, const LLEntry* entry)
         return 1;
     }
     if (id != people.Count + 1 || size_t(id) > people.Pages.size() * Ledger::PageSize ||
-        entry->parent < 0 || entry->parent >= id || entry->epoch != 1) return 0;
+        entry->parent < 0 || entry->parent >= id || entry->epoch != 1 ||
+        (!entry->parent && id > FounderCount)) return 0;
     Life& row = people[people.Count++];
     row.Parent = entry->parent;
     row.Root = row.Parent ? people[row.Parent - 1].Root : id;
@@ -134,6 +176,7 @@ int Entry(void* caller, int tick, int id, const LLEntry* entry)
     std::memcpy(row.Wild, entry->wild, sizeof row.Wild);
     row.Reach = entry->shore.reach;
     row.Power = entry->shore.power;
+    people.IndexLife(id);
     auto& log = state.Log;
     if (log.Era != row.Era)
     {
@@ -353,6 +396,7 @@ bool ValidLives(State& state)
             if (row.Root != parent.Root || row.Gen != parent.Gen + 1 ||
                 row.Entered <= parent.Entered || (parent.Death && row.Entered >= parent.Death)) return false;
         }
+        state.People.IndexLife(i + 1);
         entered = row.Entered;
         deepest = std::max(deepest, row.Gen);
         if (!row.Death) ++living;
@@ -401,6 +445,47 @@ bool ValidCheckpoint(State& state)
         h.tick < 0 || h.tick > CoreTickLimit || p.Start != h.tick || !Synchronized(state)) return false;
     return ValidCounters(Totals(state), h) && ValidRecord(state.Log, h) &&
         ll_rules(state.World) == LL_RULE_WILD && ll_valid(state.World) && ValidLives(state);
+}
+
+// A small neighbourhood, independent of the age of the sea. In Wild a
+// life lasts at most 238 seconds, with 24 seconds between births. Keep
+// the display bounds separate from the rules. If a group ever exceeds
+// these bounds, report it as unavailable instead of claiming a partial list.
+constexpr int FamilySlots = 12;
+struct Relative
+{
+    int Id, Generation, Entered, Death;
+};
+
+struct FamilyBranch
+{
+    int Root, LineLiving, LineTotal, LivingBelow, SiblingCount, ChildCount;
+    Relative Subject, Parent, Grandparent, Siblings[FamilySlots], Children[FamilySlots];
+};
+
+Relative Describe(Ledger& people, int id)
+{
+    const Life& row = people[id - 1];
+    return {id, row.Gen, row.Entered, row.Death};
+}
+
+int ChildrenOf(Ledger& people, int parent, int omit, Relative* group)
+{
+    // Rows are ordered by arrival. Only inspect admissions while the
+    // parent was alive, even when tracing a founder in a long-running sea.
+    constexpr int ScanLimit = 4096;
+    const int death = people[parent - 1].Death;
+    int count = 0;
+    for (int id = parent + 1; id <= people.Count; ++id)
+    {
+        const Life& row = people[id - 1];
+        if (death && row.Entered >= death) break;
+        if (id - parent > ScanLimit) return -1;
+        if (row.Parent != parent || id == omit) continue;
+        if (count == FamilySlots) return -1;
+        group[count++] = Describe(people, id);
+    }
+    return count;
 }
 }
 
@@ -453,6 +538,37 @@ DESK int ReadDecision(int id, LLDecision* data, int bytes)
     static_assert(sizeof(LLDecision) == 3212, "Match MindSample in Client.cs");
     if (!Sea || Sea->Failed || !data || bytes != int(sizeof(LLDecision))) return -1;
     return ll_decision(Sea->World, id, data);
+}
+
+DESK int ReadFamily(int id, FamilyBranch* data, int bytes)
+{
+    static_assert(sizeof(FamilyBranch) == 456, "Match FamilyBranch in Client.cs");
+    if (!Sea || Sea->Failed || !data || bytes != int(sizeof(FamilyBranch))) return -1;
+    auto& people = Sea->People;
+    if (id < 1 || id > people.Count) return 0;
+    const Life& row = people[id - 1];
+    *data = {};
+    data->Subject = Describe(people, id);
+    data->Root = row.Root;
+    data->LineTotal = people.LineTotals[row.Root - 1];
+    if (row.Parent)
+    {
+        data->Parent = Describe(people, row.Parent);
+        const int grandparent = people[row.Parent - 1].Parent;
+        if (grandparent) data->Grandparent = Describe(people, grandparent);
+        data->SiblingCount = ChildrenOf(people, row.Parent, id, data->Siblings);
+    }
+    data->ChildCount = ChildrenOf(people, id, 0, data->Children);
+    const auto& history = Sea->Header.History;
+    for (int i = 0; i < history.count; ++i)
+    {
+        const auto& living = history.people[i];
+        if (living.root != row.Root) continue;
+        ++data->LineLiving;
+        if (living.gen > row.Gen && people.AncestorAt(living.id, row.Gen) == id)
+            ++data->LivingBelow;
+    }
+    return 1;
 }
 
 DESK int ObservationBytes(int from)

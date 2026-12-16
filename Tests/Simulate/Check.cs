@@ -135,6 +135,54 @@ internal static class Check
         Console.WriteLine("Wild 709 decision 34 at 202 through 35 at 208, selection and memory exact");
     }
 
+    // Derive each relationship independently from the full Explore packet.
+    // The desktop must receive just one small branch, including after reload.
+    static void CompareFamilies(Reply frame, byte[] packet)
+    {
+        int size = 1 + (int)frame.Values[28];
+        int[] parent = new int[size], root = new int[size], generation = new int[size],
+            entered = new int[size], death = new int[size], total = new int[size],
+            living = new int[size], below = new int[size];
+        for (int id = size - 1; id > 0; --id)
+        {
+            int pos = packet.Length - (size - id) * 92;
+            parent[id] = BitConverter.ToInt32(packet, pos);
+            root[id] = BitConverter.ToInt32(packet, pos + 4);
+            generation[id] = BitConverter.ToInt32(packet, pos + 12);
+            entered[id] = BitConverter.ToInt32(packet, pos + 16);
+            death[id] = BitConverter.ToInt32(packet, pos + 24);
+            ++total[root[id]];
+            if (death[id] == 0) ++living[root[id]];
+            below[parent[id]] += below[id] + (death[id] == 0 ? 1 : 0);
+        }
+        Func<Relative, int, bool> same = (row, id) => id == 0 ? row == null :
+            row != null && row.Id == id && row.Generation == generation[id] &&
+            row.Entered == entered[id] && row.Death == death[id];
+        for (int id = 1; id < size; ++id)
+        {
+            Reply reply = client.Call("Family", "", id);
+            FamilyBranch b = reply.Family;
+            Require(reply.Tick == frame.Tick && reply.Session == frame.Session && reply.Focus == id &&
+                reply.Series == null && reply.Values == null && b != null, "Invalid family observation");
+            Require(same(b.Subject, id) && same(b.Parent, parent[id]) && same(b.Grandparent, parent[parent[id]]) &&
+                b.Root == root[id] && b.LineTotal == total[root[id]] && b.LineLiving == living[root[id]] &&
+                b.LivingBelow == below[id], "Family branch mismatch #" + id);
+            int siblings = 0, children = 0;
+            for (int other = 1; other < size; ++other)
+            {
+                if (other != id && parent[id] != 0 && parent[other] == parent[id])
+                    Require(same(b.Siblings[siblings++], other), "Wrong sibling");
+                if (parent[other] == id) Require(same(b.Children[children++], other), "Wrong child");
+            }
+            Require(siblings == b.Siblings.Length && children == b.Children.Length, "Extra relatives");
+        }
+        Require(client.Call("Family", "", size).Family == null, "Fabricated life");
+        ExpectRefusal(delegate { client.Call("Family", "", -1); });
+        Require(client.Call("Status").Focus == frame.Focus, "Family observation moved the map");
+        Compare(frame, client.Call("Frame"));
+        Console.WriteLine("PASS family branches matched all {0} lives in the Explore observation", size - 1);
+    }
+
     static void CheckWorldManagement()
     {
         client.Call("Menu");
@@ -236,6 +284,9 @@ internal static class Check
             "Reopened world lost its final state");
         ExpectRefusal(delegate { client.Call("Pace", "", 1); });
         Require(client.Call("Frame").Values[1] == 0 && Mind(loaded, id) == null, "Repopulated extinct world");
+        FamilyBranch family = client.Call("Family", "", id).Family;
+        Require(family.Subject.Death == loaded.Tick && family.LivingBelow == 0 && family.LineLiving == 0,
+            "Final family record lost after extinction");
         Console.WriteLine("Extinction persists across reopening at " + last.Tick);
     }
 
@@ -348,6 +399,7 @@ internal static class Check
         client.Call("EndVisit", ticket);
         ExpectRefusal(delegate { Observe(ticket, 1, 2); });
         Compare(focused, client.Call("Frame"));
+        if (phase == "engine") CompareFamilies(focused, snapshot);
         Require(Mind(focused, selected).Command.SequenceEqual(watched.Command),
             "Opening and closing a view changed the decision");
         if (phase == "pair")
@@ -368,6 +420,7 @@ internal static class Check
         Require(other.Id != saved.Id && other.Session != saved.Session && other.Focus == 0, "World identity reused");
         ExpectRefusal(delegate { Observe(saved.Session, 0); });
         ExpectRefusal(delegate { stale.Call("Mind", "", selected); });
+        ExpectRefusal(delegate { stale.Call("Family", "", selected); });
         client.Call("Menu");
         WorldInfo[] worlds = client.Call("List").Worlds;
         Require(worlds.Length == 2, "World list");
@@ -384,6 +437,7 @@ internal static class Check
         Require(loaded.Speed == 0 && loaded.Session != saved.Session, "Cold session state");
         client.Call("Focus", "", saved.Focus);
         Compare(saved, client.Call("Frame"));
+        if (phase == "engine") CompareFamilies(client.Call("Frame"), snapshot);
         ExpectRefusal(delegate { stale.Call("Save"); });
         Reply continued = Step(960);
         client.Call("Menu");

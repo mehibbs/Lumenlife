@@ -496,9 +496,10 @@
                       </DockPanel>
                       <DockPanel Name="Inspector" Visibility="Collapsed" Margin="4,3,4,3">
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                          <Button Name="Mind" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Mind   ↗" FontSize="14" Height="32" Margin="12,0,0,0" ToolTip="Open the live neural network and inspect individual decisions (M)"/>
+                          <Button Name="Mind" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Mind   ↗" FontSize="14" Height="32" Padding="9,0" Margin="6,0,0,0" ToolTip="Open the live neural network and inspect individual decisions (M)"/>
+                          <Button Name="Family" DockPanel.Dock="Right" Content="Family tree" Height="32" Padding="9,0" Margin="8,0,0,0" ToolTip="Browse this Lume’s relatives (F5)"/>
                           <TextBlock Name="Motion" DockPanel.Dock="Right" Foreground="#79E3CB" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                          <TextBlock Name="Subject" FontFamily="Georgia" FontSize="24" Foreground="#FFC475"/>
+                          <TextBlock Name="Subject" FontFamily="Georgia" FontSize="23" Foreground="#FFC475" TextWrapping="Wrap"/>
                         </DockPanel>
                         <TextBlock Name="FollowHint" DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#ACC1C9" FontSize="13" Margin="0,8,0,0"/>
                         <UniformGrid Name="LumeFacts" Columns="3" Rows="2">
@@ -572,6 +573,42 @@
                 </Border>
               </Grid>
             </ScrollViewer>
+              <ScrollViewer Name="FamilyPanel" Visibility="Collapsed" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel>
+                  <WrapPanel Margin="0,0,0,8">
+                    <Button Name="FamilyBack" Style="{StaticResource Tab}" Content="←  Dashboard" ToolTip="Return to the map selection (Esc)"/>
+                    <TextBlock FontFamily="Georgia" FontSize="21" Foreground="#FFC475" VerticalAlignment="Center" Margin="9,0,20,0">Family tree</TextBlock>
+                    <Button Name="FamilyPrevious" Style="{StaticResource Tab}" Content="Previous branch"/>
+                    <Button Name="FamilyFounder" Style="{StaticResource Tab}"/>
+                    <Button Name="FamilyAncestor" Style="{StaticResource Tab}"/>
+                    <Button Name="FamilyFollow" Style="{StaticResource Primary}" Height="30" FontSize="13" Padding="10,0"/>
+                  </WrapPanel>
+                  <Border Style="{StaticResource Section}" Padding="16,12">
+                    <StackPanel>
+                      <WrapPanel>
+                        <TextBlock Name="FamilyName" Style="{StaticResource Title}" Foreground="#FFC475" Margin="0,0,22,0"/>
+                        <TextBlock Name="FamilyLine" VerticalAlignment="Center" Foreground="#79E3CB" Margin="0,0,22,0"/>
+                        <TextBlock Name="FamilyDate" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+                      </WrapPanel>
+                      <TextBlock Name="FamilySummary" Margin="0,4,0,10" TextWrapping="Wrap"/>
+                      <StackPanel Name="FamilyTree" MaxWidth="960" KeyboardNavigation.DirectionalNavigation="Contained">
+                        <UniformGrid Name="FamilyParents" Rows="1"/>
+                        <TextBlock Name="FamilyOrigin" HorizontalAlignment="Center" Foreground="#ACC1C9" Margin="0,8" TextWrapping="Wrap">Founder  ·  Earlier relatives are unknown.</TextBlock>
+                        <Grid Name="FamilyUpper" Height="24"/>
+                        <UniformGrid Name="FamilyPeers" Rows="1"/>
+                        <Grid Name="FamilyLower" Height="24"/>
+                        <UniformGrid Name="FamilyChildren" Rows="1"/>
+                        <TextBlock Name="FamilyEmpty" HorizontalAlignment="Center" Foreground="#ACC1C9" Margin="0,14"/>
+                      </StackPanel>
+                      <WrapPanel HorizontalAlignment="Center" Margin="0,8,0,0">
+                        <Button Name="FamilyMorePeers" Style="{StaticResource Tab}"/>
+                        <Button Name="FamilyMoreChildren" Style="{StaticResource Tab}"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Name="FamilyHint" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="4,8,4,4"/>
+                </StackPanel>
+              </ScrollViewer>
               <DockPanel Name="MindPanel" Visibility="Collapsed">
                 <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
                   <Button Name="MindBack" Style="{StaticResource Tab}" Content="←  Dashboard" ToolTip="Return to the selected Lume (Esc)"/>
