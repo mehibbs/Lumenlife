@@ -36,6 +36,9 @@ internal sealed partial class Engine : IDisposable
     readonly bool testing = Environment.GetEnvironmentVariable("LUMENLIFE_TEST") == "1";
     volatile bool stopping;
     string session = "";
+    // Revoking an attachment never changes the identity or state of the sea.
+    string visit = "";
+    bool viewReady;
     int focus;
     string menuWarning = "";
     WorldFiles files;
@@ -141,8 +144,10 @@ internal sealed partial class Engine : IDisposable
 
         lock (native)
         {
-            if (request.Session != session)
+            if (request.FromExplore ? (visit.Length == 0 || request.Session != visit) : request.Session != session)
                 throw new InvalidOperationException("The active world changed. Reconnect before trying again.");
+            if (request.FromExplore && !viewReady && request.Verb != "Observe" && request.Verb != "Ready")
+                throw new InvalidOperationException("Explore has not finished opening.");
             if (request.Verb == "Awake")
             {
                 awake = Flag(request.Number);
@@ -159,6 +164,23 @@ internal sealed partial class Engine : IDisposable
                 if (broken && request.Verb != "Menu") throw new InvalidOperationException(StopMessage);
                 switch (request.Verb)
                 {
+                    case "BeginVisit":
+                        if (visit.Length != 0 || speed != 0)
+                            throw new InvalidOperationException("Pause and close the previous visit first.");
+                        visit = Guid.NewGuid().ToString("N");
+                        viewReady = false;
+                        return Status();
+                    case "Ready":
+                        if (!request.FromExplore || viewReady) throw new InvalidOperationException("Invalid visit.");
+                        viewReady = true;
+                        return Status();
+                    case "EndVisit":
+                        if (visit.Length == 0 || request.Value != visit)
+                            throw new InvalidOperationException("That visit has already ended.");
+                        visit = "";
+                        viewReady = false;
+                        Pace(0);
+                        return Status();
                     case "Pace":
                         Pace(request.Number);
                         return Status();
@@ -232,6 +254,8 @@ internal sealed partial class Engine : IDisposable
         files = null;
         saved = null;
         focus = 0;
+        visit = "";
+        viewReady = false;
         session = "";
         stopped = broken = false;
     }
@@ -252,6 +276,8 @@ internal sealed partial class Engine : IDisposable
         }
         reply.Id = saved.World.Id;
         reply.Focus = focus;
+        reply.Visit = visit;
+        reply.ViewReady = viewReady;
         reply.Name = saved.World.Name;
         reply.Tick = tick;
         reply.Seed = saved.Seed;

@@ -6,7 +6,7 @@
 
 namespace LumeExplore
 {
-enum class ECommand : int32 { Observe = 1, Pace = 2, Save = 3, Step = 4, ViewStatus = 5, Focus = 6 };
+enum class ECommand : int32 { Observe = 1, Pace = 2, Save = 3, Step = 4, ViewStatus = 5, Focus = 6, Ready = 7 };
 
 struct FRequest
 {

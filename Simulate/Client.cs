@@ -21,6 +21,8 @@ internal sealed class WorldInfo
 internal sealed class Reply
 {
     internal string Session = "", Warning = "", Name = "", Id = "";
+    internal string Visit = "";
+    internal bool ViewReady;
     internal long Tick, SavedTick, DiskBytes;
     internal int Speed, Focus;
     internal bool Awake, Extinct;
@@ -36,6 +38,7 @@ internal sealed class Request
 {
     internal string Session, Verb, Value;
     internal int Number;
+    internal bool FromExplore;
 }
 
 internal sealed class EngineClient
@@ -185,6 +188,8 @@ internal static class EngineWire
     static void WriteReply(BinaryWriter output, Reply reply)
     {
         Put(output, reply.Session);
+        Put(output, reply.Visit);
+        output.Write(reply.ViewReady);
         Put(output, reply.Warning);
         Put(output, reply.Name);
         Put(output, reply.Id);
@@ -222,6 +227,8 @@ internal static class EngineWire
     {
         var reply = new Reply();
         reply.Session = Get(input);
+        reply.Visit = Get(input);
+        reply.ViewReady = input.ReadBoolean();
         reply.Warning = Get(input);
         reply.Name = Get(input);
         reply.Id = Get(input);
@@ -276,9 +283,10 @@ internal static class EngineWire
         Guid id;
         if (!Guid.TryParseExact(session, "N", out id)) throw new InvalidDataException("Invalid session.");
         int command = input.ReadInt32();
-        string[] verbs = { "", "Observe", "Pace", "Save", "Step", "ViewStatus", "Focus" };
+        string[] verbs = { "", "Observe", "Pace", "Save", "Step", "ViewStatus", "Focus", "Ready" };
         if (command < 1 || command >= verbs.Length) throw new InvalidDataException("Unknown command.");
-        return new Request { Session = session, Verb = verbs[command], Value = "", Number = input.ReadInt32() };
+        return new Request { Session = session, Verb = verbs[command], Value = "",
+            Number = input.ReadInt32(), FromExplore = true };
     }
 
     static void Respond(Stream pipe, Func<Request, Reply> execute, Func<int, byte[]> observe)

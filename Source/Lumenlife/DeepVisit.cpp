@@ -22,6 +22,7 @@ struct FDeepVisit
     bool CheckOpening = false;
     int32 ProofFrames = 0;
     int32 Start = 0;
+    int32 LastFocus = 0;
     uint32 FirstHash = 0;
 
     bool Accept(FLumeClock& Clock, TUniquePtr<LumeExplore::FReply> Reply)
@@ -170,7 +171,8 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
         Note(Frame.Bodies.IsEmpty() ? TEXT("Life has ended in this sea    /    F11   Simulate")
             : TEXT("Your sea is paused    /    Space   Play    /    F11   Return to Simulate"));
     }
-    return true;
+    const auto Ready = DeskVisit->Channel.Call(ECommand::Ready);
+    return Ready && !Ready->Error[0];
 }
 
 void ALumeStage::ReturnToDesk(bool Failed)
@@ -202,7 +204,8 @@ void ALumeStage::DisconnectDesk()
     if (!DeskVisit->Leaving)
     {
         DeskVisit->FinishRead();
-        if (DeskVisit->Speed) DeskVisit->Pace(0);
+        if (!DeskVisit->Speed || DeskVisit->Pace(0))
+            DeskVisit->Channel.Call(ECommand::Focus, FMath::Max(0, Simulation.Frame.Focus));
     }
     DeskVisit.Reset();
 }
@@ -224,6 +227,17 @@ bool ALumeStage::UpdateDesk()
 {
     auto& View = *DeskVisit;
     if (View.Leaving) return false;
+    const int32 Focus = FMath::Max(0, Simulation.Frame.Focus);
+    if (Focus != View.LastFocus)
+    {
+        const auto Selection = View.Channel.Call(ECommand::Focus, Focus);
+        if (!Selection || Selection->Error[0])
+        {
+            ReturnToDesk(true);
+            return false;
+        }
+        View.LastFocus = Focus;
+    }
     const int32 Before = Simulation.Frame.Tick;
     if (View.Test)
     {

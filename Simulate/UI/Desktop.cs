@@ -13,7 +13,7 @@ internal sealed partial class Dashboard
 {
     Forms.NotifyIcon tray;
     Forms.ContextMenuStrip trayMenu;
-    bool visiting, retryIntro;
+    bool visiting, retryIntro, cancelVisit;
     WindowState restoreState = WindowState.Normal;
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -38,6 +38,7 @@ internal sealed partial class Dashboard
 
     void BindDesktop()
     {
+        Click("CancelVisit", () => cancelVisit = true);
         using (var icon = WaveIcon())
             window.Icon = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty,
                                                              BitmapSizeOptions.FromEmptyOptions());
@@ -142,7 +143,7 @@ internal sealed partial class Dashboard
 
     ProcessStartInfo LaunchInfo(bool intro)
     {
-        string arguments = "-LumeEngine=" + client.PipeName + " -LumeSession=" + status.Session +
+        string arguments = "-LumeEngine=" + client.PipeName + " -LumeSession=" + status.Visit +
             " -LumeWorld=\"" + status.Name + "\"" +
             " -LumeFocus=" + frame.Selected.ToString(CultureInfo.InvariantCulture) +
             (intro ? " -LumeIntro" : "") + " -UserDir=\"" + Path.Combine(folder, "Explore") +
@@ -164,41 +165,56 @@ internal sealed partial class Dashboard
             throw new IOException("Explore is missing from this installation. Your sea is paused in Simulate.");
 
         Directory.CreateDirectory(Path.Combine(folder, "Explore"));
+        Accept(await Call("BeginVisit"));
+        string ticket = status.Visit;
+        cancelVisit = false;
         visiting = true;
+        Show("CancelVisit", true);
         bool opened = false;
-        int code;
+        bool timedOut = false;
+        int code = -1;
         try
         {
             using (var process = Process.Start(LaunchInfo(intro)))
             {
-                // Keep the loading view until Unreal has a window. A failed
-                // or interrupted launch must leave a route back to the sea.
-                while (!process.HasExited)
+                var clock = Stopwatch.StartNew();
+                // A splash window is not proof that the engine accepted a
+                // client. Allow cancellation even if the process stays alive.
+                while (!process.HasExited && !cancelVisit)
                 {
                     process.Refresh();
-                    if (!opened && process.MainWindowHandle != IntPtr.Zero)
+                    if (!opened)
                     {
-                        opened = true;
-                        window.Hide();
+                        if (clock.Elapsed.TotalSeconds >= 90) { timedOut = true; break; }
+                        Reply live = await Call("Status");
+                        if (live.Visit != ticket) throw new IOException("The visit ended.");
+                        if (live.ViewReady && process.MainWindowHandle != IntPtr.Zero)
+                        {
+                            opened = true;
+                            window.Hide();
+                        }
                     }
                     await Task.Delay(250);
                 }
-                code = process.ExitCode;
+                if (process.HasExited) code = process.ExitCode;
             }
         }
         finally
         {
             visiting = false;
+            Show("CancelVisit", false);
             Restore();
         }
         T("Progress").Text = "Returning to Simulate…";
-        // Pace uses the original session token. Never target a replacement
-        // world or rewind to the checkpoint taken before the visit.
-        Accept(await Call("Pace", "", 0));
+        // Revocation and pause occur under the same lock. Even a delayed
+        // first frame from the old process can no longer affect this sea.
+        Accept(await Call("EndVisit", ticket));
         await ReadFrame();
         retryIntro = intro && status.Tick == 0;
         if (status.SavedTick != status.Tick) Accept(await Call("Save"));
-        if (!opened || code != 0 || retryIntro)
+        if (timedOut) Inform("Explore took too long to open. Your sea is paused. You can try again.");
+        else if (cancelVisit) Inform("Your sea is paused in Simulate.");
+        else if (!opened || code != 0 || retryIntro)
             Inform("Explore closed unexpectedly. Your sea is paused. You can try again from here.");
         Focus("Explore");
     }

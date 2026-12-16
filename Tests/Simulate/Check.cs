@@ -46,7 +46,7 @@ internal static class Check
             a.Points.SequenceEqual(b.Points) && a.Terrain.SequenceEqual(b.Terrain), "Chart or map changed");
     }
 
-    static byte[] Observe(string session, int from)
+    static byte[] Observe(string session, int from, int command = 1)
     {
         using (var pipe = new NamedPipeClientStream(".", client.PipeName, PipeDirection.InOut))
         {
@@ -54,14 +54,14 @@ internal static class Check
             var writer = new BinaryWriter(pipe);
             writer.Write(0x31454c4c);
             writer.Write(Encoding.ASCII.GetBytes(session));
-            writer.Write(1);
+            writer.Write(command);
             writer.Write(from);
             writer.Flush();
             var reader = new BinaryReader(pipe);
             int result = reader.ReadInt32();
             reader.ReadInt32();
             int length = reader.ReadInt32();
-            Require(length > 0 && length < 64000000, "Invalid observation length");
+            Require(length >= 0 && length < 64000000, "Invalid observation length");
             if (result == 2) EngineWire.Get(reader);
             byte[] bytes = reader.ReadBytes(length);
             if (result == 0) throw new IOException(Encoding.UTF8.GetString(bytes));
@@ -72,7 +72,8 @@ internal static class Check
 
     static void Visit(Reply before, bool intro)
     {
-        var args = "-LumeEngine=" + client.PipeName + " -LumeSession=" + before.Session +
+        string ticket = client.Call("BeginVisit").Visit;
+        var args = "-LumeEngine=" + client.PipeName + " -LumeSession=" + ticket +
             " -LumeFocus=" + (int)before.Points[before.Values[1] > 1 ? 8 : 2] + " -RenderOffscreen" +
             " -NoSound -Unattended -NoCrashDialog -NoSplash -windowed -ResX=1280 -ResY=720" +
             " -UserDir=\"" + Path.Combine(profile, "Visit" + before.Tick) + "\"" +
@@ -92,6 +93,8 @@ internal static class Check
             }
             Require(visit.ExitCode == 0, "Unreal client exited with " + visit.ExitCode);
         }
+        Require(client.Call("Status").ViewReady, "Missing startup acknowledgement");
+        client.Call("EndVisit", ticket);
         Reply after = client.Call("Frame");
         Require(before.Session == after.Session && before.Id == after.Id, "Engine session changed");
         Require(after.Speed == 0 && (intro ? after.Tick > before.Tick : after.Tick == before.Tick + 159),
@@ -137,6 +140,8 @@ internal static class Check
     static void CheckRetry()
     {
         Reply saved = client.Call("Save");
+        string ticket = client.Call("BeginVisit").Visit;
+        Observe(ticket, 0, 7);
         string file = Path.Combine(profile, "Worlds", saved.Id, "Present.sea");
         long during;
         using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
@@ -165,6 +170,7 @@ internal static class Check
         } while (resumed.SavedTick <= during && retry.ElapsedMilliseconds < 15000);
         Require(resumed.SavedTick > during && String.IsNullOrEmpty(resumed.Warning), "Retry failed");
         CheckViewStatus(client.Call("Pace", "", 0), false);
+        client.Call("EndVisit", ticket);
         Console.WriteLine("Autosave retried after write failure at " + resumed.SavedTick);
     }
 
@@ -175,7 +181,7 @@ internal static class Check
             pipe.Connect(5000);
             var writer = new BinaryWriter(pipe);
             writer.Write(0x31454c4c);
-            writer.Write(Encoding.ASCII.GetBytes(current.Session));
+            writer.Write(Encoding.ASCII.GetBytes(current.Visit));
             writer.Write(5);
             writer.Write(0);
             writer.Flush();
@@ -210,13 +216,26 @@ internal static class Check
         int selected = (int)live.Points[live.Values[1] > 1 ? 8 : 2];
         client.Call("Focus", "", selected);
         Require(new EngineClient(profile).Connect().Focus == selected, "Lost selection on reconnect");
-        var snapshot = Observe(live.Session, 0);
+        // A cancelled process can still wake after the next launch.
+        Reply pending = client.Call("BeginVisit");
+        Require(!pending.ViewReady && pending.Visit.Length == 32, "Premature readiness");
+        ExpectRefusal(delegate { Observe(pending.Visit, 1, 2); });
+        Reply cancelled = client.Call("EndVisit", pending.Visit);
+        Require(cancelled.Speed == 0 && cancelled.Hash == live.Hash, "Changed sea after cancelled launch");
+        string ticket = client.Call("BeginVisit").Visit;
+        ExpectRefusal(delegate { Observe(pending.Visit, 0, 7); });
+        ExpectRefusal(delegate { Observe(pending.Visit, 1, 2); });
+        var snapshot = Observe(ticket, 0);
+        Observe(ticket, 0, 7);
+        Require(client.Call("Status").ViewReady, "View never became ready");
         Require(BitConverter.ToInt32(snapshot, 16) == live.Tick &&
             BitConverter.ToUInt32(snapshot, 12) == seed, "Wrong 3D observation");
         int births = (int)live.Values[28];
-        byte[] tail = Observe(live.Session, births);
+        byte[] tail = Observe(ticket, births);
         Require(tail.Length + births * 92 == snapshot.Length && snapshot.Take(tail.Length).SequenceEqual(tail),
             "Incremental observation diverged");
+        client.Call("EndVisit", ticket);
+        ExpectRefusal(delegate { Observe(ticket, 1, 2); });
         Compare(live, client.Call("Frame"));
         if (phase == "pair")
         {

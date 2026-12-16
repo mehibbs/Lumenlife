@@ -167,7 +167,7 @@ internal sealed partial class Dashboard
     // finish it before changing session, selection or chart range.
     void Poll()
     {
-        if (wake != null && wake.WaitOne(0) && !visiting) Restore();
+        if (wake != null && wake.WaitOne(0)) Restore();
         if (busy || !Active || overlay == "Offline" || (poll != null && !poll.IsCompleted)) return;
         if ((!window.IsVisible || page != "Live" || status.Speed == 0) && ++skip < 5) return;
         skip = 0;
@@ -252,6 +252,7 @@ internal sealed partial class Dashboard
     async Task Recover(Exception error)
     {
         Reply actual = await Call("Status");
+        if (actual.Visit.Length != 0) actual = await Call("EndVisit", actual.Visit);
         bool changed = actual.Session != status.Session;
         Accept(actual);
         if (Active)
@@ -268,6 +269,7 @@ internal sealed partial class Dashboard
         Run("Connecting to the world engine…", async () => {
             if (preferences == null) ReadSettings();
             Accept(await Task.Run(() => client.Connect()));
+            if (status.Visit.Length != 0) Accept(await Call("EndVisit", status.Visit));
             if (status.Awake != preferences.Awake)
                 Accept(await Call("Awake", "", preferences.Awake ? 1 : 0));
             if (Active)
@@ -320,6 +322,7 @@ internal sealed partial class Dashboard
     {
         if (finished) return;
         args.Cancel = true;
+        if (visiting) { cancelVisit = true; return; }
         if (busy) return;
         if (overlay == "Offline") Finish();
         else if (overlay == "ClosingChoice") Overlay(null);
@@ -329,6 +332,12 @@ internal sealed partial class Dashboard
 
     void KeyDown(object sender, KeyEventArgs args)
     {
+        if (visiting && args.Key == Key.Escape)
+        {
+            cancelVisit = true;
+            args.Handled = true;
+            return;
+        }
         if (busy || args.IsRepeat) return;
         if (overlay == "ClosingChoice" && args.Key == Key.Escape) Overlay(null);
         else if (overlay != null) return;

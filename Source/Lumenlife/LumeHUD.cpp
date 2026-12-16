@@ -280,6 +280,11 @@ void ALandfallHUD::DrawHUD()
             W * .5f, Y + 64 * K, 20, 572, Gray, .5f);
         Button(TEXT("Enter   Continue exploring"), X + 24 * K, Y + 106 * K, 280, EKeys::Enter, true);
         Button(TEXT("F11   Open Simulate"), X + 316 * K, Y + 106 * K, 280, EKeys::F11);
+        if (!A->EngineWarning.IsEmpty())
+        {
+            Box(W * .5f - 430 * K, Y - 50 * K, 860, 42, Navy);
+            Fit(A->EngineWarning, W * .5f, Y - 40 * K, 18, 836, Gold, .5f);
+        }
         return;
     }
     if(A->Genesis>=0.){
