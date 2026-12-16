@@ -111,6 +111,7 @@ internal static partial class DesktopProof
         Click("Mind");
         WaitFor(() => Decisions.Count == 1, "No paused decision");
         CaptureMind("Network");
+        Require(((TextBlock)window.FindName("Status")).Text.Contains("6 ticks"), "Incorrect Mind cadence");
         Require(((IList)Get(Get(dashboard,"network"),"wires")).Count == 696, "Incomplete network");
         long stoppedReads = (long)Get(dashboard,"mindRequests");
         Pump(280);

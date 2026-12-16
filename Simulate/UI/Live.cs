@@ -324,8 +324,9 @@ internal sealed partial class Dashboard
             frame.Values[1], frame.Values[3], frame.Values[2], frame.Values[5], frame.Values[6], frame.Values[7]);
         AutomationProperties.SetName(Element("Stats"), summaryStats);
         AutomationProperties.SetName(draws["Stats"], summaryStats);
-        string summary = "Wild   ·   Autosaves every 5 real minutes   ·   Sample interval " +
-            (recent ? 4 : frame.Values[Metric.Spacing] / 16) + " world seconds";
+        string cadence = mindOpen ? "Decisions every 6 ticks   ·   16 ticks per world second" :
+            "Chart interval " + (recent ? 4 : frame.Values[Metric.Spacing] / 16) + " world seconds";
+        string summary = "Wild   ·   Autosaves every 5 real minutes   ·   " + cadence;
         if ((DateTime.UtcNow - manualSave).TotalSeconds < 6) summary = "World saved.";
         if (status.Extinct) summary = "The last Lume has died. This run has ended.";
         T("Status").ToolTip = T("Status").Text = summary;

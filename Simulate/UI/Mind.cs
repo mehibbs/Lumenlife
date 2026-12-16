@@ -91,7 +91,7 @@ internal sealed partial class Dashboard
         Show("MindPanel", true);
         ((ScrollViewer)Element("MindScroll")).ScrollToTop();
         ((ScrollViewer)Element("Viewport")).ScrollToTop();
-        UpdateMind();
+        Display();
         Focus("MindAll");
     }
 
