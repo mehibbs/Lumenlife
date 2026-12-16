@@ -14,7 +14,7 @@ internal sealed partial class Engine : IDisposable
 {
     static class Core
     {
-        const string Dll = "Sea142.dll";
+        const string Dll = "Sea143.dll";
         [DllImport(Dll)] internal static extern int StartSea(uint seed);
         [DllImport(Dll)] internal static extern int StepSea(int steps);
         [DllImport(Dll)] internal static extern int SeaTick();

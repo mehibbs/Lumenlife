@@ -15,7 +15,7 @@ using System.Windows.Threading;
 
 // Drive the packaged WPF controls against the real host. Render offscreen,
 // without switching focus or synthesising global keyboard/mouse events.
-internal static class DesktopProof
+internal static partial class DesktopProof
 {
     const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
     static Window window;
@@ -345,7 +345,8 @@ internal static class DesktopProof
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         try
         {
-            Run(args[0]);
+            if (args[1] == "mind" || args[1] == "pace") RunMind(args[0], args[1] == "pace");
+            else Run(args[0]);
             return 0;
         }
         catch (Exception error)

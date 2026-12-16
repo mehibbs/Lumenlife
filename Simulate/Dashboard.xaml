@@ -195,6 +195,25 @@
       <Setter Property="Foreground" Value="#F1F7F5"/>
       <Setter Property="Padding" Value="5,0"/>
     </Style>
+    <Style x:Key="MindRow" TargetType="ListBoxItem">
+      <Setter Property="Foreground" Value="#E5F1F3"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border Name="Line" Background="Transparent" CornerRadius="4" BorderThickness="1" BorderBrush="Transparent">
+              <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="#21424B"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="Line" Property="Background" Value="#22514F"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Line" Property="BorderBrush" Value="#FFC475"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </Window.Resources>
   <Grid Background="#0B181F">
     <DockPanel Name="Pages">
@@ -386,6 +405,7 @@
                 </StackPanel>
               </DockPanel>
             </Border>
+            <Grid>
             <ScrollViewer Name="Observations" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
               <Grid Name="Panels">
                 <Grid.RowDefinitions>
@@ -423,6 +443,7 @@
                       </DockPanel>
                       <DockPanel Name="Inspector" Visibility="Collapsed" Margin="4,3,4,3">
                         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                          <Button Name="Mind" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Mind   ↗" FontSize="14" Height="32" Margin="12,0,0,0" ToolTip="Open the live neural network and inspect individual decisions (M)"/>
                           <TextBlock Name="Motion" DockPanel.Dock="Right" Foreground="#79E3CB" VerticalAlignment="Center" FontWeight="SemiBold"/>
                           <TextBlock Name="Subject" FontFamily="Georgia" FontSize="24" Foreground="#FFC475"/>
                         </DockPanel>
@@ -498,6 +519,127 @@
                 </Border>
               </Grid>
             </ScrollViewer>
+              <DockPanel Name="MindPanel" Visibility="Collapsed">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+                  <Button Name="MindBack" Style="{StaticResource Tab}" Content="←  Dashboard" ToolTip="Return to the selected Lume (Esc)"/>
+                  <TextBlock Name="MindName" Margin="9,0,15,0" VerticalAlignment="Center" FontFamily="Georgia" FontSize="21" Foreground="#FFC475"/>
+                  <TextBlock Name="MindStatus" Margin="0,0,14,0" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="#79E3CB"/>
+                  <StackPanel Orientation="Horizontal">
+                    <Button Name="OlderDecision" Style="{StaticResource Tab}" Content="‹" Width="32" AutomationProperties.Name="Previous observed decision" ToolTip="Hold the previous observed decision"/>
+                    <Button Name="HoldDecision" Style="{StaticResource Tab}" Content="Hold" ToolTip="Hold this reading without pausing the world"/>
+                    <Button Name="NewerDecision" Style="{StaticResource Tab}" Content="›" Width="32" AutomationProperties.Name="Next observed decision" ToolTip="Next observed decision"/>
+                    <Button Name="LiveDecision" Style="{StaticResource Tab}" Content="Latest" ToolTip="Return to the latest decision"/>
+                    <CheckBox Name="MindStill" VerticalAlignment="Center" FontSize="13" Margin="4,0,0,0" Content="Reduce motion"/>
+                  </StackPanel>
+                </WrapPanel>
+                <ScrollViewer Name="MindScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                  <StackPanel Name="MindBody">
+                    <WrapPanel Margin="0,0,0,8">
+                      <Button Name="MindAll" AutomationProperties.Name="Whole neural network" Style="{StaticResource Tab}" Content="Network"/>
+                      <Button Name="MindSense" Style="{StaticResource Tab}" Content="Senses  ▾"/>
+                      <Button Name="MindCells" Style="{StaticResource Tab}" Content="Memory  ▾"/>
+                      <Button Name="MindTurn" Style="{StaticResource Tab}" Content="Turn"/>
+                      <Button Name="MindThrust" Style="{StaticResource Tab}" Content="Thrust"/>
+                      <Button Name="MindExchange" Style="{StaticResource Tab}" Content="Exchange"/>
+                      <Button Name="MindLight" Style="{StaticResource Tab}" Content="Light"/>
+                      <Button Name="MindValue" Style="{StaticResource Tab}" Content="Critic"/>
+                      <Button Name="MindPalm" Style="{StaticResource Tab}" Content="Hand  ▾"/>
+                    </WrapPanel>
+                    <Grid Name="MindLayout">
+                      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="352"/></Grid.ColumnDefinitions>
+                      <Grid.RowDefinitions><RowDefinition Height="416"/><RowDefinition Height="0"/></Grid.RowDefinitions>
+                      <Border Name="MindCanvas" Style="{StaticResource Section}" Padding="8,8,8,6" Background="#0D212B">
+                        <DockPanel>
+                          <WrapPanel DockPanel.Dock="Bottom" Margin="6,4,0,0">
+                            <TextBlock Foreground="#79E3CB" FontSize="12" Margin="0,0,14,0">＋ Positive</TextBlock>
+                            <TextBlock Foreground="#FFC475" FontSize="12" Margin="0,0,14,0">− Negative</TextBlock>
+                            <TextBlock Style="{StaticResource Muted}" Name="MindLegend"/>
+                          </WrapPanel>
+                          <Grid>
+                            <Border Name="MindPlot" ClipToBounds="True"/>
+                            <TextBlock Name="MindEmpty" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#ACC1C9" TextWrapping="Wrap" MaxWidth="350" FontSize="16"/>
+                          </Grid>
+                        </DockPanel>
+                      </Border>
+                      <Border Name="MindSide" Grid.Column="1" Style="{StaticResource Section}" Margin="10,0,0,0" Padding="14,10">
+                        <Grid>
+                          <DockPanel Name="MindOverview">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                              <TextBlock Name="MindMapTime" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+                              <TextBlock Style="{StaticResource Title}">Your World</TextBlock>
+                            </DockPanel>
+                            <Border Name="MindMap" DockPanel.Dock="Top" Height="126" ClipToBounds="True" Cursor="Hand" Focusable="True" Background="Transparent" ToolTip="The map stays live. Click or use arrows to switch Lumes." AutomationProperties.Name="Live world map. Arrow keys switch Lumes."/>
+                            <TextBlock Name="MindTips" DockPanel.Dock="Bottom" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                            <Grid DockPanel.Dock="Top" Margin="0,10,0,3">
+                              <TextBlock Style="{StaticResource Title}">Commands</TextBlock>
+                              <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center">−1  to  +1</TextBlock>
+                            </Grid>
+                            <UniformGrid Name="MotorBars" Columns="1" Rows="5"/>
+                          </DockPanel>
+                          <DockPanel Name="MindDetail" Visibility="Collapsed">
+                            <TextBlock Name="UnitTitle" DockPanel.Dock="Top" Style="{StaticResource Title}" Foreground="#79E3CB"/>
+                            <TextBlock Name="UnitValues" DockPanel.Dock="Top" FontFamily="Consolas" FontSize="13" Margin="0,5,0,4" TextWrapping="Wrap"/>
+                            <TextBlock Name="UnitExplanation" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,6,0,3">
+                              <Button Name="SortTerms" DockPanel.Dock="Right" Style="{StaticResource Tab}" Height="25" Content="Strongest" ToolTip="Switch between largest absolute product and network order"/>
+                              <TextBlock Name="TermsTotal" VerticalAlignment="Center" FontSize="13"/>
+                            </DockPanel>
+                            <Grid DockPanel.Dock="Top" Margin="4,2,17,5">
+                              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="60"/><ColumnDefinition Width="60"/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+                              <TextBlock Name="TermHeading" Style="{StaticResource Muted}">Source</TextBlock>
+                              <TextBlock Grid.Column="1" Style="{StaticResource Muted}" HorizontalAlignment="Right">Value</TextBlock>
+                              <TextBlock Grid.Column="2" Style="{StaticResource Muted}" HorizontalAlignment="Right">Weight</TextBlock>
+                              <TextBlock Grid.Column="3" Style="{StaticResource Muted}" HorizontalAlignment="Right">Product</TextBlock>
+                            </Grid>
+                            <ListBox Name="MindTerms" Background="Transparent" BorderThickness="0" Foreground="#ECF5F6" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible" ItemContainerStyle="{StaticResource MindRow}" AutomationProperties.Name="Neural terms. Enter to follow a connection.">
+                              <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                  <Grid Margin="2,3,2,3" ToolTip="{Binding Description}" Background="Transparent">
+                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="60"/><ColumnDefinition Width="60"/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontSize="12"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontFamily="Consolas" FontSize="12" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Weight}" FontFamily="Consolas" FontSize="12" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Product}" Foreground="{Binding Ink}" FontFamily="Consolas" FontSize="12" HorizontalAlignment="Right"/>
+                                  </Grid>
+                                </DataTemplate>
+                              </ListBox.ItemTemplate>
+                            </ListBox>
+                          </DockPanel>
+                        </Grid>
+                      </Border>
+                    </Grid>
+                    <Border Style="{StaticResource Section}" Margin="0,10,0,2" Padding="13,8">
+                      <DockPanel>
+                        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
+                          <TextBlock Style="{StaticResource Title}" Margin="0,0,16,0">Decisions</TextBlock>
+                          <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Name="RecordHint" TextWrapping="Wrap"/>
+                        </WrapPanel>
+                        <ScrollViewer Name="MindTable" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+                          <DockPanel MinWidth="748">
+                            <UniformGrid DockPanel.Dock="Top" Columns="10" Margin="3,0,19,4" TextElement.Foreground="#ACC1C9" TextElement.FontSize="12">
+                              <TextBlock>Decision</TextBlock><TextBlock>Tick</TextBlock><TextBlock ToolTip="Decisions between this reading and the previous reading that were not observed">Skipped</TextBlock>
+                              <TextBlock>Turn</TextBlock><TextBlock>Thrust</TextBlock><TextBlock>Exchange</TextBlock><TextBlock>Light</TextBlock><TextBlock>Grip</TextBlock>
+                              <TextBlock ToolTip="Reward credited at this decision">Reward</TextBlock><TextBlock ToolTip="Prediction error">Error</TextBlock>
+                            </UniformGrid>
+                            <ListBox Name="Records" Height="126" Background="Transparent" BorderThickness="0" Foreground="#ECF5F6" ItemContainerStyle="{StaticResource MindRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible" AutomationProperties.Name="Observed decisions, latest first. Select one to hold, End for latest.">
+                              <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                  <UniformGrid Columns="10" Height="25" Margin="3,0" TextElement.FontFamily="Consolas" TextElement.FontSize="13" VerticalAlignment="Center" Background="Transparent">
+                                    <TextBlock Text="{Binding Number}" Foreground="#79E3CB"/><TextBlock Text="{Binding Tick}"/><TextBlock Text="{Binding Gap}" Foreground="#FFC475"/>
+                                    <TextBlock Text="{Binding Turn}"/><TextBlock Text="{Binding Thrust}"/><TextBlock Text="{Binding Exchange}"/><TextBlock Text="{Binding Light}"/><TextBlock Text="{Binding Grip}"/>
+                                    <TextBlock Text="{Binding Reward}"/><TextBlock Text="{Binding Error}"/>
+                                  </UniformGrid>
+                                </DataTemplate>
+                              </ListBox.ItemTemplate>
+                            </ListBox>
+                          </DockPanel>
+                        </ScrollViewer>
+                      </DockPanel>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+              </DockPanel>
+            </Grid>
           </DockPanel>
         </Grid>
       </ScrollViewer>

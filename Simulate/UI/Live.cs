@@ -56,6 +56,7 @@ internal sealed partial class Dashboard
         draws["Stats"].Stacked = stack;
         draws["Stats"].InvalidateVisual();
         SizePanels();
+        LayoutMind(width, heightAuto: scrollPage);
     }
 
     void SizePanels()
@@ -165,7 +166,7 @@ internal sealed partial class Dashboard
             Accept(await Call("Focus", "", id));
             inspectingLume = id != 0;
             await ReadFrame();
-            if (inspectingLume && Grid.GetRow(Element("Trends")) > 2)
+            if (!mindOpen && inspectingLume && Grid.GetRow(Element("Trends")) > 2)
                 Element("Trends").BringIntoView();
         });
     }
@@ -212,6 +213,7 @@ internal sealed partial class Dashboard
 
     void ResetDisplay()
     {
+        ResetMind();
         inspectingLume = false;
         frame.Selected = 0;
         missingLume = 0;
@@ -265,8 +267,9 @@ internal sealed partial class Dashboard
 
     void Display()
     {
-        foreach (var surface in draws.Values)
-            if (!inspectingLume || surface != draws["Chart"]) surface.InvalidateVisual();
+        if (!mindOpen)
+            foreach (var surface in draws.Values)
+                if (!inspectingLume || surface != draws["Chart"]) surface.InvalidateVisual();
         if (Array.IndexOf(Rates, status.Speed) >= 0) requested = status.Speed;
         foreach (var name in Speeds) Mark(name, Rates[Array.IndexOf(Speeds, name)] == requested);
         foreach (var name in Charts) Mark(name, !inspectingLume && Array.IndexOf(Charts, name) == draws["Chart"].Mode);
@@ -288,6 +291,7 @@ internal sealed partial class Dashboard
         MeasurePace();
 
         int selected = frame.SelectedIndex();
+        UpdateMind();
         ShowInspector(selected);
         T("SeaTitle").Text = selected < 0 ? "Your World" : "Following #" + frame.Selected;
         T("SeaTitle").Foreground = selected < 0 ? Surface.White : Surface.Gold;
@@ -331,6 +335,7 @@ internal sealed partial class Dashboard
 
         // A Lume can disappear between a pointer press and the next engine frame.
         // Never reuse another occupant's data, even when the slot stays full.
+        Show("Mind", selected >= 0);
         Show("LumeFacts", selected >= 0);
         if (selected < 0)
         {

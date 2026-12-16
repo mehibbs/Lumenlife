@@ -49,6 +49,7 @@ internal sealed partial class Dashboard
         BindLibrary();
         BindLive();
         BindDesktop();
+        BindMind();
         Element("Viewport").SizeChanged += delegate { FitPage(); };
         Click("New", () => StartWorld(true));
         Click("Quick", () => StartWorld(false));
@@ -63,6 +64,7 @@ internal sealed partial class Dashboard
         window.Closing += Closing;
         window.Closed += delegate {
             timer.Stop();
+            ResetMind();
             DisposeTray();
         };
         timer.Interval = TimeSpan.FromMilliseconds(400);
@@ -78,6 +80,7 @@ internal sealed partial class Dashboard
         FitPage();
         ((ScrollViewer)Element("Viewport")).ScrollToHome();
         UpdateNotice();
+        SyncMind();
         Focus(focus);
     }
 
@@ -134,6 +137,7 @@ internal sealed partial class Dashboard
         foreach (var item in new[] { "ClosingChoice", "Waiting", "Offline" })
             Show(item, name == item);
         Show("Shade", name != null);
+        SyncMind();
         Element("Pages").IsEnabled = name == null;
         if (name == "Offline") B("Reconnect").Focus();
         if (name == "ClosingChoice") B("CancelClose").Focus();
@@ -345,7 +349,13 @@ internal sealed partial class Dashboard
         else if (page == "Browser" && args.Key == Key.Escape) Page("Home", "Load");
         else if (page == "Live")
         {
-            if (args.Key == Key.Escape) MainMenu();
+            if (args.Key == Key.Escape && mindOpen) CloseMind();
+            else if (args.Key == Key.Escape) MainMenu();
+            else if (args.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && frame.Selected > 0)
+            {
+                if (mindOpen) CloseMind();
+                else OpenMind();
+            }
             else if (args.Key == Key.F11) Visit(false);
             else if (Keyboard.Modifiers == ModifierKeys.Control && args.Key == Key.S) Save();
             else if (Keyboard.Modifiers == ModifierKeys.Control && args.Key == Key.Space) TogglePause();

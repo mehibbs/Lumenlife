@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Destination = "$PSScriptRoot/../Saved/DeepTime142/Windows", [switch]$NativeOnly, [switch]$EngineOnly)
+param([string]$Destination = "$PSScriptRoot/../Saved/DeepTime143/Windows", [switch]$NativeOnly, [switch]$EngineOnly)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 $build = "$root/Intermediate/Simulate"
@@ -18,7 +18,7 @@ try {
     $compiler = "$vc/bin/Hostx64/x64/cl.exe"
     & $compiler /nologo /O2 /fp:strict /MD /utf-8 /std:c11 /TC /c "$root/LumenCore/LumenCore.c"
     if ($LASTEXITCODE) { throw 'Core compilation failed' }
-    & $compiler /nologo /O2 /fp:strict /MD /utf-8 /std:c++17 /EHsc /LD "$PSScriptRoot/Runner.cpp" LumenCore.obj /Fe:Sea142.dll
+    & $compiler /nologo /O2 /fp:strict /MD /utf-8 /std:c++17 /EHsc /LD "$PSScriptRoot/Runner.cpp" LumenCore.obj /Fe:Sea143.dll
     if ($LASTEXITCODE) { throw 'Dashboard native library failed' }
     if (!$NativeOnly) {
         $fx = "$env:windir/Microsoft.NET/Framework64/v4.0.30319"
@@ -44,7 +44,7 @@ finally {
     $env:INCLUDE = $previousInclude
     $env:LIB = $previousLib
 }
-Copy-Item -LiteralPath "$build/Sea142.dll" -Destination $Destination -Force
+Copy-Item -LiteralPath "$build/Sea143.dll" -Destination $Destination -Force
 if (!$NativeOnly) {
     Copy-Item -LiteralPath "$build/Engine.exe" -Destination $Destination -Force
     # The Unreal shipping executable remains inside Lumenlife/Binaries/Win64.

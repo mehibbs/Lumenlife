@@ -1,0 +1,295 @@
+using System;
+using System.Collections;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+
+internal static partial class DesktopProof
+{
+    static object EngineCall(string command, string value = "", int number = 0)
+    {
+        return client.GetType().GetMethod("Call", Instance).Invoke(client, new object[] { command, value, number });
+    }
+
+    static object Invoke(string method, params object[] args)
+    {
+        return dashboard.GetType().GetMethod(method, Instance).Invoke(dashboard, args);
+    }
+
+    static void Pump(int milliseconds)
+    {
+        var watch = Stopwatch.StartNew();
+        do { Dispatch(); Thread.Sleep(5); } while (watch.ElapsedMilliseconds < milliseconds);
+    }
+
+    static IList Decisions { get { return (IList)Get(dashboard, "records"); } }
+    static object Sample(int index) { return Get(Decisions[index], "Sample"); }
+    static ListBox Terms { get { return (ListBox)window.FindName("MindTerms"); } }
+
+    static void WaitFor(Func<bool> check, string reason)
+    {
+        var watch = Stopwatch.StartNew();
+        while (!check())
+        {
+            Pump(10);
+            if (watch.ElapsedMilliseconds > 5000) throw new InvalidDataException(reason);
+        }
+    }
+
+    static void ReadNewFrame()
+    {
+        var task = (System.Threading.Tasks.Task)Invoke("ReadFrame");
+        WaitFor(() => task.IsCompleted, "Frame timeout");
+        task.GetAwaiter().GetResult();
+    }
+
+    static void ConnectWorld(string seed, int tick)
+    {
+        EngineCall("New", seed);
+        if (tick > 0) EngineCall("Step", "", tick);
+        Invoke("Connect");
+        Complete();
+        KeyPress((UIElement)window.FindName("Map"), Key.Right);
+    }
+
+    static void CaptureMind(string name, int width = 1280, int height = 840)
+    {
+        window.Width = width;
+        window.Height = height;
+        Pump(75);
+        Capture("Live", name, width, height);
+    }
+
+    static void CheckSleeping(string reason)
+    {
+        Pump(300);
+        Require(!((DispatcherTimer)Get(dashboard, "mindTimer")).IsEnabled &&
+            !(bool)Get(dashboard, "mindPending") && Get(Get(dashboard, "network"), "reading") == null, reason);
+    }
+
+    static void CheckMind()
+    {
+        ConnectWorld("709", 0);
+        Click("Mind");
+        WaitFor(() => (long)Get(dashboard,"lastPicture") == 0, "Waiting for first decision");
+        Require(Decisions.Count == 0, "Invented decision");
+        Click("MindBack");
+        EngineCall("Step", "", 204);
+        ReadNewFrame();
+        CaptureMind("Entry");
+        Click("Mind");
+        WaitFor(() => Decisions.Count == 1, "No paused decision");
+        CaptureMind("Network");
+        Require(((IList)Get(Get(dashboard,"network"),"wires")).Count == 696, "Incomplete network");
+        long stoppedReads = (long)Get(dashboard,"mindRequests");
+        Pump(280);
+        Require(stoppedReads == (long)Get(dashboard,"mindRequests"), "Repeated paused observation");
+        Require((int)Get(Sample(0), "Ordinal") == 34 && (int)Get(Sample(0), "Tick") == 202 &&
+            (long)Get(Decisions[0], "Picture") == 204 && (long)Get(EngineCall("Status"), "Tick") == 204,
+            "Wrong first subject or clock");
+        Require(Math.Abs(((float[])Get(Sample(0), "Command"))[0] + .25849694) < .000001, "Turn fixture");
+        Click("MindTurn");
+        Require(Terms.Items.Count == 42, "Missing direct or memory contributions");
+        CaptureMind("Turn");
+        Click("SortTerms");
+        Terms.SelectedIndex = 4;
+        KeyPress(Terms, Key.Enter);
+        Require((int)Get(dashboard,"target") == 22 && Terms.Items.Count == 15, "Trace one sensor");
+        CaptureMind("Sensory");
+        Click("LiveDecision");
+        Invoke("ChooseUnit", 5);
+        Require(Terms.Items.Count == 42, "Recurrent terms");
+        CaptureMind("Memory");
+        Click("MindValue");
+        Require(Terms.Items.Count == 42, "Critic terms");
+        Invoke("ChooseUnit", 15);
+        Require(Terms.Items.Count == 22 && ((TextBlock)window.FindName("UnitValues")).Text.Contains("No hand"), "Dormant grip");
+        Click("MindAll");
+        Click("Pause");
+        WaitFor(() => Decisions.Count >= 4, "Live stream did not advance");
+        Click("HoldDecision");
+        object sample = Get(dashboard,"heldDecision");
+        int count = Decisions.Count;
+        long before = (long)Get(EngineCall("Status"),"Tick");
+        Pump(550);
+        Require(Decisions.Count == count && Get(dashboard,"heldDecision") == sample &&
+            (long)Get(EngineCall("Status"),"Tick") > before, "Hold changed time or lost decision");
+        Click("OlderDecision");
+        Require(Get(dashboard,"heldDecision") == Decisions[1], "Older decision");
+        Click("NewerDecision");
+        Require(Get(dashboard,"heldDecision") == sample, "Newer decision");
+        ((ListBox)window.FindName("Records")).SelectedIndex = 2;
+        Require(Get(dashboard,"heldDecision") == Decisions[2], "Row selection");
+        CaptureMind("HeldMind");
+        Click("P10");
+        Click("LiveDecision");
+        WaitFor(() => Decisions.Count > count, "No new reading after hold");
+        Require((int)Get(Decisions[0],"Skipped") > 0, "Unobserved gap not disclosed");
+        Click("GameSettings");
+        CheckSleeping("Viewer still active in settings");
+        Click("CancelSettings");
+        WaitFor(() => (bool)Get(dashboard,"mindVisible"), "Viewer did not resume");
+        window.Hide();
+        CheckSleeping("Viewer still active in tray");
+        window.Show();
+        WaitFor(() => (bool)Get(dashboard,"mindVisible"), "Viewer did not return");
+        Click("Pause");
+        int oldId = (int)Get(dashboard, "mindId");
+        KeyPress((UIElement)window.FindName("MindMap"), Key.Right);
+        WaitFor(() => Decisions.Count == 1, "Selection did not reset history");
+        Require((int)Get(Sample(0),"Id") != oldId, "Stale subject");
+        Invoke("ReadMind");
+        Click("MindBack");
+        CheckSleeping("Hidden viewer was still sampling");
+        Click("Menu");
+        Require(Decisions.Count == 0, "History survived the session");
+        ConnectWorld("91638", 9600);
+        Click("Mind");
+        WaitFor(() => Decisions.Count == 1, "No mature subject");
+        Require((int)Get(Sample(0),"HandDecisions") > 0, "Hand should be active");
+        CaptureMind("Mature");
+        Invoke("ChooseUnit", 15);
+        CaptureMind("Grip");
+        Click("GameSettings");
+        ((CheckBox)window.FindName("Zoom")).IsChecked = true;
+        Click("Apply");
+        CaptureMind("Enlarged", 1024, 720);
+        CaptureMind("Small", 650, 480);
+        ((FrameworkElement)window.FindName("MindSide")).BringIntoView();
+        Pump(120);
+        Require(Get(Get(dashboard, "network"), "reading") == null, "Offscreen graph still drawing");
+        CaptureMind("SmallTerms", 650, 480);
+        ((FrameworkElement)window.FindName("MindCanvas")).BringIntoView();
+        WaitFor(() => Get(Get(dashboard, "network"), "reading") != null, "Scrolled network did not return");
+        CaptureMind("SmallGraph", 650, 480);
+        Click("MindAll");
+        Click("Menu");
+        ConnectWorld("71029", 4722);
+        Click("Mind");
+        WaitFor(() => Decisions.Count == 1, "Last Lume missing");
+        Click("HoldDecision");
+        EngineCall("Step","",1);
+        ReadNewFrame();
+        Require((bool)Get(dashboard,"mindGone") && Decisions.Count == 1 &&
+            (int)Get(Sample(0),"Id") == 38, "Last Lume lost or replaced");
+        Click("MindBack");
+        Click("Menu");
+        Console.WriteLine("PASS full Mind, 709 turn, memory, critic, grip, focus, hold, gaps, hiding, settings, zoom, extinction");
+    }
+
+    // Compare a selected Lume with the viewer never opened, closed and visible.
+    // Seed, starting tick and ID match within each block. Reverse the order on repeat.
+    static void MeasureMind()
+    {
+        AppDomain.MonitoringIsEnabled = true;
+        Console.WriteLine("seed,speed,pass,view,id,start,end,ms,reads,rows,skipped,uiCpuMs,allocBytes,pauseMs,alive,extinct");
+        foreach (string seed in new[] { "91638", "91932" })
+        {
+            const int start = 9600;
+            int subject = LongLivedSubject(seed, start);
+            foreach (int rate in new[] { 1, 10, 100, 300, -1 })
+                for (int pass = 0; pass < 2; ++pass)
+                    foreach (string mode in pass == 0 ? new[] { "off", "hidden", "open" } : new[] { "open", "hidden", "off" })
+                        MeasureTrial(seed, start, subject, rate, mode, pass);
+        }
+    }
+
+    static int LongLivedSubject(string seed, int start)
+    {
+        EngineCall("New", seed);
+        EngineCall("Step", "", start);
+        object reply = EngineCall("Frame");
+        var points = (double[])Get(reply, "Points");
+        int count = (int)((double[])Get(reply, "Values"))[1];
+        int id = (int)points[2];
+        for (int checkpoint = 0; checkpoint < 7; ++checkpoint)
+        {
+            if ((bool)Get(EngineCall("Status"), "Extinct")) break;
+            EngineCall("Step", "", 480);
+            reply = EngineCall("Frame");
+            var later = (double[])Get(reply, "Points");
+            int living = (int)((double[])Get(reply, "Values"))[1];
+            bool found = false;
+            for (int i = 0; i < count && !found; ++i)
+                for (int j = 0; j < living; ++j)
+                    if (points[i*6+2] == later[j*6+2])
+                    {
+                        id = (int)points[i*6+2];
+                        found = true;
+                        break;
+                    }
+            if (!found) break;
+        }
+        EngineCall("Menu");
+        return id;
+    }
+
+    static void MeasureTrial(string seed, int start, int id, int rate, string mode, int pass)
+    {
+        ConnectWorld(seed, start);
+        Invoke("Select", id);
+        Complete();
+        Pump(100);
+        if (mode != "off")
+        {
+            Click("Mind");
+            WaitFor(() => Decisions.Count == 1, "No starting decision");
+            if (mode == "hidden") Click("MindBack");
+        }
+        Pump(120);
+        Click(rate < 0 ? "Pmax" : "P" + rate);
+        var domain = AppDomain.CurrentDomain;
+        long bytes = domain.MonitoringTotalAllocatedMemorySize;
+        TimeSpan cpu = domain.MonitoringTotalProcessorTime;
+        long requests = (long)Get(dashboard,"mindRequests");
+        var watch = Stopwatch.StartNew();
+        Click("Pause");
+        Pump(rate == 300 ? 420 : 1350);
+        long elapsed = watch.ElapsedMilliseconds;
+        // A fast world may become extinct during the measurement. Its
+        // stopped clock cannot be used to estimate sustained throughput.
+        if (!(bool)Get(Get(dashboard, "status"), "Extinct")) Click("Pause");
+        bool extinct = (bool)Get(Get(dashboard, "status"), "Extinct");
+        long latency = watch.ElapsedMilliseconds - elapsed;
+        double processor = (domain.MonitoringTotalProcessorTime - cpu).TotalMilliseconds;
+        long allocated = domain.MonitoringTotalAllocatedMemorySize - bytes;
+        long end = (long)Get(Get(dashboard,"status"),"Tick");
+        Require(end > start, "Clock did not run");
+        long reads = (long)Get(dashboard,"mindRequests") - requests;
+        if (mode != "open") Require(reads == 0, "Unexpected neural request while closed");
+        else Require(reads > 0 || (bool)Get(dashboard, "mindGone"), "No neural requests while open");
+        int skipped = 0;
+        foreach (object row in Decisions) skipped += Math.Max(0, (int)Get(row,"Skipped"));
+        Console.WriteLine(String.Join(",",seed,rate,pass,mode,id,start,end,elapsed,reads,Decisions.Count,
+            skipped,(long)processor,allocated,latency,(int)Get(Get(dashboard,"frame"),"Selected") == id ? 1 : 0, extinct ? 1 : 0));
+        Click("Menu");
+    }
+
+    static void RunMind(string profile, bool pace)
+    {
+        var assembly = Assembly.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Lumenlife.exe"));
+        client = Activator.CreateInstance(assembly.GetType("EngineClient"), Instance, null, new object[] { profile }, null);
+        dashboard = Activator.CreateInstance(assembly.GetType("Dashboard"), Instance, null, new object[] { client, profile }, null);
+        window = (Window)Get(dashboard, "window");
+        window.ShowActivated = false;
+        window.ShowInTaskbar = false;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        window.Left = -30000;
+        window.Top = -30000;
+        window.Opacity = 0;
+        window.Show();
+        Invoke("Connect");
+        Complete();
+        Click("HomeSettings");
+        ((CheckBox)window.FindName("Awake")).IsChecked = false;
+        Click("Apply");
+        if (pace) MeasureMind();
+        else CheckMind();
+        Click("Exit");
+    }
+}
