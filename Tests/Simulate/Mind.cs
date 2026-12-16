@@ -328,10 +328,20 @@ internal static partial class DesktopProof
         Click("Mind");
         WaitFor(() => Decisions.Count == 1, "Last Lume missing");
         Click("HoldDecision");
+        Click("Help");
         EngineCall("Step","",1);
         EngineCall("Focus", "", 0);
         ReadNewFrame();
+        Require((string)Get(dashboard, "overlay") == "Guide", "Interrupted a dialog on extinction");
+        Click("CloseGuide");
         ReadNewFrame();
+        Require((string)Get(dashboard, "overlay") == "Extinction" &&
+            ((TextBlock)window.FindName("LastTide")).Text.Contains("00:04:55"), "Missing final moment");
+        CaptureMind("LastTide", 1120, 760);
+        CaptureMind("LastTideSmall", 650, 480);
+        Click("RememberWorld");
+        ReadNewFrame();
+        Require(Get(dashboard, "overlay") == null, "Repeated extinction announcement");
         Require((int)Get(dashboard,"mindId") == 38 && Get(dashboard, "heldDecision") == Decisions[0],
             "Cleared focus on death erased the held subject");
         Require((bool)Get(dashboard,"mindGone") && Decisions.Count == 1 &&

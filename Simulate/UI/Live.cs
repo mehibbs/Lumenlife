@@ -251,6 +251,21 @@ internal sealed partial class Dashboard
         Display();
     }
 
+    string announcedSession;
+
+    // A tray poll can report the loss before the dashboard has the final
+    // counts. Wait for that frame and never replace a confirmation or error.
+    void AnnounceExtinction()
+    {
+        if (!status.Extinct || !Active || announcedSession == status.Session || busy || finished ||
+            page != "Live" || overlay != null || !window.IsVisible || window.WindowState == WindowState.Minimized ||
+            frame.Tick != status.Tick || frame.Value(Metric.Living) != 0) return;
+        announcedSession = status.Session;
+        T("LastTide").Text = status.Name + "   ·   " + Frame.Time(frame.Tick) + " of world time\n" +
+            "Deepest generation " + frame.Value(Metric.Depth) + "   ·   " + frame.Value(Metric.Deaths).ToString("N0") + " lives";
+        Overlay("Extinction");
+    }
+
     void Mark(string name, bool selected)
     {
         B(name).Background = selected ? Highlight : Normal;
@@ -334,6 +349,7 @@ internal sealed partial class Dashboard
             "Last save at " + Frame.Time(status.SavedTick) + " world time";
         T("Disk").Text = (status.DiskBytes / 1048576.0).ToString("0.00") + " MiB";
         Notes();
+        AnnounceExtinction();
     }
 
     void ShowInspector(int selected)

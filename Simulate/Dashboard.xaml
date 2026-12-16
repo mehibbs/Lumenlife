@@ -688,6 +688,32 @@
     <ScrollViewer Name="Shade" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="#D009141B" Visibility="Collapsed">
       <Border Style="{StaticResource Section}" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="26">
         <StackPanel MaxWidth="620">
+          <StackPanel Name="Extinction" Visibility="Collapsed" MaxWidth="420">
+            <Viewbox Name="LastLume" MaxHeight="140" Margin="0,0,0,10" Stretch="Uniform">
+              <Canvas Width="400" Height="140" ClipToBounds="True">
+                <Ellipse Width="310" Height="185" Canvas.Left="45" Canvas.Top="-22">
+                  <Ellipse.Fill><RadialGradientBrush>
+                    <GradientStop Color="#386E78"/><GradientStop Color="#0011252E" Offset="1"/>
+                  </RadialGradientBrush></Ellipse.Fill>
+                </Ellipse>
+                <Path Data="M22 112 Q62 106 108 112 T200 112 T290 112 T382 112 M88 126 H149 M237 123 H309" Stroke="#456775" StrokeThickness="1.5"/>
+                <Path Data="M148 91 Q196 86 260 94 T322 92 M178 100 H222 M211 106 H248" Stroke="#94CDC4" Opacity=".65" StrokeThickness="2"/>
+                <Path Data="M177 74 Q142 70 120 41 Q131 62 119 68 Q137 76 167 79 M191 55 Q173 30 144 29 Q158 51 170 63" Fill="#508D96"/>
+                <Path Data="M143 71 Q189 25 228 58 Q260 85 228 88 Q187 96 143 71" Fill="#72C2BB"/>
+                <Path Data="M160 71 Q181 79 188 65 Q195 90 175 99 Q177 83 160 71" Fill="#42878C"/>
+                <Path Data="M165 58 Q191 42 216 55" Stroke="#C0F3D7" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Path Data="M206 70 Q213 78 220 71 M227 84 Q232 80 237 84" Stroke="#173846" StrokeThickness="2.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Ellipse Canvas.Left="253" Canvas.Top="61" Width="6" Height="6" Stroke="#76A8AD"/>
+                <Ellipse Canvas.Left="263" Canvas.Top="42" Width="10" Height="10" Stroke="#76A8AD"/>
+                <Ellipse Canvas.Left="256" Canvas.Top="26" Width="4" Height="4" Fill="#82BBBF"/>
+              </Canvas>
+            </Viewbox>
+            <TextBlock TextAlignment="Center" Foreground="#FFC475" FontSize="14" FontWeight="SemiBold">EXTINCTION</TextBlock>
+            <TextBlock TextAlignment="Center" Style="{StaticResource Heading}" TextWrapping="Wrap" Margin="0,5,0,10">The last Lume has died</TextBlock>
+            <TextBlock Name="LastTide" TextAlignment="Center" Foreground="#9BDDD5" TextWrapping="Wrap"/>
+            <TextBlock TextAlignment="Center" TextWrapping="Wrap" Margin="0,14,0,18">No more Lumes will be born here. You can still look back through the charts and field notes, or visit the empty shore.</TextBlock>
+            <Button Name="RememberWorld" Style="{StaticResource Primary}" Content="Return to Simulate" Margin="0"/>
+          </StackPanel>
           <StackPanel Name="ClosingChoice" Visibility="Collapsed">
             <TextBlock Style="{StaticResource Heading}">Leave Simulate?</TextBlock>
             <TextBlock Name="CloseMessage" Foreground="#C6DFE2" TextWrapping="Wrap" Margin="0,0,0,15" MaxWidth="445"/>

@@ -183,6 +183,7 @@ internal sealed partial class Dashboard
         Element("ClosingChoice").LayoutTransform = new ScaleTransform(zoom, zoom);
         Element("Confirmation").LayoutTransform = new ScaleTransform(zoom, zoom);
         Element("GuideCard").LayoutTransform = new ScaleTransform(zoom, zoom);
+        Element("Extinction").LayoutTransform = new ScaleTransform(zoom, zoom);
         FitPage();
     }
 

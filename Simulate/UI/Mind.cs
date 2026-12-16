@@ -307,13 +307,7 @@ internal sealed partial class Dashboard
             if (records.Count > MindCapacity) records.RemoveAt(MindCapacity);
             // Reset only the table's own offset. ScrollIntoView would also
             // scroll the surrounding dashboard on every new decision.
-            var table = (ListBox)Element("Records");
-            if (VisualTreeHelper.GetChildrenCount(table) > 0)
-            {
-                var border = VisualTreeHelper.GetChild(table, 0) as Border;
-                var scroll = border == null ? null : border.Child as ScrollViewer;
-                if (scroll != null) scroll.ScrollToTop();
-            }
+            ScrollToLatest();
             PaintDecision(status.Speed == 1 && gap == 0);
         }
         finally
@@ -321,6 +315,15 @@ internal sealed partial class Dashboard
             mindPending = false;
             if (mindEpoch != epoch && mindVisible) SyncMind();
         }
+    }
+
+    void ScrollToLatest()
+    {
+        var table = (ListBox)Element("Records");
+        if (VisualTreeHelper.GetChildrenCount(table) == 0) return;
+        var border = VisualTreeHelper.GetChild(table, 0) as Border;
+        var scroll = border == null ? null : border.Child as ScrollViewer;
+        if (scroll != null) scroll.ScrollToTop();
     }
 
     void MoveDecision(int delta)
@@ -348,6 +351,7 @@ internal sealed partial class Dashboard
     {
         heldDecision = null;
         ((ListBox)Element("Records")).SelectedIndex = -1;
+        ScrollToLatest();
         PaintDecision(false);
         SyncMind();
     }

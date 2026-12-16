@@ -56,6 +56,7 @@ internal sealed partial class Dashboard
         BindDesktop();
         BindMind();
         BindGuide();
+        Click("RememberWorld", () => Overlay(null));
         Element("Viewport").SizeChanged += delegate { FitPage(); };
         Click("New", () => StartWorld(true));
         Click("Quick", () => StartWorld(false));
@@ -100,6 +101,7 @@ internal sealed partial class Dashboard
         double scale = preferences != null && preferences.Zoom ? 1.25 : 1;
         double width = Math.Floor(viewport.ActualWidth / scale);
         double height = Math.Floor(viewport.ActualHeight / scale);
+        Element("LastLume").MaxHeight = Math.Max(58, Math.Min(140, height - 305));
         bool narrow = width < 820;
         content.MinHeight = page == "Home" ? (narrow ? 612 : 402) : page == "Settings" ? 510 : 325;
         if (page == "Browser" && worlds.Items.Count == 0)
@@ -142,7 +144,7 @@ internal sealed partial class Dashboard
     {
         if (overlay == null && name != null) previousFocus = Keyboard.FocusedElement;
         overlay = name;
-        foreach (var item in new[] { "ClosingChoice", "Confirmation", "Waiting", "Offline" })
+        foreach (var item in new[] { "ClosingChoice", "Confirmation", "Waiting", "Offline", "Extinction" })
             Show(item, name == item);
         if (name != "Confirmation") pendingAction = null;
         Show("Guide", name == "Guide");
@@ -150,6 +152,7 @@ internal sealed partial class Dashboard
         SyncMind();
         Element("Pages").IsEnabled = name == null;
         if (name == "Guide") B("CloseGuide").Focus();
+        if (name == "Extinction") B("RememberWorld").Focus();
         if (name == "Offline") B("Reconnect").Focus();
         if (name == "ClosingChoice") B("CancelClose").Focus();
         if (name == "Confirmation") B("CancelAction").Focus();
@@ -184,6 +187,7 @@ internal sealed partial class Dashboard
     void Poll()
     {
         if (wake != null && wake.WaitOne(0)) Restore();
+        AnnounceExtinction();
         if (busy || !Active || overlay == "Offline" || (poll != null && !poll.IsCompleted)) return;
         if ((!window.IsVisible || page != "Live" || status.Speed == 0) && ++skip < 5) return;
         skip = 0;
@@ -255,6 +259,7 @@ internal sealed partial class Dashboard
             if (!finished && focusAfterCommand != null && overlay == null)
                 Focus(focusAfterCommand);
             focusAfterCommand = null;
+            AnnounceExtinction();
         }
     }
 
@@ -341,9 +346,14 @@ internal sealed partial class Dashboard
         if (visiting) { cancelVisit = true; return; }
         if (busy) return;
         if (overlay == "Offline") Finish();
-        else if (overlay == "ClosingChoice" || overlay == "Confirmation" || overlay == "Guide") Overlay(null);
+        else if (DismissibleOverlay) Overlay(null);
         else if (Active) ChooseClose();
         else Quit();
+    }
+
+    bool DismissibleOverlay
+    {
+        get { return overlay == "ClosingChoice" || overlay == "Confirmation" || overlay == "Guide" || overlay == "Extinction"; }
     }
 
     void KeyDown(object sender, KeyEventArgs args)
@@ -355,7 +365,7 @@ internal sealed partial class Dashboard
             return;
         }
         if (busy || args.IsRepeat) return;
-        if ((overlay == "ClosingChoice" || overlay == "Confirmation" || overlay == "Guide") && args.Key == Key.Escape) Overlay(null);
+        if (DismissibleOverlay && args.Key == Key.Escape) Overlay(null);
         else if (overlay != null) return;
         else if (page == "Settings" && args.Key == Key.Escape) EndSettings();
         else if (page == "Browser" && args.Key == Key.Escape) Page("Home", "Load");
