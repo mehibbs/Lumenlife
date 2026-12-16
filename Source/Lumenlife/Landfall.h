@@ -107,6 +107,7 @@ public:
     void DisconnectDesk();
     bool UpdateDesk();
     void SaveAtDesk();
+    bool Flying() const { return bMouseLook; }
     void CheckLiveFocus(int32 Prior);
     bool bTideChoice = false;
     FLumeFastClock FastClock;
@@ -502,6 +503,13 @@ private:
     void Replay(bool bFromViewer=false);
     void LeaveFilm(bool bFinish);
     void Inputs(float DeltaSeconds);
+    bool bMouseLook = false;
+    bool bStartFlight = false;
+    bool bSaveChord = false;
+    double FlightSpeed = 800.;
+    void MouseLook(bool Enable);
+    bool FlightInput();
+    void FlyCamera(double Seconds);
     void Photograph();
     void Camera(float DeltaSeconds);
     void Sound();

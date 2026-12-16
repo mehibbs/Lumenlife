@@ -111,7 +111,7 @@ bool ALumeStage::WildInput(FKey Button)
             Note(Wild.Captions?TEXT("Feeding and family captions on"):TEXT("Feeding and family captions off"));
             return true;
         }
-        if(!Key(EKeys::A)&&!Key(EKeys::F3)&&!Key(EKeys::F4))return false;
+        if(DeskVisit || (!Key(EKeys::A)&&!Key(EKeys::F3)&&!Key(EKeys::F4)))return false;
         Wild.Open=true;
         Wild.Hunts=Key(EKeys::F4);Wild.Findings=0;
         Wild.Personal=Wild.Playback=Wild.Playing=false;

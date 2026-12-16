@@ -1,7 +1,11 @@
 #include "Landfall.h"
 #include "Async/Async.h"
+#include "FlightProof.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
+#include "Misc/Paths.h"
 #include "ExplorePipe.h"
 
 using LumeExplore::ECommand;
@@ -18,7 +22,9 @@ struct FDeepVisit
     bool Blending = false;
     bool NeedPausedFrame = false;
     bool Leaving = false;
+    FDelegateHandle Activation;
     bool Test = false;
+    TUniquePtr<FLumeFlightProof> FlightProof;
     bool CheckOpening = false;
     int32 ProofFrames = 0;
     int32 Start = 0;
@@ -99,7 +105,7 @@ struct FDeepVisit
     bool Check(FLumeClock& Clock)
     {
         constexpr int32 Steps = 159;
-        constexpr int32 PausedFrames = 20;
+        const int32 PausedFrames = FlightProof ? 32 : 20;
         constexpr int32 ChangedFrames = 8;
         ++ProofFrames;
         if (ProofFrames == PausedFrames)
@@ -141,6 +147,16 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
     if (!VisitState->Refresh(Simulation) || VisitState->Speed) return false;
 
     DeskVisit = MoveTemp(VisitState);
+    // Deactivation and reactivation can both happen between game ticks.
+    DeskVisit->Activation = FSlateApplication::Get().OnApplicationActivationStateChanged().AddWeakLambda(this,
+        [this](bool Active)
+        {
+            if (!Active)
+            {
+                bStartFlight = false;
+                MouseLook(false);
+            }
+        });
     auto& Frame = Simulation.Frame;
     int32 Focus = 0;
     FParse::Value(Args, TEXT("LumeFocus="), Focus);
@@ -154,6 +170,8 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
     DeskVisit->Test = FParse::Param(Args, TEXT("LumeEngineCheck")) &&
         FParse::Param(Args, TEXT("RenderOffscreen"));
     if (DeskVisit->Test && Focus && Frame.Focus != Focus) return false;
+    if (DeskVisit->Test && FParse::Param(Args, TEXT("LumeFlightCheck")))
+        DeskVisit->FlightProof = MakeUnique<FLumeFlightProof>();
     DeskVisit->CheckOpening = FParse::Param(Args, TEXT("LumeOpeningCheck")) &&
         FParse::Param(Args, TEXT("LumeIntro")) && FParse::Param(Args, TEXT("RenderOffscreen"));
     DeskVisit->Start = Frame.Tick;
@@ -168,8 +186,9 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
     }
     else
     {
+        bStartFlight = WatchMode() == LumeWatch::EMode::FreeRoam;
         Note(Frame.Bodies.IsEmpty() ? TEXT("Life has ended in this sea    /    F11   Simulate")
-            : TEXT("Your sea is paused    /    Space   Play    /    F11   Return to Simulate"));
+            : TEXT("Paused    /    Space   Play    /    WASD   Fly    /    Right-click   Mouse look or cursor"));
     }
     const auto Ready = DeskVisit->Channel.Call(ECommand::Ready);
     return Ready && !Ready->Error[0];
@@ -178,6 +197,7 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
 void ALumeStage::ReturnToDesk(bool Failed)
 {
     if (!DeskVisit) return;
+    MouseLook(false);
     auto& View = *DeskVisit;
     View.Leaving = true;
     View.FinishRead();
@@ -199,6 +219,8 @@ void ALumeStage::ReturnToDesk(bool Failed)
 void ALumeStage::DisconnectDesk()
 {
     if (!DeskVisit) return;
+    if (FSlateApplication::IsInitialized())
+        FSlateApplication::Get().OnApplicationActivationStateChanged().Remove(DeskVisit->Activation);
     // Closing the OS window bypasses F11. Never send a second command on
     // an uncertain result, or replace the failure exit code in EndPlay.
     if (!DeskVisit->Leaving)
@@ -241,6 +263,13 @@ bool ALumeStage::UpdateDesk()
     const int32 Before = Simulation.Frame.Tick;
     if (View.Test)
     {
+        if (View.FlightProof && !View.FlightProof->Check(View.ProofFrames, *this, *Observer, *Lens))
+        {
+            FFileHelper::SaveStringToFile(FString::Printf(TEXT("Flight failed at frame %d"), View.ProofFrames),
+                *FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("FlightFailure.txt")));
+            ReturnToDesk(true);
+            return false;
+        }
         const bool Passed = View.Check(Simulation);
         if (!Passed || View.Leaving)
         {

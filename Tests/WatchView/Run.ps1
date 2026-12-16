@@ -24,7 +24,7 @@ try {
     $adapter=Get-Content -LiteralPath "$root/Source/Lumenlife/WatchCamera.cpp"
     $adapter | Where-Object {$_ -notmatch '^#include '} | Set-Content -LiteralPath Adapter.inl -Encoding utf8
     "MSVC $ver, Windows SDK $sdk" | Set-Content -LiteralPath Results.txt
-    foreach($test in 'View','Stage'){
+    foreach($test in 'View','Stage','Flight'){
         & "$vc/bin/Hostx64/x64/cl.exe" /nologo /std:c++17 /EHsc /O2 /cgthreads1 /fp:strict /MD /utf-8 /W4 /WX `
             /I. "/I$root/Source/Lumenlife" "/Fe$test.exe" "$PSScriptRoot/$test.cpp"
         if($LASTEXITCODE){throw "Watch $test compilation failed"}

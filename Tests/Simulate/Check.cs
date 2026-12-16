@@ -77,7 +77,7 @@ internal static class Check
             " -LumeFocus=" + (int)before.Points[before.Values[1] > 1 ? 8 : 2] + " -RenderOffscreen" +
             " -NoSound -Unattended -NoCrashDialog -NoSplash -windowed -ResX=1280 -ResY=720" +
             " -UserDir=\"" + Path.Combine(profile, "Visit" + before.Tick) + "\"" +
-            (intro ? " -LumeIntro -LumeOpeningCheck" : " -LumeEngineCheck");
+            (intro ? " -LumeIntro -LumeOpeningCheck" : " -LumeEngineCheck -LumeFlightCheck");
         var info = new ProcessStartInfo(game, args);
         info.WorkingDirectory = Path.GetDirectoryName(game);
         info.UseShellExecute = false;
@@ -97,6 +97,7 @@ internal static class Check
         client.Call("EndVisit", ticket);
         Reply after = client.Call("Frame");
         Require(before.Session == after.Session && before.Id == after.Id, "Engine session changed");
+        if (!intro) Require(after.SavedTick == before.Tick, "Ctrl+S did not save the paused frame");
         Require(after.Speed == 0 && (intro ? after.Tick > before.Tick : after.Tick == before.Tick + 159),
             "Offscreen visit did not complete");
         Console.WriteLine("Engine still connected after 3D visit at {0}", after.Tick);
@@ -263,6 +264,7 @@ internal static class Check
             preview.PlayedUtc.Year >= 2020, "World preview");
         client.Call("Quit");
         Thread.Sleep(500);
+        Environment.SetEnvironmentVariable("LUMENLIFE_AUTOSAVE_SECONDS", "1");
         client = new EngineClient(profile);
         Require(String.IsNullOrEmpty(client.Connect().Session), "Restart did not return to menu");
         Reply loaded = client.Call("Load", saved.Id);
@@ -299,7 +301,10 @@ internal static class Check
             profile = args[0];
             game = args[3];
             Environment.SetEnvironmentVariable("LUMENLIFE_TEST", "1");
-            Environment.SetEnvironmentVariable("LUMENLIFE_AUTOSAVE_SECONDS", "1");
+            // A one-second autosave can replace the manual Ctrl+S checkpoint
+            // during the 159-tick step or Unreal shutdown. Use the ordinary
+            // interval for those visits, then speed it up on the cold restart.
+            Environment.SetEnvironmentVariable("LUMENLIFE_AUTOSAVE_SECONDS", args[1] == "pair" ? null : "1");
             Environment.SetEnvironmentVariable("LUMENLIFE_PROFILE", profile);
             client = new EngineClient(profile);
             Exercise(args[1], UInt32.Parse(args[2]));

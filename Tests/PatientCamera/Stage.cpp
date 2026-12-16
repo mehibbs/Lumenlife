@@ -13,7 +13,7 @@ using FTransform = int;
 struct FPatientSession;
 enum class EKeys { Invalid, Escape, Comma, Zero, AnyKey, LeftMouseButton, F8, Eight, C, SpaceBar, Seven, Tab,
                    Enter, LeftAlt, RightAlt, BackSpace, Home, Left, Right, MouseScrollUp, MouseScrollDown,
-                   F1, F2, F3, F4, F5, F6, F7, R, W, D, A, Nine, Period };
+                   F1, F2, F3, F4, F5, F6, F7, F11, R, W, D, A, Nine, Period };
 struct FKey
 {
     EKeys Code;
@@ -62,6 +62,11 @@ struct ALumeStage
         }
     } Viewport;
     FViewport* Observer = &Viewport;
+    bool DeskVisit = false;
+    bool bTideChoice = false;
+    bool bStartFlight = false;
+    float Idle = 0.f;
+    void ReturnToDesk() { DeskVisit = false; }
     bool bReducedMotion = false, bAutoCamera = false, bOrbiting = false, bFrameChoice = false, bGallery = false;
     bool bPanel = false, bJournal = false, bWorks = false, bHelp = false, bMixOpen = false, bLibrary = false;
     bool Investigation = false, JustNow = false, FrondPicker = false, Revisit = false, SettingsMenu = false;
@@ -182,6 +187,16 @@ int main()
     View.Begin(Run, {}, Life);
     Stage.Present();
     const auto Original = View.Capture();
+    Stage.DeskVisit = true;
+    Stage.bTideChoice = true;
+    Stage.Dispatch(EKeys::Zero);
+    assert(!Stage.Shelf && !Stage.CanOpenGuide() && !Stage.bStartFlight);
+    Stage.Dispatch(EKeys::Enter);
+    assert(Stage.bStartFlight && !Stage.bTideChoice && Stage.DeskVisit);
+    Stage.Dispatch(EKeys::F11);
+    assert(!Stage.DeskVisit && View.State().Lens.World == Original.Lens.World);
+    Stage.bStartFlight = false;
+    std::puts("PASS opening choice requests flight and F11 returns to Simulate without a camera cut");
     Stage.ToggleDirector();
     assert(Stage.Patient);
     Stage.UpdateDirector(.02);

@@ -1,4 +1,4 @@
-# Lumenlife 14.0 · Deep Time
+# Lumenlife · Deep Time
 
 Open **Lumenlife.exe** in the complete Windows folder. Keep the engine, the DLL and the Lumenlife subfolder together.
 
@@ -16,7 +16,13 @@ Hover over a chart to read a sample. Click to hold the reading while the sea adv
 
 Compare inherited traits with the marks for the original founders. A shift in the mean can reflect which families survived. On the shore, a connection or shared use records something that happened. Those records alone cannot tell you what a Lume intended.
 
-Select a Lume on the map to pause. With the map focused, use the arrow keys to move between Lumes. **Open in 3D** brings you to the same sea. Use **Space** to run or pause, **Tab** to select a Lume, **5** to follow and **S** to save. **F11** returns to Simulate paused. Higher speeds are available in Simulate. Max runs as fast as the machine can sustain.
+Select a Lume on the map to pause. With the map focused, use the arrow keys to move between Lumes. **Open in 3D** brings you to the same sea. Use **Space** to run or pause, **Tab** to select a Lume, **5** to follow and **Ctrl+S** to save. **F11** returns to Simulate paused. Higher speeds are available in Simulate. Max runs as fast as the machine can sustain.
+
+### Fly around the sea
+
+Press **WASD** to take over from Follow. Move the mouse to look around without holding a button. **W** flies where you look, **S** backs away and **A/D** strafe. Use **Q/E** to descend or rise. Hold **Shift** to fly faster or scroll the wheel to change your usual speed. Try pausing over the shore, then fly down to look between the leaves.
+
+Click to inspect what’s under the centre dot. **Right-click** switches between mouse look and the pointer for selecting Lumes and using menus. **Esc** releases the pointer from flight. **F1** shows the controls and the weather button. **H** hides the display.
 
 ## Leave it running
 

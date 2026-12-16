@@ -177,7 +177,7 @@ void ALandfallHUD::DrawHUD()
     const FLumeFrame& F=Sim.Frame;
     const FLumeBody* Hero=F.Get(F.Focus);
     float MouseX=-1.f,MouseY=-1.f;
-    PC->GetMousePosition(MouseX,MouseY);
+    if (!A->Flying()) PC->GetMousePosition(MouseX,MouseY);
     const float FadeUI=A->GuideOpen()||A->bHelp||A->bMixOpen||A->Learning()||A->Mapping()?1.f:A->DisplayGain;
     const auto Box=[&](float X,float Y,float L,float Tall,FLinearColor C){
         DrawRect(Alpha(C,FadeUI),X,Y,K*L,K*Tall);
@@ -506,6 +506,11 @@ void ALandfallHUD::DrawHUD()
         const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
         const bool ReadingCard=A->Investigation && A->Investigation->Side;
         const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!SidePanel&&!A->bHelp;
+        if (A->Flying() && !Quiet)
+        {
+            Box(W*.5f-2*K, H*.5f-2*K, 4, 4, Navy);
+            Box(W*.5f-K, H*.5f-K, 2, 2, White);
+        }
         if(ReadingCard){
             Button(TEXT("Back to observation"),W*.5f-205*K,Top,196,EKeys::Escape);
             Button(TEXT("Return to my view"),W*.5f,Top,205,EKeys::BackSpace);
@@ -545,9 +550,9 @@ void ALandfallHUD::DrawHUD()
             const bool Staying = Mode == LumeWatch::EMode::StayHere;
             const bool Still = Mode == LumeWatch::EMode::Still;
             const TCHAR* Status = A->Directing() ? TEXT("Cinematic") : A->Orbiting() ? TEXT("Orbiting") : Following ? TEXT("Following")
-                : Staying ? TEXT("Staying here") : Still ? TEXT("Still camera") : TEXT("Free roam");
+                : Staying ? TEXT("Staying here") : Still ? TEXT("Still camera") : A->Flying() ? TEXT("Flying") : TEXT("Free roam");
             Bar(Mid, CameraY, 570);
-            if (A->CanRevisit())
+            if (A->CanRevisit() && !A->Flying())
             {
                 const bool Hot = Target(Mid, CameraY, 146, 38, EKeys::Period);
                 Box(Mid, CameraY, 146, 38, Hot ? Petrol : Navy);
@@ -559,7 +564,8 @@ void ALandfallHUD::DrawHUD()
             else
             {
                 Label(Status, Mid + 12 * K, CameraY + K, 17, Mint);
-                Label(TEXT("Middle drag to pan"), Mid + 12 * K, CameraY + 20 * K, 14, Gray);
+                const TCHAR* Hint = A->Flying() ? TEXT("Right-click for cursor") : TEXT("WASD to fly");
+                Fit(A->DeskVisit ? Hint : TEXT("Middle drag to pan"), Mid + 12 * K, CameraY + 20 * K, 14, 130, Gray);
             }
             // Keep the other targets fixed when Still disables direction.
             const bool OfferDirector = A->Directing() || (A->CanDirect() && (Hero || Frond || Staying));
@@ -872,7 +878,7 @@ void ALandfallHUD::DrawHUD()
             if(Notes)RailButton(TEXT("B   Field notes"),End-481*K,Dock,163,EKeys::B,A->bWorks);
             RailButton(TEXT("V   View"),End-106*K,Dock,106,EKeys::V,A->Shot!=0);
             RailButton(TEXT("H   Hide"),End-212*K,Dock,106,EKeys::H);
-            RailButton(TEXT("S   Save"),End-318*K,Dock,106,EKeys::S);
+            RailButton(A->DeskVisit ? TEXT("Ctrl+S   Save") : TEXT("S   Save"),End-318*K,Dock,106,EKeys::S);
         }
         if (!A->EngineWarning.IsEmpty())
         {
@@ -920,14 +926,14 @@ void ALandfallHUD::DrawHUD()
         };
         const FGuideRow LiveGuide[] = {
             {TEXT("Space   /   1   /   2"), TEXT("Pause or play, watch at ¼×, or return to 1×")},
-            {TEXT("S   /   F11"), TEXT("Save this world or return to Simulate paused")},
+            {TEXT("Ctrl+S   /   F11"), TEXT("Save this world or return to Simulate paused")},
             {TEXT("Click   /   Tab   /   J"), TEXT("Select, cycle the selection or follow a relative")},
             {TEXT("Enter   /   I"), TEXT("Look closer or inspect a Lume's decisions")},
             {TEXT("5   /   6   /   7"), TEXT("Follow, stay here or lock the camera")},
             {TEXT("9   /   Backspace"), TEXT("Browse fronds or return to your view")},
-            {TEXT("Middle drag   /   Shift + arrows"), TEXT("Pan across the sea")},
-            {TEXT("Right drag   /   Q E   /   ↑ ↓"), TEXT("Turn the camera or raise and lower the view")},
-            {TEXT("Wheel   /   +  -   /   Comma"), TEXT("Zoom or toggle Watch for me")},
+            {TEXT("WASD   /   Mouse"), TEXT("Fly, strafe and look around, even when paused")},
+            {TEXT("Q   /   E   /   Shift   /   Wheel"), TEXT("Descend, rise, boost or adjust flight speed")},
+            {TEXT("Right-click   /   Comma"), TEXT("Switch mouse look and cursor or toggle Watch for me")},
             {TEXT("V   /   C   /   Y"), TEXT("Cycle views, orbit or visit the first shore")},
             {TEXT("F5   /   F6"), TEXT("Explore families or inspect population trends")},
             {TEXT("G   /   F"), TEXT("Open the journal or the selected family history")},
@@ -942,7 +948,8 @@ void ALandfallHUD::DrawHUD()
             Fit(Rows[J].Keys,X+32*K,Row,18,220,Mint);
             Fit(Rows[J].Action,X+263*K,Row,18,411,White);
         }
-        Button(A->bCalm?TEXT("W    Clear skies"):TEXT("W    Landfall storm"),X+31*K,Y+527*K,207,EKeys::W,!A->bCalm);
+        const TCHAR* Weather = A->bCalm ? TEXT("Clear skies") : TEXT("Landfall storm");
+        Button(A->DeskVisit ? FString(Weather) : FString(TEXT("W    ")) + Weather,X+31*K,Y+527*K,207,EKeys::W,!A->bCalm);
         Button(A->bSilent?TEXT("M    Sound off"):TEXT("M    Sound on"),X+246*K,Y+527*K,146,EKeys::M,!A->bSilent);
         Button(A->bFreeze?TEXT("Space    Play"):TEXT("Space    Pause"),X+400*K,Y+527*K,142,EKeys::SpaceBar,A->bFreeze);
         Button(TEXT("F9    Mix"),X+550*K,Y+527*K,122,EKeys::F9);

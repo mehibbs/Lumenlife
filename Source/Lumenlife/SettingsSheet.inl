@@ -50,7 +50,7 @@ if(A->SettingsMenu){
     Button(TEXT("Enter    Preview"),X(444),Y(208),190,EKeys::Enter,true);
 
     Button(TEXT("Esc    Back"),X(34),Y(296),160,EKeys::Escape);
-    Button(TEXT("S    Save sea"),X(203),Y(296),165,EKeys::S);
+    Button(A->DeskVisit?TEXT("Ctrl+S    Save sea"):TEXT("S    Save sea"),X(203),Y(296),165,EKeys::S);
     Button(A->DeskVisit?TEXT("F11    Simulate"):TEXT("Q    Quit…"),X(482),Y(296),152,A->DeskVisit?EKeys::F11:EKeys::Q);
     return;
 }
