@@ -42,7 +42,7 @@ Target(0, 0, W / K, H / K, EKeys::AnyKey);
 Box(0, 0, W / K, H / K, Deep);
 Line(Card.Origin, 48, 36, 760, 19, Mint);
 Line(TEXT("A Habit of Its Own?"), 48, 80, 750, 37, White);
-Line(TEXT("Your sea is paused"), 1134, 59, 302, 19, Gray, 1.f);
+Line(TEXT("Your world is paused"), 1134, 59, 302, 19, Gray, 1.f);
 Control(TEXT("Worlds"), TEXT("Esc"), EKeys::Escape, 1160, 29, 232);
 
 for (int Index = 0; Index < LumeHabit::Count; ++Index)

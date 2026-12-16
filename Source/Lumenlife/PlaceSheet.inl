@@ -17,7 +17,7 @@ if(A->Mapping()&&!A->Renewal&&!A->District){
     Rect(0,0,1320,744,FLinearColor(.005f,.021f,.038f,.99f));
     Rect(0,0,1320,2,Mint);
     Text(TEXT("Places"),30,12,41,164,White);
-    Text(FString::Printf(TEXT("Sea %u    /    %s    /    Era %d"),Book.Seed,
+    Text(FString::Printf(TEXT("World %u    /    %s    /    Era %d"),Book.Seed,
         Reader.Social?TEXT("Second Nature"):TEXT("Wild"),Book.Epoch),205,29,21,368,Mint);
     Button(TEXT("L   What survives"),XAt(582),YAt(18),178,EKeys::L);
     Button(TEXT("J   Journeys"),XAt(770),YAt(18),139,EKeys::J);
@@ -32,7 +32,7 @@ if(A->Mapping()&&!A->Renewal&&!A->District){
             Rect(410,385,500,4,Dim);
             if(Progress>0)Rect(410,385,500*Progress,4,Mint);
         }
-        Text(TEXT("The sea stays paused until you close Places."),660,416,21,820,Gray,.5f);
+        Text(TEXT("The world stays paused until you close Places."),660,416,21,820,Gray,.5f);
         return;
     }
     const FKey Tabs[]={EKeys::Q,EKeys::W,EKeys::E};
@@ -49,7 +49,7 @@ if(A->Mapping()&&!A->Renewal&&!A->District){
             TEXT("No food gain was observed in this window."),TEXT("No swimmer started walking in this window.")};
         Text(Missing[Choice.Tab],660,308,29,1190,White,.5f);
         Text(Book.Start==Book.Through?TEXT("Only one tick is available here. A visit needs an earlier observation."):
-            TEXT("Choose another tab or let the sea run a little longer."),660,375,23,1050,Gray,.5f);
+            TEXT("Choose another tab or let the world run a little longer."),660,375,23,1050,Gray,.5f);
         return;
     }
 

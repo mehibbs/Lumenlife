@@ -6,7 +6,7 @@ if(A->LightSample!=INDEX_NONE){
     const FString Sender=LumeName(Sample.Sender,Sea);
     const FString Reader=LumeName(Receiver,Sea);
     Button(TEXT("7    Back to lessons"),XAt(24),YAt(15),198,EKeys::Seven);
-    Fit(FString::Printf(TEXT("LIGHT HISTORY    /    Ordinary sea %d    /    Archive"),Sea),XAt(540),YAt(22),20,600,Mint,.5f);
+    Fit(FString::Printf(TEXT("LIGHT HISTORY    /    Ordinary world %d    /    Archive"),Sea),XAt(540),YAt(22),20,600,Mint,.5f);
     Button(TEXT("Esc    Close"),XAt(919),YAt(15),136,EKeys::Escape);
     for(int32 I=0;I<3;I++){
         const float U=24+344*I;

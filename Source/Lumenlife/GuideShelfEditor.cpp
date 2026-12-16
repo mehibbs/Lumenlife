@@ -27,7 +27,7 @@ void ALumeStage::StartGuideEdit()
     const bool QuestionField = Field == EField::Question || Field == EField::Ask;
     const TCHAR* Heading = Field == EField::Search ? TEXT("Search pages")
         : Field == EField::Title ? TEXT("Page title") : Field == EField::Note ? TEXT("Your note") : TEXT("Your question");
-    const TCHAR* Hint = Field == EField::Search ? TEXT("Search names, #numbers, seas or your own words.")
+    const TCHAR* Hint = Field == EField::Search ? TEXT("Search names, #numbers, worlds or your own words.")
         : QuestionField ? TEXT("Choose a starting point or write your own question.")
         : TEXT("Your words stay on this device.");
     const float Scale = StudyTextScale();

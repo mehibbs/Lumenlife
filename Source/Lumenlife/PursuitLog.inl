@@ -49,7 +49,7 @@ if(Total){
     }else TextAt(TEXT("Up and down to select    /    1–6 to play a single event"),29,662,17,572,Gray);
 }
 if(Atlas.Findings==3){
-    TextAt(TEXT("48 PAIRED SEAS     /     A CLOSER LOOK AT CONTACT"),670,123,16,590,Mint);
+    TextAt(TEXT("48 PAIRED WORLDS     /     A CLOSER LOOK AT CONTACT"),670,123,16,590,Mint);
     TextAt(TEXT("Who took energy?"),669,152,28,596,White);
     TextAt(TEXT("Pursuits with a gain per 1,000 seconds of Lume life"),670,201,18,584,Gray);
     for(int32 I=0;I<2;I++){
@@ -73,7 +73,7 @@ if(Atlas.Findings==3){
     TextAt(TEXT("One-way pursuits were less frequent with learning on."),670,594,19,584,White);
     TextAt(TEXT("These are archived trials. E returns to the encounter."),670,655,16,595,Gray);
 }else if(Atlas.Findings==2){
-    TextAt(TEXT("48 WILD SEAS     /     COMPLETED LIVES"),670,123,16,588,Mint);
+    TextAt(TEXT("48 WILD WORLDS     /     COMPLETED LIVES"),670,123,16,588,Mint);
     TextAt(TEXT("Do the roles persist?"),669,152,28,596,White);
     TextAt(FString::Printf(TEXT("%d lives lasted at least a minute and gained 30+ energy."),HuntResults::Eligible),
         670,205,18,585,Gray);
@@ -90,7 +90,7 @@ if(Atlas.Findings==3){
     TextAt(TEXT("three successive generations under these criteria."),670,617,18,588,White);
     TextAt(TEXT("Broader definitions gave longer streaks. E shows two-way drains."),670,661,16,590,Gray);
 }else if(Atlas.Findings){
-    TextAt(TEXT("48 PAIRED SEAS     /     3 SIMULATED HOURS EACH"),670,123,16,590,Mint);
+    TextAt(TEXT("48 PAIRED WORLDS     /     3 SIMULATED HOURS EACH"),670,123,16,590,Mint);
     TextAt(TEXT("Does learning improve pursuit?"),669,152,28,596,White);
     TextAt(TEXT("Successful pursuits per 1,000 seconds of Lume life"),670,201,18,584,Gray);
     for(int32 I=0;I<6;I++){

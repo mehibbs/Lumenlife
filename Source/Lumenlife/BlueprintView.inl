@@ -35,7 +35,7 @@ if(A->Blueprint){
     const auto Family=View.Family();
     const auto Name=[&](int Id){return LumeName(Id,View.Sea().Seed);};
     const auto Identity=[&](int Id){return FString::Printf(TEXT("%s #%d"),*Name(Id),Id);};
-    const auto Date=FString::Printf(TEXT("Sea %u    ·    Era %d    ·    Tick %d"),View.Sea().Seed,View.Sea().Era,View.Tick());
+    const auto Date=FString::Printf(TEXT("World %u    ·    Era %d    ·    Tick %d"),View.Sea().Seed,View.Sea().Era,View.Tick());
     const auto Event=View.Grip(),Free=View.Attempt(),Test=View.Measurement();
     const bool Bodies=View.Bodies(),Copy=View.Comparing(),Growth=View.Growing();
     const bool Forms=View.Endless(),Neutral=Forms&&View.Instruction(0).units!=0;

@@ -43,7 +43,7 @@ if (!Session.Earlier)
     Fit(Coverage, X + 18 * K, RowY(2), 17 * Scale, 650, Gray);
 }
 else
-    Fit(TEXT("Earlier view from this sea’s rewind. Choose Later to compare."), X + 18 * K, RowY(1), 19 * Scale, 900, White);
+    Fit(TEXT("Earlier view from this world’s rewind. Choose Later to compare."), X + 18 * K, RowY(1), 19 * Scale, 900, White);
 const FString LensNote = Session.Lift > 0.
     ? FString::Printf(TEXT("Both views raised %.1f cm for clearance"), Session.Lift)
     : TEXT("Same position, bearing and lens");

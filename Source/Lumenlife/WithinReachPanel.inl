@@ -31,7 +31,7 @@ if(A->Reach){
     const bool Clean=View.CleanView();
     const auto DrawEvidence=[&](){
     EdgeWash(false,(Study?178:144)*Size);
-    Fit(FString::Printf(TEXT("%s    /    %s    /    SEA %u"),
+    Fit(FString::Printf(TEXT("%s    /    %s    /    WORLD %u"),
         Study?(Reach.Archived?TEXT("STUDY"):TEXT("ATTEMPTS")):
         Reach.Archived?TEXT("ARCHIVE"):TEXT("RECORDED"),
         View.Sea().Rules==LL_RULE_WORKING_SHORE_V2?TEXT("BODY STUDY"):TEXT("WORKING SHORE"),View.Sea().Seed),
@@ -255,7 +255,7 @@ if(A->Reach){
     };
     if(!Clean)DrawCaption();
     else if(!View.Running()){
-        Fit(FString::Printf(TEXT("%s    /    SEA %u"),Reach.Archived?TEXT("ARCHIVE"):TEXT("RECORDED"),
+        Fit(FString::Printf(TEXT("%s    /    WORLD %u"),Reach.Archived?TEXT("ARCHIVE"):TEXT("RECORDED"),
             View.Sea().Seed),30*K,18*K,Small,W/K-60,Mint);
     }
 

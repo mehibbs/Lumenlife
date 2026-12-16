@@ -27,7 +27,7 @@ const TCHAR* Heading = Page.Panel == EPanel::Evidence ? TEXT("What happened?")
     : Page.Panel == EPanel::Kept ? TEXT("Kept this session") : TEXT("Look closer");
 const auto LabelText = FString(Heading) + TEXT("    /    ") + Card.Title();
 const auto Date = FString::Printf(TEXT("%s %u   /   Era %d   /   %s   /   Tick %d"),
-    F.bWild ? TEXT("Sea") : TEXT("Classic"),Record.Seed,Record.Era,
+    F.bWild ? TEXT("World") : TEXT("Classic"),Record.Seed,Record.Era,
     Record.Past ? TEXT("Replay") : A->JustNow->Paused ? TEXT("Paused") : TEXT("Live view"),Record.Tick);
 Target(0,0,W/K,H/K,EKeys::AnyKey);
 Box(X,Y,Width,Height,Panel);

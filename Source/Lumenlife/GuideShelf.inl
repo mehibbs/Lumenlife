@@ -54,7 +54,7 @@ if ((Photo || Visit) && Entry)
         Picture(0, 0, W, H - 92 * K);
     }
     Rect(-32, 693, Wide + 64, 87, Panel);
-    const auto Caption = FString::Printf(TEXT("%s    /    Sea %u    /    Tick %d"),
+    const auto Caption = FString::Printf(TEXT("%s    /    World %u    /    Tick %d"),
         Photo ? TEXT("Kept picture") : TEXT("Verified replay"), Page.World.Seed, Entry->Frame);
     Write(Caption, 0, 737, Normal, 866, White);
 }
@@ -66,8 +66,8 @@ else
     Write(TEXT("My field guide"), 0, 48, Heading, 515, White);
     const auto Scope = Shelf.All ? FString(TEXT("All pages    /    Personal library"))
         : FString::Printf(TEXT("%s %u    /    Tick %d"), Shelf.Here.Method == LumeGuide::EMethod::Replay
-            ? TEXT("Replay") : TEXT("Sea"), Shelf.Here.World.Seed, Shelf.Here.Tick);
-    Write(Shelf.All || Shelf.Here.Tick >= 0 ? Scope : FString(TEXT("Current sea unavailable")),
+            ? TEXT("Replay") : TEXT("World"), Shelf.Here.World.Seed, Shelf.Here.Tick);
+    Write(Shelf.All || Shelf.Here.Tick >= 0 ? Scope : FString(TEXT("Current world unavailable")),
           Wide, 48, Normal, 730, Shelf.All ? Gold : Mint, 1);
     Rect(0, 92, Wide, 1, Petrol);
 
@@ -106,7 +106,7 @@ else
             const auto Kind = Row.Text.Archived ? TEXT("Archived")
                 : !Row.Text.Question.empty() && !Row.Text.Closed ? TEXT("Open question") : TEXT("Observations");
             Write(Kind, 557, RowY + 38, Small, 237, Gold);
-            Write(FString::Printf(TEXT("Sea %u"), Row.World.Seed), 813, RowY + 38, Small, 238, Mint);
+            Write(FString::Printf(TEXT("World %u"), Row.World.Seed), 813, RowY + 38, Small, 238, Mint);
             Write(SavedDate(Row.Saved), Wide - 16, RowY + 38, Small, 178, Gray, 1);
         }
     }
@@ -123,7 +123,7 @@ else
             Write(SubjectName(Sample->Subject, Page.World.Seed), Wide, 225, Normal, 655, White, 1);
             FString Fact;
             if (Sample->Subject.Kind == ESubject::Place)
-                Fact = FString::Printf(TEXT("%d present within 96 sea units"), Sample->Occupants);
+                Fact = FString::Printf(TEXT("%d present within 96 world units"), Sample->Occupants);
             else if (Sample->Subject.Kind == ESubject::Piece)
                 Fact = Sample->Actor.Id ? FString::Printf(TEXT("Held by %s #%d"),
                     *LumeName(Sample->Actor.Id, Page.World.Seed), Sample->Actor.Id) : FString(TEXT("No holder at this tick"));
@@ -138,9 +138,9 @@ else
             else if (Sample->CheckedAfter >= 0)
                 Write(FString::Printf(TEXT("Previous check at tick %d."), Sample->CheckedAfter), 0, 365, Small, Wide, Gray);
             const TCHAR* Prompt = Shelf.All || Shelf.Here.Tick != Shelf.Here.Present
-                ? TEXT("Open this page in the matching live sea for checks.")
-                : Watching ? TEXT("Return after the sea advances to check another tick.")
-                : TEXT("Watch the selected life, frond or place. Up to three watches per sea.");
+                ? TEXT("Open this page in the matching live world for checks.")
+                : Watching ? TEXT("Return after the world advances to check another tick.")
+                : TEXT("Watch the selected life, frond or place. Up to three watches per world.");
             Write(Prompt, 0, 439, Small, Wide, Gray);
         }
         else
@@ -157,7 +157,7 @@ else
             Write(SubjectName(Entry->Subject, Page.World.Seed), 0, 211, Normal, TextSpan, Mint);
             const TCHAR* Origin = Page.World.Origin == LumeGuide::EOrigin::Example ? TEXT("Example")
                 : Entry->Method == LumeGuide::EMethod::Replay ? TEXT("Replay") : TEXT("Observed");
-            Write(FString::Printf(TEXT("%s    /    Sea %u    /    Tick %d"), Origin, Page.World.Seed, Entry->Tick),
+            Write(FString::Printf(TEXT("%s    /    World %u    /    Tick %d"), Origin, Page.World.Seed, Entry->Tick),
                   0, 257, Small, TextSpan, Gray);
             FString Evidence;
             if (Entry->Subject.Kind == ESubject::Piece)
@@ -171,7 +171,7 @@ else
                     Evidence += FString::Printf(TEXT("   /   Held by #%d"), Entry->Actor.Id);
             }
             else if (Entry->Subject.Kind == ESubject::Place)
-                Evidence = FString::Printf(TEXT("%d present within 96 sea units"), Entry->Occupants);
+                Evidence = FString::Printf(TEXT("%d present within 96 world units"), Entry->Occupants);
             else if (Entry->Subject.Kind == ESubject::Event)
             {
                 Evidence = FString::Printf(TEXT("%s    /    #%d"), FWildlife::Kind(Entry->Beat), Entry->Actor.Id);
@@ -215,7 +215,7 @@ else
         Write(Load ? TEXT("Open matching save?") : Remove ? TEXT("Delete this page?") : TEXT("Detach this observation?"),
               Wide / 2, 216, Heading, 1150, White, .5f);
         Write(Title(Page.Text), Wide / 2, 295, Normal, 1120, Mint, .5f);
-        const auto Detail = Load ? FString::Printf(TEXT("Sea %u    /    Tick %d    /    Opens paused"), Page.World.Seed, Host.MatchedTick)
+        const auto Detail = Load ? FString::Printf(TEXT("World %u    /    Tick %d    /    Opens paused"), Page.World.Seed, Host.MatchedTick)
             : FString(TEXT("Your saved worlds and independent gallery photos will stay."));
         Write(Detail, Wide / 2, 375, Normal, 1140, Gold, .5f);
     }

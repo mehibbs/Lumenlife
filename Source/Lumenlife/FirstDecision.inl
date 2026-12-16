@@ -38,7 +38,7 @@ if(A->bFreeze){
             Column(2,TEXT("Social memory"),FString::Printf(TEXT("%d remembered     /     716 weights"),Recall.count),
                 *Cue,
                 TEXT("Four traces can shape the next move."),
-                TEXT("Press F10 in the live sea to see them."));
+                TEXT("Press F10 in the live world to see them."));
         }else Column(2,TEXT("Across generations"),TEXT("696 adjustable weights per Lume"),
             TEXT("Young Lumes can copy a successful adult."),
             TEXT("They inherit some learned weights, with"),

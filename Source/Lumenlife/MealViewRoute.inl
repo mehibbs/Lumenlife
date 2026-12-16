@@ -55,7 +55,7 @@ if(!Meal&&!Last){
     Symbol(Plot(Position),22,Food);
 }
 const auto Legend=Meal?TEXT("Circle   ·   feeding range"):Last?
-    Last->A.Same(Last->B)?TEXT("Path of the light"):TEXT("Gold line   ·   reed shaft"):TEXT("Whole sea   ·   arrival site");
+    Last->A.Same(Last->B)?TEXT("Path of the light"):TEXT("Gold line   ·   reed shaft"):TEXT("Whole world   ·   arrival site");
 Write(Legend,Mid,529,Small,Span-24,Gray,.5f);
 const float X=Span+30,Room=Wide-X;
 const auto Detail=[&](int Row,const FString& S,FLinearColor Ink){

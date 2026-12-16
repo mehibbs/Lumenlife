@@ -73,21 +73,21 @@ if (A->FastTravel.Active())
         {
             Line(TEXT("Fast-forward unavailable"), 0, 60, Title, Wide, White);
             const TCHAR* Reason = Report.Reason == EReason::Past ? TEXT("Return to live with End before advancing.")
-                : Report.Reason == EReason::Limit ? TEXT("This sea has reached the seven-day save limit.")
-                : TEXT("Open a live sea with a complete family record.");
+                : Report.Reason == EReason::Limit ? TEXT("This world has reached the seven-day save limit.")
+                : TEXT("Open a live world with a complete family record.");
             Line(Reason, 0, 142, Body, Wide, Gold);
             Control(TEXT("Back"), TEXT("Esc"), EKeys::Escape, 800, 220, 400);
             return;
         }
 
-        const auto Date = FString::Printf(TEXT("Sea %u    %s"), Report.Seed, *SeaTime(Current.Tick));
+        const auto Date = FString::Printf(TEXT("World %u    %s"), Report.Seed, *SeaTime(Current.Tick));
         Line(Summary ? TEXT("Paused at 1×") : TEXT("Fast-forward"), 0, 59, Title, 542, White);
         Line(Date, Wide, 59, Body, 644, Mint, 1);
         Rect(0, 104, Wide, 2, Petrol);
 
         if (Report.Page == EPage::Setup)
         {
-            Line(TEXT("This changes your live sea. Rewind keeps up to five sea minutes."),
+            Line(TEXT("This changes your live world. Rewind keeps up to five minutes of world time."),
                  0, 146, Body, Wide, Gold);
             Line(TEXT("Speed"), 0, 237, Body, 235, White);
             Control(TEXT("100×"), TEXT("Left"), EKeys::Left, 266, 200, 458, Report.Speed == 100);
@@ -112,11 +112,11 @@ if (A->FastTravel.Active())
             else
                 Line(TEXT("Past the seven-day limit. Choose less time or Continuous."), 0, 503, Body, Wide, Gold);
             const bool Failed = Report.Save == FTravel::ESave::Failed;
-            const TCHAR* SaveLine = Failed ? TEXT("Save failed. Retry or go back to this sea.")
+            const TCHAR* SaveLine = Failed ? TEXT("Save failed. Retry or go back to this world.")
                 : Report.Save == FTravel::ESave::Saved ? TEXT("Saved. You can return to this moment from Worlds.")
                 : TEXT("Save first to keep this moment. Fast-forward stops at seven days.");
             Line(SaveLine, 0, 568, Small, Wide, Failed ? Gold : Gray);
-            Control(TEXT("Save sea"), TEXT("S"), EKeys::S, 0, 620, 365);
+            Control(TEXT("Save world"), TEXT("S"), EKeys::S, 0, 620, 365);
             Control(TEXT("Back"), TEXT("Esc"), EKeys::Escape, 381, 620, 323);
             Control(TEXT("Start"), TEXT("Enter"), EKeys::Enter, 720, 620, 480, Report.Fits(), Report.Fits());
             return;
@@ -125,7 +125,7 @@ if (A->FastTravel.Active())
         if (Report.Reason == EReason::Unavailable)
         {
             Line(TEXT("Record incomplete. Population changes are unavailable."), 0, 195, Body, Wide, Gold);
-            Control(TEXT("Inspect sea"), TEXT("Enter"), EKeys::Enter, 640, 320, 560);
+            Control(TEXT("Inspect world"), TEXT("Enter"), EKeys::Enter, 640, 320, 560);
             return;
         }
         const auto Elapsed = FString::Printf(TEXT("Advanced %s"), *SeaTime(Report.ElapsedTicks()));
@@ -189,7 +189,7 @@ if (A->FastTravel.Active())
             Line(Era, Wide, 306, Small, 500, NewEra ? Gold : Gray, 1);
             if (Id)
                 Control(TEXT("Family"), TEXT("F5"), EKeys::F5, 0, 340, 465);
-            Control(TEXT("Inspect sea"), TEXT("Enter"), EKeys::Enter, 640, 340, 560, true);
+            Control(TEXT("Inspect world"), TEXT("Enter"), EKeys::Enter, 640, 340, 560, true);
         }
         else
         {

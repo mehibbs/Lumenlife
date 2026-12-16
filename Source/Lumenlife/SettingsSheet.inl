@@ -15,7 +15,7 @@ if(A->SettingsMenu){
     if(A->ExitWindow>0.f){
         Label(A->DeskVisit?TEXT("Return to Simulate?"):TEXT("Quit Lumenlife?"),X(34),Y(65),37,White);
         Label(A->DeskVisit?TEXT("Your world will stay paused in Simulate."):
-            TEXT("Return to the menu to save your sea before leaving."),X(34),Y(146),21,Gray);
+            TEXT("Return to the menu to save your world before leaving."),X(34),Y(146),21,Gray);
         Button(TEXT("Esc    Back"),X(34),Y(296),160,EKeys::Escape,true);
         Button(A->DeskVisit?TEXT("Q    Return"):TEXT("Q    Confirm quit"),X(444),Y(296),190,EKeys::Q);
         return;
@@ -38,7 +38,7 @@ if(A->SettingsMenu){
     }
 
     Label(TEXT("Settings"),X(34),Y(52),37,White);
-    Label(A->DeskVisit ? TEXT("This visit") : TEXT("All seas on this device"),X(634),Y(67),18,Gray,1);
+    Label(A->DeskVisit ? TEXT("This visit") : TEXT("All worlds on this device"),X(634),Y(67),18,Gray,1);
     Box(X(34),Y(123),600,67,Alpha(Petrol,.67f));
     Label(TEXT("Resolution"),X(51),Y(142),23,White);
     Button(TEXT("←"),X(266),Y(137),46,EKeys::Left);
@@ -50,7 +50,7 @@ if(A->SettingsMenu){
     Button(TEXT("Enter    Preview"),X(444),Y(208),190,EKeys::Enter,true);
 
     Button(TEXT("Esc    Back"),X(34),Y(296),160,EKeys::Escape);
-    Button(A->DeskVisit?TEXT("Ctrl+S    Save sea"):TEXT("S    Save sea"),X(203),Y(296),165,EKeys::S);
+    Button(A->DeskVisit?TEXT("Ctrl+S    Save"):TEXT("S    Save"),X(203),Y(296),165,EKeys::S);
     Button(A->DeskVisit?TEXT("F11    Simulate"):TEXT("Q    Quit…"),X(482),Y(296),152,A->DeskVisit?EKeys::F11:EKeys::Q);
     return;
 }

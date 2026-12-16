@@ -1,6 +1,6 @@
 Lumenlife 14.2   /   Deep Time
 
-Keep a question from a live sea, revisit the evidence after a long jump and share a picture story.
+Keep a question from a live world, revisit the evidence after a long jump and share a picture story.
 
 Compare seven recorded turns with controlled copies and see why the learning question remains open.
 
@@ -16,19 +16,19 @@ Mark a place with 6 and press the period key to compare it later.
 
 Watch movement, light and contact unfold on the water and beneath overlapping leaves.
 
-Follow a frond after release or press 8 to advance a live sea.
+Follow a frond after release or press 8 to advance a live world.
 
 Fly with WASD and look around with the mouse. Q and E move down and up.
 Hold Shift to boost or use the wheel to change speed. Right-click for
 the cursor. Click a Lume to inspect it. Press 5 to follow. Ctrl+S saves.
 
 Press 6 to stay by a place or 7 to lock the camera. Repeat to release.
-H hides the controls. Home opens Worlds. Experiments start a new sea.
-Recordings let you explore a story while your own sea stays paused.
+H hides the controls. Home opens Worlds. Experiments start a new world.
+Recordings let you explore a story while your own world stays paused.
 
-Meet Bram opens a paused sea one tick before a grain reaches his mouth.
+Meet Bram opens a paused world one tick before a grain reaches his mouth.
 Press Space to continue. I shows how much energy he kept from each kind.
-Home and J start an experimental Two Lights sea with a new seed.
+Home and J start an experimental Two Lights world with a new seed.
 
 Home and F follow a light from arrival to a meal. M jumps to the mouth.
 C compares the energy kept on copies. R returns to the route. Tab picks
@@ -42,7 +42,7 @@ Choose Home, then U. Step once for Fenn's first young grip. Press A for
 the adult grip and step left once. C tries the same reed with Kit's reach.
 B shows the family. From there, I opens a separate inheritance study.
 
-Home and E start an Endless Forms sea. Select a swimmer and open F5,
+Home and E start an Endless Forms world. Select a swimmer and open F5,
 then B and U, to see how the front hand grew in this family.
 
 Press F7 and L to follow a shelter after its maker dies. Page Up and
@@ -52,19 +52,19 @@ Use Home and H to follow a traveller across the water. V shows the path
 from above. C switches copies at the same tick. Tab visits another route.
 
 Use Home and G to follow a drifting light. C switches between two copies
-at the same tick. Tab visits the next site. Esc returns to your own sea.
+at the same tick. Tab visits the next site. Esc returns to your own world.
 
 Choose Home, then V. Press Tab three times, waiting for each recording.
-Use Page Down to compare three opportunities for one Lume in Sea 709.
-Page Up goes back. End returns to your own sea.
+Use Page Down to compare three opportunities for one Lume in World 709.
+Page Up goes back. End returns to your own world.
 
-Open Start Second Nature.cmd for a new sea with social memory.
-In the game use Home, then B. Lumenlife.exe and N start ordinary seas.
-A save always keeps the rules that the sea started with.
+Open Start Second Nature.cmd for a new world with social memory.
+In the game use Home, then B. Lumenlife.exe and N start ordinary worlds.
+A save always keeps the rules that the world started with.
 
-Open Meet Otis.cmd to see a familiar neighbour in Sea 709. At tick 1744
+Open Meet Otis.cmd to see a familiar neighbour in World 709. At tick 1744
 Otis remembers receiving 3.13 energy from Bela and losing 17.68 to Bela.
-Press Esc to return to Family or F5 to watch them in the sea.
+Press Esc to return to Family or F5 to watch them in the world.
 
 Press F10 in Second Nature to see social memory. From Family, use M.
 Explore Willa, Explore the Tide and Watch Tara and Eos keep the original
@@ -72,11 +72,11 @@ Explore Willa, Explore the Tide and Watch Tara and Eos keep the original
 
 Open Lumenlife.exe to start in orbit. Satie accompanies the descent.
 Space pauses the film and shows the current decision when the neural
-network appears. Enter skips to the same swimmer in the live sea.
+network appears. Enter skips to the same swimmer in the live world.
 
-For sound controls, use Listen to the sea.cmd. Sea 709 opens with the mix
+For sound controls, use Listen to the sea.cmd. World 709 opens with the mix
 open. Close it with F9 and wait for the first notes. Press 4 to reach land
-more quickly. The sea moves ten times faster. The music keeps its pace.
+more quickly. The world moves ten times faster. The music keeps its pace.
 
 Try these three moments
 

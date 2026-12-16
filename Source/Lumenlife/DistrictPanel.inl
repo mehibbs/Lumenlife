@@ -143,7 +143,7 @@ if(A->District){
             TEXT("One fixed site in this window."):TEXT("No continuous trip between two sites was recorded."),
             Right,Head,Small,Room,Gray);
         if(Map.SiteCount)Table(Right,Head+Line*1.7f,Room,false);
-        if(View.CanSwitch)Write(Clip.Archived?TEXT("Tab   Return to your sea"):TEXT("Tab   Open the recorded example"),
+        if(View.CanSwitch)Write(Clip.Archived?TEXT("Tab   Return to your world"):TEXT("Tab   Open the recorded example"),
             Right,Foot-Line*1.2f,Large,Room,Mint);
     }
     if(!Map.SiteCount)return;

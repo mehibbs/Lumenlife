@@ -72,7 +72,7 @@ if(A->Renewal){
     }
 
     const TCHAR* SeaType=Clip.Sea.Rules==LL_RULE_SOCIAL?TEXT("Second Nature"):
-        Clip.Sea.Rules==LL_RULE_WILD?TEXT("Wild"):TEXT("Sea");
+        Clip.Sea.Rules==LL_RULE_WILD?TEXT("Wild"):TEXT("World");
     Fit(FString::Printf(TEXT("WHAT SURVIVES    /    %s %u"),SeaType,Clip.Sea.Seed),
         Margin*K,Top*K,Small,Width*.52f-Margin,Mint);
     Fit(FString::Printf(TEXT("Tick %d    ·    %s"),View.Tick(),View.Running()?TEXT("Playing"):TEXT("Paused")),

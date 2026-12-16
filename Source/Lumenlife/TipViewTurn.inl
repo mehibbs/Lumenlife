@@ -7,7 +7,7 @@ const int Step=View.Step();
 const bool Last=Step==Turn.Steps;
 const auto Source=Turn.Constructed?TEXT("Constructed turn"):TEXT("Recorded start");
 const auto Scope=Turn.Actor.Id?
-    FString::Printf(TEXT("%s    ·    Copies of %s #%d    ·    Sea %u    ·    Tick %d    ·    Reed %d"),
+    FString::Printf(TEXT("%s    ·    Copies of %s #%d    ·    World %u    ·    Tick %d    ·    Reed %d"),
         Source,*LumeName(Turn.Actor.Id,Turn.Sea.Seed),Turn.Actor.Id,Turn.Sea.Seed,Turn.Tick,Turn.Piece):
     FString(TEXT("Constructed turn    ·    Same start and commands on each copy"));
 Head(TEXT("One turn, one reed"),FString::Printf(TEXT("Test %d of %d    ·    Step %d / 16"),

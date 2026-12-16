@@ -11,12 +11,12 @@ if(A->bLibrary){
     Box(X, Y, Width, 2, Mint);
     if(Confirm){
         const FKey Action=A->ReplaceAction;
-        const TCHAR* Goal=Action==EKeys::J?TEXT("start an experimental Two Lights sea"):
-            Action==EKeys::E?TEXT("start an experimental Endless Forms sea"):
+        const TCHAR* Goal=Action==EKeys::J?TEXT("start an experimental Two Lights world"):
+            Action==EKeys::E?TEXT("start an experimental Endless Forms world"):
             Action==EKeys::P?TEXT("start an experimental body study"):
-            Action==EKeys::W?TEXT("start a new Working Shore sea"):
-            Action==EKeys::B?TEXT("start a new Second Nature sea"):
-            Action==EKeys::Enter?TEXT("load the selected world"):Action==EKeys::N?TEXT("start a new sea"):
+            Action==EKeys::W?TEXT("start a new Working Shore world"):
+            Action==EKeys::B?TEXT("start a new Second Nature world"):
+            Action==EKeys::Enter?TEXT("load the selected world"):Action==EKeys::N?TEXT("start a new world"):
             Action==EKeys::R?TEXT("restart this seed"):Action==EKeys::T?TEXT("start a classic world with First Tide"):TEXT("start a classic world with Civilisation");
         Label(TEXT("Keep this moment?"),X+32*K,Y+64*K,36,White);
         Fit(FString::Printf(TEXT("%s    /    %s    /    %d alive"),*A->WorldLabel,*Clock(F.Tick/16),F.Bodies.Num()),
@@ -57,7 +57,7 @@ if(A->bLibrary){
     Fit(A->WorldLabel + TEXT("    /    ") + CurrentRules + TEXT("    /    ") + Clock(F.Tick / 16), NewX + 164 * K, AtY(31), 19, 610, Gray);
     if (A->CanOpenGuide())
         Button(TEXT("0   My field guide"), SaveX, AtY(22), 200, EKeys::Zero);
-    Button(TEXT("Home   Continue this sea"), SaveX + (SaveWidth - 204) * K, AtY(22), 204, EKeys::Home, true);
+    Button(TEXT("Home   Continue"), SaveX + (SaveWidth - 204) * K, AtY(22), 204, EKeys::Home, true);
     Box(NewX, AtY(80), Width - 2 * Margin, 1, Alpha(Gray, .25f));
 
     const auto Choice = [&](float Left, float Top, FKey Key, const TCHAR* Title, const TCHAR* Description){
@@ -72,10 +72,10 @@ if(A->bLibrary){
     };
 
     Label(TEXT("New world"), NewX, AtY(96), 24, Mint);
-    Choice(NewX, 137, EKeys::N, TEXT("Wild sea"), TEXT("Start a fresh sea with the usual rules."));
+    Choice(NewX, 137, EKeys::N, TEXT("Wild world"), TEXT("Start a fresh world with the usual rules."));
     Choice(NewX, 199, EKeys::R, TEXT("Restart this seed"), TEXT("Begin this world again from the start."));
     Label(TEXT("Experiments"), NewX, AtY(274), 24, Mint);
-    Label(TEXT("Each starts a new sea"), NewX, AtY(305), 16, Gray);
+    Label(TEXT("Each starts a new world"), NewX, AtY(305), 16, Gray);
     Choice(NewX, 337, EKeys::B, TEXT("Second Nature"), TEXT("Lumes remember familiar neighbours."));
     Choice(NewX, 399, EKeys::W, TEXT("Working Shore"), TEXT("Reeds can push food within reach."));
     Choice(NewX, 461, EKeys::P, TEXT("Body study"), TEXT("Limb pairs share the work of gripping."));
@@ -83,7 +83,7 @@ if(A->bLibrary){
     Choice(NewX, 585, EKeys::J, TEXT("Two Lights"), TEXT("Two foods suit different Lumes."));
 
     Label(TEXT("Recordings"), RecordX, AtY(96), 24, Mint);
-    Label(TEXT("Your own sea stays paused"), RecordX, AtY(127), 16, Gray);
+    Label(TEXT("Your own world stays paused"), RecordX, AtY(127), 16, Gray);
     Choice(RecordX, 159, EKeys::V, TEXT("Follow a reed"), TEXT("Trace a push from the reed to the meal."));
     Choice(RecordX, 221, EKeys::G, TEXT("Drift study"), TEXT("See how currents move food past reeds."));
     Choice(RecordX, 283, EKeys::H, TEXT("Crossing study"), TEXT("Compare two routes onto land."));
@@ -126,7 +126,7 @@ if(A->bLibrary){
         Fit(TEXT("Opens on pause"), SaveX, AtY(546), 16, SaveWidth - 176, Gray);
         Button(TEXT("Enter   Load selected"), SaveX + (SaveWidth - 164) * K, AtY(536), 164, EKeys::Enter, true);
     }
-    Fit(TEXT("Wild seas autosave every two minutes."), SaveX, AtY(593), 16, SaveWidth, Gray);
+    Fit(TEXT("Wild worlds autosave every two minutes."), SaveX, AtY(593), 16, SaveWidth, Gray);
     Fit(TEXT("Each rule set keeps its four latest autosaves."), SaveX, AtY(618), 16, SaveWidth, Gray);
     if(!A->SaveError.IsEmpty()) Fit(A->SaveError, NewX, AtY(657), 18, Width - 2 * Margin, Gold);
     return;

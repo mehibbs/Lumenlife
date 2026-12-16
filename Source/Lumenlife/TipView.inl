@@ -62,7 +62,7 @@ if(A->Tips){
             Birth->Edit==FTipEdit::Loss?TEXT("A tip is lost"):
             Birth->Edit==FTipEdit::Spread?TEXT("The spacing changes"):
             Birth->Edit==FTipEdit::Copy?TEXT("The tips stay the same"):TEXT("An edit is refused");
-        Head(Title,FString::Printf(TEXT("Birth %d of %d    ·    Sea %u    ·    Era %d"),
+        Head(Title,FString::Printf(TEXT("Birth %d of %d    ·    World %u    ·    Era %d"),
             View.Index()+1,View.Count(),Birth->Sea.Seed,Birth->Sea.Era),
             FString::Printf(TEXT("Recorded family through tick %d    ·    Projected tips on a common body outline"),Birth->Through));
         const float Span=(Wide-24)*.5f;

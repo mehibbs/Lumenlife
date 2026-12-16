@@ -17,7 +17,7 @@ assert.match(cards[0], /Tick 277.*Photo at tick 277/)
 assert.match(cards[1], /Tick 293.*Gap of 15.*Record only.*Between two pictures/)
 assert.doesNotMatch(cards[1], /<img/)
 assert.match(cards[2], /Tick 309.*Gap of 15.*Photo at tick 309/)
-assert.equal(new Set(cards.map(card => card.match(/Personal sea · ([0-9a-f]{32}) · Era 1/)[1])).size, 1)
+assert.equal(new Set(cards.map(card => card.match(/Personal world · ([0-9a-f]{32}) · Era 1/)[1])).size, 1)
 for (const [, target] of html.matchAll(/href="([^"]+)"/g)) {
     assert.match(target, /^#(top|s[1-3])$/)
     assert.ok(html.includes('id="' + target.slice(1) + '"'))

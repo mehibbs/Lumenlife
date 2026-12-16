@@ -378,7 +378,7 @@ if(A->Wild.Open || (A->Wild.Captions && A->Genesis<0. && A->Film<0. && A->AgeFil
             TextAt(TEXT("In this life"),674,446,23,540,White);
             TextAt(FString::Printf(TEXT("%d solo meals     /     %d gifts given     /     %d offspring"),
                 Hero->Meals,Hero->Gifts,Hero->Children),674,498,21,570,Mint);
-            TextAt(TEXT("Start a wild sea to compare sources of energy."),674,660,17,579,Gray);
+            TextAt(TEXT("Start a wild world to compare sources of energy."),674,660,17,579,Gray);
         }
         return;
     }

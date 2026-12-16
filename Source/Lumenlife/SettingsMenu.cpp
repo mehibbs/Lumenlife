@@ -144,7 +144,7 @@ void ALumeStage::SettingsInput(FKey Button)
         }else if(Key(EKeys::Enter)&&R.Ready){
             R.Keep();
             Menu.Notice = DeskVisit ? TEXT("Kept for this visit. Set the starting size in Simulate.")
-                                    : TEXT("Saved for all seas on this device.");
+                                    : TEXT("Saved for all worlds on this device.");
             Hits.Reset();
         }
         return;

@@ -12,7 +12,7 @@ if(A->BlueprintLine){
         Fit(Text,X+Left*K,Y+Top*K,Px,Span,Ink);
     };
     Print(TEXT("One change, two outcomes"),34,20,754,31*Size,White);
-    Print(TEXT("Sea 71038   /   Growth study   /   Rule 110"),806,29,456,Small,Gold);
+    Print(TEXT("World 71038   /   Growth study   /   Rule 110"),806,29,456,Small,Gold);
     const auto Control=[&](const TCHAR* Text,float Left,float Span,FKey Key,bool Active){
         const bool Hot=Target(X+Left*K,Y+638*K,Span,56,Key);
         Box(X+Left*K,Y+638*K,Span,56,Active||Hot?Petrol:Navy);

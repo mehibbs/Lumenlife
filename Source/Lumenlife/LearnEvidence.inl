@@ -67,7 +67,7 @@ if(Topic==ELearnTopic::Experiment){
     constexpr int32 CurrentOnly=397,BirthOnly=394,Both=197;
     Card(TEXT("Can similar totals hide different outcomes?"),
          TEXT("We replayed each scene twice, keeping the adult’s memory and changing only its weights."),
-         TEXT("Archived pursuits   /   48 seas   /   6 s"),
+         TEXT("Archived pursuits   /   48 worlds   /   6 s"),
          bTry?TEXT("Show totals"):TEXT("Match the scenes"),
          bTry?TEXT("In 791 scenes just one copy succeeded. Current weights led by three."):
               TEXT("Count scenes where the adult gained energy in a pursuit within six seconds."),

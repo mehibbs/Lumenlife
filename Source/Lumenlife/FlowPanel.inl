@@ -72,13 +72,13 @@ if(A->Flow){
 
     const auto Name=[&](int32 Id){return FString::Printf(TEXT("%s #%d"),*LumeName(Id,Clip.Sea.Seed),Id);};
     const float Top=14.f,Second=Top+1.4f*Small,Third=Second+1.27f*Large;
-    Fit(FString::Printf(TEXT("WHERE FOOD GATHERS    /    SEA %u    /    LIGHT #%d"),Clip.Sea.Seed,Clip.Light.Slot),
+    Fit(FString::Printf(TEXT("WHERE FOOD GATHERS    /    WORLD %u    /    LIGHT #%d"),Clip.Sea.Seed,Clip.Light.Slot),
         Margin*K,Top*K,Small,.57f*Width-2*Margin,Selected);
     Fit(FString::Printf(TEXT("Tick %d    ·    %s    ·    %s"),View.Tick(),
         View.Running()?TEXT("Playing"):TEXT("Paused"),View.QuarterSpeed()?TEXT("¼×"):TEXT("1×")),
         W-Margin*K,Top*K,Small,.43f*Width-Margin,White,1);
     const FString Branch=Copy?FString(TEXT("MATCHED COPY    /    Only this reed’s effect on this light is omitted")):
-        FString(TEXT("RECORDED SEA"));
+        FString(TEXT("RECORDED WORLD"));
     Fit(Branch,Margin*K,Second*K,Large,.73f*Width-2*Margin,Selected);
     if(Sample.HasGap)Fit(FString::Printf(TEXT("Opening   %.2f units"),Sample.Opening),
         W-Margin*K,Second*K,Small,.27f*Width-Margin,White,1);
@@ -201,7 +201,7 @@ if(A->Flow){
             Stroke({Margin,Y+.58*Small},{Margin+11,Y+.58*Small},Ink,2);
             Stroke({Margin+19,Y+.58*Small},{Margin+30,Y+.58*Small},Ink,2);
         }else Stroke({Margin,Y+.58*Small},{Margin+30,Y+.58*Small},Ink,2);
-        Fit(FString::Printf(TEXT("%s    /    %s"),IsCopy?TEXT("Matched copy"):TEXT("Recorded sea"),*Value),
+        Fit(FString::Printf(TEXT("%s    /    %s"),IsCopy?TEXT("Matched copy"):TEXT("Recorded world"),*Value),
             (Margin+44)*K,Y*K,Small,Width-2*Margin-44,Ink);
     };
     Outcome(Sample.Selected(),false,Info);

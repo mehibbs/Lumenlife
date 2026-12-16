@@ -72,7 +72,7 @@ if(A->Passage){
             Small,Item.Span-8,Hot||Item.On?Ink:Enabled?White:Gray,.5f);
     }
 
-    Fit(FString::Printf(TEXT("THE SHORT CROSSING    /    SEA %u"),Clip.Sea.Seed),
+    Fit(FString::Printf(TEXT("THE SHORT CROSSING    /    WORLD %u"),Clip.Sea.Seed),
         Margin*K,Top*K,Small,Width*.52f-Margin,Ink);
     Fit(FString::Printf(TEXT("Tick %d    ·    %s    ·    %s"),View.Tick(),View.Running()?TEXT("Playing"):TEXT("Paused"),
         View.QuarterSpeed()?TEXT("¼×"):TEXT("1×")),W-Margin*K,Top*K,Small,Width*.48f-Margin,White,1);
@@ -80,7 +80,7 @@ if(A->Passage){
         FString(!Trip.Holding?TEXT("    ·    Free"):TEXT(""));
     Fit(FString::Printf(TEXT("%s #%d%s"),*LumeName(Clip.Traveller.Id,Clip.Sea.Seed),Clip.Traveller.Id,*Load),
         Margin*K,Second*K,Large,Width*.44f-2*Margin,White);
-    Fit(Copy?TEXT("MATCHED COPY    /    Traveller’s relief and wear share omitted"):TEXT("RECORDED SEA"),
+    Fit(Copy?TEXT("MATCHED COPY    /    Traveller’s relief and wear share omitted"):TEXT("RECORDED WORLD"),
         W-Margin*K,Second*K,Small,Width*.56f-Margin,Ink,1);
     if(!View.HasFrame()){
         Fit(TEXT("No verified route sample at this tick."),W*.5f,Info*K,Small,Width-2*Margin,White,.5f);

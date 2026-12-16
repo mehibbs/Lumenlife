@@ -228,19 +228,28 @@ internal static class DesktopProof
         Click("GameSettings");
         ((CheckBox)window.FindName("Zoom")).IsChecked = true;
         Click("Apply");
-        KeyPress((UIElement)window.FindName("Map"), Key.Right);
-        Capture("Live", "ZoomLume", 980, 670);
+        Capture("Live", "ZoomMap", 980, 670);
+        CheckStackedSelection("ZoomLume", 980, 670);
         Click("Movement");
         Capture("Live", "Zoom", 980, 670);
         Capture("Live", "Narrow", 640, 460);
-        Click("Lume");
-        ((FrameworkElement)window.FindName("Inspector")).BringIntoView();
-        Capture("Live", "NarrowLume", 640, 460);
+        CheckStackedSelection("NarrowLume", 640, 460);
         Click("Clear");
         Click("GameSettings");
         Require(((CheckBox)window.FindName("Zoom")).IsChecked == true, "Larger text setting lost");
         ((CheckBox)window.FindName("Zoom")).IsChecked = false;
         Click("Apply");
+    }
+
+    static void CheckStackedSelection(string name, int width, int height)
+    {
+        KeyPress((UIElement)window.FindName("Map"), Key.Right);
+        Capture("Live", name, width, height);
+        var facts = (FrameworkElement)window.FindName("LumeFacts");
+        var viewport = (FrameworkElement)window.FindName("Viewport");
+        double top = facts.TranslatePoint(new Point(), viewport).Y;
+        double bottom = facts.TranslatePoint(new Point(0, facts.ActualHeight), viewport).Y;
+        Require(top >= 0 && bottom <= height && bottom > top, "Lume facts out of view in " + name);
     }
 
     static void CheckMovement()

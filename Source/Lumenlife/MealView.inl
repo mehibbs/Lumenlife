@@ -75,7 +75,7 @@ if(A->Meals){
     };
     const auto* Meal=View.Meal();
     const auto& Light=*View.Light();
-    const auto Date=FString::Printf(TEXT("Sea %u    ·    Light %d    ·    Tick %d"),Light.Seed,Light.Slot,View.Tick());
+    const auto Date=FString::Printf(TEXT("World %u    ·    Light %d    ·    Tick %d"),Light.Seed,Light.Slot,View.Tick());
     const auto Identity=[&](int Id){return FString::Printf(TEXT("%s #%d"),*LumeName(Id,Light.Seed),Id);};
     const auto Page=View.Page();
     if(Page==FMealPage::Lights){
@@ -96,7 +96,7 @@ if(A->Meals){
             const float Room=Span-188;
             Write(FString::Printf(TEXT("%s    ·    Light %d"),*Kind(Item->Food),Item->Slot),
                 X+166,Y+22,Small*1.22f,Room,White);
-            Write(FString::Printf(TEXT("Sea %u    ·    Tick %d"),Item->Seed,Item->Born),
+            Write(FString::Printf(TEXT("World %u    ·    Tick %d"),Item->Seed,Item->Born),
                 X+166,Y+93,Small,Room,Mint);
             Write(FString::Printf(TEXT("Source %d    ·    Profile %d"),Item->Food.Source,Item->Food.Profile),
                 X+166,Y+151,Small,Room,Gray);
