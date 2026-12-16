@@ -4,6 +4,8 @@
 
 ## Deep Time
 
+**14.3** opens the [Mind viewer](../Simulate/README.md#inside-a-decision) from any living Lume on the map. Inspect all 696 weights, hold a reading without changing speed and follow individual inputs to memory, movement and learning. New worlds use `DeepTime143`. Keep earlier builds for their worlds.
+
 **14.2** starts Quick Start at 1×. Select a Lume on **Your World** to inspect it at the current speed. **Movement** compares walking and swimming over time. **Building** explains connections, shared uses and repairs. This build uses `DeepTime142`. Keep 14.1 for its worlds.
 
 **14.1** brings free flight to [Explore](../Simulate/README.md#fly-around-the-world). Fly with **WASD** and look around with the mouse, even while paused. Use **Q/E** to descend or rise, **Shift** to boost and the wheel to adjust speed. Right-click for the cursor or click the centre dot to inspect a Lume. **Ctrl+S** saves. Keep 14.0 for its worlds. New saves go into `DeepTime141`.

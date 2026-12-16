@@ -1,4 +1,4 @@
-# Lumenlife 14.2 · Deep Time
+# Lumenlife 14.3 · Deep Time
 
 Open **Lumenlife.exe** in the complete Windows folder. Keep the engine, the DLL and the Lumenlife subfolder together.
 
@@ -22,6 +22,22 @@ Select a Lume on **Your World** to open the **Lume** tab. Its age, energy, movem
 
 **Open in 3D** pauses the world for the visit. Use **Space** to run or pause, **Tab** to select a Lume, **5** to follow and **Ctrl+S** to save. **F11** returns to Simulate paused. Higher speeds are available in Simulate. Max runs as fast as the machine can sustain.
 
+## Inside a decision
+
+Select a Lume on **Your World**, then click **Mind** or press **M**. **Esc** returns to the dashboard. Choose a different Lume on the small live map or use its arrow keys. Switching Lumes starts a fresh decision stream.
+
+Try this while the world runs at 1×.
+
+1. Watch the **Turn** number in the diagram and the command on the right. When they differ, select a row under **Decisions** or press **Hold**. The reading stays put while the map and world clock continue. Use the chevrons for adjacent observed decisions and **Latest** to resume sampling.
+2. Choose **Turn**. Each term is an input value multiplied by a weight. Mint contributions push the sum up, amber contributions pull it down. The network compresses the sum into its preference. Exploration can change the command. Once the hand controller is active, it can also blend in its own movement. The birth policy shows how the inherited weights respond to these inputs and incoming memory.
+3. Choose **Memory** and a cell. Compare its incoming and updated values. Follow a term by double-clicking it or pressing Enter. Choose **Senses** to find the destinations of one signal. **Network** restores the overview. **Reduce motion** removes the brief highlights.
+
+The diagram shows all 696 adjustable weights. The ten memory cells receive 32 sensory inputs and ten previous memory values each. Four motor preferences and the critic each receive 32 inputs directly plus ten updated memories. The separate hand controller has three groups of 22 weights. It uses ten of the same updated memory values. It stays inactive until materials appear. Its turn and thrust numbers show weighted sums before exploration. Grip shows the preference. The final commands are listed separately.
+
+The critic estimates future reward. Its prediction error guides learning. The displayed baseline comes from the updated weights. A command is only part of the story. Exchange needs contact with another Lume and grip needs a reachable frond. The map can already have changed since the decision tick.
+
+A Lume normally decides every six ticks, or 375 ms at 1×. Mind retains up to 64 readings while you watch. **Skipped** counts decisions between readings that the viewer missed, including while hidden or held. At faster speeds the viewer samples the latest decision. It never changes the world speed or fills gaps. The stream is local to this selection and is not saved. After death, any retained readings remain available in the open viewer.
+
 ### Fly around the world
 
 Press **WASD** to take over from Follow. Move the mouse to look around without holding a button. **W** flies where you look, **S** backs away and **A/D** strafe. Use **Q/E** to descend or rise. Hold **Shift** to fly faster or scroll the wheel to change your usual speed. Try pausing over the shore, then fly down to look between the leaves.
@@ -36,7 +52,7 @@ Closing the dashboard offers background play or save and exit. You can remember 
 
 The engine autosaves every five real minutes in either view. Save manually before leaving if you want a specific point protected. Each save replaces the present and keeps one recovery copy. A failed autosave leaves the simulation running and retries. Check the warning and save again before quitting. Unsaved progress can be lost if the engine stops unexpectedly.
 
-Worlds are private to your Windows account under `%LOCALAPPDATA%\Lumenlife\DeepTime142\Worlds`. This build uses its own save format. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
+Worlds are private to your Windows account under `%LOCALAPPDATA%\Lumenlife\DeepTime143\Worlds`. This build uses its own save format. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
 
 If the last Lume dies, the run ends. The empty world remains available. Choose **New World** to try again.
 
