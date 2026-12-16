@@ -156,8 +156,8 @@ void ALumeStage::SettingsInput(FKey Button)
         }
         return;
     }
-    if(Key(EKeys::Escape)||Key(EKeys::S)){
-        const bool Save=Key(EKeys::S);
+    const bool Save = Key(EKeys::S) && (!DeskVisit || Button.IsValid() || bSaveChord);
+    if(Key(EKeys::Escape)||Save){
         bFreeze=Menu.WasPaused;
         SettingsMenu.Reset();Hits.Reset();Sound();
         if(Save)Act(EKeys::S);

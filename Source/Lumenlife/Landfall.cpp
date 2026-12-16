@@ -664,13 +664,14 @@ void ALumeStage::Inputs(float DeltaSeconds)
     if(Exploring())return;
     ALandfallController* PC=Observer;
     FKey Button=VirtualButton;
+    if (DeskVisit && !Button.IsValid() && FlightInput()) return;
     float SeenX=0,SeenY=0;
     if(PC->GetMousePosition(SeenX,SeenY)&&
         (FMath::Abs(SeenX-LastX)>2.f||FMath::Abs(SeenY-LastY)>2.f)){
         LastX=SeenX;LastY=SeenY;Idle=0.f;
     }
     if(Button.IsValid()||PC->WasInputKeyJustPressed(EKeys::AnyKey)||PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))Idle=0.f;
-    if(!Button.IsValid()&&PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)){
+    if(!bMouseLook&&!Button.IsValid()&&PC->WasInputKeyJustPressed(EKeys::LeftMouseButton)){
         float X,Y;
         if(PC->GetMousePosition(X,Y))Button=PickAction(X,Y);
     }
@@ -698,9 +699,10 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if (!Fullscreen && (Key(EKeys::Enter) || Key(EKeys::Escape)))
         {
             bTideChoice = false;
+            bStartFlight = true;
             Hits.Reset();
             Idle = 0.f;
-            Note(TEXT("Space   Pause    /    Tab   Select    /    5   Follow    /    F11   Simulate"));
+            Note(TEXT("WASD   Fly    /    Mouse   Look    /    Right-click   Cursor    /    Space   Pause"));
         }
         return;
     }
@@ -779,19 +781,19 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if (DeskVisit)
     {
-        if (Key(EKeys::S))
+        if (Key(EKeys::S) && (Button.IsValid() || bSaveChord))
         {
             SaveAtDesk();
             return;
         }
         if (Key(EKeys::Home) || Key(EKeys::N) || Key(EKeys::O) || Key(EKeys::K) ||
-            Key(EKeys::D) || Key(EKeys::L) || Key(EKeys::T) || Key(EKeys::Eight) ||
+            Key(EKeys::L) || Key(EKeys::T) || Key(EKeys::Eight) ||
             Key(EKeys::Three) || Key(EKeys::Four))
         {
             Note(TEXT("F11   Return to Simulate to change worlds or run faster"));
             return;
         }
-        if (Key(EKeys::R) || Key(EKeys::U) || Key(EKeys::Z) || Key(EKeys::A) ||
+        if (Key(EKeys::R) || Key(EKeys::U) || Key(EKeys::Z) ||
             Key(EKeys::F3) || Key(EKeys::F4) || Key(EKeys::F7))
         {
             Note(TEXT("This view shows the present    /    G   Journal    /    F5   Family"));
@@ -874,13 +876,18 @@ void ALumeStage::Inputs(float DeltaSeconds)
         else OpenSettings();
         return;
     }
-    if(Key(EKeys::D)&&!bHelp){Visit(306,8941,false);bHiddenUI=false;StartWeave(false);return;}
+    if(!DeskVisit&&Key(EKeys::D)&&!bHelp){Visit(306,8941,false);bHiddenUI=false;StartWeave(false);return;}
     if(PrimeLeft>0){if(Key(EKeys::Enter))LeaveFilm(true);return;}
     if(Key(EKeys::P)){
         bNative=!bNative;ApplyQuality();
         Note(bNative?TEXT("Full detail at every speed"):TEXT("Automatic detail at 3x and 10x"));
     }
-    if(Key(EKeys::W)){bCalm=!bCalm;Sound();Note(bCalm?TEXT("Clear weather"):TEXT("Landfall storm on"));}
+    if ((!DeskVisit || (bHelp && Button.IsValid())) && Key(EKeys::W))
+    {
+        bCalm = !bCalm;
+        Sound();
+        Note(bCalm ? TEXT("Clear weather") : TEXT("Landfall storm on"));
+    }
     if(Key(EKeys::H)){bHiddenUI=!bHiddenUI;bHelp=false;}
     if(Key(EKeys::F1)||Key(EKeys::Slash)){bHelp=!bHelp;bHiddenUI=false;}
     if(Key(EKeys::SpaceBar)){bFreeze=!bFreeze;Sound();}
@@ -897,7 +904,7 @@ void ALumeStage::Inputs(float DeltaSeconds)
         LeaveFilm(false);SeekForViewer(Simulation.Present(),true);return;
     }
     if(Key(EKeys::Enter)&&Film>=0.){LeaveFilm(true);return;}
-    if(Key(EKeys::S)){
+    if(!DeskVisit&&Key(EKeys::S)){
         ExitWindow=0.f;
         const FString File=Simulation.Export();
         if(!File.IsEmpty()&&Simulation.CanResume()&&!Simulation.InPast())LastKeep=Simulation.Frame.Tick;
@@ -1007,6 +1014,8 @@ void ALumeStage::Inputs(float DeltaSeconds)
         else if (Key(Action))
         {
             WatchAction(Action);
+            if (DeskVisit && Action != EKeys::C && WatchMode() == LumeWatch::EMode::FreeRoam)
+                bStartFlight = true;
             if (Action == EKeys::Six && WatchMode() == LumeWatch::EMode::StayHere)
                 MarkPlace();
         }
@@ -1034,6 +1043,11 @@ void ALumeStage::Inputs(float DeltaSeconds)
     }
     if (Button.IsValid())
         return;
+    if (DeskVisit)
+    {
+        FlyCamera(DeltaSeconds);
+        return;
+    }
     const auto Axis = [PC](FKey Positive, FKey Negative)
     {
         return int32(PC->IsInputKeyDown(Positive)) - int32(PC->IsInputKeyDown(Negative));

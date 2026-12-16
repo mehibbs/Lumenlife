@@ -22,6 +22,8 @@ For the complete game, use a fresh archive path. The release phase builds the ed
 
 Open **Saved/DeepRelease/Windows/Lumenlife.exe**. The root launcher uses the most recent staged package. The inner Shipping executable needs a live session for ordinary play. The new [player guide](../Simulate/README.md) describes the routes and saves. The older sections below also cover standalone research and previous releases. Use their original versions for version-specific instructions.
 
+For Explore, run `./Tests/WatchView/Run.ps1` for flight geometry and camera transitions. The packaged `pair` check above drives WASD and mouse axes through the controller while paused, checks the pointer toggle, Ctrl+S and Follow, then verifies the engine continues exactly. Inspect `Flight.png` under each visit’s saved directory. In a window, check that moving the mouse past the screen edge keeps turning, Alt+Tab releases the pointer, and right-click lets you resume flight. Check that the centre dot selects a Lume and that the cursor can still reach Help and Save.
+
 ## Lucky Thirteen verification
 
 Run `node Tests/CheckRefactor.cjs` to recheck the [13.8 performance comparisons](Review138.md) from the archived measurements without launching the game.

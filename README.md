@@ -18,11 +18,11 @@ Eventually we’d love to see populations evolve in isolation on a finite planet
 
 ## How do I play?
 
-**Lumenlife 14.0 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
+**Lumenlife · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
 
 1. **Start a sea.** Choose **New World** for the cinematic opening in 3D or **New World · Quick Start** to watch a fresh sea at 100× in Simulate.
 2. **Spot a change.** Watch the population and the number of surviving founding lines. Select a Lume on the map to pause, then choose **Open in 3D**.
-3. **Follow a swimmer.** Use **Space** to run or pause and **5** to follow your selection. Press **S** to save or **F11** to return to Simulate.
+3. **Follow a swimmer.** Use **Space** to run or pause and **5** to follow your selection. Fly with **WASD**, look with the mouse and right-click for the cursor. Press **Ctrl+S** to save or **F11** to return to Simulate.
 
 **Load World** reopens a saved sea paused. One standalone engine keeps the same world alive across both views. The [Deep Time guide](Simulate/README.md) covers controls, background play, saves and limits.
 
