@@ -1,14 +1,20 @@
 # Lumenlife
 
-**Lumenlife is an artificial life simulation you can explore in 3D.** A Wild sea begins with 30 luminous creatures called Lumes, each with its own neural network. Follow one from open water onto land, pause to see how it chose a direction, then speed through generations to see what its descendants inherit.
+**What happened while you were asleep?**
 
-A Lume can drag a wet frond across the shore. Even after it dies, its offspring can walk in the shade it left behind. **Can a population learn to build shelters without a reward for building?**
+Imagine leaving 30 luminous swimmers in a sea overnight. This morning there are 50, but the dashboard says they all descend from a single founder. Which family survived? What do its descendants do differently? You pick one on the map, open the world in 3D and follow it out of the water.
 
-In [two field studies](#research) we ran **2,156 world simulations** spanning **1,600 simulated hours** and **1,167,181 births**.
-
-[How do I play?](#how-do-i-play) · [How does it work?](#how-does-it-work) · [Research](#research) · [How do I build or contribute?](#how-do-i-build-or-contribute)
+That’s the pleasure of **Lumenlife**, an artificial life game about discovering how far these creatures, called **Lumes**, can evolve on their own. Let generations pass in **Simulate**, step into **Explore** to watch a swimmer up close, then return to Simulate to see what its descendants do. Both views look into the same world. You might also wake up to an empty shore. **If the last Lume dies, the run is over.**
 
 ![A six-legged Lume walks out of the water onto the wet shore as lightning strikes across the bay.](Notes/Images/Lumenlife-8-Rain.png)
+
+**Play for the surprises. Use them to teach artificial intelligence.** If a young Lume copies an adult and finds food, how would you tell whether copying helped? You can [follow one decision through the network](#inside-the-neural-network), make a prediction and [compare two versions of the same encounter](#did-the-lesson-help-zora).
+
+**The long-term dream is to discover a village.** Today a Lume can move a frond, die, and leave shade that makes walking cheaper for another generation. What would it take for many such changes to add up to a shelter that others maintain, a village, perhaps even a city? We want to give Lumes the opportunity to surprise us. A settlement would mean far more if nobody told them to build one.
+
+Eventually we’d love to see populations evolve in isolation on a finite planet and discover one another. We’re also interested in whether a GPU could run larger, more complex neural networks without losing the detail of individual decisions. **Today the simulation runs on the CPU.** Unreal uses the GPU to draw the world.
+
+[Play](#how-do-i-play) · [Follow a decision](#inside-the-neural-network) · [Explore the research](#research) · [Build or contribute](#how-do-i-build-or-contribute)
 
 ## How do I play?
 
@@ -30,35 +36,140 @@ The same C code runs our experiments without rendering a single frame. Given the
 
 ### Inside the neural network
 
-Every six ticks (**375 milliseconds** of simulated time), a Lume makes a decision. Its [recurrent neural network](LumenCore/Core/brain.h) combines **32 inputs** with **10 memory cells**. The inputs include the direction of food, a neighbour’s motion, light signals and the Lume’s own energy. Each cell carries some of its previous activity forward, so the same view can provoke a different response on the way back.
+**There’s food off to one side. Which way should the Lume turn?**
 
-The **actor** uses those inputs and the updated memory to control turning, thrust, energy exchange and light. Random variation lets the Lume explore different actions. The **critic** uses the same information to predict future reward. A separate [hand controller](LumenCore/Core/palm.h) adjusts grip, steering and speed around fronds.
+A **controller** is the part of a Lume that turns what it senses into what it does. **Wild** is the set of rules used when you start a new sea in Deep Time. So “the Wild controller” means the decision-making machinery inside **one** of those swimmers. Every Lume has its own copy, with its own memory and its own adjustable numbers.
 
-![A Wild Lume has 420 recurrent weights, 168 actor weights, 42 critic weights and 66 hand weights. Both the motor outputs and the reward forecast use the updated memory.](Notes/Images/controller.svg)
+A **neural network** is a collection of small calculations connected together. The result of one calculation can become an input to several others. Let’s follow a single turn from the water to the muscles.
 
-The Wild controller has **696 adjustable weights**. Each weight determines how strongly one signal pushes a calculation up or down. In [Second Nature](Notes/Recognition.md), four extra inputs tell the actor and critic about past encounters with the nearest visible neighbour. That brings the total to **716 weights**.
+#### 1. Turn the scene into numbers
+
+Every six simulation ticks, or **0.375 seconds of world time**, a Lume takes a fresh reading. The [sensing code](LumenCore/Core/brain.h) expresses the scene relative to the direction the Lume is facing.
+
+| What the Lume can sense | How the controller receives it |
+| --- | --- |
+| Is food close? | A number that grows as the food gets closer. |
+| Is it ahead or behind? | A positive or negative number along the Lume’s forward axis. |
+| Which side is it on? | A signed sideways reading. Move the food to the other side and the sign flips. |
+| How much energy do I have? | The simulation subtracts 61 from the energy level and divides by 61. A reading of zero means 61 units of energy. |
+
+These are four of **32 inputs**. Others include nearby movement, light signals, the previous turn and whether the Lume is on dry ground. One input always equals 1. Its connection lets the network have a starting preference even when the other readings are zero. This is called a **bias**.
+
+#### 2. Give each signal a weight
+
+A **weight** is a number that multiplies one input on its way to one result. Its size sets the strength of that connection. Its sign decides whether a positive input pushes the result up or down.
+
+Imagine a simplified turn calculation with just two connections. These numbers are for illustration.
+
+| Input | Reading | Weight | Contribution to the turn |
+| --- | ---: | ---: | ---: |
+| Food to one side | +0.60 | +0.80 | +0.48 |
+| Previous turn | −0.50 | +0.40 | −0.20 |
+| **Sum** | | | **+0.28** |
+
+Now change **only the food weight** from +0.80 to +0.20. The food contributes +0.12. Add the same −0.20 and the result is **−0.08**. The food is in exactly the same place, yet the preferred turn has changed direction. That is how changing a single connection can change behaviour.
+
+The real calculation uses more inputs. Here’s the operation, simplified from [`dot` and `sat` in the C code](LumenCore/Core/brain.h).
+
+```c
+float drive = 0;
+for (int i = 0; i < count; ++i) {
+    drive += input[i] * weight[i];
+}
+float preference = drive / sqrtf(1 + drive * drive);
+```
+
+The loop multiplies each reading by its weight and adds the results. The last line squeezes the sum into the range between −1 and +1. This last calculation is an **activation function**. Small changes near zero matter a lot. Once the Lume already favours a hard turn, a stronger signal makes less difference.
+
+You’ve just seen the basic operation of an artificial **neuron**. Give another neuron the same readings but a different set of weights and it can produce a different answer. A group of neurons working side by side forms a **layer**.
+
+#### 3. Remember something about the last decision
+
+Imagine passing a patch of food, turning around and approaching it again. Even if the current readings match an earlier moment, the recent journey can still influence what happens next.
+
+A Lume carries **10 memory values** between decisions. Each memory cell receives all 32 current inputs and all 10 previous memory values. It calculates a weighted sum, squeezes it into range and moves partway towards that result. Different cells change at different rates. Feeding the old values back into the next calculation makes this a **recurrent** network.
+
+A cell has no assigned meaning such as “the last meal was here”. Which patterns persist depends on its weights. The simulation gives the network a way to remember. An experiment can tell us whether it uses that memory.
+
+#### 4. Choose a movement and predict what it will be worth
+
+The 32 inputs and 10 refreshed memory values now feed two parts of the network.
+
+- The **actor** calculates four preferences. How much to turn? How hard to move? How to exchange energy on contact? How to signal with light? The Lume tries small variations by adding noise to each raw sum before squeezing it into range. This is **exploration**.
+- The **critic** produces one forecast of future reward. A turn can cost energy now and still lead to a meal later. The forecast helps the Lume learn from that delay.
+
+When material is present, a separate [hand controller](LumenCore/Core/palm.h) can grip a frond and adjust steering and thrust. The [movement code](LumenCore/Core/engine.c) applies the commands. A Lume can turn towards food and still lose it to a quicker neighbour.
+
+#### Where do the 696 weights come from?
+
+Each output has its own weight for every input it receives. For example, the connection from food direction to turning can be strong while the connection from the same reading to light is weak.
+
+| Part of one Wild Lume | Numbers feeding each calculation | Calculations | Adjustable weights |
+| --- | --- | ---: | ---: |
+| Memory | 32 inputs + 10 previous memory values | 10 | 42 × 10 = 420 |
+| Actor | 32 inputs + 10 refreshed memory values | 4 | 42 × 4 = 168 |
+| Critic | The same 42 values | 1 | 42 × 1 = 42 |
+| Hand | 8 material readings + energy, reach, strength and a constant + 10 memory values | 3 | 22 × 3 = 66 |
+| **Total** | | | **696** |
+
+![The recurrent layer updates ten memory values. The actor, critic and hand use them to produce commands and a reward forecast.](Notes/Images/controller.svg)
+
+The [Second Nature experiment](Notes/Recognition.md) added four readings about previous encounters with a neighbour. Each of the four actor outputs and the critic gained four weights. That’s 20 more connections, bringing the total to **716** in that experiment.
 
 ### Actor–critic reinforcement learning
 
-A Lume spends energy swimming towards food. The meal might come several decisions later. **How does the network learn which turn helped?**
+**Suppose a meal arrives three decisions after the turn that made it possible. Which weights should change?**
 
-Food adds to the reward signal. Movement and signalling subtract from it. At the next decision, the critic compares its previous forecast with the reward received plus a discounted estimate of future reward. The difference is the **temporal-difference error**. Even a meal can produce a negative error if the critic expected more.
+As a Lume moves, the simulation keeps a running **reward**. Food adds to it. Moving and signalling cost energy. At the next decision, the critic compares what it expected last time with the reward that arrived and what it now expects to come. The difference is called the **prediction error**.
 
-![The actor samples a movement. Energy gains and costs feed into the critic’s prediction error, which updates the network before the next action.](Notes/Images/learning.svg)
+Here is the calculation in [`respond`](LumenCore/Core/brain.h), with descriptive names.
 
-Each weight has an **eligibility trace**, a fading record of its role in recent decisions. A motor trace retains 84% of its previous value at each step. Four decisions later, about half of the original contribution remains. The prediction error acts on these traces, so a delayed meal can still reinforce the turn that led to it.
+```text
+new_estimate = reward_since_last_decision / 11 + 0.96 × current_forecast
+prediction_error = clamp(new_estimate − previous_forecast, −1.5, +1.5)
+```
 
-The [learning study](Notes/Learn.md) illustrates what happens when a meal arrives later. The [research notes](Notes/Research.md#how-a-decision-changes-the-network) walk through the calculation.
+Dividing by 11 scales the energy signal. The factor 0.96 gives less weight to more distant rewards. The clamp limits the size of one surprise. If the previous forecast was 0.50 and the new estimate is 0.80, the error is **+0.30**. If the Lume had expected 1.00, the very same outcome would give **−0.20**. Even a meal can be a disappointment.
+
+Each weight has an **eligibility trace**, a fading record of how it contributed to recent decisions. The error acts on those traces. A better-than-expected outcome tends to make the sampled action more likely in similar circumstances. A worse outcome nudges the other way. The critic also adjusts its predictions.
+
+A motor trace retains **84%** of its previous contribution at each decision. After four decisions, roughly half remains. This gives an earlier turn some credit for a later meal, with a risk of crediting unrelated movements too.
+
+![An action leads to gains and costs. At the next decision the prediction error changes weights through the traces left by earlier decisions.](Notes/Images/learning.svg)
+
+**Two kinds of memory are at work.** The ten recurrent values influence what the Lume does next. The traces influence what it learns from the outcome. The engine [makes its forecast before updating the weights](Notes/Research.md#how-a-decision-changes-the-network), then recalculates memory from the same incoming readings before choosing the next action.
+
+### Did the lesson help Zora?
+
+A Lume can also learn by **imitation**. In [one recorded encounter](Notes/Research.md#one-turn-from-input-to-motion), a young Lume called Zora copies an adult called Hal shortly after he takes energy from her. Hal’s turn is negative. **Will Zora actually turn the same way?**
+
+At tick 6,070 we replayed the encounter twice. Zora chose Hal in both copies. In one copy we prevented the lesson from changing her movement and grip weights. Her sensory readings, incoming memory and random variation were identical.
+
+| What happened | Lesson applied | Lesson withheld |
+| --- | ---: | ---: |
+| Zora’s preferred turn | −0.3259 | −0.3080 |
+| Turn after exploration | +0.3038 | +0.3217 |
+| Final turn after the hand adjustment | +0.3245 | +0.3408 |
+| Meals in the next 12 seconds | 3 | 2 |
+| Meals in the next minute | 6 | 6 |
+
+The lesson pulled Zora’s preference towards Hal’s. Exploration was strong enough to send her **the other way in both copies**. A small difference in the final turn changed her route, and she reached an extra meal early. By one minute the meal counts were equal.
+
+![Zora’s routes diverge. At 12 seconds she has absorbed 45 units of food energy with the lesson and 30 without it. At 60 seconds both copies reach 90.](Notes/Images/zora.svg)
+
+**Try this in a classroom.** Cover the last two rows and ask what evidence would convince you that imitation helps. Reveal the 12-second result first, then the minute. Would you change your answer? [Inspect the recorded turns](Notes/Data/6.0/Decision.csv), [compare the outcomes](Notes/Data/6.0/Outcomes.csv) or reproduce the experiment with `./Scripts/Intelligence.ps1 -Test Replay`.
 
 ### What survives a generation?
 
-Young Lumes can imitate the movements of an adult that has just gained energy. They also inherit part of what their parent learned. At birth, the simulation takes the parent’s initial weights, adds a fraction of its lifetime changes and introduces mutations. Memory, the critic and learning traces start fresh. We can [vary that inheritance rule](Notes/Cognition.md) to study how learning interacts with natural selection.
+**Learning** changes a Lume’s weights while it lives. **Evolution** changes the population as some Lumes leave more descendants than others. In Lumenlife, the two interact through an explicit inheritance rule.
 
-Lumes also inherit a changed shoreline. Shade lowers the energy cost of walking. A Lume that moves a frond gets no bonus for building, yet another can benefit from its work. In the [shelter experiments](Notes/Study5.md), Lumes made useful placements in all 48 worlds, even when we froze the hand controller’s weights. Whether they learn to become better builders remains open.
+A child starts from its parent’s birth weights, retains part of the changes the parent acquired during life, and receives small random mutations. The [inheritance code](LumenCore/Core/brain.h) uses 52% of the change in memory weights and 68% of the change in motor weights before further scaling and mutation. The [hand](LumenCore/Core/palm.h) uses 60%. The child starts with fresh memory, a fresh critic and empty learning traces. It can inherit a tendency to turn without inheriting the experience that shaped it.
+
+Lumes also inherit a changed shoreline. Shade lowers the energy cost of walking. A Lume gets no bonus for building, yet another can benefit from its work. In the [shelter experiments](Notes/Study5.md), Lumes made useful placements in all 48 worlds, even when we froze the hand controller’s weights. Whether they learn to become better builders remains open.
 
 ## Research
 
-We started **1,078 pairs of worlds** with matching animals and terrain. In each pair we changed one rule and let the populations diverge.
+Across two field studies we ran **2,156 world simulations** spanning **1,600 simulated hours** and **1,167,181 births**. We started **1,078 pairs of worlds** with matching animals and terrain. In each pair we changed one rule and let the populations diverge.
 
 | Field study | What changed? | Simulations | Simulated hours | Births |
 | --- | --- | ---: | ---: | ---: |
