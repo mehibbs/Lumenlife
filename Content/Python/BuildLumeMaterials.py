@@ -354,21 +354,21 @@ PRESETS = (
 )
 
 
-def build(presets=PRESETS):
+def build(presets=PRESETS, folder=FOLDER):
     tools = ue.AssetToolsHelpers.get_asset_tools()
-    if not ASSETS.does_directory_exist(FOLDER):
-        ASSETS.make_directory(FOLDER)
+    if not ASSETS.does_directory_exist(folder):
+        ASSETS.make_directory(folder)
     made = 0
     for key, shade, blend, build_graph in presets:
         name = "M_" + key
-        path = FOLDER + "/" + name
+        path = folder + "/" + name
         if ASSETS.does_asset_exist(path):
             existing = ASSETS.load_asset(path)
             if not isinstance(existing, ue.MaterialInterface):
                 raise RuntimeError("Unrelated asset already exists at " + path)
             ue.log("Preserved " + path)
             continue
-        material = tools.create_asset(name, FOLDER, ue.Material, ue.MaterialFactoryNew())
+        material = tools.create_asset(name, folder, ue.Material, ue.MaterialFactoryNew())
         if not material:
             raise RuntimeError("Unable to create " + path)
         material.set_editor_property("two_sided", True)

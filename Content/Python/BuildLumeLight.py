@@ -26,5 +26,9 @@ if __name__ == "__main__":
     selected = [p for p in PRESETS if "-lumelight=" + p[0].lower() in flags]
     if not selected and any(flag.startswith("-lumelight=") for flag in flags):
         raise RuntimeError("Unknown Living Light material")
-    build(selected or PRESETS)
+    if "-lumegraphicsstudy" in flags:
+        from GraphicsStudy import build_study
+        build_study(PRESETS)
+    else:
+        build(selected or PRESETS)
     ue.log("LUMEN_LIGHT_OK")
