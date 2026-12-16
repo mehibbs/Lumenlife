@@ -32,6 +32,8 @@ jobs:
           & "$dir/actionlint.exe"
       - name: Lint scripts and project data
         run: ./Scripts/Lint.ps1
+      - name: Check build storage and capture retention
+        run: ./Tests/BuildStorage.ps1
       - name: Verify pinned LLVM tools and check native C
         shell: pwsh
         run: |

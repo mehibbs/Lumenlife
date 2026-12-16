@@ -7,7 +7,8 @@ param(
  [string]$EditorHost='',
  [string]$Archive='',
  [switch]$IsolatedStage,
- [string[]]$Extra=@()
+ [string[]]$Extra=@(),
+ [switch]$TemporaryCaptures
 )
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
@@ -29,6 +30,10 @@ $builder=Join-Path $Engine 'Engine\Build\BatchFiles\Build.bat'
 if($Tag -notmatch '^[a-zA-Z0-9_-]+$'){throw 'Choose a simple tag'}
 if(!(Test-Path -LiteralPath $editor)){throw "Unreal 5.8 editor was not found under $Engine"}
 $logs="$root\Saved\Checks\$Tag"
+if($TemporaryCaptures -and ($Phase -ne 'Proof' -or (Test-Path -LiteralPath $logs))){
+    throw 'Temporary captures require a Proof run with a fresh tag.'
+}
+$buildStartedUtc=[DateTime]::UtcNow
 New-Item -ItemType Directory -Force -Path $logs|Out-Null
 $env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
 $env:DOTNET_NOLOGO='1'
@@ -217,3 +222,16 @@ try{
     }
   }
 }finally{Pop-Location}
+
+# Reaching here means all checks for the requested phase passed.
+if ($Phase -in 'Compile','Prepare','Package','Release','Proof') {
+    . "$PSScriptRoot/BuildStorage.ps1"
+    try {
+        if ($Phase -in 'Package','Release') { Show-LumenBuildSpace $root }
+        if ($TemporaryCaptures) { Register-LumenTemporaryCaptures $root $Tag $captureBegan }
+        if ($Phase -ne 'Proof') { Clear-LumenCompilerOutput $root $buildStartedUtc }
+        Clear-LumenTemporaryCaptures $root
+    } catch {
+        Write-Warning "Build succeeded. Storage cleanup incomplete. $_"
+    }
+}

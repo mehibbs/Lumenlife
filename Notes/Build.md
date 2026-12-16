@@ -27,6 +27,14 @@ The 14.3.1 patch updates the desktop application and guide. The engine, Unreal r
 
 For Explore, run `./Tests/WatchView/Run.ps1` for flight geometry and camera transitions. The packaged `pair` check above drives WASD and mouse axes through the controller while paused, checks the pointer toggle, Ctrl+S and Follow, then verifies the engine continues exactly. Inspect `Flight.png` under each visit’s saved directory. In a window, check that moving the mouse past the screen edge keeps turning, Alt+Tab releases the pointer, and right-click lets you resume flight. Check that the centre dot selects a Lume and that the cursor can still reach Help and Save.
 
+## Build storage
+
+Successful Compile, Prepare and Package steps in a linked Git worktree automatically clear the Win64 precompiled headers and object files written during that step. Use one build at a time per checkout. The primary checkout keeps its incremental build cache. Package and Release report free space on the build drive and warn below 50 GiB.
+
+For a disposable proof run, use a fresh tag and add `-TemporaryCaptures` to `./Scripts/Build.ps1 -Phase Proof`. After seven days, the next successful Compile, Prepare, Proof, Package or Release in that checkout removes unchanged PNG copies recorded directly under `Saved/Checks/<tag>`. Add a file named `.keep` there to retain the run. Ordinary captures, logs, nested profiles, saves, failed runs and existing evidence stay in place. Use ordinary proof runs for release evidence.
+
+Run `./Tests/BuildStorage.ps1` for the isolated retention checks. Before retiring a linked checkout, inspect its ignored files as well as Git status. A clean checkout can still contain test evidence or a playable package.
+
 ## Lucky Thirteen verification
 
 Run `node Tests/CheckRefactor.cjs` to recheck the [13.8 performance comparisons](Review138.md) from the archived measurements without launching the game.
