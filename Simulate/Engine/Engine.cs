@@ -96,7 +96,7 @@ internal sealed partial class Engine : IDisposable
             if (testing && requested.Length <= 10 &&
                 UInt32.TryParse(requested, NumberStyles.None, CultureInfo.InvariantCulture, out seed))
                 return seed;
-            throw new InvalidDataException("A new Wild world needs a random seed.");
+            throw new InvalidDataException("A new world needs a random seed.");
         }
         var bytes = new byte[4];
         using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);

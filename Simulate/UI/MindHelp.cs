@@ -26,7 +26,7 @@ internal static class MindHelp
     static readonly string[] SenseText = {
         "Always 1. Its weight gives a unit a starting bias even when every other input is zero.",
         "How full the Lume’s energy reserve is. Zero represents 61 energy units. Positive means more, negative means less.",
-        "How close the nearest food cue is. A larger reading means closer. In Wild a Lume can also sense edible remains.",
+        "How close the nearest food cue is. A larger reading means closer. A Lume can also sense edible remains.",
         "Whether food is ahead (+) or behind (−). The signal weakens with distance.",
         "Food to the Lume’s right gives a positive value. Food to its left gives a negative value. Zero can mean straight ahead, behind or out of range.",
         "How close the nearest blue pearl is. Two Lumes must reach a pearl to feed from it.",
@@ -82,7 +82,7 @@ internal static class MindHelp
 
     internal static readonly string[] Groups = {
         "A constant input and the Lume’s current energy reserve.",
-        "Distance and direction to food. In Wild these signals can also come from edible remains.",
+        "Distance and direction to food. These signals can also come from edible remains.",
         "Distance and direction to a blue pearl, a meal that needs two Lumes.",
         "Where the nearest visible neighbour is and how crowded the area is.",
         "Light received from other Lumes in two separate bands. The Lume learns how to respond to each.",

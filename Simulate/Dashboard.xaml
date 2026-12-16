@@ -672,8 +672,8 @@
           <StackPanel Name="Confirmation" Visibility="Collapsed" MaxWidth="420">
             <TextBlock Name="ConfirmTitle" Style="{StaticResource Heading}" TextWrapping="Wrap"/>
             <TextBlock Name="ConfirmMessage" Foreground="#C6DFE2" TextWrapping="Wrap" Margin="0,0,0,18"/>
-            <Button Name="CancelAction" Content="Cancel" Style="{StaticResource Primary}" Margin="0,0,0,8"/>
-            <Button Name="ConfirmAction" Foreground="#FFB6AA" Margin="0"/>
+            <Button Name="ConfirmAction" Foreground="#FFB6AA" Margin="0,0,0,20"/>
+            <Button Name="CancelAction" Content="Cancel" Style="{StaticResource Primary}" Margin="0"/>
           </StackPanel>
           <StackPanel Name="Waiting" Visibility="Collapsed">
             <TextBlock Name="Progress" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>

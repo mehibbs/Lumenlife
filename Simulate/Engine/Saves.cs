@@ -36,7 +36,7 @@ internal sealed partial class Engine
                 lock (native)
                 {
                     if (Core.StartSea(seed) != 1 || Core.SeaTick() != 0)
-                        throw new InvalidDataException("The engine could not start a Wild world.");
+                        throw new InvalidDataException("The engine could not start a new world.");
                     initial = Capture(world, null, seed, out state);
                 }
                 world.Publish(null, initial, state);

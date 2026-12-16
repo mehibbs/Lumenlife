@@ -106,6 +106,13 @@ internal static partial class DesktopProof
         using (var stream = File.Create(Path.Combine(output, name + ".png"))) encoder.Save(stream);
     }
 
+    static Rect ButtonBounds(string name)
+    {
+        var button = (Button)window.FindName(name);
+        var root = (FrameworkElement)window.Content;
+        return button.TransformToAncestor(root).TransformBounds(new Rect(button.RenderSize));
+    }
+
     static void CheckBusyCancel()
     {
         Type type = dashboard.GetType();
@@ -299,7 +306,9 @@ internal static partial class DesktopProof
         Capture("Browser", "Empty");
         Click("Back");
         Click("Quick");
-        Require(window.Title.Contains("14.4") && window.Title.Contains("Simulate") &&
+        string version = FileVersionInfo.GetVersionInfo(assembly.Location).ProductVersion;
+        Require(window.Title.Contains(version) && window.Title.Contains("Simulate") &&
+            window.Title.Contains((string)Get(Get(dashboard, "status"), "Name")) &&
             !((TextBlock)window.FindName("Status")).Text.Contains("Wild"), "Simulate version or footer");
         Require((int)Get(Get(dashboard, "status"), "Speed") == 1 &&
             ((TextBlock)window.FindName("SeaTitle")).Text == "Your World", "Quick Start or map heading");
@@ -334,8 +343,10 @@ internal static partial class DesktopProof
         Require((int)Get(dashboard, "requested") == 1, "Loaded world did not default to 1×");
         Require(cancel.Cancel && (string)Get(dashboard, "overlay") == "ClosingChoice", "Close prompt");
         Capture("Live", "Close");
+        Rect discard = ButtonBounds("DiscardExit");
         Click("DiscardExit");
         Capture("Live", "Discard");
+        Require(!discard.IntersectsWith(ButtonBounds("ConfirmAction")), "Discard double-click risk");
         Click("CancelAction");
         Require(!(bool)Get(dashboard, "finished") && (string)Get(dashboard, "overlay") == null,
             "Cancelling discard did not return to Simulate");
@@ -348,10 +359,12 @@ internal static partial class DesktopProof
         Click("Load");
         worlds.SelectedIndex = 1;
         Capture("Browser", "TwoWorlds", 650, 480);
+        Rect delete = ButtonBounds("DeleteWorld");
         Click("DeleteWorld");
         Require(((TextBlock)window.FindName("ConfirmTitle")).Text.Contains((string)Get(state, "Name")),
             "Confirmation did not identify the selected world");
         Capture("Browser", "Delete", 650, 480);
+        Require(!delete.IntersectsWith(ButtonBounds("ConfirmAction")), "Delete double-click risk");
         Click("CancelAction");
         Require(worlds.Items.Count == 2 && worlds.SelectedIndex == 1, "Cancelled delete lost selection");
         Click("DeleteWorld");
@@ -369,12 +382,16 @@ internal static partial class DesktopProof
         string save = Path.Combine(profile, "Worlds", fresh, "Present.sea");
         Click("ExitOptions");
         Capture("Live", "CloseLarge", 650, 480);
+        discard = ButtonBounds("DiscardExit");
         ((CheckBox)window.FindName("Remember")).IsChecked = true;
         Click("DiscardExit");
+        Capture("Live", "DiscardLarge", 650, 480);
+        Require(!discard.IntersectsWith(ButtonBounds("ConfirmAction")), "Large discard double-click risk");
         Click("ConfirmAction");
         Require((bool)Get(dashboard, "finished") && File.Exists(save) && !File.Exists(save + ".previous") &&
             File.ReadAllText(Path.Combine(profile, "Desktop.settings")).Contains("Quit"), "Discard saved or changed settings");
-        Console.WriteLine("PASS menu, settings, empty list, Quick Start, charts, held sample, field notes, focus, larger text, save/load, close and exit");
+        Console.WriteLine("PASS menu, settings, Quick Start, charts, held sample, field notes, focus, larger text, save/load");
+        Console.WriteLine("PASS Simulate {0}, exit without saving, cancellation, separate confirmation targets and selected/final deletion", version);
     }
 
     [STAThread]

@@ -47,14 +47,17 @@ internal sealed partial class Dashboard
         Click("CancelClose", () => Overlay(null));
         Click("ExitOptions", ShowExitOptions);
         Click("CancelAction", () => Overlay(null));
+        // A double-click on the previous page is never confirmation.
+        B("ConfirmAction").PreviewMouseLeftButtonDown += (sender, args) => {
+            if (args.ClickCount > 1) args.Handled = true;
+        };
         Click("ConfirmAction", () => {
             Action confirmed = pendingAction;
             Overlay(null);
             if (confirmed != null) confirmed();
         });
         Click("DiscardExit", () => Confirm("Exit without saving?",
-            "You’ll lose any progress in " + status.Name + " since the last save. " +
-            "The latest save or autosave will still be available in Load World.",
+            "You’ll lose progress in " + status.Name + " since the last save or autosave. The save itself stays in Load World.",
             "Exit without saving", () => Run("Closing Lumenlife…", async () => {
                 await Call("Discard");
                 Finish();

@@ -150,7 +150,7 @@ namespace
             assert(SaveFolder()=="ReplayFixture/ProofWorlds144");
         }
         FCommandLine::Flags="";
-        assert(SaveFolder()=="ReplayFixture/Worlds143");
+        assert(SaveFolder()=="ReplayFixture/Worlds144");
         OlderFiles(true);
         FLumeClock Clock;
         assert(Clock.Library().IsEmpty());
