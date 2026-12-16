@@ -20,6 +20,7 @@ internal sealed partial class Dashboard
         foreach (var key in motorKeys) Click(key, () => ChooseUnit(Array.IndexOf(motorKeys, key)));
         UnitMenu("MindCells", 5, 10);
         UnitMenu("MindPalm", 15, 3);
+        UnitMenu("MindHandInputs", MindLabels.HandStart, 22);
         UnitMenu("MindSense", 18, 32);
         Click("SortTerms", () => {
             strongest = !strongest;
@@ -134,7 +135,8 @@ internal sealed partial class Dashboard
         Mark("LiveDecision", !held && !mindGone);
         Mark("MindAll", target < 0);
         Mark("MindCells", target >= 5 && target < 15);
-        Mark("MindSense", target >= 18);
+        Mark("MindSense", target >= 18 && target < MindLabels.HandStart);
+        Mark("MindHandInputs", target >= MindLabels.HandStart);
         Mark("MindPalm", target >= 15 && target < 18);
         for (int i = 0; i < motorKeys.Length; ++i) Mark(motorKeys[i], target == i);
         Show("MindDetail", detail);
@@ -167,11 +169,20 @@ internal sealed partial class Dashboard
     {
         var rows = MindTerm.Read(sample, target);
         bool input = target >= 18;
-        bool palm = target >= 15 && !input;
+        bool handInput = target >= MindLabels.HandStart;
+        bool palm = handInput || (target >= 15 && !input);
         bool active = !palm || sample.HandDecisions > 0;
         string title = MindLabels.Target(target);
         string values, explanation;
-        if (input)
+        if (handInput)
+        {
+            title = "Hand  ·  " + title;
+            int index = target - MindLabels.HandStart;
+            values = active ? "Signal   " + MindLabels.Number(sample.HandInputs[index]) : "No hand decision yet";
+            explanation = !active ? "The hand controller is inactive. Only its weights are available." :
+                "This input feeds grip and two movement adjustments. Each row shows its contribution before exploration.";
+        }
+        else if (input)
         {
             values = "Signal   " + MindLabels.Number(sample.Inputs[target - 18]);
             explanation = "One input feeds ten memory cells, four motor preferences and the critic. Each row leads to a different unit.";
@@ -221,8 +232,13 @@ internal sealed partial class Dashboard
         T("UnitValues").Text = values;
         T("UnitExplanation").Text = explanation;
         T("TermHeading").Text = input ? "Destination" : "Source";
+        // The native dot product accumulates in float, in input order.
+        // Ranking the contributions must never change the displayed drive.
+        float sum = 0;
+        if (!input && active)
+            foreach (var row in rows) sum += row.Contribution;
         T("TermsTotal").Text = input || !active ? rows.Count + " connections" :
-            "Sum   " + MindLabels.Number(rows.Sum(r => r.Contribution));
+            "Sum   " + MindLabels.Number(sum);
         B("SortTerms").Content = strongest ? "Network order" : "Strongest first";
         var list = (ListBox)Element("MindTerms");
         AutomationProperties.SetHelpText(list, "Double-click a term or press Enter to follow a connection and hold the decision.");

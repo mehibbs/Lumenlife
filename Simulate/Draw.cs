@@ -44,11 +44,12 @@ internal sealed class Frame
         long seconds = tick / 16, days = seconds / 86400;
         return (days > 0 ? days + "d " : "") + TimeSpan.FromSeconds(seconds % 86400).ToString(@"hh\:mm\:ss");
     }
-    internal int SelectedIndex()
+    internal int SelectedIndex() { return IndexOf(Selected); }
+    internal int IndexOf(int id)
     {
-        if (Selected == 0) return -1;
+        if (id == 0) return -1;
         for (int i=0; i<Visible; ++i)
-            if (Points[i*6+2] == Selected) return i;
+            if (Points[i*6+2] == id) return i;
         return -1;
     }
 }

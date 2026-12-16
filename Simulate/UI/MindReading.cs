@@ -28,7 +28,14 @@ internal static class MindLabels
 
     internal static string Input(int i) { return Inputs[i]; }
     internal static string Hand(int i) { return i < 12 ? HandInputs[i] : Target(i - 7); }
-    internal static string Target(int i) { return i < 0 ? "Network" : i >= 18 ? Input(i-18) : Targets[i]; }
+    // The graph repeats prior memory at 50–59, then places the hand inputs at 60–81.
+    internal const int HandStart = 60;
+    internal static string Target(int i)
+    {
+        if (i < 0) return "Network";
+        if (i >= HandStart) return Hand(i - HandStart);
+        return i >= 18 ? Input(i - 18) : Targets[i];
+    }
     internal static string Number(double value)
     {
         return value.ToString("+0.0000;−0.0000;0.0000", CultureInfo.InvariantCulture);
@@ -68,7 +75,7 @@ internal sealed class MindRecord
 internal sealed class MindTerm
 {
     internal readonly int Destination;
-    internal readonly double Contribution;
+    internal readonly float Contribution;
     public string Name { get; private set; }
     public string Value { get; private set; }
     public string Weight { get; private set; }
@@ -81,7 +88,7 @@ internal sealed class MindTerm
         Name = name;
         Destination = destination;
         Weight = MindLabels.Number(weight);
-        Contribution = active ? (double)value * weight : 0;
+        Contribution = active ? value * weight : 0;
         Value = active ? MindLabels.Number(value) : "—";
         Product = active ? MindLabels.Number(Contribution) : "—";
         Ink = Contribution > 0 ? Surface.Mint : Contribution < 0 ? Surface.Gold : Surface.Muted;
@@ -96,6 +103,14 @@ internal sealed class MindTerm
     internal static List<MindTerm> Read(MindSample s, int target)
     {
         var list = new List<MindTerm>(42);
+        if (target >= MindLabels.HandStart)
+        {
+            int hand = target - MindLabels.HandStart;
+            for (int i = 0; i < 3; ++i)
+                list.Add(new MindTerm(MindLabels.Target(i + 15), i + 15, s.HandInputs[hand],
+                    s.Palm[22 * i + hand], s.HandDecisions > 0));
+            return list;
+        }
         if (target >= 18)
         {
             int input = target - 18;
@@ -106,7 +121,7 @@ internal sealed class MindTerm
         if (target >= 15)
         {
             for (int i = 0; i < 22; ++i)
-                list.Add(new MindTerm(MindLabels.Hand(i), i >= 12 ? i - 7 : -1, s.HandInputs[i],
+                list.Add(new MindTerm(MindLabels.Hand(i), MindLabels.HandStart + i, s.HandInputs[i],
                     s.Palm[(target - 15) * 22 + i], s.HandDecisions > 0));
             return list;
         }

@@ -236,7 +236,18 @@ internal sealed partial class Dashboard
         frame.Read(view);
         draws["Chart"].CheckRange();
         missingLume = frame.Selected == 0 ? following : 0;
-        if (following == 0) inspectingLume = false;
+        if (following == 0)
+        {
+            // Explore can clear focus on death or when following a frond.
+            // Retain a dead subject's readings, but never invent a Lume #0.
+            if (mindOpen && mindId > 0 && frame.IndexOf(mindId) < 0)
+                missingLume = mindId;
+            else
+            {
+                if (mindOpen) ResetMind();
+                inspectingLume = false;
+            }
+        }
         Display();
     }
 

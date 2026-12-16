@@ -544,6 +544,7 @@
                       <Button Name="MindLight" Style="{StaticResource Tab}" Content="Light"/>
                       <Button Name="MindValue" Style="{StaticResource Tab}" Content="Critic"/>
                       <Button Name="MindPalm" Style="{StaticResource Tab}" Content="Hand  ▾"/>
+                      <Button Name="MindHandInputs" Style="{StaticResource Tab}" Content="Hand inputs  ▾"/>
                     </WrapPanel>
                     <Grid Name="MindLayout">
                       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="352"/></Grid.ColumnDefinitions>

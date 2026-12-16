@@ -11,7 +11,7 @@ internal sealed class MindGraph : FrameworkElement
 {
     // First 50 node IDs are shared with the inspector. The two remaining
     // groups repeat a cell's prior value or show a separate hand feature.
-    const int Critic = 4, Memory = 5, Grip = 15, Sense = 18, Before = 50, Hand = 60, Count = 82;
+    const int Critic = 4, Memory = 5, Grip = 15, Sense = 18, Before = 50, Hand = MindLabels.HandStart, Count = 82;
     readonly Point[] points = new Point[Count];
     readonly float[] values = new float[Count];
     readonly bool[] changed = new bool[Count];
@@ -403,7 +403,7 @@ internal sealed class MindGraph : FrameworkElement
 
     void UpdateTip()
     {
-        Cursor = hover < 0 || hover >= Hand ? null : Cursors.Hand;
+        Cursor = hover < 0 ? null : Cursors.Hand;
         if (hover < 0) { ToolTip = null; return; }
         string name = hover < Sense ? MindLabels.Target(hover) : hover < Before ? MindLabels.Input(hover - Sense) :
                       hover < Hand ? MindLabels.Target(Memory + hover - Before) + " before" : MindLabels.Hand(hover - Hand);
@@ -433,8 +433,8 @@ internal sealed class MindGraph : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         int id = Hit(e.GetPosition(this));
-        if (id < 0 || id >= Hand || Picked == null) return;
-        if (id >= Before) id = Memory + id - Before;
+        if (id < 0 || Picked == null) return;
+        if (id >= Before && id < Hand) id = Memory + id - Before;
         Picked(id);
         e.Handled = true;
     }

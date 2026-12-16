@@ -72,6 +72,32 @@ internal static partial class DesktopProof
             !(bool)Get(dashboard, "mindPending") && Get(Get(dashboard, "network"), "reading") == null, reason);
     }
 
+    static void CheckHistoryLimit()
+    {
+        // This subject survives the whole interval in Wild 91638.
+        Invoke("Select", 141);
+        Complete();
+        WaitFor(() => Decisions.Count == 1 && (int)Get(Sample(0),"Id") == 141, "Mature subject");
+        int first = (int)Get(Sample(0),"Ordinal");
+        for (int i = 1; i <= 66; ++i)
+        {
+            EngineCall("Step", "", 6);
+            ReadNewFrame();
+            WaitFor(() => (int)Get(Sample(0),"Ordinal") == first + i, "Paused decision step");
+        }
+        Require(Decisions.Count == 64 && (int)Get(Sample(63), "Ordinal") == first + 3,
+            "History did not discard only the oldest observations");
+        ((ListBox)window.FindName("Records")).SelectedIndex = 63;
+        Require(!((Button)window.FindName("OlderDecision")).IsEnabled, "Older moved beyond the buffer");
+        Click("MindTurn");
+        CaptureMind("HistoryLimit");
+        Click("LiveDecision");
+        Require(Get(dashboard,"heldDecision") == null && (int)Get(Sample(0),"Ordinal") == first + 66,
+            "Latest did not restore the newest decision");
+        Click("MindAll");
+        Console.WriteLine("PASS 67 consecutive decisions retained the newest 64, oldest hold and latest");
+    }
+
     static void CheckMind()
     {
         ConnectWorld("709", 0);
@@ -95,6 +121,11 @@ internal static partial class DesktopProof
         Require(Math.Abs(((float[])Get(Sample(0), "Command"))[0] + .25849694) < .000001, "Turn fixture");
         Click("MindTurn");
         Require(Terms.Items.Count == 42, "Missing direct or memory contributions");
+        float drive = 0;
+        Click("SortTerms");
+        foreach (var term in Terms.Items) drive += (float)Get(term, "Contribution");
+        Require(drive == -.255119741f, "Turn sum differs from recorded native input order");
+        Click("SortTerms");
         CaptureMind("Turn");
         Click("SortTerms");
         Terms.SelectedIndex = 4;
@@ -146,6 +177,13 @@ internal static partial class DesktopProof
         Invoke("ReadMind");
         Click("MindBack");
         CheckSleeping("Hidden viewer was still sampling");
+        Click("Mind");
+        Click("HoldDecision");
+        EngineCall("Focus", "", 0);
+        ReadNewFrame();
+        Require(!(bool)Get(dashboard,"mindOpen") && (int)Get(dashboard,"mindId") == 0,
+            "Cleared focus should return to the live map");
+        CheckSleeping("Neural viewer active without a selected subject");
         Click("Menu");
         Require(Decisions.Count == 0, "History survived the session");
         ConnectWorld("91638", 9600);
@@ -155,6 +193,22 @@ internal static partial class DesktopProof
         CaptureMind("Mature");
         Invoke("ChooseUnit", 15);
         CaptureMind("Grip");
+        Terms.SelectedIndex = 0;
+        KeyPress(Terms, Key.Enter);
+        Require((int)Get(dashboard,"target") == 60 && Terms.Items.Count == 3 &&
+            Get(dashboard,"heldDecision") == Decisions[0], "Frond input did not hold and trace");
+        CaptureMind("Frond");
+        for (int feature = 60; feature < 82; ++feature)
+        {
+            Invoke("ChooseUnit", feature);
+            Require(Terms.Items.Count == 3, "Incomplete hand paths");
+        }
+        Terms.SelectedIndex = 0;
+        KeyPress(Terms, Key.Enter);
+        Require((int)Get(dashboard, "target") == 15, "Return to grip");
+        Click("LiveDecision");
+        CheckHistoryLimit();
+        Invoke("ChooseUnit", 15);
         Click("GameSettings");
         ((CheckBox)window.FindName("Zoom")).IsChecked = true;
         Click("Apply");
@@ -174,7 +228,11 @@ internal static partial class DesktopProof
         WaitFor(() => Decisions.Count == 1, "Last Lume missing");
         Click("HoldDecision");
         EngineCall("Step","",1);
+        EngineCall("Focus", "", 0);
         ReadNewFrame();
+        ReadNewFrame();
+        Require((int)Get(dashboard,"mindId") == 38 && Get(dashboard, "heldDecision") == Decisions[0],
+            "Cleared focus on death erased the held subject");
         Require((bool)Get(dashboard,"mindGone") && Decisions.Count == 1 &&
             (int)Get(Sample(0),"Id") == 38, "Last Lume lost or replaced");
         Click("MindBack");
