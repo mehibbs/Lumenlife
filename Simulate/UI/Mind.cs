@@ -179,6 +179,8 @@ internal sealed partial class Dashboard
         mindGone = false;
         mindProblem = "";
         records.Clear();
+        // An empty virtualized list may report no viewport and no scroll event.
+        T("RecordRange").Text = "";
         target = -1;
         if (network != null) network.Present(null, -1, false);
         if (mindVisible) liveMap.InvalidateVisual();

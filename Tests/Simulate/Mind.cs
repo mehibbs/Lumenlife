@@ -327,6 +327,12 @@ internal static partial class DesktopProof
         CheckMindHelp("Narrow", 650, 480);
         Click("MindAll");
         Click("Menu");
+        ConnectWorld("709", 0);
+        Click("Mind");
+        WaitFor(() => (long)Get(dashboard,"lastPicture") == 0, "Waiting for the new subject");
+        Require(Decisions.Count == 0 && ((TextBlock)window.FindName("RecordRange")).Text.Length == 0,
+            "The previous Lume’s visible range survived an empty list");
+        Click("Menu");
         ConnectWorld("71029", 4722);
         Click("Mind");
         WaitFor(() => Decisions.Count == 1, "Last Lume missing");
