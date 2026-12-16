@@ -24,7 +24,7 @@ internal sealed partial class Engine : IDisposable
         [DllImport(Dll)] internal static extern int CaptureSea([Out] byte[] data, int size);
         [DllImport(Dll)] internal static extern int LoadSea(byte[] data, int size);
         [DllImport(Dll)] internal static extern void ReadSea([Out] double[] panel, [Out] double[] points,
-            [Out] int[] events, [Out] byte[] height);
+            [Out] int[] events, [Out] byte[] height, int focus);
         [DllImport(Dll)] internal static extern int ReadSeries([Out] double[] rows, int recent);
         [DllImport(Dll)] internal static extern int ObservationBytes(int from);
         [DllImport(Dll)] internal static extern int ObserveSea(int from, [Out] byte[] data, int bytes);
@@ -301,7 +301,7 @@ internal sealed partial class Engine : IDisposable
         frame.Points = new double[448 * 6];
         frame.Events = new int[96];
         frame.Terrain = new byte[181 * 118];
-        Core.ReadSea(frame.Values, frame.Points, frame.Events, frame.Terrain);
+        Core.ReadSea(frame.Values, frame.Points, frame.Events, frame.Terrain, frame.Focus);
     }
 
     byte[] Observe(int from)

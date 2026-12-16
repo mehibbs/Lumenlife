@@ -20,6 +20,9 @@ constexpr int ArchiveCount = 2048;
 constexpr int RecentCount = 256;
 constexpr int Period = 64; // Four world seconds between recent samples.
 constexpr int EventCount = 32;
+constexpr int FocusAgeTicks = 37;
+constexpr int FocusEnergy = 38;
+constexpr int FocusWalking = 39;
 
 struct Sample { double Values[SampleColumns]; };
 struct Event { int Tick, Kind, Value; };
@@ -497,7 +500,7 @@ catch (const std::bad_alloc&)
     return -1;
 }
 
-DESK void ReadSea(double* panel, double* points, int* events, unsigned char* height)
+DESK void ReadSea(double* panel, double* points, int* events, unsigned char* height, int focus)
 {
     if (!Sea || Sea->Failed || !panel || !points || !events || !height) return;
     auto sample = Observe(*Sea);
@@ -512,6 +515,9 @@ DESK void ReadSea(double* panel, double* points, int* events, unsigned char* hei
     panel[30] = std::min(log.Events, EventCount);
     panel[31] = log.Spacing;
     std::copy_n(log.Founders, 5, panel+32);
+    panel[FocusAgeTicks] = 0;
+    panel[FocusEnergy] = 0;
+    panel[FocusWalking] = 0;
     for (int i = 0; i < View.count; ++i)
     {
         const auto& a = View.actors[i];
@@ -522,6 +528,12 @@ DESK void ReadSea(double* panel, double* points, int* events, unsigned char* hei
         dot[3] = a.gen;
         dot[4] = Sea->Header.History.people[i].root;
         dot[5] = a.holding;
+        if (a.id == focus)
+        {
+            panel[FocusAgeTicks] = View.tick - a.birthTick;
+            panel[FocusEnergy] = a.energy;
+            panel[FocusWalking] = a.walking != 0;
+        }
     }
     for (int i = 0; i < View.materials.count; ++i)
     {

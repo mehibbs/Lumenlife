@@ -25,7 +25,7 @@ extern "C"
     __declspec(dllimport) int LoadSea(const void* data, int bytes);
     __declspec(dllimport) int ObservationBytes(int from);
     __declspec(dllimport) int ObserveSea(int from, void* data, int bytes);
-    __declspec(dllimport) void ReadSea(double*, double*, int*, unsigned char*);
+    __declspec(dllimport) void ReadSea(double*, double*, int*, unsigned char*, int);
     __declspec(dllimport) int ReadSeries(double*, int);
 
     void prepare_boundary(void* world, int tick, int serial, int generation);
@@ -114,17 +114,41 @@ void CheckSuffix(const Bytes& all, int from)
     CHECK(std::equal(suffix.begin() + prefix, suffix.end(), all.begin() + prefix + from * sizeof(Life)));
 }
 
-void CheckFrame(const Packet& p)
+void CheckFrame(const Packet& p, int missingId = INT_MAX)
 {
     double values[40]{}, points[448 * 6]{};
     int events[96]{};
     unsigned char terrain[181 * 118]{};
-    ReadSea(values, points, events, terrain);
+    ReadSea(values, points, events, terrain, 0);
+    CHECK(values[37] == 0 && values[38] == 0 && values[39] == 0);
     CHECK(values[0] == p.Start && values[1] == p.History.count && values[3] == p.History.generation);
     CHECK(values[28] == p.History.serial && values[29] == p.Seed);
     CHECK((values[2] == 0) == (p.History.count == 0));
-    for (int i = 0; i < p.History.count; ++i)
-        CHECK(points[6 * i + 2] == p.Watch.ids[i] && points[6 * i + 4] == p.History.people[i].root);
+    double worldValues[37];
+    std::copy_n(values, 37, worldValues);
+
+    // Read the same tick from the observation using the separately linked core.
+    Bytes world(p.Context(), p.Context() + p.ContextBytes);
+    LLPicture picture{};
+    ll_view(world.data(), &picture);
+    CHECK(picture.tick == p.Start && picture.count == p.History.count);
+    int walking = 0;
+    for (int i = 0; i < picture.count; ++i)
+    {
+        const auto& actor = picture.actors[i];
+        CHECK(actor.id == p.Watch.ids[i]);
+        ReadSea(values, points, events, terrain, actor.id);
+        CHECK(points[6 * i + 2] == actor.id && points[6 * i + 4] == p.History.people[i].root);
+        CHECK(values[37] == p.Start - p.Lives()[actor.id - 1].Birth);
+        CHECK(values[38] == actor.energy && values[39] == (actor.walking ? 1.0 : 0.0));
+        CHECK(std::equal(worldValues, worldValues + 37, values));
+        walking += actor.walking != 0;
+    }
+    CHECK(values[15] == walking);
+    // A stale selection must clear all three fields even in a reused buffer.
+    std::fill_n(values + 37, 3, -1.0);
+    ReadSea(values, points, events, terrain, missingId);
+    CHECK(values[37] == 0 && values[38] == 0 && values[39] == 0);
     std::vector<double> series(2048 * 24);
     for (int recent : {0, 1})
     {
@@ -185,12 +209,13 @@ void Extinction()
     CHECK(p.History.count == 1 && !SeaExtinct());
     const int last = p.Watch.ids[0];
     CHECK(p.Lives()[last - 1].Death == 0);
+    CheckFrame(p);
     CHECK(StepSea(960) == 0 && SeaTick() == 4723 && SeaExtinct() == 1);
     auto after = Observe();
     const auto& q = *reinterpret_cast<const Packet*>(after.data());
     CHECK(q.History.serial == p.History.serial && q.History.deaths == p.History.deaths + 1);
     CHECK(q.Lives()[last - 1].Death == 4723 && q.History.count == 0 && q.Watch.count == 0);
-    CheckFrame(q);
+    CheckFrame(q, last);
     const Bytes stopped = Capture();
     SaveFile("extinct.bin", stopped);
     CHECK(StartSea(71029) == 1 && StepSea(INT_MAX) == 0 && Capture() == stopped);
