@@ -79,15 +79,30 @@ for (int i = 0; i < count; ++i) {
 float preference = drive / sqrtf(1 + drive * drive);
 ```
 
-The loop multiplies each reading by its weight and adds the results. The last line squeezes the sum into the range between −1 and +1. This last calculation is an **activation function**. Small changes near zero matter a lot. Once the Lume already favours a hard turn, a stronger signal makes less difference.
+The loop multiplies each reading by its weight and adds the results. The last line, called an [**activation function**](https://en.wikipedia.org/wiki/Activation_function), squeezes the sum into the range between −1 and +1.
+
+Think of the turn preference as the position of a steering wheel. Zero means straight ahead. Positive and negative values steer in opposite directions. A **hard turn** means the preference is close to −1 or +1, asking the Lume to change direction almost as fast as it can.
+
+**Why do small changes matter most near zero?** When the sum is small, the number we divide by is almost 1, so nearly the whole change gets through. Add 0.10 to our sum of −0.08 and the preference goes from about −0.08 to +0.02. That’s enough to switch sides.
+
+Now add the same 0.10 to a sum of +2.00. The preference barely moves, from about +0.894 to +0.903. By then the number we divide by is growing almost as fast as the sum itself. There’s very little room left to turn harder.
 
 You’ve just seen the basic operation of an artificial **neuron**. Give another neuron the same readings but a different set of weights and it can produce a different answer. A group of neurons working side by side forms a **layer**.
 
 #### 3. Remember something about the last decision
 
-Imagine passing a patch of food, turning around and approaching it again. Even if the current readings match an earlier moment, the recent journey can still influence what happens next.
+The previous turn is already one of the 32 inputs. But what if the Lume swam past a patch of food several decisions ago? How could that still influence which way it turns now?
 
-A Lume carries **10 memory values** between decisions. Each memory cell receives all 32 current inputs and all 10 previous memory values. It calculates a weighted sum, squeezes it into range and moves partway towards that result. Different cells change at different rates. Feeding the old values back into the next calculation makes this a **recurrent** network.
+A Lume carries **10 memory values** between decisions. Each memory cell sees the same 32 current inputs and the same 10 values saved from the previous decision. It uses its own weights to add them up and squeezes the sum just as we did for steering. That gives the cell a target.
+
+Each cell moves partway towards its target. The fastest covers **67.5%** of the gap at each decision, the slowest just **18%**. Let’s follow the slowest cell as the Lume swims past the food.
+
+1. **Food in sight.** Suppose the cell starts at zero and its target is +0.60. It moves 18% of the way there, so it now holds **+0.108**.
+2. **Food out of sight.** Suppose the new target is zero. The cell moves only 18% of the way back. It still holds about **+0.089**.
+
+Remember how little it took to switch sides? With a weight of +1, that cell would add +0.089 to the turn calculation. That’s enough to tip a sum of −0.08 just above zero, even though the food is gone.
+
+At the next decision, all 10 cells use these updated values as inputs again. That feedback lets one sighting influence several decisions and makes this a [**recurrent neural network**](https://en.wikipedia.org/wiki/Recurrent_neural_network).
 
 A cell has no assigned meaning such as “the last meal was here”. Which patterns persist depends on its weights. The simulation gives the network a way to remember. An experiment can tell us whether it uses that memory.
 
