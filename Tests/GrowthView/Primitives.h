@@ -37,6 +37,7 @@ struct FMath{
     template<class T> static T Sqrt(T X){return std::sqrt(X);}
     template<class T> static T Clamp(T X,T A,T B){return std::clamp(X,A,B);}
     template<class T> static T Lerp(T A,T B,float T0){return A+(B-A)*T0;}
+    static double Lerp(double A,double B,double T){return A+(B-A)*T;}
     static int FloorToInt(float X){return int(std::floor(X));}
     static float FloorToFloat(float X){return std::floor(X);}
     static float Sin(float A){return std::sin(A);}

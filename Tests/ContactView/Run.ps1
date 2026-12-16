@@ -43,7 +43,7 @@ if($CheckRib){
     $works=Get-Content -Raw "$source/LumeWorks.cpp"
     @(
         Get-Section $works 'static const FVector Up(' '// The reeds and their joints'
-        Get-Section $works 'struct FReed' '// A folded blade.'
+        Get-Section $works 'static bool LinkedOnce(' '// A folded blade.'
         '};'
     ) | Set-Content "$out/Spine.inl" -Encoding utf8
     $flags+='/DCHECK_RIB'
