@@ -42,6 +42,17 @@ typedef struct {
     float hidden[10][42], motorWeights[4][10];
     float error, change;
 } LLMind;
+// Last completed Wild decision. Rows of hidden read inputs and previous,
+// rows of motors and critic read inputs and updated memory. Palm rows
+// (grip, turn, thrust) read handInputs only once handDecisions is nonzero.
+// Error credits the past action. Baseline is the new critic prediction.
+typedef struct {
+    int id, tick, ordinal, handDecisions;
+    float inputs[32], previous[10], memory[10], leak[10];
+    float hidden[10][42], motors[4][42], critic[42], palm[3][22];
+    float handInputs[22], prior[4], preference[4], command[4];
+    float error, change, reward, baseline, grip, gripPreference, gripPrior;
+} LLDecision;
 enum {
     LL_FEED=1, LL_SHARE=2, LL_GIVE=3, LL_TAKE=4, LL_BUD=5, LL_LOSS=6, LL_SCAVENGE=7, LL_PURSUIT=8,
     LL_BEATS=512, LL_REMAINS=128
@@ -98,6 +109,9 @@ void ll_view(void *ctx,LLPicture *out);
 // Supply a living serial ID and a writable output. Missing actors and actors
 // with no decision return zero and leave the output untouched.
 int ll_mind(const void *ctx,int id,LLMind *out);
+// Returns one for a living ID, with ordinal zero until the first decision.
+// Missing IDs and other rule sets return zero and leave out untouched.
+int ll_decision(const void *ctx, int id, LLDecision *out);
 // Copy 181 x 118 unsigned bytes, indexed by x + 181*y. Adjacent grid
 // samples are ten world units apart on each axis.
 void ll_map(const void *ctx,unsigned char *height);

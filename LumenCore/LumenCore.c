@@ -627,6 +627,71 @@ int ll_mind(const void *ctx,int id,LLMind *out){
     }
     return 0;
 }
+// The first eight hand readings are stored by palm_decide. Its remaining
+// inputs came from constants, fixed traits and that same decision's tape.
+// Never resense the scene, sample the policy or use this tick's energy.
+static void copy_hand_decision(const Mote *actor, LLDecision *out) {
+    enum { bias = 8, energy, reach, power, memoryStart };
+    const LLPalm *hand = &actor->palm;
+    for (int axis = 0; axis < PALM_AXES; ++axis)
+        memcpy(out->palm[axis], hand->policy[axis], sizeof out->palm[axis]);
+    out->handDecisions = hand->decisions;
+    if (!hand->decisions)
+        return;
+
+    memcpy(out->handInputs, hand->local, sizeof hand->local);
+    out->handInputs[bias] = 1;
+    out->handInputs[energy] = out->inputs[LL_SENSOR_ENERGY];
+    out->handInputs[reach] = 2 * actor->reach - 1;
+    out->handInputs[power] = 2 * actor->power - 1;
+    memcpy(out->handInputs + memoryStart, actor->memory, sizeof actor->memory);
+    out->grip = actor->grip;
+    out->gripPreference = hand->now;
+    out->gripPrior = hand->atBirth;
+}
+
+int ll_decision(const void *ctx, int id, LLDecision *out) {
+    const LLContext *context = ctx;
+    if (!context || !out || id < 1 || !context->tide.wild || context->shore.rules ||
+        context->social.enabled)
+        return 0;
+    const World *world = &context->state;
+    for (int slot = 0; slot < world->n; ++slot) {
+        const Mote *actor = &world->life[slot];
+        if (actor->id != id)
+            continue;
+        memset(out, 0, sizeof *out);
+        out->id = id;
+        out->ordinal = (int)actor->neural[LL_NEURAL_DECISIONS];
+        if (!out->ordinal)
+            return 1;
+
+        out->tick = actor->think - LL_BRAIN_DECISION_TICKS;
+        const float *incoming = actor->input[LL_BRAIN_NEWEST];
+        memcpy(out->inputs, incoming, sizeof out->inputs);
+        memcpy(out->previous, incoming + IN, sizeof out->previous);
+        memcpy(out->memory, actor->memory, sizeof out->memory);
+        memcpy(out->hidden, actor->hidden, sizeof out->hidden);
+        memcpy(out->motors, actor->brain, sizeof out->motors);
+        memcpy(out->critic, actor->value, sizeof out->critic);
+        memcpy(out->prior, actor->prior, sizeof out->prior);
+        memcpy(out->preference, actor->probs, sizeof out->preference);
+        memcpy(out->command, actor->motor, sizeof out->command);
+        out->error = actor->probs[LL_BRAIN_ERROR];
+        out->change = actor->neural[LL_NEURAL_HIDDEN_CHANGE];
+        out->reward = actor->neural[LL_NEURAL_LAST_REWARD];
+        out->baseline = actor->probs[LL_BRAIN_BASELINE];
+
+        unsigned int saved = ll_fp_begin();
+        for (int cell = 0; cell < HID; ++cell)
+            out->leak[cell] = leak(cell);
+        copy_hand_decision(actor, out);
+        ll_fp_end(saved);
+        return 1;
+    }
+    return 0;
+}
+
 void ll_view(void *ctx,LLPicture *out){
     activeContext=(LLContext*)ctx;
     out->materials=s.materials;

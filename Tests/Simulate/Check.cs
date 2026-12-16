@@ -103,9 +103,43 @@ internal static class Check
         Console.WriteLine("Engine still connected after 3D visit at {0}", after.Tick);
     }
 
+    static MindSample Mind(Reply world, int id)
+    {
+        Reply reading = client.Call("Mind", "", id);
+        Require(reading.Session == world.Session && reading.Focus == id &&
+            reading.Tick == world.Tick && reading.Extinct == world.Extinct, "Wrong decision identity");
+        Require(reading.Hash == 0 && reading.Values == null && reading.Series == null &&
+            reading.Events == null && reading.Points == null && reading.Terrain == null, "Unexpected frame");
+        return reading.Mind;
+    }
+
+    static void CheckDecisions()
+    {
+        client.Call("Menu");
+        Reply world = client.Call("New", "709");
+        Require(Mind(world, 1).Ordinal == 0, "Expected waiting for a first decision");
+        client.Call("Focus", "", 2);
+        Reply picture = Step(204);
+        MindSample first = Mind(picture, 1);
+        Require(first.Id == 1 && first.Tick == 202 && first.Ordinal == 34 &&
+            first.Preference[0] == -.247201845f && first.Command[0] == -.25849694f &&
+            first.HandDecisions == 0 && first.Leak[0] == .18f, "Wild 709 decision 34");
+        Require(Mind(picture, 2).Id == 2 && Mind(picture, Int32.MaxValue) == null,
+            "Stale selection or missing ID");
+        Reply after = client.Call("Status");
+        Require(after.Hash == picture.Hash && after.Tick == 204 && after.Focus == 2 &&
+            after.Speed == 0, "Decision read changed the world or selection");
+        MindSample next = Mind(Step(4), 1);
+        Require(next.Tick == 208 && next.Ordinal == 35 && next.Previous.SequenceEqual(first.Memory),
+            "Decision 35 lost incoming memory");
+        Console.WriteLine("Wild 709 decision 34 at 202 through 35 at 208, selection and memory exact");
+    }
+
     static void CheckRecovery()
     {
         Reply previous = client.Call("Save");
+        int subject = (int)client.Call("Frame").Points[2];
+        MindSample before = Mind(previous, subject);
         string file = Path.Combine(profile, "Worlds", previous.Id, "Present.sea");
         byte[] valid = File.ReadAllBytes(file);
         Step(128);
@@ -117,6 +151,12 @@ internal static class Check
         Require(recovered.Speed == 0 && recovered.Tick == previous.Tick &&
             recovered.Hash == previous.Hash && !String.IsNullOrEmpty(recovered.Warning),
             "Recovery should disclose the last good checkpoint");
+        MindSample restored = Mind(recovered, subject);
+        Require(before.Ordinal == restored.Ordinal && before.Tick == restored.Tick &&
+            before.Memory.SequenceEqual(restored.Memory) && before.Command.SequenceEqual(restored.Command) &&
+            before.Hidden.SequenceEqual(restored.Hidden) && before.Motors.SequenceEqual(restored.Motors) &&
+            before.Critic.SequenceEqual(restored.Critic) && before.Palm.SequenceEqual(restored.Palm),
+            "Decision changed on checkpoint recovery");
         Step(16);
         client.Call("Save");
         Require(File.ReadAllBytes(file + ".previous").SequenceEqual(valid), "Recovery copy displaced");
@@ -127,14 +167,18 @@ internal static class Check
     {
         client.Call("Menu");
         client.Call("New", "71029");
-        Reply last = Step(4723);
+        Reply survivor = Step(4722);
+        int id = (int)client.Call("Frame").Points[2];
+        Require(Mind(survivor, id) != null, "Last survivor missing");
+        Reply last = Step(1);
+        Require(Mind(last, id) == null, "Dead Lume still returned a decision");
         Require(last.Extinct && last.Speed == 0, "Expected final death");
         client.Call("Menu");
         Reply loaded = client.Call("Load", last.Id);
         Require(loaded.Extinct && loaded.Tick == last.Tick && loaded.Hash == last.Hash,
             "Reopened world lost its final state");
         ExpectRefusal(delegate { client.Call("Pace", "", 1); });
-        Require(client.Call("Frame").Values[1] == 0, "Repopulated extinct world");
+        Require(client.Call("Frame").Values[1] == 0 && Mind(loaded, id) == null, "Repopulated extinct world");
         Console.WriteLine("Extinction persists across reopening at " + last.Tick);
     }
 
@@ -226,6 +270,7 @@ internal static class Check
         Compare(live, client.Call("Frame"));
         client.Call("Focus", "", selected);
         // A cancelled process can still wake after the next launch.
+        MindSample watched = Mind(focused, selected);
         Reply pending = client.Call("BeginVisit");
         Require(!pending.ViewReady && pending.Visit.Length == 32, "Premature readiness");
         ExpectRefusal(delegate { Observe(pending.Visit, 1, 2); });
@@ -246,6 +291,8 @@ internal static class Check
         client.Call("EndVisit", ticket);
         ExpectRefusal(delegate { Observe(ticket, 1, 2); });
         Compare(focused, client.Call("Frame"));
+        Require(Mind(focused, selected).Command.SequenceEqual(watched.Command),
+            "Opening and closing a view changed the decision");
         if (phase == "pair")
         {
             Visit(live, false);
@@ -263,6 +310,7 @@ internal static class Check
         Reply other = client.Call("Frame");
         Require(other.Id != saved.Id && other.Session != saved.Session && other.Focus == 0, "World identity reused");
         ExpectRefusal(delegate { Observe(saved.Session, 0); });
+        ExpectRefusal(delegate { stale.Call("Mind", "", selected); });
         client.Call("Menu");
         WorldInfo[] worlds = client.Call("List").Worlds;
         Require(worlds.Length == 2, "World list");
@@ -300,6 +348,7 @@ internal static class Check
         Console.WriteLine("Timed save at {0}, paused at {1}", paused.SavedTick, paused.Tick);
         CheckRecovery();
         CheckRetry();
+        if (phase == "engine") CheckDecisions();
         CheckExtinction();
     }
 

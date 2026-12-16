@@ -446,6 +446,15 @@ DESK int SeaExtinct() { return Sea && !Sea->Failed && Sea->Header.History.count 
 DESK int SeaBytes() { return Sea && !Sea->Failed ? CheckpointBytes(Sea->People.Count) : 0; }
 DESK unsigned SeaHash() { return Sea && !Sea->Failed ? ll_hash(Sea->World) : 0; }
 
+// One fixed-size record for the desktop, independent of the history and ledger.
+// A zero result is an absent subject. Keep a failed capture distinguishable.
+DESK int ReadDecision(int id, LLDecision* data, int bytes)
+{
+    static_assert(sizeof(LLDecision) == 3212, "Match MindSample in Client.cs");
+    if (!Sea || Sea->Failed || !data || bytes != int(sizeof(LLDecision))) return -1;
+    return ll_decision(Sea->World, id, data);
+}
+
 DESK int ObservationBytes(int from)
 {
     if (!Sea || Sea->Failed || from < 0 || from > Sea->People.Count) return 0;

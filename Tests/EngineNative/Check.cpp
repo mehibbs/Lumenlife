@@ -3,6 +3,7 @@
 #include "DeepTime.h"
 #include <algorithm>
 #include <climits>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -27,6 +28,9 @@ extern "C"
     __declspec(dllimport) int ObserveSea(int from, void* data, int bytes);
     __declspec(dllimport) void ReadSea(double*, double*, int*, unsigned char*, int);
     __declspec(dllimport) int ReadSeries(double*, int);
+    __declspec(dllimport) int ReadDecision(int, LLDecision*, int);
+
+    int matches_decision(const void* world, int slot, const LLDecision* sample);
 
     void prepare_boundary(void* world, int tick, int serial, int generation);
     void exhaust_events(void* world);
@@ -114,7 +118,59 @@ void CheckSuffix(const Bytes& all, int from)
     CHECK(std::equal(suffix.begin() + prefix, suffix.end(), all.begin() + prefix + from * sizeof(Life)));
 }
 
-void CheckFrame(const Packet& p, int missingId = INT_MAX)
+LLDecision Decision(int id)
+{
+    LLDecision sample{};
+    CHECK(ReadDecision(id, &sample, sizeof sample) == 1 && sample.id == id);
+    return sample;
+}
+
+void CheckDecision(const Packet& p, int slot, const LLActor& actor)
+{
+    const LLDecision sample = Decision(actor.id);
+    CHECK(sample.ordinal == actor.decisions && sample.handDecisions == actor.handDecisions);
+    if (!sample.ordinal)
+    {
+        CHECK(!sample.tick && !sample.handDecisions);
+        return;
+    }
+    CHECK(matches_decision(p.Context(), slot, &sample));
+    LLMind mind{};
+    CHECK(ll_mind(p.Context(), actor.id, &mind));
+    CHECK(sample.tick == mind.tick && sample.tick <= p.Start && sample.tick > p.Start - 6);
+    CHECK(!std::memcmp(sample.inputs, mind.inputs, sizeof sample.inputs));
+    CHECK(!std::memcmp(sample.previous, mind.previous, sizeof sample.previous));
+    CHECK(!std::memcmp(sample.memory, actor.memory, sizeof sample.memory));
+    CHECK(!std::memcmp(sample.prior, actor.prior, sizeof sample.prior));
+    CHECK(!std::memcmp(sample.preference, actor.prob, sizeof sample.preference));
+    CHECK(!std::memcmp(sample.command, actor.motor, sizeof sample.command));
+    CHECK(sample.error == mind.error && sample.change == mind.change);
+    CHECK(sample.gripPrior == actor.handBirth && sample.gripPreference == actor.handNow &&
+        sample.grip == actor.grip);
+
+    auto sum = [&](const float* weights, const float* memory)
+    {
+        float value = 0;
+        for (int i = 0; i < 32; ++i) value += weights[i] * sample.inputs[i];
+        for (int j = 0; j < 10; ++j) value += weights[32 + j] * memory[j];
+        return value;
+    };
+    for (int j = 0; j < 10; ++j)
+    {
+        CHECK(sample.leak[j] == .18f + .055f * j);
+        const float z = sum(sample.hidden[j], sample.previous);
+        const float activation = z * (1 / std::sqrt(1 + z*z));
+        CHECK(sample.memory[j] == sample.previous[j] + sample.leak[j] * (activation - sample.previous[j]));
+    }
+    CHECK(sample.baseline == sum(sample.critic, sample.memory));
+    for (int axis = 0; axis < 4; ++axis)
+    {
+        const float z = sum(sample.motors[axis], sample.memory);
+        CHECK(sample.preference[axis] == z / std::sqrt(1 + z*z));
+    }
+}
+
+int CheckFrame(const Packet& p, int missingId = INT_MAX)
 {
     double values[40]{}, points[448 * 6]{};
     int events[96]{};
@@ -132,11 +188,13 @@ void CheckFrame(const Packet& p, int missingId = INT_MAX)
     LLPicture picture{};
     ll_view(world.data(), &picture);
     CHECK(picture.tick == p.Start && picture.count == p.History.count);
-    int walking = 0;
+    int walking = 0, hands = 0;
     for (int i = 0; i < picture.count; ++i)
     {
         const auto& actor = picture.actors[i];
         CHECK(actor.id == p.Watch.ids[i]);
+        CheckDecision(p, i, actor);
+        hands += actor.handDecisions != 0;
         ReadSea(values, points, events, terrain, actor.id);
         CHECK(points[6 * i + 2] == actor.id && points[6 * i + 4] == p.History.people[i].root);
         CHECK(values[37] == p.Start - p.Lives()[actor.id - 1].Birth);
@@ -147,6 +205,8 @@ void CheckFrame(const Packet& p, int missingId = INT_MAX)
     CHECK(values[15] == walking);
     // A stale selection must clear all three fields even in a reused buffer.
     std::fill_n(values + 37, 3, -1.0);
+    LLDecision absent{};
+    CHECK(ReadDecision(missingId, &absent, sizeof absent) == 0);
     ReadSea(values, points, events, terrain, missingId);
     CHECK(values[37] == 0 && values[38] == 0 && values[39] == 0);
     std::vector<double> series(2048 * 24);
@@ -158,6 +218,38 @@ void CheckFrame(const Packet& p, int missingId = INT_MAX)
         for (int i = 0; i < count; ++i)
             CHECK(series[i * 24] == (p.Start / interval + 1 - count + i) * interval);
     }
+    return hands;
+}
+
+void Decisions()
+{
+    CHECK(StartSea(709) == 1 && !Decision(1).ordinal);
+    CHECK(StepSea(204) == 1);
+    const auto before = Capture();
+    const auto first = Decision(1);
+    CHECK(first.ordinal == 34 && first.tick == 202 && !first.handDecisions);
+    CHECK(first.preference[0] == -.247201845f && first.command[0] == -.25849694f);
+    LLDecision reused = first;
+    for (int id : {INT_MIN, 0, INT_MAX})
+        CHECK(!ReadDecision(id, &reused, sizeof reused));
+    CHECK(ReadDecision(1, nullptr, sizeof reused) < 0);
+    CHECK(ReadDecision(1, &reused, sizeof reused - 1) < 0);
+    CHECK(ReadDecision(1, &reused, sizeof reused + 1) < 0);
+    CHECK(!std::memcmp(&reused, &first, sizeof first));
+    const auto initial = Observe();
+    CHECK(!CheckFrame(*reinterpret_cast<const Packet*>(initial.data())));
+    CHECK(Capture() == before);
+    CHECK(StepSea(3) == 1);
+    const auto same = Decision(1);
+    CHECK(!std::memcmp(&same, &first, sizeof first));
+    CHECK(StepSea(1) == 1);
+    const auto next = Decision(1);
+    CHECK(next.tick == 208 && next.ordinal == 35);
+    CHECK(!std::memcmp(next.previous, first.memory, sizeof first.memory));
+    const auto following = Observe();
+    CHECK(!CheckFrame(*reinterpret_cast<const Packet*>(following.data())));
+    std::printf("Wild 709 #1 at 204, decision 34 tick 202, preference %.9g command %.9g, memory exact at 208\n",
+        first.preference[0], first.command[0]);
 }
 
 void Control(unsigned seed, unsigned expectedHash, const char* resume, const char* final)
@@ -172,6 +264,8 @@ void Control(unsigned seed, unsigned expectedHash, const char* resume, const cha
     ll_init_wild(world.data(), seed);
     CHECK(ll_lives_init(world.data(), &history, &watch, RecordLife, &lives) == 1);
     CHECK(StartSea(seed) == 1);
+    int hands = 0;
+    bool swapped = false;
     for (int tick : {0, 9600, 9601, 11520, 11679, 11680, 11760, 12720})
     {
         const int steps = tick - history.tick;
@@ -189,13 +283,22 @@ void Control(unsigned seed, unsigned expectedHash, const char* resume, const cha
         CHECK(!std::memcmp(p.Lives(), lives.data(), lives.size() * sizeof(Life)));
         CheckSuffix(all, 1);
         CheckSuffix(all, history.serial);
-        CheckFrame(p);
+        int missing = INT_MAX;
+        for (int slot = 0; slot < std::min(30, history.count); ++slot)
+            if (lives[slot].Death && watch.ids[slot] != slot + 1)
+            {
+                swapped = true;
+                missing = slot + 1; // Dead founder whose original slot is now occupied.
+                break;
+            }
+        hands += CheckFrame(p, missing);
         const auto checkpoint = Capture();
         Load(checkpoint);
         CHECK(Observe() == all);
         if (tick == 11760) SaveFile(resume, checkpoint);
     }
-    CHECK(Capture() == continuous);
+    CHECK(Capture() == continuous && swapped && hands > 0);
+    std::printf("All 696 weights checked, %d active hand samples, reused slots and checkpoints exact\n", hands);
     std::printf("Wild %u at 9600 hash %u, exact through %d, %d births, %d deaths\n",
         seed, expectedHash, history.tick, history.births, history.deaths);
 }
@@ -360,6 +463,7 @@ void Growth(int serial)
     CheckSuffix(full, 1023);
     CheckSuffix(full, serial);
     CheckSuffix(full, serial + 2);
+    CHECK(!Decision(serial + 1).ordinal && !Decision(serial + 2).ordinal);
     const auto saved = Capture();
     CHECK(StepSea(960) == 1);
     const auto continued = Capture();
@@ -454,6 +558,7 @@ int main(int argc, char** argv)
         return 0;
     }
     std::printf("Packet %zu, context %u, life %zu bytes\n", sizeof(Packet), ll_size(), sizeof(Life));
+    Decisions();
     Control(91932, 3813859632u, "quiet.bin", "quiet-final.bin");
     Control(91638, 4226322384u, "busy.bin", "busy-final.bin");
     Extinction();

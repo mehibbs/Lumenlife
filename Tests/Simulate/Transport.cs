@@ -11,6 +11,67 @@ internal static class Transport
         if (!ok) throw new InvalidDataException("Transport mismatch.");
     }
 
+    // A distinct exact value at every float position catches row boundary
+    // mistakes even on inputs which are usually zero in a real decision.
+    static byte[] MindRecord()
+    {
+        var stream = new MemoryStream();
+        var writer = new BinaryWriter(stream);
+        writer.Write(42);
+        writer.Write(262141);
+        writer.Write(37);
+        writer.Write(17);
+        for (int i = 0; i < 799; ++i) writer.Write((float)(i - 400));
+        return stream.ToArray();
+    }
+
+    static void CheckMind(EngineClient client, string session)
+    {
+        Reply reply = client.Call("Mind", "", 42);
+        MindSample m = reply.Mind;
+        Require(reply.Session == session && reply.Focus == 42 && reply.Tick == 262144 && !reply.Extinct);
+        Require(m.Id == 42 && m.Tick == 262141 && m.Ordinal == 37 && m.HandDecisions == 17);
+        var rows = new[] { m.Inputs, m.Previous, m.Memory, m.Leak, m.Hidden, m.Motors, m.Critic,
+            m.Palm, m.HandInputs, m.Prior, m.Preference, m.Command,
+            new[] { m.Error, m.Change, m.Reward, m.Baseline, m.Grip, m.GripPreference, m.GripPrior } };
+        int[] lengths = { 32, 10, 10, 10, 420, 168, 42, 66, 22, 4, 4, 4, 7 };
+        int value = -400;
+        for (int i = 0; i < rows.Length; ++i)
+        {
+            Require(rows[i].Length == lengths[i]);
+            foreach (float item in rows[i]) Require(item == value++);
+        }
+        Require(client.Call("Mind", "", 43).Mind == null);
+
+        // Capture the actual pipe response, including success status.
+        using (var pipe = new NamedPipeClientStream(".", client.PipeName, PipeDirection.InOut))
+        using (var packet = new MemoryStream())
+        {
+            pipe.Connect(3000);
+            var writer = new BinaryWriter(pipe);
+            writer.Write(EngineWire.Desktop);
+            EngineWire.Put(writer, session);
+            EngineWire.Put(writer, "Mind");
+            EngineWire.Put(writer, "");
+            writer.Write(42);
+            writer.Flush();
+            pipe.CopyTo(packet);
+            Require(packet.Length == 3262);
+            packet.Position = 4;
+            bool rejected = false;
+            try { EngineWire.ReadMind(new BinaryReader(packet), session, 43); }
+            catch (InvalidDataException) { rejected = true; }
+            Require(rejected);
+            packet.SetLength(packet.Length - 1);
+            packet.Position = 4;
+            rejected = false;
+            try { EngineWire.ReadMind(new BinaryReader(packet), session, 42); }
+            catch (EndOfStreamException) { rejected = true; }
+            Require(rejected);
+        }
+        Console.WriteLine("PASS all 799 float positions, 3262-byte Mind response, wrong ID and truncation");
+    }
+
     static void Main()
     {
         string profile = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
@@ -24,6 +85,11 @@ internal static class Transport
                     throw new IOException("Different world");
                 if (request.Verb == "Quit") quit = true;
                 var result = new Reply { Session = session, Speed = -1, Tick = 262144, Name = "Tide · 1" };
+                if (request.Verb == "Mind")
+                {
+                    result.Focus = request.Number;
+                    if (request.Number == 42) result.MindRecord = MindRecord();
+                }
                 if (request.Verb == "Frame")
                 {
                     result.Values = new double[40];
@@ -46,6 +112,7 @@ internal static class Transport
         catch (IOException error) { rejected = error.Message == "Different world"; }
         Require(rejected);
         Require(client.Connect().Session == session);
+        CheckMind(client, session);
         for (int sample = 0; sample < 50; ++sample)
         {
             Reply frame = client.Call("Frame", "", sample);

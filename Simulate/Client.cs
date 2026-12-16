@@ -18,6 +18,58 @@ internal sealed class WorldInfo
     internal DateTime PlayedUtc;
 }
 
+// Exact LLDecision layout on Windows x64. The host copies one record while
+// holding the native lock. Only the requesting desktop expands its rows.
+internal sealed class MindSample
+{
+    internal const int RecordBytes = 3212;
+    internal int Id, Tick, Ordinal, HandDecisions;
+    internal float[] Inputs, Previous, Memory, Leak, Hidden, Motors, Critic, Palm;
+    internal float[] HandInputs, Prior, Preference, Command;
+    internal float Error, Change, Reward, Baseline, Grip, GripPreference, GripPrior;
+
+    static float[] Row(byte[] record, ref int offset, int count)
+    {
+        var values = new float[count];
+        int bytes = count * sizeof(float);
+        Buffer.BlockCopy(record, offset, values, 0, bytes);
+        offset += bytes;
+        return values;
+    }
+
+    internal static MindSample Decode(byte[] record)
+    {
+        int offset = 4 * sizeof(int);
+        var sample = new MindSample
+        {
+            Id = BitConverter.ToInt32(record, 0),
+            Tick = BitConverter.ToInt32(record, 4),
+            Ordinal = BitConverter.ToInt32(record, 8),
+            HandDecisions = BitConverter.ToInt32(record, 12),
+            Inputs = Row(record, ref offset, 32),
+            Previous = Row(record, ref offset, 10),
+            Memory = Row(record, ref offset, 10),
+            Leak = Row(record, ref offset, 10),
+            Hidden = Row(record, ref offset, 10 * 42),
+            Motors = Row(record, ref offset, 4 * 42),
+            Critic = Row(record, ref offset, 42),
+            Palm = Row(record, ref offset, 3 * 22),
+            HandInputs = Row(record, ref offset, 22),
+            Prior = Row(record, ref offset, 4),
+            Preference = Row(record, ref offset, 4),
+            Command = Row(record, ref offset, 4),
+            Error = BitConverter.ToSingle(record, offset),
+            Change = BitConverter.ToSingle(record, offset + 4),
+            Reward = BitConverter.ToSingle(record, offset + 8),
+            Baseline = BitConverter.ToSingle(record, offset + 12),
+            Grip = BitConverter.ToSingle(record, offset + 16),
+            GripPreference = BitConverter.ToSingle(record, offset + 20),
+            GripPrior = BitConverter.ToSingle(record, offset + 24)
+        };
+        return sample;
+    }
+}
+
 internal sealed class Reply
 {
     internal string Session = "", Warning = "", Name = "", Id = "";
@@ -32,6 +84,8 @@ internal sealed class Reply
     internal int[] Events;
     internal byte[] Terrain;
     internal int Count;
+    internal byte[] MindRecord { get; set; } // Host only, before writing the pipe.
+    internal MindSample Mind; // Desktop only.
 }
 
 internal sealed class Request
@@ -112,6 +166,7 @@ internal sealed class EngineClient
                 output.Flush();
                 var input = new BinaryReader(pipe);
                 if (input.ReadInt32() != 1) throw new IOException(EngineWire.Get(input));
+                if (verb == "Mind") return EngineWire.ReadMind(input, session, number);
                 Reply result = EngineWire.ReadReply(input);
                 if (verb == "Status" || verb == "New" || verb == "Load" || verb == "Menu")
                     session = result.Session;
@@ -183,6 +238,38 @@ internal static class EngineWire
     {
         byte[] bytes = Exact(input, Buffer.ByteLength(target));
         Buffer.BlockCopy(bytes, 0, target, 0, bytes.Length);
+    }
+
+    // Mind replies have a fixed header and at most one fixed-size record.
+    // No status, world list, live frame or chart data travels on this path.
+    static void WriteMind(BinaryWriter output, Reply reply)
+    {
+        output.Write(Encoding.ASCII.GetBytes(reply.Session));
+        output.Write(reply.Tick);
+        output.Write(reply.Focus);
+        output.Write(reply.Extinct);
+        output.Write(reply.MindRecord != null);
+        if (reply.MindRecord != null) output.Write(reply.MindRecord);
+    }
+
+    internal static Reply ReadMind(BinaryReader input, string session, int id)
+    {
+        var reply = new Reply
+        {
+            Session = Encoding.ASCII.GetString(Exact(input, 32)),
+            Tick = input.ReadInt64(),
+            Focus = input.ReadInt32(),
+            Extinct = input.ReadBoolean()
+        };
+        if (reply.Session != session || reply.Focus != id || reply.Tick < 0)
+            throw new InvalidDataException("The decision belongs to a different selection.");
+        if (!input.ReadBoolean()) return reply;
+        MindSample sample = MindSample.Decode(Exact(input, MindSample.RecordBytes));
+        if (reply.Extinct || sample.Id != id || id <= 0 || sample.Tick < 0 || sample.Tick > reply.Tick ||
+            sample.Ordinal < 0 || sample.HandDecisions < 0 || sample.HandDecisions > sample.Ordinal)
+            throw new InvalidDataException("Invalid decision.");
+        reply.Mind = sample;
+        return reply;
     }
 
     static void WriteReply(BinaryWriter output, Reply reply)
@@ -324,7 +411,8 @@ internal static class EngineWire
         {
             bool hasWarning = kind == Explore && !String.IsNullOrEmpty(reply.Warning);
             output.Write(hasWarning ? 2 : 1);
-            if (kind == Desktop) WriteReply(output, reply);
+            if (kind == Desktop && request.Verb == "Mind") WriteMind(output, reply);
+            else if (kind == Desktop) WriteReply(output, reply);
             else
             {
                 output.Write(reply.Speed);
