@@ -26,7 +26,7 @@ Select a Lume on **Your World** to open the **Lume** tab. Its age, energy, movem
 
 Choose **Family tree** or press **F5** with a Lume selected. Select a parent, sibling or child to follow that branch, or jump to the founder. Compare living descendants with everyone alive in the founder’s line. **Follow on map** selects a living relative for Simulate and Explore. **Esc** returns to the dashboard.
 
-**Open in 3D** pauses the world and opens Explore full screen. Choose a window size in Settings if you prefer. Use **Space** to run or pause, **Tab** to select a Lume, **5** to follow and **Ctrl+S** to save. **F11** returns to Simulate paused. Higher speeds are available in Simulate. Max runs as fast as the machine can sustain.
+**Open in 3D** saves the current world and opens Explore full screen. Living worlds start at 1×, even if Simulate was paused. Extinct worlds stay stopped. Choose a window size in Settings if you prefer. Use **Space** to run or pause, **Tab** to select a Lume, **5** to follow and **Ctrl+S** to save. **F11** returns to Simulate paused. Higher speeds are available in Simulate. Max runs as fast as the machine can sustain.
 
 ## Inside a decision
 
@@ -50,9 +50,9 @@ A Lume normally decides every six ticks, or 375 ms at 1×. The table shows the n
 
 ### Fly around the world
 
-Press **WASD** to take over from Follow. Move the mouse to look around without holding a button. **W** flies where you look, **S** backs away and **A/D** strafe. Use **Q/E** to descend or rise. Hold **Shift** to fly faster or scroll the wheel to change your usual speed. Try pausing over the shore, then fly down to look between the leaves.
+Press **WASD** to take over from Follow. Hold the right mouse button to look around. Release it to use the pointer. WASD works with or without the button held. **W** flies where you look, **S** backs away and **A/D** strafe. Use **Q/E** to descend or rise. Hold **Shift** to fly faster or scroll the wheel to change your usual speed. Try pausing over the shore, then fly down to look between the leaves.
 
-Click to inspect the centre of the view. **Right-click** switches between mouse look and the pointer for selecting Lumes and using menus. **Esc** releases the pointer from flight. **F1** shows the controls and the weather button. **H** hides the display.
+Click a Lume with the pointer to inspect it. While holding the right mouse button, left-click to inspect the centre of the view. **Esc** releases the pointer. **F1** shows the controls and the weather button. **H** hides the display.
 
 ## Leave it running
 

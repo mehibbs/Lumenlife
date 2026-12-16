@@ -342,8 +342,9 @@ internal sealed partial class Dashboard
         T("SeaTitle").Text = selected < 0 ? "Your World" : "Following #" + frame.Selected;
         T("SeaTitle").Foreground = selected < 0 ? Surface.White : Surface.Gold;
         Show("Clear", selected >= 0 || missingLume != 0);
-        B("Explore").ToolTip = selected < 0 ? "Pause and explore the current world (F11)" :
-            "Pause and visit Lume #" + frame.Selected + " in 3D (F11)";
+        B("Explore").ToolTip = status.Extinct ? "Visit the empty shore (F11)" :
+            selected < 0 ? "Explore the current world at 1× (F11)" :
+            "Visit Lume #" + frame.Selected + " in 3D at 1× (F11)";
         UpdateMapLabel();
         string description = frame.Visible == 0 ? "No living Lumes" :
             "Select a Lume to inspect it   ·   Largest line #" + frame.Value(Metric.Root) +

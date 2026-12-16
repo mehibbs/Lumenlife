@@ -18,9 +18,9 @@ Watch movement, light and contact unfold on the water and beneath overlapping le
 
 Follow a frond after release or press 8 to advance a live world.
 
-Fly with WASD and look around with the mouse. Q and E move down and up.
-Hold Shift to boost or use the wheel to change speed. Right-click for
-the cursor. Click a Lume to inspect it. Press 5 to follow. Ctrl+S saves.
+Fly with WASD. Hold the right mouse button to look around and release
+it to use the pointer. Q and E move down and up. Hold Shift to boost
+or scroll to change speed. Click to inspect. Press 5 to follow. Ctrl+S saves.
 
 Press 6 to stay by a place or 7 to lock the camera. Repeat to release.
 H hides the controls. Home opens Worlds. Experiments start a new world.

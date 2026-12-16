@@ -699,10 +699,9 @@ void ALumeStage::Inputs(float DeltaSeconds)
         if (!Fullscreen && (Key(EKeys::Enter) || Key(EKeys::Escape)))
         {
             bTideChoice = false;
-            bStartFlight = true;
             Hits.Reset();
             Idle = 0.f;
-            Note(TEXT("WASD   Fly    /    Mouse   Look    /    Right-click   Cursor    /    Space   Pause"));
+            Note(TEXT("WASD   Fly    /    Hold right mouse to look    /    Space   Pause"));
         }
         return;
     }
@@ -1014,8 +1013,6 @@ void ALumeStage::Inputs(float DeltaSeconds)
         else if (Key(Action))
         {
             WatchAction(Action);
-            if (DeskVisit && Action != EKeys::C && WatchMode() == LumeWatch::EMode::FreeRoam)
-                bStartFlight = true;
             if (Action == EKeys::Six && WatchMode() == LumeWatch::EMode::StayHere)
                 MarkPlace();
         }

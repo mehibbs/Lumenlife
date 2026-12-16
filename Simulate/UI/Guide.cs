@@ -64,7 +64,7 @@ internal sealed partial class Dashboard
                 GuideEntry("Meet a Lume", "Pick one on the map. Open Mind (M) to see how its senses and memories shaped a decision. Hover over an inherited trait to learn what it changes and what it costs.");
                 GuideEntry("Trace a branch", "Open Family tree (F5). Select a relative to see their parent and offspring. Living descendants count only the branches below that Lume. The founder’s line includes cousins too. Choose Follow on map to switch to a living relative.");
                 GuideEntry("Look for traces on shore", "Lumes can carry fallen leaves called fronds. In Building, a shared use means another Lume saved energy under the cover. Was it still there a generation later?");
-                GuideEntry("Set the pace", "Ctrl+Space runs or pauses. Max goes as fast as your computer allows. F11 opens Explore paused. Fly with WASD, right-click for the pointer and press F11 to return to the same world.");
+                GuideEntry("Set the pace", "Ctrl+Space runs or pauses. Max goes as fast as your computer allows. F11 opens Explore at 1×. Fly with WASD and hold the right mouse button to look around. Release it to use the pointer. F11 returns to Simulate paused.");
                 GuideEntry("Keep a world", "Ctrl+S saves. The engine also saves every five real minutes. Close the window for background or exit choices, or use Settings → Exit options. When the last Lume dies, the run ends permanently. You can still study its history.");
                 break;
             case "GuideDecision":

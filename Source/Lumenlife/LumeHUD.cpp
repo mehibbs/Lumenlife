@@ -559,7 +559,7 @@ void ALandfallHUD::DrawHUD()
             else
             {
                 Label(Status, Mid + 12 * K, CameraY + K, 17, Mint);
-                const TCHAR* Hint = A->Flying() ? TEXT("Right-click for cursor") : TEXT("WASD to fly");
+                const TCHAR* Hint = A->Flying() ? TEXT("Release for cursor") : TEXT("Hold RMB to look");
                 Fit(A->DeskVisit ? Hint : TEXT("Middle drag to pan"), Mid + 12 * K, CameraY + 20 * K, 14, 130, Gray);
             }
             // Keep the other targets fixed when Still disables direction.
@@ -926,9 +926,9 @@ void ALandfallHUD::DrawHUD()
             {TEXT("Enter   /   I"), TEXT("Look closer or inspect a Lume's decisions")},
             {TEXT("5   /   6   /   7"), TEXT("Follow, stay here or lock the camera")},
             {TEXT("9   /   Backspace"), TEXT("Browse fronds or return to your view")},
-            {TEXT("WASD   /   Mouse"), TEXT("Fly, strafe and look around, even when paused")},
+            {TEXT("WASD"), TEXT("Fly and strafe with or without mouse look, even when paused")},
             {TEXT("Q   /   E   /   Shift   /   Wheel"), TEXT("Descend, rise, boost or adjust flight speed")},
-            {TEXT("Right-click   /   Comma"), TEXT("Switch mouse look and cursor or toggle Watch for me")},
+            {TEXT("Hold right mouse   /   Comma"), TEXT("Look around while held or toggle Watch for me")},
             {TEXT("V   /   C   /   Y"), TEXT("Cycle views, orbit or visit the first shore")},
             {TEXT("F5   /   F6"), TEXT("Explore families or inspect population trends")},
             {TEXT("G   /   F"), TEXT("Open the journal or the selected family history")},

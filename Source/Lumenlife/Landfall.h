@@ -506,7 +506,7 @@ private:
     void LeaveFilm(bool bFinish);
     void Inputs(float DeltaSeconds);
     bool bMouseLook = false;
-    bool bStartFlight = false;
+    bool bFlightAllowed = false;
     bool bSaveChord = false;
     double FlightSpeed = LumeWatch::StartFlightSpeed;
     bool bFlightSpeedHint = true;

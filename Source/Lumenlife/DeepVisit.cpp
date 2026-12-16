@@ -26,6 +26,7 @@ struct FDeepVisit
     bool Test = false;
     TUniquePtr<FLumeFlightProof> FlightProof;
     bool CheckOpening = false;
+    bool CheckLiveStart = false;
     int32 ProofFrames = 0;
     int32 Start = 0;
     int32 LastFocus = 0;
@@ -66,7 +67,20 @@ struct FDeepVisit
     {
         FinishRead();
         auto Reply = Channel.Call(ECommand::Pace, Requested);
-        if (!Reply || Reply->Error[0] || Reply->Speed != Requested) return false;
+        if (!Reply) return false;
+        if (Reply->Error[0])
+        {
+            // A world at a safe stopping point can still be inspected.
+            // Confirm that it is paused before accepting a refused start.
+            if (!Requested) return false;
+            const auto Status = Channel.Call(ECommand::ViewStatus);
+            if (!Status || Status->Error[0] || Status->Speed != 0) return false;
+            Speed = 0;
+            Warning = UTF8_TO_TCHAR(Reply->Error);
+            NeedPausedFrame = true;
+            return true;
+        }
+        if (Reply->Speed != Requested) return false;
         Speed = Reply->Speed;
         NextRead = 0.;
         NeedPausedFrame = Speed == 0;
@@ -105,7 +119,7 @@ struct FDeepVisit
     bool Check(FLumeClock& Clock)
     {
         constexpr int32 Steps = 159;
-        const int32 PausedFrames = FlightProof ? 44 : 20;
+        const int32 PausedFrames = FlightProof ? 49 : 20;
         constexpr int32 ChangedFrames = 8;
         ++ProofFrames;
         if (ProofFrames == PausedFrames)
@@ -166,6 +180,8 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
         DeskVisit->FlightProof = MakeUnique<FLumeFlightProof>();
     DeskVisit->CheckOpening = FParse::Param(Args, TEXT("LumeOpeningCheck")) &&
         FParse::Param(Args, TEXT("LumeIntro")) && FParse::Param(Args, TEXT("RenderOffscreen"));
+    DeskVisit->CheckLiveStart = FParse::Param(Args, TEXT("LumeLiveStartCheck")) &&
+        FParse::Param(Args, TEXT("RenderOffscreen"));
     DeskVisit->Start = Frame.Tick;
     if (DeskVisit->Test) DeskVisit->FirstHash = Simulation.StateHash();
     UE_LOG(LogTemp, Display, TEXT("LUMEN_ENGINE_READY seed=%u tick=%d focus=%d alive=%d"),
@@ -178,9 +194,14 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
     }
     else
     {
-        bStartFlight = WatchMode() == LumeWatch::EMode::FreeRoam;
+        // The desktop holds a saved frame during loading. UpdateDesk asks
+        // the same engine for 1× on the first live update after Ready.
+        // The exact-step diagnostic needs its starting frame frozen.
+        bFreeze = Frame.Bodies.IsEmpty() || DeskVisit->Test;
+        Rate = 1.;
+        Sound();
         Note(Frame.Bodies.IsEmpty() ? TEXT("Life has ended in this world    /    F11   Simulate")
-            : TEXT("Paused    /    Space   Play    /    WASD   Fly    /    Right-click   Mouse look or cursor"));
+            : TEXT("WASD   Fly    /    Hold right mouse to look    /    Space   Play or pause"));
     }
     const auto Ready = DeskVisit->Channel.Call(ECommand::Ready);
     return Ready && !Ready->Error[0];
@@ -328,6 +349,15 @@ bool ALumeStage::UpdateDesk()
         }
     }
     EngineWarning = View.Warning;
+    if (View.CheckLiveStart)
+    {
+        const bool Running = !bFreeze && View.Speed == 1;
+        if (!Running || Simulation.Frame.Tick - View.Start >= 4)
+        {
+            ReturnToDesk(!Running || bMouseLook || !Observer->bShowMouseCursor);
+            return false;
+        }
+    }
     if (Before != Simulation.Frame.Tick)
     {
         Landing = Simulation.Frame.FirstLanding;

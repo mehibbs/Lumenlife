@@ -64,7 +64,6 @@ struct ALumeStage
     FViewport* Observer = &Viewport;
     bool DeskVisit = false;
     bool bTideChoice = false;
-    bool bStartFlight = false;
     float Idle = 0.f;
     void ReturnToDesk() { DeskVisit = false; }
     bool bReducedMotion = false, bAutoCamera = false, bOrbiting = false, bFrameChoice = false, bGallery = false;
@@ -190,13 +189,12 @@ int main()
     Stage.DeskVisit = true;
     Stage.bTideChoice = true;
     Stage.Dispatch(EKeys::Zero);
-    assert(!Stage.Shelf && !Stage.CanOpenGuide() && !Stage.bStartFlight);
+    assert(!Stage.Shelf && !Stage.CanOpenGuide() && Stage.bTideChoice);
     Stage.Dispatch(EKeys::Enter);
-    assert(Stage.bStartFlight && !Stage.bTideChoice && Stage.DeskVisit);
+    assert(!Stage.bTideChoice && Stage.DeskVisit && Stage.Flash.find("Hold right") != std::string::npos);
     Stage.Dispatch(EKeys::F11);
     assert(!Stage.DeskVisit && View.State().Lens.World == Original.Lens.World);
-    Stage.bStartFlight = false;
-    std::puts("PASS opening choice requests flight and F11 returns to Simulate without a camera cut");
+    std::puts("PASS opening choice explains held look and F11 returns to Simulate without a camera cut");
     Stage.ToggleDirector();
     assert(Stage.Patient);
     Stage.UpdateDirector(.02);

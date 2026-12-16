@@ -29,7 +29,7 @@ void ALumeStage::ExploreActivationChanged(bool Active)
 {
     if (!Active)
     {
-        bStartFlight = false;
+        bFlightAllowed = false;
         MouseLook(false);
     }
 }
@@ -43,9 +43,6 @@ void ALumeStage::MouseLook(bool Enable)
     Observer->bShowMouseCursor = !Enable;
     if (Enable)
     {
-        StopDirector();
-        bOrbiting = false;
-        PlayerView.Release();
         FInputModeGameOnly Mode;
         Mode.SetConsumeCaptureMouseDown(false);
         Observer->SetInputMode(Mode);
@@ -62,7 +59,11 @@ void ALumeStage::MouseLook(bool Enable)
 // Route focus changes before the HUD hit test or any modal input handler.
 bool ALumeStage::FlightInput()
 {
+    bFlightAllowed = false;
     const auto Pressed = [this](FKey Key) { return Observer->WasInputKeyJustPressed(Key); };
+    const auto Down = [this](FKey Key) { return Observer->IsInputKeyDown(Key); };
+    if (bMouseLook && !Down(EKeys::RightMouseButton))
+        MouseLook(false);
     const bool Ctrl = Observer->IsInputKeyDown(EKeys::LeftControl) || Observer->IsInputKeyDown(EKeys::RightControl);
     // Releasing Ctrl first must not turn a save into backward movement.
     const UPlayerInput* Keys = Observer->PlayerInput;
@@ -83,7 +84,7 @@ bool ALumeStage::FlightInput()
         return true;
     }
     if (Genesis >= 0. || Film >= 0. || AgeFilm >= 0. || bTideChoice || bHelp || bMixOpen ||
-        SettingsMenu || Investigation || JustNow || FrondPicker || Revisit || Learning() || Mapping())
+        SettingsMenu || Investigation || JustNow || FrondPicker || Revisit || Learning() || Mapping() || GuideOpen())
     {
         MouseLook(false);
         return false;
@@ -97,21 +98,18 @@ bool ALumeStage::FlightInput()
     {
         if (Pressed(Key))
         {
-            bStartFlight = false;
             MouseLook(false);
             return false;
         }
     }
     if (Pressed(EKeys::Escape))
     {
-        bStartFlight = false;
         const bool Captured = bMouseLook;
         MouseLook(false);
         return Captured;
     }
     if (Pressed(EKeys::LeftMouseButton))
     {
-        bStartFlight = false;
         if (!bMouseLook)
             return false;
         int32 Width = 0;
@@ -121,30 +119,30 @@ bool ALumeStage::FlightInput()
         PickSubject(.5f * Width, .5f * Height);
         return true;
     }
-    const bool Toggle = Pressed(EKeys::RightMouseButton);
-    const bool Travel = !Ctrl && (Pressed(EKeys::W) || Pressed(EKeys::A) || (Pressed(EKeys::S) && !bSaveChord) ||
-        Pressed(EKeys::D) || Pressed(EKeys::Q) || Pressed(EKeys::E));
-    if (Toggle || (!bMouseLook && (Travel || bStartFlight)))
+    // Start capture on a fresh press only. Closing a menu or regaining
+    // focus with the button still held must not capture the pointer again.
+    const bool Look = Pressed(EKeys::RightMouseButton) && Down(EKeys::RightMouseButton);
+    const bool Travel = !Ctrl && (Down(EKeys::W) || Down(EKeys::A) || (Down(EKeys::S) && !bSaveChord) ||
+        Down(EKeys::D) || Down(EKeys::Q) || Down(EKeys::E));
+    if ((Look || Travel) && PlayerView.State().HasLens)
     {
-        bStartFlight = false;
-        if (bMouseLook || PlayerView.State().HasLens)
-        {
-            bPanel = false;
-            bJournal = false;
-            bFamily = false;
-            bWorks = false;
-            MouseLook(!bMouseLook);
-        }
-        else
-            bStartFlight = true;
-        return Toggle;
+        bPanel = false;
+        bJournal = false;
+        bFamily = false;
+        bWorks = false;
+        if (Directing()) StopDirector();
+        bOrbiting = false;
+        if (WatchMode() != LumeWatch::EMode::FreeRoam) PlayerView.Release();
     }
+    if (Look) MouseLook(true);
+    bFlightAllowed = true;
     return false;
 }
 
 void ALumeStage::FlyCamera(double Seconds)
 {
-    if (!bMouseLook || PlayerView.NeedsPlacement() || bFrameChoice || Seconds <= 0.)
+    if (!bFlightAllowed || WatchMode() != LumeWatch::EMode::FreeRoam || !PlayerView.State().HasLens ||
+        PlayerView.NeedsPlacement() || bFrameChoice || Seconds <= 0.)
         return;
     const auto Axis = [this](FKey Positive, FKey Negative)
     {
@@ -169,7 +167,8 @@ void ALumeStage::FlyCamera(double Seconds)
         bFlightSpeedHint = false;
     }
     Input.Fast = Observer->IsInputKeyDown(EKeys::LeftShift) || Observer->IsInputKeyDown(EKeys::RightShift);
-    Observer->GetInputMouseDelta(Input.MouseX, Input.MouseY);
+    if (bMouseLook)
+        Observer->GetInputMouseDelta(Input.MouseX, Input.MouseY);
     if (!Input.Forward && !Input.Right && !Input.Up && !Input.MouseX && !Input.MouseY)
         return;
 

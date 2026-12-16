@@ -21,9 +21,15 @@ struct FLumeFlightProof
         };
         const FTransform Eye = Camera.GetComponentTransform();
         const FVector Delta = Eye.GetLocation() - PreviousEye.GetLocation();
-        const auto Moved = [&](FVector Direction)
+        const auto MoveMouse = [&]()
         {
-            return Stage.Flying() && !Controller.bShowMouseCursor && Stage.WatchMode() == LumeWatch::EMode::FreeRoam
+            Controller.InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX, IE_Axis, 36.f));
+            Controller.InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseY, IE_Axis, 24.f));
+        };
+        const auto Moved = [&](FVector Direction, bool Looking = false)
+        {
+            return Stage.Flying() == Looking && Controller.bShowMouseCursor != Looking &&
+                Stage.WatchMode() == LumeWatch::EMode::FreeRoam
                 && Stage.bCalm == OriginalWeather && FVector::DotProduct(Delta, Direction) > 0.;
         };
         switch (ProofFrames)
@@ -55,24 +61,24 @@ struct FLumeFlightProof
         case 10:
             if (!Moved(Eye.GetUnitAxis(EAxis::Y))) return false;
             PreviousEye = Eye;
-            Controller.InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseX, IE_Axis, 36.f));
-            Controller.InputKey(FInputKeyEventArgs::CreateSimulated(EKeys::MouseY, IE_Axis, 24.f));
+            MoveMouse();
             break;
+        case 11: Key(EKeys::RightMouseButton, true); break;
         case 12:
+            if (!Eye.Equals(PreviousEye, 1.e-5) || !Stage.Flying() || Controller.bShowMouseCursor) return false;
+            MoveMouse();
+            break;
+        case 14:
             if (!Eye.GetLocation().Equals(PreviousEye.GetLocation(), 1.e-5) ||
                 Eye.Rotator().Yaw == PreviousEye.Rotator().Yaw || Eye.Rotator().Pitch == PreviousEye.Rotator().Pitch)
                 return false;
             FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Flight.png")), false, false);
-            Key(EKeys::RightMouseButton, true);
+            PreviousEye = Eye;
+            Key(EKeys::W, true);
             break;
-        case 13: Key(EKeys::RightMouseButton, false); break;
-        case 14:
-            if (Stage.Flying() || !Controller.bShowMouseCursor) return false;
-            Key(EKeys::RightMouseButton, true);
-            break;
-        case 15: Key(EKeys::RightMouseButton, false); break;
+        case 15: Key(EKeys::W, false); break;
         case 16:
-            if (!Stage.Flying()) return false;
+            if (!Moved(Eye.GetUnitAxis(EAxis::X), true)) return false;
             PreviousEye = Eye;
             Key(EKeys::LeftControl, true);
             break;
@@ -86,7 +92,10 @@ struct FLumeFlightProof
             if (Stage.Flash != TEXT("World saved") || !Eye.Equals(PreviousEye, 1.e-5)) return false;
             Key(EKeys::Escape, true);
             break;
-        case 20: Key(EKeys::Escape, false); break;
+        case 20:
+            Key(EKeys::Escape, false);
+            Key(EKeys::RightMouseButton, false);
+            break;
         case 21:
             if (Stage.Flying() || !Controller.bShowMouseCursor) return false;
             Key(EKeys::Five, true);
@@ -96,7 +105,6 @@ struct FLumeFlightProof
             if (Stage.WatchMode() != LumeWatch::EMode::Follow) return false;
             Key(EKeys::RightMouseButton, true);
             break;
-        case 24: Key(EKeys::RightMouseButton, false); break;
         case 25:
             if (!Stage.Flying()) return false;
             Key(EKeys::F1, true);
@@ -107,17 +115,22 @@ struct FLumeFlightProof
             FScreenshotRequest::RequestScreenshot(FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("FlightHelp.png")), false, false);
             Key(EKeys::Escape, true);
             break;
-        case 28: Key(EKeys::Escape, false); break;
+        case 28:
+            Key(EKeys::RightMouseButton, false);
+            Key(EKeys::Escape, false);
+            break;
         case 29:
             if (Stage.bHelp || Stage.Flying() || !Controller.bShowMouseCursor) return false;
             Key(EKeys::RightMouseButton, true);
             break;
-        case 30: Key(EKeys::RightMouseButton, false); break;
         case 31:
             if (!Stage.Flying()) return false;
             Key(EKeys::LeftMouseButton, true);
             break;
-        case 32: Key(EKeys::LeftMouseButton, false); break;
+        case 32:
+            Key(EKeys::LeftMouseButton, false);
+            Key(EKeys::RightMouseButton, false);
+            break;
         case 33:
             // Follow has centred the Lume. Overlapping subjects may offer a choice.
             if (Stage.Flying() || !Controller.bShowMouseCursor || (!Stage.bPanel && !Stage.FrondPicker)) return false;
@@ -138,19 +151,33 @@ struct FLumeFlightProof
         case 38: Key(EKeys::Q, false); break;
         case 39:
             if (!Moved(-FVector::UpVector)) return false;
+            Key(EKeys::RightMouseButton, true);
+            break;
+        case 40:
+            if (!Stage.Flying() || Controller.bShowMouseCursor) return false;
+            PreviousEye = Eye;
+            Key(EKeys::RightMouseButton, false);
+            MoveMouse();
+            break;
+        case 42:
+            if (Stage.Flying() || !Controller.bShowMouseCursor || !Eye.Equals(PreviousEye, 1.e-5)) return false;
+            Key(EKeys::RightMouseButton, true);
+            break;
+        case 44:
+            if (!Stage.Flying()) return false;
             Stage.ExploreActivationChanged(false);
             Stage.ExploreActivationChanged(true);
             break;
-        case 40:
+        case 45:
             if (Stage.Flying() || !Controller.bShowMouseCursor) return false;
-            PreviousEye = Eye;
+            Key(EKeys::RightMouseButton, false);
             Stage.Flash.Reset();
             Key(EKeys::RightControl, true);
             Key(EKeys::S, true);
             Key(EKeys::RightControl, false);
             break;
-        case 41: Key(EKeys::S, false); break;
-        case 42:
+        case 46: Key(EKeys::S, false); break;
+        case 47:
             if (Stage.Flying() || !Controller.bShowMouseCursor ||
                 Stage.Flash != TEXT("World saved") || !Eye.Equals(PreviousEye, 1.e-5)) return false;
             break;

@@ -428,7 +428,7 @@
                   <Button Name="Help" Content="Help" ToolTip="Open the simulation and Mind guide (F1)"/>
                   <Button Name="GameSettings" Content="Settings"/>
                   <Button Name="Save" Content="Save" ToolTip="Save the current world (Ctrl+S)"/>
-                  <Button Name="Explore" Style="{StaticResource Primary}" Content="Open in 3D   ↗" ToolTip="Pause and explore the current world (F11)"/>
+                  <Button Name="Explore" Style="{StaticResource Primary}" Content="Open in 3D   ↗" ToolTip="Explore the current world at 1× (F11)"/>
                 </WrapPanel>
                 <Viewbox Height="29" Width="34" Margin="0,0,10,0">
                   <ContentControl Template="{StaticResource Tide}" Width="34" Height="29" Focusable="False"/>

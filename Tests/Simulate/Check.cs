@@ -70,14 +70,15 @@ internal static class Check
         }
     }
 
-    static void Visit(Reply before, bool intro)
+    static void Visit(Reply before, bool intro, bool liveStart = false)
     {
         string ticket = client.Call("BeginVisit").Visit;
         var args = "-LumeEngine=" + client.PipeName + " -LumeSession=" + ticket +
-            " -LumeFocus=" + (int)before.Points[before.Values[1] > 1 ? 8 : 2] + " -RenderOffscreen" +
+            " -LumeFocus=" + (liveStart ? 0 : (int)before.Points[before.Values[1] > 1 ? 8 : 2]) + " -RenderOffscreen" +
             " -NoSound -Unattended -NoCrashDialog -NoSplash -windowed -ResX=1280 -ResY=720" +
             " -UserDir=\"" + Path.Combine(profile, "Visit" + before.Tick) + "\"" +
-            (intro ? " -LumeIntro -LumeOpeningCheck" : " -LumeEngineCheck -LumeFlightCheck");
+            (intro ? " -LumeIntro -LumeOpeningCheck" : liveStart ? " -LumeLiveStartCheck" :
+                " -LumeEngineCheck -LumeFlightCheck");
         var info = new ProcessStartInfo(game, args);
         info.WorkingDirectory = Path.GetDirectoryName(game);
         info.UseShellExecute = false;
@@ -97,8 +98,9 @@ internal static class Check
         client.Call("EndVisit", ticket);
         Reply after = client.Call("Frame");
         Require(before.Session == after.Session && before.Id == after.Id, "Engine session changed");
-        if (!intro) Require(after.SavedTick == before.Tick, "Ctrl+S did not save the paused frame");
-        Require(after.Speed == 0 && (intro ? after.Tick > before.Tick : after.Tick == before.Tick + 159),
+        if (!intro && !liveStart) Require(after.SavedTick == before.Tick, "Ctrl+S did not save the paused frame");
+        Require(after.Speed == 0 && (intro ? after.Tick > before.Tick :
+            liveStart ? after.Tick >= before.Tick + 4 : after.Tick == before.Tick + 159),
             "Offscreen visit did not complete");
         Console.WriteLine("Engine still connected after 3D visit at {0}", after.Tick);
     }
@@ -406,6 +408,7 @@ internal static class Check
         {
             Visit(live, false);
             Visit(client.Call("Frame"), false);
+            Visit(client.Call("Frame"), false, true);
         }
         if (phase == "stress")
         {
