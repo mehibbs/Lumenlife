@@ -83,7 +83,7 @@ internal sealed class MindTerm
     public string Description { get; private set; }
     public Brush Ink { get; private set; }
 
-    internal MindTerm(string name, int destination, float value, float weight, bool active)
+    internal MindTerm(string name, int destination, float value, float weight, bool active, bool previous = false)
     {
         Name = name;
         Destination = destination;
@@ -93,7 +93,8 @@ internal sealed class MindTerm
         Product = active ? MindLabels.Number(Contribution) : "—";
         Ink = Contribution > 0 ? Surface.Mint : Contribution < 0 ? Surface.Gold : Surface.Muted;
         Description = name + (active ? String.Format(CultureInfo.InvariantCulture,
-            "   {0:G7} × {1:G7} = {2:G7}", value, weight, Contribution) : "   Inactive. Weight " + Weight);
+            "   {0:G7} × {1:G7} = {2:G7}", value, weight, Contribution) : "   Inactive. Weight " + Weight) +
+            "\n" + MindHelp.Unit(previous ? 50 + destination - 5 : destination);
     }
 
     public override string ToString() { return Description; }
@@ -132,7 +133,7 @@ internal sealed class MindTerm
         {
             string name = recurrent ? "Prior M" + (i + 1) : MindLabels.Target(i + 5);
             list.Add(new MindTerm(name, i + 5, recurrent ? s.Previous[i] : s.Memory[i],
-                WeightAt(s, target, 32 + i), true));
+                WeightAt(s, target, 32 + i), true, recurrent));
         }
         return list;
     }

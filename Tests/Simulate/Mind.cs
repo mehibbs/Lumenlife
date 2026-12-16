@@ -98,6 +98,64 @@ internal static partial class DesktopProof
         Console.WriteLine("PASS 67 consecutive decisions retained the newest 64, oldest hold and latest");
     }
 
+    static void CheckMindHelp(string layout, int width, int height)
+    {
+        object graph = Get(dashboard, "network");
+        var hover = graph.GetType().GetMethod("HoverAt", Instance);
+        var points = (Point[])Get(graph, "points");
+        long requests = (long)Get(dashboard, "mindRequests");
+        Require(points.Length == 82, "Wrong network size");
+        for (int id = 0; id < points.Length; ++id)
+        {
+            hover.Invoke(graph, new object[] { points[id] });
+            string title = (string)Get(graph, "hintTitle");
+            string body = (string)Get(graph, "hintBody");
+            Require((int)Get(graph, "hover") == id && title.Length > 0 && body.Length > 32,
+                "Missing help on network node " + id);
+            if (id == 4)
+            {
+                Require(title.Contains("forecast") && body.Contains("future reward"), "Critic confused with preference");
+            }
+            if (id == 4 || id == 22 || id == 60)
+            {
+                string kind = id == 4 ? "Critic" : id == 22 ? "Sense" : "Hand";
+                // Capture() arranges at the requested size. Send the hover after
+                // that resize, using the node's actual final screen location.
+                Capture("Live", layout + kind + "Help", width, height, () => {
+                    hover.Invoke(graph, new object[] { points[id] });
+                });
+                Require((int)Get(graph, "hover") == id, "Tooltip disappeared during capture");
+            }
+        }
+        var regions = (IList)Get(graph, "helpRegions");
+        Require(regions.Count >= 18, "Missing graph headings or sensory groups");
+        foreach (var region in regions)
+        {
+            var bounds = (Rect)Get(region, "Bounds");
+            Point middle = new Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+            hover.Invoke(graph, new object[] { middle });
+            Require((string)Get(graph, "hintBody") == (string)Get(region, "Help"),
+                "Unreachable caption " + Get(region, "Title") + " at " + middle);
+        }
+        hover.Invoke(graph, new object[] { new Point(-1, -1) });
+        Require(Get(graph, "hintBody") == null, "Tooltip stayed visible after leaving graph");
+        foreach (string key in new[] { "MindAll", "MindCells", "MindSense", "MindTurn", "MindThrust",
+            "MindExchange", "MindLight", "MindValue", "MindPalm", "MindHandInputs", "MindCommands" })
+        {
+            var control = (FrameworkElement)window.FindName(key);
+            Require(control.ToolTip != null && (string)control.ToolTip ==
+                System.Windows.Automation.AutomationProperties.GetHelpText(control), "Missing help on " + key);
+            if (control.ContextMenu != null)
+                foreach (MenuItem item in control.ContextMenu.Items)
+                    Require(item.ToolTip != null && item.ToolTip.ToString().Length > 32, "Missing menu help " + item.Header);
+        }
+        var columns = ((Panel)window.FindName("DecisionColumns")).Children;
+        foreach (TextBlock column in columns)
+            Require(column.ToolTip != null, "Missing decision column help " + column.Text);
+        Require((long)Get(dashboard,"mindRequests") == requests, "Hover requested another decision");
+        Console.WriteLine("PASS {0} help on all 82 nodes, {1} headings and groups, menus and decision columns", layout, regions.Count);
+    }
+
     static void CheckMind()
     {
         ConnectWorld("709", 0);
@@ -111,6 +169,7 @@ internal static partial class DesktopProof
         Click("Mind");
         WaitFor(() => Decisions.Count == 1, "No paused decision");
         CaptureMind("Network");
+        CheckMindHelp("Normal", 1280, 840);
         Require(((TextBlock)window.FindName("Status")).Text.Contains("6 ticks"), "Incorrect Mind cadence");
         Require(((IList)Get(Get(dashboard,"network"),"wires")).Count == 696, "Incomplete network");
         long stoppedReads = (long)Get(dashboard,"mindRequests");
@@ -139,6 +198,7 @@ internal static partial class DesktopProof
         CaptureMind("Memory");
         Click("MindValue");
         Require(Terms.Items.Count == 42, "Critic terms");
+        CaptureMind("Critic");
         Invoke("ChooseUnit", 15);
         Require(Terms.Items.Count == 22 && ((TextBlock)window.FindName("UnitValues")).Text.Contains("No hand"), "Dormant grip");
         Click("MindAll");
@@ -192,6 +252,7 @@ internal static partial class DesktopProof
         WaitFor(() => Decisions.Count == 1, "No mature subject");
         Require((int)Get(Sample(0),"HandDecisions") > 0, "Hand should be active");
         CaptureMind("Mature");
+        CheckMindHelp("Active", 1280, 840);
         Invoke("ChooseUnit", 15);
         CaptureMind("Grip");
         Terms.SelectedIndex = 0;
@@ -222,6 +283,7 @@ internal static partial class DesktopProof
         ((FrameworkElement)window.FindName("MindCanvas")).BringIntoView();
         WaitFor(() => Get(Get(dashboard, "network"), "reading") != null, "Scrolled network did not return");
         CaptureMind("SmallGraph", 650, 480);
+        CheckMindHelp("Narrow", 650, 480);
         Click("MindAll");
         Click("Menu");
         ConnectWorld("71029", 4722);

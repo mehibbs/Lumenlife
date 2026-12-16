@@ -16,6 +16,28 @@ internal sealed partial class Dashboard
 
     void BindUnits()
     {
+        MindHelp.Attach(B("MindAll"), "See all 696 connections. Hover over a label or circle for its meaning. Select a unit to trace its connections.");
+        MindHelp.Attach(B("MindSense"), MindHelp.Senses);
+        MindHelp.Attach(B("MindCells"), MindHelp.Memory);
+        MindHelp.Attach(B("MindPalm"), MindHelp.Hand);
+        MindHelp.Attach(B("MindHandInputs"), MindHelp.HandInputs);
+        MindHelp.Attach(Element("MindCommands"), MindHelp.Commands);
+        MindHelp.Attach(Element("MindStatus"), MindHelp.Decision + " " + MindHelp.Timing);
+        MindHelp.Attach(Element("TermsTotal"), MindHelp.Terms);
+        MindHelp.Attach(Element("MindTips"), MindHelp.Hand);
+        MindHelp.Attach(Element("MindLegend"), "A line shows one input multiplied by its weight. Thicker lines show larger contributions. A faint path can have little or no effect on this reading.");
+        for (int i = 0; i < motorKeys.Length; ++i)
+            MindHelp.Attach(B(motorKeys[i]), MindHelp.Unit(i));
+        string[] columns = { MindHelp.Decision, MindHelp.Timing, MindHelp.Gap,
+            MindHelp.Unit(0), MindHelp.Unit(1), MindHelp.Unit(2), MindHelp.Unit(3), MindHelp.Unit(15),
+            MindHelp.Reward, MindHelp.Error };
+        var headers = ((UniformGrid)Element("DecisionColumns")).Children;
+        for (int i = 0; i < columns.Length; ++i)
+        {
+            var header = (TextBlock)headers[i];
+            MindHelp.Attach(header, columns[i]);
+            Element("Records").Resources["Explain" + header.Text] = columns[i];
+        }
         Click("MindAll", () => ChooseUnit(-1));
         foreach (var key in motorKeys) Click(key, () => ChooseUnit(Array.IndexOf(motorKeys, key)));
         UnitMenu("MindCells", 5, 10);
@@ -47,6 +69,7 @@ internal sealed partial class Dashboard
         {
             int index = first + i;
             var option = new MenuItem { Header = MindLabels.Target(index) };
+            MindHelp.Attach(option, MindHelp.Unit(index));
             option.Click += delegate { ChooseUnit(index); };
             menu.Items.Add(option);
         }
@@ -82,8 +105,8 @@ internal sealed partial class Dashboard
         bars[index] = bar;
         track.Children.Add(bar);
         row.Children.Add(track);
-        var button = new Button { Style = (Style)window.FindResource("Milestone"), Content = row,
-            ToolTip = "Trace " + MindLabels.Target(unit) + " through the network" };
+        var button = new Button { Style = (Style)window.FindResource("Milestone"), Content = row };
+        MindHelp.Attach(button, MindHelp.Unit(unit) + " Select to trace this command.");
         button.Click += delegate { ChooseUnit(unit); };
         ((UniformGrid)Element("MotorBars")).Children.Add(button);
         track.SizeChanged += delegate { SetMeter(index, CurrentDecision()); };
@@ -201,7 +224,7 @@ internal sealed partial class Dashboard
         {
             values = "Reward      " + MindLabels.Number(sample.Reward) + "\nError       " +
                 MindLabels.Number(sample.Error) + "\nBaseline    " + MindLabels.Number(sample.Baseline);
-            explanation = "Prediction error guides learning. The weights below form the updated baseline for the next decision.";
+            explanation = "The critic predicts future reward. A positive error means things look better than expected. The baseline is its updated forecast.";
         }
         else if (target < 15)
         {
@@ -229,6 +252,13 @@ internal sealed partial class Dashboard
             explanation = "The hand mixes its own exploratory command into movement. The table shows its drive before exploration.";
         }
         T("UnitTitle").Text = title + "   ·   #" + sample.Ordinal;
+        MindHelp.Attach(T("UnitTitle"), MindHelp.Unit(target));
+        MindHelp.Attach(T("UnitExplanation"), MindHelp.Unit(target));
+        string key = target == 4 ? MindHelp.Reward + "\n" + MindHelp.Error + "\n" + MindHelp.Baseline :
+            target < 4 || target == 15 ? "Birth policy uses inherited weights on the same readings. Preference is the current choice before exploration. Command is the final request sent to the body." :
+            MindHelp.Unit(target);
+        MindHelp.Attach(T("UnitValues"), key);
+        MindHelp.Attach(T("TermHeading"), input ? "The unit that receives this signal." : "Where this value came from. Double-click a row to follow it.");
         T("UnitValues").Text = values;
         T("UnitExplanation").Text = explanation;
         T("TermHeading").Text = input ? "Destination" : "Source";

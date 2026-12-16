@@ -88,7 +88,7 @@ internal sealed class MindGraph : FrameworkElement
                 values[id] = value;
             }
         }
-        else hover = -1;
+        else { hover = -1; hoveredLabel = null; }
         UpdateTip();
         if (IsVisible) InvalidateVisual();
     }
@@ -175,12 +175,17 @@ internal sealed class MindGraph : FrameworkElement
         }
         for (int i = 0; i <= Critic; ++i)
             points[i] = new Point(outputX, 36 + (h - 88) * (i + .5) / 5);
+        points[Critic] = new Point(outputX, h - 60);
         for (int i = 0; i < 22; ++i)
             points[Hand + i] = new Point(handX, 32 + (h - 48) * (i + .5) / 22);
         for (int i = 0; i < 3; ++i)
             points[Grip + i] = new Point(w - (narrow ? 30 : font * 7.6), 32 + (h - (narrow ? 84 : 48)) * (i + .5) / 3);
 
         captions.Clear();
+        helpRegions.Clear();
+        hover = -1;
+        hoveredLabel = null;
+        UpdateTip();
         wires.Clear();
         backdrop = new DrawingGroup();
         using (var dc = backdrop.Open())
@@ -228,12 +233,12 @@ internal sealed class MindGraph : FrameworkElement
     void Labels(DrawingContext dc)
     {
         double w = ActualWidth;
-        Label(dc, "Senses", Text, inputX / 2, 12);
-        Label(dc, "Memory now", Text, cellX, 12);
-        Label(dc, "Preferences", Text, outputX + 15, 12);
-        Label(dc, "Memory before", Muted, cellX + 8, ActualHeight - 12);
+        CaptionHelp(dc, "Senses", Text, inputX / 2, 12, MindHelp.Senses);
+        CaptionHelp(dc, "Memory now", Text, cellX, 12, MindHelp.Memory);
+        CaptionHelp(dc, "Preferences", Text, outputX + 15, 12, MindHelp.Preferences);
+        CaptionHelp(dc, "Memory before", Muted, cellX + 8, ActualHeight - 12, MindHelp.Before);
         string title = narrow ? "Hand" : "Hand controller";
-        Label(dc, title, Text, (split + w) / 2, 12);
+        CaptionHelp(dc, title, Text, (split + w) / 2, 12, MindHelp.Hand);
 
         string[] groups = { "Body", "Food", "Pearl", "Peer", "Light", narrow ? "Social" : "Relations",
             narrow ? "Speed" : "Velocity", narrow ? "Alerts" : "Alarm & flash",
@@ -243,9 +248,12 @@ internal sealed class MindGraph : FrameworkElement
         {
             double y = 31 + start[i] * step;
             double end = 31 + start[i + 1] * step;
-            Label(dc, groups[i], Muted, inputX - 17, (y + end) / 2, 1);
+            CaptionHelp(dc, groups[i], Muted, inputX - 17, (y + end) / 2, MindHelp.Groups[i], 1);
             dc.DrawLine(Rule, new Point(inputX - 12, y + 2), new Point(inputX - 12, end - 2));
         }
+        double divider = (points[3].Y + points[Critic].Y) / 2;
+        dc.DrawLine(Rule, new Point(outputX - 22, divider - 12), new Point(split - 6, divider - 12));
+        CaptionHelp(dc, "Forecast", Accent, outputX + 15, divider, MindHelp.Critic);
         for (int i = 0; i <= Critic; ++i)
             Label(dc, MindLabels.Target(i), Text, outputX + 15, points[i].Y - 8, 0);
         if (!narrow)
@@ -263,7 +271,10 @@ internal sealed class MindGraph : FrameworkElement
     void HandGroup(DrawingContext dc, string title, int start, int end)
     {
         double first = points[Hand + start].Y, last = points[Hand + end].Y;
-        Label(dc, title, Muted, -(first + last) / 2, split + font * .8);
+        string help = start == 0 ? "What the hand senses about nearby fronds, including distance, wetness, connections and load." :
+            start == 8 ? "The hand’s bias, energy, reach and strength inputs." :
+            "The ten updated memory values from the main network also feed the hand.";
+        CaptionHelp(dc, title, Muted, -(first + last) / 2, split + font * .8, help, .5, true);
         dc.DrawLine(Rule, new Point(-first, handX - 11), new Point(-last, handX - 11));
     }
 
@@ -365,6 +376,8 @@ internal sealed class MindGraph : FrameworkElement
         for (int i = 0; i < Count; ++i) DrawNode(dc, i);
         if (reading.HandDecisions == 0)
             Label(dc, "Inactive", Muted, (split + ActualWidth) / 2, ActualHeight - 12);
+
+        DrawTip(dc);
         if (!pulse) return;
         pulse = false;
         // One compositor fade for all changed readings. Never queue frames
@@ -384,7 +397,7 @@ internal sealed class MindGraph : FrameworkElement
 
     int Hit(Point p)
     {
-        if (reading == null || backdrop == null) return -1;
+        if (reading == null || backdrop == null || p.X < 0 || p.Y < 0) return -1;
         for (int id = 0; id < Count; id++)
         {
             Point node = points[id];
@@ -401,33 +414,97 @@ internal sealed class MindGraph : FrameworkElement
         return -1;
     }
 
+    // The drawing is one WPF element. Keep a hit box for each caption so
+    // moving between nearby labels changes the explanation without delay.
+    sealed class HelpRegion
+    {
+        internal Rect Bounds;
+        internal string Title, Help;
+    }
+    readonly List<HelpRegion> helpRegions = new List<HelpRegion>();
+    readonly HelpRegion inactive = new HelpRegion { Title = "Inactive", Help = MindHelp.Inactive };
+    HelpRegion hoveredLabel;
+    string hintTitle, hintBody;
+    Point hintAnchor;
+    static readonly Brush HintBackground = Paint(0x173943), HintBorder = Paint(0x51818B);
+
+    void CaptionHelp(DrawingContext dc, string title, Brush ink, double x, double y, string help,
+                     double align = .5, bool rotated = false)
+    {
+        Label(dc, title, ink, x, y, align);
+        var text = captions[title].Text;
+        var bounds = new Rect(x - align * text.Width, y - text.Height / 2, text.Width, text.Height);
+        if (rotated) bounds = new Rect(bounds.Top, -bounds.Right, bounds.Height, bounds.Width);
+        bounds.Inflate(3, 2);
+        helpRegions.Add(new HelpRegion { Bounds = bounds, Title = title, Help = help });
+    }
+
     void UpdateTip()
     {
         Cursor = hover < 0 ? null : Cursors.Hand;
-        if (hover < 0) { ToolTip = null; return; }
-        string name = hover < Sense ? MindLabels.Target(hover) : hover < Before ? MindLabels.Input(hover - Sense) :
-                      hover < Hand ? MindLabels.Target(Memory + hover - Before) + " before" : MindLabels.Hand(hover - Hand);
-        if (hover < Critic || hover == Grip) name += " preference";
-        if (hover > Grip && hover < Sense) name += " sum";
-        bool asleep = reading.HandDecisions == 0 && ((hover >= Grip && hover < Sense) || hover >= Hand);
-        ToolTip = name + "   " + (asleep ? "inactive" : values[hover].ToString("+0.0000;−0.0000;0.0000", Culture));
+        if (hover < 0)
+        {
+            hintTitle = hoveredLabel == null ? null : hoveredLabel.Title;
+            hintBody = hoveredLabel == null ? null : hoveredLabel.Help;
+        }
+        else
+        {
+            string name = hover < Before ? MindLabels.Target(hover) : hover < Hand ?
+                MindLabels.Target(Memory + hover - Before) + " before" : "Hand input · " + MindLabels.Hand(hover - Hand);
+            if (hover < Critic || hover == Grip) name += " preference";
+            if (hover == Critic) name += " · Reward forecast";
+            if (hover > Grip && hover < Sense) name += " sum";
+            bool asleep = reading.HandDecisions == 0 && ((hover >= Grip && hover < Sense) || hover >= Hand);
+            hintTitle = name + "   " + (asleep ? "Inactive" : values[hover].ToString("+0.0000;−0.0000;0.0000", Culture));
+            hintBody = MindHelp.Unit(hover);
+        }
+        AutomationProperties.SetHelpText(this, hintBody ?? "");
+    }
+
+    void DrawTip(DrawingContext dc)
+    {
+        if (hintTitle == null) return;
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        double inner = Math.Min(302, ActualWidth - 40);
+        var title = new FormattedText(hintTitle, Culture, FlowDirection.LeftToRight, Face, 14, Positive, dpi);
+        var body = new FormattedText(hintBody, Culture, FlowDirection.LeftToRight,
+            new Typeface("Segoe UI"), 13, Text, dpi);
+        title.MaxTextWidth = body.MaxTextWidth = inner;
+        double width = Math.Max(title.Width, body.Width) + 24;
+        double height = title.Height + body.Height + 23;
+        double x = Math.Max(5, Math.Min(hintAnchor.X - width / 2, ActualWidth - width - 5));
+        double y = hintAnchor.Y + 21;
+        if (y + height > ActualHeight - 5) y = Math.Max(5, hintAnchor.Y - 21 - height);
+        dc.DrawRoundedRectangle(HintBackground, new Pen(HintBorder, 1), new Rect(x, y, width, height), 7, 7);
+        dc.DrawText(title, new Point(x + 12, y + 9));
+        dc.DrawText(body, new Point(x + 12, y + 14 + title.Height));
+    }
+
+    void HoverAt(Point location)
+    {
+        int id = Hit(location);
+        HelpRegion label = null;
+        if (id < 0 && reading != null)
+            foreach (var region in helpRegions)
+                if (region.Bounds.Contains(location)) { label = region; break; }
+        if (id < 0 && label == null && reading != null && reading.HandDecisions == 0 &&
+            location.X > split && location.Y > ActualHeight - 24) label = inactive;
+        if (hover == id && hoveredLabel == label) return;
+        hover = id;
+        hoveredLabel = label;
+        hintAnchor = location;
+        UpdateTip();
+        if (IsVisible) InvalidateVisual();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        int id = Hit(e.GetPosition(this));
-        if (hover == id) return;
-        hover = id;
-        UpdateTip();
-        InvalidateVisual();
+        HoverAt(e.GetPosition(this));
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
-        if (hover < 0) return;
-        hover = -1;
-        UpdateTip();
-        if (IsVisible) InvalidateVisual();
+        HoverAt(new Point(-1, -1));
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)

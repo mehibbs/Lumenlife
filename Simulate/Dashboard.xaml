@@ -1,6 +1,6 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    Title="Lumenlife  ·  Deep Time" Width="1180" Height="804"
+    Title="Lumenlife 14.3.1  ·  Deep Time" Width="1180" Height="804"
     MinWidth="650" MinHeight="480" Background="#0B181F" Foreground="#F1F7F5"
     WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
     FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display">
@@ -529,7 +529,7 @@
                     <Button Name="HoldDecision" Style="{StaticResource Tab}" Content="Hold" ToolTip="Hold this reading without pausing the world"/>
                     <Button Name="NewerDecision" Style="{StaticResource Tab}" Content="›" Width="32" AutomationProperties.Name="Next observed decision" ToolTip="Next observed decision"/>
                     <Button Name="LiveDecision" Style="{StaticResource Tab}" Content="Latest" ToolTip="Return to the latest decision"/>
-                    <CheckBox Name="MindStill" VerticalAlignment="Center" FontSize="13" Margin="4,0,0,0" Content="Reduce motion"/>
+                    <CheckBox Name="MindStill" ToolTip="Keep the live numbers and connections but turn off the brief highlights when a new decision arrives." VerticalAlignment="Center" FontSize="13" Margin="4,0,0,0" Content="Reduce motion"/>
                   </StackPanel>
                 </WrapPanel>
                 <ScrollViewer Name="MindScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
@@ -552,8 +552,8 @@
                       <Border Name="MindCanvas" Style="{StaticResource Section}" Padding="8,8,8,6" Background="#0D212B">
                         <DockPanel>
                           <WrapPanel DockPanel.Dock="Bottom" Margin="6,4,0,0">
-                            <TextBlock Foreground="#79E3CB" FontSize="12" Margin="0,0,14,0">＋ Positive</TextBlock>
-                            <TextBlock Foreground="#FFC475" FontSize="12" Margin="0,0,14,0">− Negative</TextBlock>
+                            <TextBlock Foreground="#79E3CB" FontSize="12" ToolTip="A positive value raises the sum it feeds. The colour indicates the sign, regardless of whether the outcome is helpful." Margin="0,0,14,0">＋ Positive</TextBlock>
+                            <TextBlock Foreground="#FFC475" FontSize="12" ToolTip="A negative value lowers the sum it feeds. Positive and negative contributions can cancel each other out." Margin="0,0,14,0">− Negative</TextBlock>
                             <TextBlock Style="{StaticResource Muted}" Name="MindLegend"/>
                           </WrapPanel>
                           <Grid>
@@ -572,8 +572,8 @@
                             <Border Name="MindMap" DockPanel.Dock="Top" Height="126" ClipToBounds="True" Cursor="Hand" Focusable="True" Background="Transparent" ToolTip="The map stays live. Click or use arrows to switch Lumes." AutomationProperties.Name="Live world map. Arrow keys switch Lumes."/>
                             <TextBlock Name="MindTips" DockPanel.Dock="Bottom" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
                             <Grid DockPanel.Dock="Top" Margin="0,10,0,3">
-                              <TextBlock Style="{StaticResource Title}">Commands</TextBlock>
-                              <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center">−1  to  +1</TextBlock>
+                              <TextBlock Name="MindCommands" Style="{StaticResource Title}">Commands</TextBlock>
+                              <TextBlock Style="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip="Commands range from −1 to +1. The longer the bar, the stronger the request in that direction.">−1  to  +1</TextBlock>
                             </Grid>
                             <UniformGrid Name="MotorBars" Columns="1" Rows="5"/>
                           </DockPanel>
@@ -588,9 +588,9 @@
                             <Grid DockPanel.Dock="Top" Margin="4,2,17,5">
                               <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="60"/><ColumnDefinition Width="60"/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
                               <TextBlock Name="TermHeading" Style="{StaticResource Muted}">Source</TextBlock>
-                              <TextBlock Grid.Column="1" Style="{StaticResource Muted}" HorizontalAlignment="Right">Value</TextBlock>
-                              <TextBlock Grid.Column="2" Style="{StaticResource Muted}" HorizontalAlignment="Right">Weight</TextBlock>
-                              <TextBlock Grid.Column="3" Style="{StaticResource Muted}" HorizontalAlignment="Right">Product</TextBlock>
+                              <TextBlock Grid.Column="1" Style="{StaticResource Muted}" HorizontalAlignment="Right" ToolTip="The signal that entered this connection at the selected decision.">Value</TextBlock>
+                              <TextBlock Grid.Column="2" Style="{StaticResource Muted}" HorizontalAlignment="Right" ToolTip="A learned or inherited multiplier. A negative weight reverses the sign of the incoming signal.">Weight</TextBlock>
+                              <TextBlock Grid.Column="3" Style="{StaticResource Muted}" HorizontalAlignment="Right" ToolTip="Value multiplied by weight. This is the amount this connection adds to the receiving unit’s sum.">Product</TextBlock>
                             </Grid>
                             <ListBox Name="MindTerms" Background="Transparent" BorderThickness="0" Foreground="#ECF5F6" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible" ItemContainerStyle="{StaticResource MindRow}" AutomationProperties.Name="Neural terms. Enter to follow a connection.">
                               <ListBox.ItemTemplate>
@@ -612,23 +612,23 @@
                     <Border Style="{StaticResource Section}" Margin="0,10,0,2" Padding="13,8">
                       <DockPanel>
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
-                          <TextBlock Style="{StaticResource Title}" Margin="0,0,16,0">Decisions</TextBlock>
+                          <TextBlock Style="{StaticResource Title}" Margin="0,0,16,0" ToolTip="The latest 64 observed decisions for this Lume. Select a row to inspect its network without changing the world clock.">Decisions</TextBlock>
                           <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Name="RecordHint" TextWrapping="Wrap"/>
                         </WrapPanel>
                         <ScrollViewer Name="MindTable" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
                           <DockPanel MinWidth="748">
-                            <UniformGrid DockPanel.Dock="Top" Columns="10" Margin="3,0,19,4" TextElement.Foreground="#ACC1C9" TextElement.FontSize="12">
-                              <TextBlock>Decision</TextBlock><TextBlock>Tick</TextBlock><TextBlock ToolTip="Decisions between this reading and the previous reading that were not observed">Skipped</TextBlock>
+                            <UniformGrid Name="DecisionColumns" DockPanel.Dock="Top" Columns="10" Margin="3,0,19,4" TextElement.Foreground="#ACC1C9" TextElement.FontSize="12">
+                              <TextBlock>Decision</TextBlock><TextBlock>Tick</TextBlock><TextBlock>Skipped</TextBlock>
                               <TextBlock>Turn</TextBlock><TextBlock>Thrust</TextBlock><TextBlock>Exchange</TextBlock><TextBlock>Light</TextBlock><TextBlock>Grip</TextBlock>
-                              <TextBlock ToolTip="Reward credited at this decision">Reward</TextBlock><TextBlock ToolTip="Prediction error">Error</TextBlock>
+                              <TextBlock>Reward</TextBlock><TextBlock>Error</TextBlock>
                             </UniformGrid>
                             <ListBox Name="Records" Height="126" Background="Transparent" BorderThickness="0" Foreground="#ECF5F6" ItemContainerStyle="{StaticResource MindRow}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible" AutomationProperties.Name="Observed decisions, latest first. Select one to hold, End for latest.">
                               <ListBox.ItemTemplate>
                                 <DataTemplate>
                                   <UniformGrid Columns="10" Height="25" Margin="3,0" TextElement.FontFamily="Consolas" TextElement.FontSize="13" VerticalAlignment="Center" Background="Transparent">
-                                    <TextBlock Text="{Binding Number}" Foreground="#79E3CB"/><TextBlock Text="{Binding Tick}"/><TextBlock Text="{Binding Gap}" Foreground="#FFC475"/>
-                                    <TextBlock Text="{Binding Turn}"/><TextBlock Text="{Binding Thrust}"/><TextBlock Text="{Binding Exchange}"/><TextBlock Text="{Binding Light}"/><TextBlock Text="{Binding Grip}"/>
-                                    <TextBlock Text="{Binding Reward}"/><TextBlock Text="{Binding Error}"/>
+                                    <TextBlock Text="{Binding Number}" ToolTip="{DynamicResource ExplainDecision}" Foreground="#79E3CB"/><TextBlock Text="{Binding Tick}" ToolTip="{DynamicResource ExplainTick}"/><TextBlock Text="{Binding Gap}" ToolTip="{DynamicResource ExplainSkipped}" Foreground="#FFC475"/>
+                                    <TextBlock Text="{Binding Turn}" ToolTip="{DynamicResource ExplainTurn}"/><TextBlock Text="{Binding Thrust}" ToolTip="{DynamicResource ExplainThrust}"/><TextBlock Text="{Binding Exchange}" ToolTip="{DynamicResource ExplainExchange}"/><TextBlock Text="{Binding Light}" ToolTip="{DynamicResource ExplainLight}"/><TextBlock Text="{Binding Grip}" ToolTip="{DynamicResource ExplainGrip}"/>
+                                    <TextBlock Text="{Binding Reward}" ToolTip="{DynamicResource ExplainReward}"/><TextBlock Text="{Binding Error}" ToolTip="{DynamicResource ExplainError}"/>
                                   </UniformGrid>
                                 </DataTemplate>
                               </ListBox.ItemTemplate>

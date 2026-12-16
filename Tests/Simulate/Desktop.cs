@@ -76,7 +76,7 @@ internal static partial class DesktopProof
         Complete();
     }
 
-    static void Capture(string page, string name, int width = 1120, int height = 700)
+    static void Capture(string page, string name, int width = 1120, int height = 700, Action beforeRender = null)
     {
         Require((string)Get(dashboard, "page") == page, "Expected " + page);
         var content = (FrameworkElement)window.Content;
@@ -94,6 +94,11 @@ internal static partial class DesktopProof
         var contentArea = (FrameworkElement)window.FindName("ContentArea");
         var edge = contentArea.TranslatePoint(new Point(contentArea.ActualWidth, 0), viewport);
         Require(edge.X <= viewport.ActualWidth + 1, "Content clipped in " + name);
+        if (beforeRender != null)
+        {
+            beforeRender();
+            content.UpdateLayout();
+        }
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(content);
         var encoder = new PngBitmapEncoder();
