@@ -57,6 +57,8 @@ internal sealed partial class Dashboard
         draws["Stats"].InvalidateVisual();
         SizePanels();
         LayoutMind(width, heightAuto: scrollPage);
+        ((ScrollViewer)Element("FamilyPanel")).VerticalScrollBarVisibility =
+            scrollPage ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
     }
 
     void SizePanels()
@@ -82,6 +84,7 @@ internal sealed partial class Dashboard
 
     void BindLive()
     {
+        BindFamily();
         Element("Observations").SizeChanged += delegate { SizePanels(); };
         Element("Observations").PreviewMouseWheel += ScrollPanels;
         foreach (string item in new[] { "Stats", "Genes", "Builds", "Chart", "Map" })
@@ -213,6 +216,7 @@ internal sealed partial class Dashboard
 
     void ResetDisplay()
     {
+        ResetFamily();
         ResetMind();
         inspectingLume = false;
         frame.Selected = 0;
@@ -248,6 +252,7 @@ internal sealed partial class Dashboard
                 inspectingLume = false;
             }
         }
+        if (familyId != 0 && familyTick < view.Tick) await ReadFamily();
         Display();
     }
 
@@ -278,7 +283,7 @@ internal sealed partial class Dashboard
 
     void Display()
     {
-        if (!mindOpen)
+        if (!mindOpen && familyId == 0)
             foreach (var surface in draws.Values)
                 if (!inspectingLume || surface != draws["Chart"]) surface.InvalidateVisual();
         if (Array.IndexOf(Rates, status.Speed) >= 0) requested = status.Speed;
@@ -324,7 +329,8 @@ internal sealed partial class Dashboard
             frame.Values[1], frame.Values[3], frame.Values[2], frame.Values[5], frame.Values[6], frame.Values[7]);
         AutomationProperties.SetName(Element("Stats"), summaryStats);
         AutomationProperties.SetName(draws["Stats"], summaryStats);
-        string cadence = mindOpen ? "Decisions every 6 ticks   ·   16 ticks per world second" :
+        string cadence = familyId != 0 ? "Family dates use world time" :
+            mindOpen ? "Decisions every 6 ticks   ·   16 ticks per world second" :
             "Chart interval " + (recent ? 4 : frame.Values[Metric.Spacing] / 16) + " world seconds";
         string summary = "Autosaves every 5 real minutes   ·   " + cadence;
         if ((DateTime.UtcNow - manualSave).TotalSeconds < 6) summary = "World saved.";
@@ -348,6 +354,7 @@ internal sealed partial class Dashboard
         // A Lume can disappear between a pointer press and the next engine frame.
         // Never reuse another occupant's data, even when the slot stays full.
         Show("Mind", selected >= 0);
+        Show("Family", FamilySelection > 0 && FamilySelection <= frame.Value(Metric.Lives));
         Show("LumeFacts", selected >= 0);
         if (selected < 0)
         {

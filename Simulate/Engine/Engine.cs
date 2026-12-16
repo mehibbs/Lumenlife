@@ -27,6 +27,7 @@ internal sealed partial class Engine : IDisposable
             [Out] int[] events, [Out] byte[] height, int focus);
         [DllImport(Dll)] internal static extern int ReadSeries([Out] double[] rows, int recent);
         [DllImport(Dll)] internal static extern int ReadDecision(int id, [Out] byte[] data, int bytes);
+        [DllImport(Dll)] internal static extern int ReadFamily(int id, [Out] byte[] data, int bytes);
         [DllImport(Dll)] internal static extern int ObservationBytes(int from);
         [DllImport(Dll)] internal static extern int ObserveSea(int from, [Out] byte[] data, int bytes);
     }
@@ -191,6 +192,8 @@ internal sealed partial class Engine : IDisposable
                         return Status();
                     case "Mind":
                         return ReadMind(request.Number);
+                    case "Family":
+                        return ReadFamily(request.Number);
                     case "Frame":
                         Reply frame = Status();
                         ReadPanel(frame);
@@ -329,6 +332,18 @@ internal sealed partial class Engine : IDisposable
         int found = Core.ReadDecision(id, record, record.Length);
         if (found < 0) throw new InvalidOperationException("The decision is unavailable.");
         if (found == 1) result.MindRecord = record;
+        return result;
+    }
+
+    // The ledger still describes dead relatives, even after extinction.
+    Reply ReadFamily(int id)
+    {
+        if (id <= 0) throw new InvalidDataException("Invalid family selection.");
+        var result = new Reply { Session = session, Tick = tick, Focus = id, Extinct = extinct };
+        var record = new byte[FamilyBranch.RecordBytes];
+        int found = Core.ReadFamily(id, record, record.Length);
+        if (found < 0) throw new InvalidOperationException("The family record is unavailable.");
+        if (found == 1) result.FamilyRecord = record;
         return result;
     }
 

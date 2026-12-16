@@ -283,8 +283,64 @@ internal static partial class DesktopProof
         Capture("Live", "Building", 1280, 800);
         KeyPress((UIElement)window.FindName("Map"), Key.Right);
         Capture("Live", "Adult", 1280, 800);
+        CheckFamily();
         Click("Menu");
+        Require((int)Get(dashboard, "familyId") == 0 && Get(dashboard, "family") == null, "Family survived a change of world");
         Console.WriteLine("PASS Wild 91638 at tick 9600, 50 walking and 12 swimming");
+    }
+
+    static void CheckFamily()
+    {
+        Invoke("Select", 141);
+        Complete();
+        Click("Family");
+        Capture("Live", "Family", 1280, 800);
+        var parent = (Button)((Panel)window.FindName("FamilyParents")).Children[0];
+        int parentId = (int)parent.Tag;
+        Require(parentId > 0 && parentId < 141 && (int)Get(dashboard, "familyId") == 141, "Missing parent");
+        parent.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Complete();
+        Capture("Live", "FamilyParent", 1120, 700);
+        Require((int)Get(dashboard, "familyId") == parentId && (int)Get(EngineCall("Status"), "Focus") == 141,
+            "Browsing a parent changed the live map");
+        bool found = false;
+        foreach (Button child in ((Panel)window.FindName("FamilyChildren")).Children)
+            if ((int)child.Tag == 141) found = true;
+        Require(found, "Missing reciprocal child");
+        Capture("Live", "FamilyNarrow", 640, 640);
+        Require(((Button)window.FindName("FamilyMorePeers")).Visibility == Visibility.Visible,
+            "Missing sibling navigation at narrow width");
+        Click("FamilyMorePeers");
+        var peers = (Panel)window.FindName("FamilyPeers");
+        var sibling = (Button)peers.Children[0];
+        Require((int)sibling.Tag == 84 && sibling.Visibility == Visibility.Visible, "Wrong second sibling page");
+        sibling.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Complete();
+        Require((int)Get(dashboard, "familyId") == 84, "Sibling click lost identity");
+        Click("FamilyPrevious");
+        Click("FamilyFounder");
+        Capture("Live", "FamilyFounder", 640, 460);
+        Require(((UIElement)window.FindName("FamilyOrigin")).Visibility == Visibility.Visible &&
+            ((UIElement)window.FindName("FamilyFollow")).Visibility == Visibility.Collapsed,
+            "Offered to follow a dead founder");
+        Click("FamilyPrevious");
+        Require((int)Get(dashboard, "familyId") == parentId, "Lost previous branch");
+        Click("FamilyFollow");
+        Require((int)Get(dashboard, "familyId") == 0 && (int)Get(EngineCall("Status"), "Focus") == parentId &&
+            (long)Get(EngineCall("Status"), "Tick") == 9600, "Follow changed world time or map identity");
+        foreach (Key key in new[] { Key.F5, Key.Escape, Key.F5 })
+        {
+            var args = new KeyEventArgs(Keyboard.PrimaryDevice, new OffscreenSource(), 0, key);
+            args.RoutedEvent = Keyboard.PreviewKeyDownEvent;
+            window.RaiseEvent(args);
+            Complete();
+            Require(args.Handled && (int)Get(dashboard, "familyId") == (key == Key.Escape ? 0 : parentId),
+                "Family shortcut " + key);
+        }
+        EngineCall("Step", "", 6);
+        ReadNewFrame();
+        Require((long)Get(dashboard, "familyTick") == 9606, "Open branch did not refresh with the live frame");
+        Console.WriteLine("PASS family parent, child, sibling paging, founder, previous, follow, F5, Esc and live update");
     }
 
     static void Run(string profile)

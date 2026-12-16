@@ -357,9 +357,15 @@ internal sealed partial class Dashboard
         else if (page == "Browser" && args.Key == Key.Escape) Page("Home", "Load");
         else if (page == "Live")
         {
-            if (args.Key == Key.Escape && mindOpen) CloseMind();
+            if (args.Key == Key.Escape && familyId != 0) CloseFamily();
+            else if (args.Key == Key.Escape && mindOpen) CloseMind();
             else if (args.Key == Key.Escape) MainMenu();
-            else if (args.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && frame.Selected > 0)
+            else if (args.Key == Key.F5 && !mindOpen && (FamilySelection > 0 || familyId != 0))
+            {
+                if (familyId != 0) CloseFamily();
+                else OpenFamily();
+            }
+            else if (args.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && frame.Selected > 0 && familyId == 0)
             {
                 if (mindOpen) CloseMind();
                 else OpenMind();

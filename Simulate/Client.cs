@@ -74,6 +74,62 @@ internal sealed class MindSample
     }
 }
 
+internal sealed class Relative
+{
+    internal int Id, Generation, Entered, Death;
+}
+
+// Matches the fixed-size ReadFamily result in Runner.cpp. A missing group
+// means its records could not be listed in full. An empty one is known.
+internal sealed class FamilyBranch
+{
+    const int Slots = 12;
+    internal const int RecordBytes = (6 + 4 * (3 + 2 * Slots)) * sizeof(int);
+    internal int Root, LineLiving, LineTotal, LivingBelow;
+    internal Relative Subject, Parent, Grandparent;
+    internal Relative[] Siblings, Children;
+
+    static Relative Life(BinaryReader input, long tick)
+    {
+        var life = new Relative { Id = input.ReadInt32(), Generation = input.ReadInt32(),
+            Entered = input.ReadInt32(), Death = input.ReadInt32() };
+        if (life.Id < 1 || life.Generation < 1 || life.Entered < 0 || life.Entered > tick ||
+            (life.Death != 0 && (life.Death <= life.Entered || life.Death > tick)))
+            throw new InvalidDataException("Invalid family dates.");
+        return life;
+    }
+
+    static Relative[] Group(BinaryReader input, int count, long tick)
+    {
+        if (count < -1 || count > Slots) throw new InvalidDataException("Invalid family size.");
+        var lives = count < 0 ? null : new Relative[count];
+        for (int i = 0; i < count; ++i) lives[i] = Life(input, tick);
+        return lives;
+    }
+
+    internal static FamilyBranch Decode(byte[] record, int id, long tick)
+    {
+        using (var input = new BinaryReader(new MemoryStream(record)))
+        {
+            var branch = new FamilyBranch { Root = input.ReadInt32(), LineLiving = input.ReadInt32(),
+                LineTotal = input.ReadInt32(), LivingBelow = input.ReadInt32() };
+            int siblings = input.ReadInt32(), children = input.ReadInt32();
+            branch.Subject = Life(input, tick);
+            if (branch.Subject.Id != id || branch.Root < 1 || branch.Root > id ||
+                branch.LineTotal < 1 || branch.LineLiving > branch.LineTotal ||
+                branch.LivingBelow < 0 || branch.LivingBelow > branch.LineLiving)
+                throw new InvalidDataException("Invalid family branch.");
+            if (branch.Subject.Generation > 1) branch.Parent = Life(input, tick);
+            if (branch.Subject.Generation > 2) branch.Grandparent = Life(input, tick);
+            input.BaseStream.Position = (6 + 4 * 3) * sizeof(int);
+            branch.Siblings = Group(input, siblings, tick);
+            input.BaseStream.Position = (6 + 4 * (3 + Slots)) * sizeof(int);
+            branch.Children = Group(input, children, tick);
+            return branch;
+        }
+    }
+}
+
 internal sealed class Reply
 {
     internal string Session = "", Warning = "", Name = "", Id = "";
@@ -90,6 +146,8 @@ internal sealed class Reply
     internal int Count;
     internal byte[] MindRecord { get; set; } // Host only, before writing the pipe.
     internal MindSample Mind; // Desktop only.
+    internal byte[] FamilyRecord { get; set; }
+    internal FamilyBranch Family;
 }
 
 internal sealed class Request
@@ -171,6 +229,7 @@ internal sealed class EngineClient
                 var input = new BinaryReader(pipe);
                 if (input.ReadInt32() != 1) throw new IOException(EngineWire.Get(input));
                 if (verb == "Mind") return EngineWire.ReadMind(input, session, number);
+                if (verb == "Family") return EngineWire.ReadFamily(input, session, number);
                 Reply result = EngineWire.ReadReply(input);
                 if (verb == "Status" || verb == "New" || verb == "Load" || verb == "Menu")
                     session = result.Session;
@@ -244,19 +303,19 @@ internal static class EngineWire
         Buffer.BlockCopy(bytes, 0, target, 0, bytes.Length);
     }
 
-    // Mind replies have a fixed header and at most one fixed-size record.
+    // Inspection replies have a fixed header and at most one fixed-size record.
     // No status, world list, live frame or chart data travels on this path.
-    static void WriteMind(BinaryWriter output, Reply reply)
+    static void WriteInspection(BinaryWriter output, Reply reply, byte[] record)
     {
         output.Write(Encoding.ASCII.GetBytes(reply.Session));
         output.Write(reply.Tick);
         output.Write(reply.Focus);
         output.Write(reply.Extinct);
-        output.Write(reply.MindRecord != null);
-        if (reply.MindRecord != null) output.Write(reply.MindRecord);
+        output.Write(record != null);
+        if (record != null) output.Write(record);
     }
 
-    internal static Reply ReadMind(BinaryReader input, string session, int id)
+    static Reply ReadInspection(BinaryReader input, string session, int id)
     {
         var reply = new Reply
         {
@@ -266,7 +325,21 @@ internal static class EngineWire
             Extinct = input.ReadBoolean()
         };
         if (reply.Session != session || reply.Focus != id || reply.Tick < 0)
-            throw new InvalidDataException("The decision belongs to a different selection.");
+            throw new InvalidDataException("The record belongs to a different selection.");
+        return reply;
+    }
+
+    internal static Reply ReadFamily(BinaryReader input, string session, int id)
+    {
+        Reply reply = ReadInspection(input, session, id);
+        if (input.ReadBoolean())
+            reply.Family = FamilyBranch.Decode(Exact(input, FamilyBranch.RecordBytes), id, reply.Tick);
+        return reply;
+    }
+
+    internal static Reply ReadMind(BinaryReader input, string session, int id)
+    {
+        Reply reply = ReadInspection(input, session, id);
         if (!input.ReadBoolean()) return reply;
         MindSample sample = MindSample.Decode(Exact(input, MindSample.RecordBytes));
         if (reply.Extinct || sample.Id != id || id <= 0 || sample.Tick < 0 || sample.Tick > reply.Tick ||
@@ -415,7 +488,8 @@ internal static class EngineWire
         {
             bool hasWarning = kind == Explore && !String.IsNullOrEmpty(reply.Warning);
             output.Write(hasWarning ? 2 : 1);
-            if (kind == Desktop && request.Verb == "Mind") WriteMind(output, reply);
+            if (kind == Desktop && request.Verb == "Mind") WriteInspection(output, reply, reply.MindRecord);
+            else if (kind == Desktop && request.Verb == "Family") WriteInspection(output, reply, reply.FamilyRecord);
             else if (kind == Desktop) WriteReply(output, reply);
             else
             {
