@@ -10,8 +10,8 @@ using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Threading;
 
-[assembly: AssemblyFileVersion("14.4.0.0")]
-[assembly: AssemblyInformationalVersion("14.4")]
+[assembly: AssemblyFileVersion("14.4.0.1")]
+[assembly: AssemblyInformationalVersion("14.x Discovery")]
 
 internal sealed partial class Dashboard
 {

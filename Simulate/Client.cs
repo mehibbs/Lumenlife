@@ -117,7 +117,7 @@ internal sealed class EngineClient
         string test = Environment.GetEnvironmentVariable("LUMENLIFE_PROFILE");
         if (!String.IsNullOrWhiteSpace(test)) return Path.GetFullPath(test);
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Lumenlife", "DeepTime144");
+            "Lumenlife", "DeepTimeDiscovery");
     }
 
     internal Reply Connect()
@@ -193,7 +193,7 @@ internal static class EngineWire
         using (var sha = SHA256.Create())
         {
             byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(identity + "|" + path));
-            return "Lumen144-" + BitConverter.ToString(hash, 0, 16).Replace("-", "");
+            return "LumenDiscovery-" + BitConverter.ToString(hash, 0, 16).Replace("-", "");
         }
     }
 

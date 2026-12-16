@@ -27,7 +27,7 @@ internal sealed class Checkpoint
 
     static byte[] Entropy(string id, string part)
     {
-        return Encoding.ASCII.GetBytes("Lumenlife.Engine.Wild.144." + id + "." + part);
+        return Encoding.ASCII.GetBytes("Lumenlife.Engine.Wild.Discovery." + id + "." + part);
     }
 
     static byte[] Protect(string id, string part, byte[] bytes)
