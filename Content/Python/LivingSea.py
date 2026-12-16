@@ -91,7 +91,7 @@ rock = field + """
     float layer = (chips-.5)*midMask + .70*(fault-.5);
 """
 
-def stone(m):
+def stone(m, mineral_finish=""):
     inputs = ("Site","BedCentre","Squall","Dye","Coverage")
     m.shader("BASE_COLOR", "Riven basalt, copper and salt", inputs, rock + """
         float lichen = smoothstep(.38,.60,Coverage)*smoothstep(.48,.86,bed+.55*layer);
@@ -100,7 +100,7 @@ def stone(m):
         mineral *= saturate(.57+.32*layer+.40*micro+.12*(bed-.5))*2.;
         mineral += float3(.092,.071,.052)*mark*(.18+.82*chips);
         mineral += float3(.18,.155,.10)*ice*nearMask;
-        return saturate(mineral*(1.-.27*wet));
+        """ + mineral_finish + """return saturate(mineral*(1.-.27*wet));
     """)
     m.shader("NORMAL", "Flakes, ledges and grains", inputs, rock + """
         // Derive stable normals from the grain in rock space. Screen
@@ -163,8 +163,9 @@ wash = field + """
     float shallows=exp2(-.013*depth);
 """
 
-def surface(m, clear):
+def surface(m, clear, foam_finish="", reflected_light=""):
     inputs=("Site","SurfaceUV","SimSeconds","Squall")
+    wash_layer = wash + foam_finish
     m.shader("NORMAL","Wind, capillary waves and undertow",inputs,"""
         float2 p=Site.xy;
         float t=SimSeconds;
@@ -188,22 +189,22 @@ def surface(m, clear):
         n*=(1.08+.33*broad.z+1.12*Squall+.62*SurfaceUV.y)*lerp(.46,1.,smoothstep(0.,65.,SurfaceUV.x));
         return normalize(float3(-n,1.));
     """)
-    m.shader("ROUGHNESS","Smooth troughs, broken crests",inputs,wash+"""
+    m.shader("ROUGHNESS","Smooth troughs, broken crests",inputs,wash_layer+"""
         return .155+.079*smoothstep(1.,24.,pixel)+.28*foam+.024*Squall;
     """)
     m.value("SPECULAR", .285)
-    m.shader("BASE_COLOR","Mineral wash",inputs+("Dye","Rim"),wash+"""
+    m.shader("BASE_COLOR","Mineral wash",inputs+("Dye","Rim"),wash_layer+"""
         float3 colour=lerp(Dye.rgb*float3(.52,.71,.86),float3(.073,.31,.266),shallows*.55);
         return saturate(lerp(colour*(1.-.48*Rim),float3(.59,.77,.74),foam));
     """)
-    m.shader("EMISSIVE_COLOR","Light under the swash",inputs+("Dye","SkyPower","Rim"),wash+"""
+    m.shader("EMISSIVE_COLOR","Light under the swash",inputs+("Dye","SkyPower","Rim"),wash_layer+"""
         float3 subsurface=Dye.rgb*float3(.11,.22,.29)+float3(.003,.011,.026);
         float2 q=wind*1.26+wav*.71;
         float focus=abs(sin(q.x-.67*wav.y)+.91*sin(q.y)+.61*sin(1.72*q.x+q.y));
         float shafts=exp2(-10.*focus)*resolved;
         float3 bed=float3(.044,.219,.182)*shallows*(.27+.62*breaking+.77*shafts);
         float3 fizz=float3(.42,.68,.63)*foam*(.29+.71*SkyPower);
-        return (subsurface+bed)*(1.-.69*Rim)*TRANSMISSION+fizz*(.44+.47*breaking);
+        """ + reflected_light + """return (subsurface+bed)*(1.-.69*Rim)*TRANSMISSION+fizz*(.44+.47*breaking);
     """.replace("TRANSMISSION","1.27" if clear else "1."))
     if clear:
         m.shader("OPACITY","Coverage of sea foam",inputs,wash+"""

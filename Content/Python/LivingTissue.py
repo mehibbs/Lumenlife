@@ -97,7 +97,7 @@ def eye(m):
     """)
 
 
-def glass(m):
+def glass(m, mantle_finish=""):
     # UV1.x 1 marks fins. 2..3 transitions from the pelagic bell to the
     # adult envelope. A value of 4 marks a soft contact under each planted pad.
     _normal(m)
@@ -164,7 +164,7 @@ def glass(m):
             veil += (1.-adult)*(sunlight*float3(.48,.96,1.)*(.33+.92*Rim) +
                     frost*(.23+.54*Rim+.49*filament*(.61+.58*crease)));
             veil += (.042+.19*Rim)*spectral + float3(.75,.82,1.)*sheen*sheen + .08*Dye.rgb*thick;
-        }
+        """ + mantle_finish + """}
         return veil;
     """)
     m.shader("OPACITY", "Film density and soft shadow", ("Rim", "Coverage", "TissueUV", "SurfaceUV"), """
