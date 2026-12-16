@@ -105,7 +105,7 @@ struct FDeepVisit
     bool Check(FLumeClock& Clock)
     {
         constexpr int32 Steps = 159;
-        const int32 PausedFrames = FlightProof ? 32 : 20;
+        const int32 PausedFrames = FlightProof ? 44 : 20;
         constexpr int32 ChangedFrames = 8;
         ++ProofFrames;
         if (ProofFrames == PausedFrames)
@@ -147,16 +147,8 @@ bool ALumeStage::EnterDesk(const FString& PipeName)
     if (!VisitState->Refresh(Simulation) || VisitState->Speed) return false;
 
     DeskVisit = MoveTemp(VisitState);
-    // Deactivation and reactivation can both happen between game ticks.
-    DeskVisit->Activation = FSlateApplication::Get().OnApplicationActivationStateChanged().AddWeakLambda(this,
-        [this](bool Active)
-        {
-            if (!Active)
-            {
-                bStartFlight = false;
-                MouseLook(false);
-            }
-        });
+    DeskVisit->Activation = FSlateApplication::Get().OnApplicationActivationStateChanged().AddUObject(
+        this, &ALumeStage::ExploreActivationChanged);
     auto& Frame = Simulation.Frame;
     int32 Focus = 0;
     FParse::Value(Args, TEXT("LumeFocus="), Focus);

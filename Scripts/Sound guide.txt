@@ -1,4 +1,4 @@
-Lumenlife 14.0   /   Deep Time
+Lumenlife 14.1   /   Deep Time
 
 Keep a question from a live sea, revisit the evidence after a long jump and share a picture story.
 
@@ -18,10 +18,9 @@ Watch movement, light and contact unfold on the water and beneath overlapping le
 
 Follow a frond after release or press 8 to advance a live sea.
 
-After the opening you can roam freely. Drag with the middle mouse button
-or hold Shift and use the arrows to pan. Right-drag to turn and use the
-wheel to zoom. Click a Lume to inspect it. Choose Follow or press 5 to
-travel with it. Move the camera to take back control.
+Fly with WASD and look around with the mouse. Q and E move down and up.
+Hold Shift to boost or use the wheel to change speed. Right-click for
+the cursor. Click a Lume to inspect it. Press 5 to follow. Ctrl+S saves.
 
 Press 6 to stay by a place or 7 to lock the camera. Repeat to release.
 H hides the controls. Home opens Worlds. Experiments start a new sea.
@@ -95,7 +94,7 @@ Levels are saved on this device. F1 shows the other controls during play.
 
 Music includes effects recorded into the classic films, including Hal's
 step and the first shared shelter. Sea and rain controls the separate
-weather and water. W changes the weather outside the mix. F2 toggles
+weather and water. Use the weather button in F1 Help. F2 toggles
 feeding and family captions.
 
 The music
@@ -112,5 +111,5 @@ These are Lumenlife's electronic performances of excerpts from historical
 scores. You can find the editions and adaptations in the source archive
 under Tools/Audio. The recordings and effects work offline.
 
-The desktop engine keeps its worlds in DeepTime140. Open older worlds in the
+The desktop engine keeps its worlds in DeepTime141. Open older worlds in the
 version that saved them.

@@ -107,6 +107,39 @@ struct FLumeFlightProof
         case 28: Key(EKeys::Escape, false); break;
         case 29:
             if (Stage.bHelp || Stage.Flying() || !Controller.bShowMouseCursor) return false;
+            Key(EKeys::RightMouseButton, true);
+            break;
+        case 30: Key(EKeys::RightMouseButton, false); break;
+        case 31:
+            if (!Stage.Flying()) return false;
+            Key(EKeys::LeftMouseButton, true);
+            break;
+        case 32: Key(EKeys::LeftMouseButton, false); break;
+        case 33:
+            // Follow has centred the Lume. Overlapping subjects may offer a choice.
+            if (Stage.Flying() || !Controller.bShowMouseCursor || (!Stage.bPanel && !Stage.FrondPicker)) return false;
+            Key(EKeys::Escape, true);
+            break;
+        case 34: Key(EKeys::Escape, false); break;
+        case 35:
+            if (Stage.bPanel || Stage.FrondPicker) return false;
+            PreviousEye = Eye;
+            Key(EKeys::E, true);
+            break;
+        case 36: Key(EKeys::E, false); break;
+        case 37:
+            if (!Moved(FVector::UpVector)) return false;
+            PreviousEye = Eye;
+            Key(EKeys::Q, true);
+            break;
+        case 38: Key(EKeys::Q, false); break;
+        case 39:
+            if (!Moved(-FVector::UpVector)) return false;
+            Stage.ExploreActivationChanged(false);
+            Stage.ExploreActivationChanged(true);
+            break;
+        case 40:
+            if (Stage.Flying() || !Controller.bShowMouseCursor) return false;
             break;
         }
         return true;

@@ -1,4 +1,4 @@
-# Lumenlife · Deep Time
+# Lumenlife 14.1 · Deep Time
 
 Open **Lumenlife.exe** in the complete Windows folder. Keep the engine, the DLL and the Lumenlife subfolder together.
 
@@ -32,7 +32,7 @@ Closing the dashboard offers background play or save and exit. You can remember 
 
 The engine autosaves every five real minutes in either view. Save manually before leaving if you want a specific point protected. Each save replaces the present and keeps one recovery copy. A failed autosave leaves the simulation running and retries. Check the warning and save again before quitting. Unsaved progress can be lost if the engine stops unexpectedly.
 
-Worlds are private to your Windows account under `%LOCALAPPDATA%\Lumenlife\DeepTime140\Worlds`. This build uses its own save format. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
+Worlds are private to your Windows account under `%LOCALAPPDATA%\Lumenlife\DeepTime141\Worlds`. This build uses its own save format. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
 
 If the last Lume dies, the run ends. The empty world remains available. Start another world to try a different sea.
 

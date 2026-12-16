@@ -18,7 +18,7 @@ Eventually we’d love to see populations evolve in isolation on a finite planet
 
 ## How do I play?
 
-**Lumenlife · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
+**Lumenlife 14.1 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
 
 1. **Start a sea.** Choose **New World** for the cinematic opening in 3D or **New World · Quick Start** to watch a fresh sea at 100× in Simulate.
 2. **Spot a change.** Watch the population and the number of surviving founding lines. Select a Lume on the map to pause, then choose **Open in 3D**.

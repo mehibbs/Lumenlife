@@ -4,6 +4,16 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 
+// Deactivation and reactivation can both happen between game ticks.
+void ALumeStage::ExploreActivationChanged(bool Active)
+{
+    if (!Active)
+    {
+        bStartFlight = false;
+        MouseLook(false);
+    }
+}
+
 void ALumeStage::MouseLook(bool Enable)
 {
     if (bMouseLook == Enable)

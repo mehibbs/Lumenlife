@@ -108,6 +108,7 @@ public:
     bool UpdateDesk();
     void SaveAtDesk();
     bool Flying() const { return bMouseLook; }
+    void ExploreActivationChanged(bool Active);
     void CheckLiveFocus(int32 Prior);
     bool bTideChoice = false;
     FLumeFastClock FastClock;
