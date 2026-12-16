@@ -38,7 +38,8 @@ internal sealed partial class Dashboard
 
     void BindDesktop()
     {
-        Click("CancelVisit", () => cancelVisit = true);
+        // This is the one command that must work while a launch is busy.
+        B("CancelVisit").Click += delegate { if (visiting) cancelVisit = true; };
         using (var icon = WaveIcon())
             window.Icon = Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty,
                                                              BitmapSizeOptions.FromEmptyOptions());

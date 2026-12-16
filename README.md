@@ -141,7 +141,7 @@ A motor trace retains **84%** of its previous contribution at each decision. Aft
 
 ### Did the lesson help Zora?
 
-A Lume can also learn by **imitation**. In [one recorded encounter](Notes/Research.md#one-turn-from-input-to-motion), a young Lume called Zora copies an adult called Hal shortly after he takes energy from her. Hal’s turn is negative. **Will Zora actually turn the same way?**
+A Lume can also learn by **imitation**. In [an earlier experiment in Opal Deep](Notes/Research.md#one-turn-from-input-to-motion), a young Lume called Zora copies an adult called Hal shortly after he takes energy from her. Hal’s turn is negative. **Will Zora actually turn the same way?**
 
 At tick 6,070 we replayed the encounter twice. Zora chose Hal in both copies. In one copy we prevented the lesson from changing her movement and grip weights. Her sensory readings, incoming memory and random variation were identical.
 

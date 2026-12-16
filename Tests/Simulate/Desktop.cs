@@ -100,6 +100,31 @@ internal static class DesktopProof
         using (var stream = File.Create(Path.Combine(output, name + ".png"))) encoder.Save(stream);
     }
 
+    static void CheckBusyCancel()
+    {
+        Type type = dashboard.GetType();
+        var overlay = type.GetMethod("Overlay", Instance);
+        var button = (Button)window.FindName("CancelVisit");
+        type.GetField("busy", Instance).SetValue(dashboard, true);
+        type.GetField("visiting", Instance).SetValue(dashboard, true);
+        try
+        {
+            overlay.Invoke(dashboard, new object[] { "Waiting" });
+            button.Visibility = Visibility.Visible;
+            Require(button.IsEnabled, "Visit recovery button disabled while launching");
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Require((bool)Get(dashboard, "cancelVisit"), "Busy launch ignored the recovery click");
+            Console.WriteLine("PASS Return to Simulate during a busy launch");
+        }
+        finally
+        {
+            button.Visibility = Visibility.Collapsed;
+            foreach (string flag in new[] { "busy", "visiting", "cancelVisit" })
+                type.GetField(flag, Instance).SetValue(dashboard, false);
+            overlay.Invoke(dashboard, new object[] { null });
+        }
+    }
+
     static void InspectHistory(long firstTick)
     {
         object chart = ((IDictionary)Get(dashboard, "draws"))["Chart"];
@@ -178,6 +203,7 @@ internal static class DesktopProof
         string id = (string)Get(state, "Id");
         long tick = (long)Get(state, "Tick");
         Require(tick > 0 && (int)Get(state, "Speed") == 0, "Pause");
+        CheckBusyCancel();
         foreach (var chart in new[] { "People", "Traits", "Work" })
         {
             Click(chart);
