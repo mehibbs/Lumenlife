@@ -212,8 +212,11 @@ internal static partial class DesktopProof
         Require((long)Get(chart, "inspectedTick") > 0, "Right did not move the cursor");
         KeyPress((UIElement)chart, Key.End);
         Require(Get(chart, "inspectedTick") == null, "End did not return to live readings");
-        Click("Recent");
-        Click("All");
+        var range = (ComboBox)window.FindName("Ranges");
+        KeyPress(range, Key.Down);
+        Require(range.SelectedIndex == 1, "Keyboard range choice failed");
+        KeyPress(range, Key.Up);
+        Require(range.SelectedIndex == 0, "Keyboard return to All time failed");
         var notes = (StackPanel)window.FindName("Notes");
         var note = (Button)notes.Children[0];
         note.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -264,6 +267,86 @@ internal static partial class DesktopProof
         Require(top >= 0 && bottom <= height && bottom > top, "Lume facts out of view in " + name);
     }
 
+    static void CheckChartRanges(UIElement chart)
+    {
+        var range = (ComboBox)window.FindName("Ranges");
+        Require(range.Items.Count == 5 && range.SelectedIndex == 0 &&
+            AutomationProperties.GetHelpText(range).Contains("smooth"), "Missing range choices or help");
+        foreach (var tab in new[] { "People", "Traits", "Work", "Movement", "TraitSummary" })
+            Require(AutomationProperties.GetHelpText((UIElement)window.FindName(tab)).Length > 60, tab + " help missing");
+        int[] minutes = { 0, 1, 5, 10, 15 };
+        for (int i = 1; i < minutes.Length; ++i)
+        {
+            range.SelectedIndex = i;
+            Complete();
+            Capture("Live", "Recent" + minutes[i]);
+            Require(Get(chart, "inspectedTick") == null && (int)Get(chart, "smoothingRadius") == 0,
+                "Recent samples should be raw and start live");
+            KeyPress(chart, Key.Home);
+            long oldest = Math.Max(0, 9600 - minutes[i] * 960);
+            Require((long)Get(chart, "inspectedTick") == oldest, "Wrong range for " + range.SelectedItem);
+            KeyPress(chart, Key.Left);
+            Require((long)Get(chart, "inspectedTick") == oldest, "Left escaped the selected window");
+        }
+        range.SelectedIndex = 1;
+        Complete();
+        var notes = (StackPanel)window.FindName("Notes");
+        ((Button)notes.Children[notes.Children.Count - 1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Complete();
+        Require(range.SelectedIndex == 0 && (long)Get(chart, "inspectedTick") == 0, "Old note missed All time");
+        Click("Latest");
+        Click("Traits");
+        Capture("Live", "TraitsTrend");
+        var genes = (FrameworkElement)((IDictionary)Get(dashboard, "draws"))["Genes"];
+        var updateTip = chart.GetType().GetMethod("UpdateChartTip", Instance);
+        var chartTip = (ToolTip)((FrameworkElement)chart).ToolTip;
+        var geneTip = (ToolTip)genes.ToolTip;
+        Require(chartTip.Style != null && geneTip.Style != null, "Chart tips lost wrapping and contrast");
+        string[] names = { "Fang", "Armour", "Veil", "Burst", "Scavenging" };
+        for (int i = 0; i < names.Length; ++i)
+        {
+            double t = (i + .5) / names.Length;
+            double y = (double)Get(chart, "top") * (1 - t) + (double)Get(chart, "bottom") * t;
+            updateTip.Invoke(chart, new object[] { y });
+            updateTip.Invoke(genes, new object[] { genes.ActualHeight * t });
+            string help = (string)chartTip.Content;
+            Require(help.Contains(names[i]) && help == (string)geneTip.Content,
+                names[i] + " row help missing or mismatched");
+        }
+        CheckTrend(chart);
+        Console.WriteLine("PASS smooth trends, raw peaks, trait gaps and help, ranges, keyboard and older notes");
+    }
+
+    static void CheckTrend(UIElement chart)
+    {
+        // Use a detached observation with one isolated spike, then a gap.
+        Type frameType = Get(chart, "frame").GetType();
+        object frame = Activator.CreateInstance(frameType, true);
+        frameType.GetField("Count", Instance).SetValue(frame, 7);
+        frameType.GetProperty("Tick", Instance).SetValue(frame, 384L, null);
+        var series = (double[])Get(frame, "Series");
+        for (int i = 0; i < 7; ++i)
+        {
+            series[24*i] = i * 64;
+            series[24*i + 1] = 10;
+            series[24*i + 16] = i == 3 ? 100 : 20;
+        }
+        Type type = chart.GetType();
+        var graph = (UIElement)Activator.CreateInstance(type, Instance, null, new object[] { frame, "Chart" }, null);
+        type.GetField("Mode", Instance).SetValue(graph, 1);
+        graph.Measure(new Size(500, 250));
+        graph.Arrange(new Rect(0, 0, 500, 250));
+        var trend = type.GetMethod("Trend", Instance);
+        object[] atPeak = { 3, 16 };
+        double smoothed = (double)trend.Invoke(graph, atPeak);
+        Require(smoothed > 20 && smoothed < 100, "All time did not smooth the spike");
+        type.GetMethod("Inspect", Instance).Invoke(graph, new object[] { 192L });
+        Require(((double[])Get(graph, "held"))[16] == 100, "Lost raw peak");
+        series[2*24 + 1] = 0;
+        series[4*24 + 4] = 2;
+        Require((double)trend.Invoke(graph, atPeak) == 100, "Smoothed across a gap or era boundary");
+    }
+
     static void CheckMovement()
     {
         var call = client.GetType().GetMethod("Call", Instance);
@@ -277,8 +360,7 @@ internal static partial class DesktopProof
         string counts = AutomationProperties.GetItemStatus(chart);
         Require(counts.Contains("Walking 50") && counts.Contains("Swimming 12"), "Wild 91638 movement at 9600");
         KeyPress(chart, Key.Home);
-        Click("Recent");
-        Click("All");
+        CheckChartRanges(chart);
         Click("Work");
         Capture("Live", "Building", 1280, 800);
         KeyPress((UIElement)window.FindName("Map"), Key.Right);

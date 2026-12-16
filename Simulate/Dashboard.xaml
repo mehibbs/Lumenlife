@@ -114,6 +114,57 @@
       <Setter Property="Height" Value="30"/><Setter Property="FontSize" Value="13"/>
       <Setter Property="Padding" Value="8,0"/><Setter Property="Margin" Value="0,0,5,0"/>
     </Style>
+    <Style x:Key="ChartRange" TargetType="ComboBox">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Foreground" Value="#79E3CB"/>
+      <Setter Property="ItemContainerStyle">
+        <Setter.Value><Style TargetType="ComboBoxItem">
+          <Setter Property="Template">
+            <Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+              <Border Name="Row" Background="Transparent" Padding="10,6" TextElement.Foreground="#ECF5F6">
+                <ContentPresenter/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="TextElement.Foreground" Value="#79E3CB"/></Trigger>
+                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Row" Property="Background" Value="#29504F"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value>
+          </Setter>
+        </Style></Setter.Value>
+      </Setter>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="ComboBox">
+          <Grid>
+            <ToggleButton Focusable="False" ClickMode="Press" Cursor="Hand"
+                IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+              <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                  <Border Background="Transparent"/>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <Border Name="Rim" IsHitTestVisible="False" Background="#1A303A" CornerRadius="6"
+                    BorderBrush="#437576" BorderThickness="2" Padding="8,0">
+              <DockPanel VerticalAlignment="Center">
+                <Path DockPanel.Dock="Right" Margin="9,0,0,0" Data="M0 0 L4 4 L8 0" VerticalAlignment="Center"
+                      Stroke="#79E3CB" StrokeThickness="1.6"/>
+                <ContentPresenter Content="{TemplateBinding SelectionBoxItem}"/>
+              </DockPanel>
+            </Border>
+            <Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True">
+              <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                      Background="#152D37" BorderBrush="#437576" BorderThickness="1" Padding="2" CornerRadius="5">
+                <ItemsPresenter/>
+              </Border>
+            </Popup>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="#B7F7E6"/></Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Rim" Property="BorderBrush" Value="#FFF5BD"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Milestone" TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
@@ -427,13 +478,11 @@
                         <Button Name="People" Style="{StaticResource Tab}" Content="Population"/>
                         <Button Name="Traits" Style="{StaticResource Tab}" Content="Traits"/>
                         <Button Name="Work" Style="{StaticResource Tab}" Content="Building"/>
-                        <Button Name="Movement" Style="{StaticResource Tab}" Content="Movement" ToolTip="Compare how many Lumes are walking or swimming at each sample. These counts add up to the living population."/>
+                        <Button Name="Movement" Style="{StaticResource Tab}" Content="Movement"/>
                         <Button Name="Lume" Style="{StaticResource Tab}" Content="Lume" Visibility="Collapsed" ToolTip="Show the selected Lume as it is now."/>
                       </StackPanel>
-                      <StackPanel Name="Ranges" Margin="14,0,0,0" Orientation="Horizontal">
-                        <Button Name="All" Style="{StaticResource Tab}" Content="All time"/>
-                        <Button Name="Recent" Style="{StaticResource Tab}" Content="Recent" ToolTip="Last 256 samples, approximately 17 minutes of world time"/>
-                      </StackPanel>
+                      <ComboBox Name="Ranges" Style="{StaticResource ChartRange}" Width="124" Height="30" Margin="6,0,0,0"
+                                AutomationProperties.Name="Chart range in world time"/>
                     </WrapPanel>
                     <Grid>
                       <DockPanel Name="History">
@@ -498,9 +547,9 @@
                 <Grid Name="Details" Grid.Row="4">
                   <Grid.ColumnDefinitions><ColumnDefinition Width="1.08*"/><ColumnDefinition Width="9"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                   <Border Style="{StaticResource Section}">
-                    <DockPanel><TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}">Inherited traits</TextBlock>
+                    <DockPanel Name="TraitSummary" Background="Transparent"><TextBlock DockPanel.Dock="Top" Style="{StaticResource Title}">Inherited traits</TextBlock>
                       <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" Margin="0,2,0,6" TextWrapping="Wrap">Living average  ·  marks show founders</TextBlock>
-                      <Border Name="Genes"/>
+                      <Border Name="Genes" Cursor="Help"/>
                     </DockPanel>
                   </Border>
                   <Border Style="{StaticResource Section}" Grid.Column="2">

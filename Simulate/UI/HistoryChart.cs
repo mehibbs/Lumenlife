@@ -21,7 +21,9 @@ internal sealed partial class Surface
 
     // Each history ends at the live observation, which may fall between samples.
     // Never give that last interval the width of a full sampling period.
-    int samples, pick;
+    int first, samples, pick, smoothingRadius;
+    bool allTime = true;
+    internal long FirstTick { get { return (long)Sample(first, Metric.Tick); } }
     double start, end, left, right, top, bottom;
     long? inspectedTick;
     readonly double[] held = new double[24];
@@ -64,10 +66,16 @@ internal sealed partial class Surface
         InvalidateVisual();
     }
 
-    internal void CheckRange()
+    internal void CheckRange(int minutes)
     {
-        if (inspectedTick.HasValue && frame.Count > 0 && inspectedTick.Value < frame.Series[0])
-            Inspect(null);
+        allTime = minutes == 0;
+        first = 0;
+        // A live endpoint can land between scheduled samples. Only offer
+        // actual observations in the chosen window, including for Home.
+        long cutoff = frame.Tick - minutes * 60L * 16;
+        if (!allTime)
+            while (first < frame.Count && Sample(first, Metric.Tick) < cutoff) ++first;
+        if (inspectedTick.HasValue && inspectedTick.Value < FirstTick) Inspect(null);
     }
 
     int LastSample()
@@ -78,14 +86,14 @@ internal sealed partial class Surface
 
     int NearestSample(double tick)
     {
-        int lo = 0, hi = LastSample();
+        int lo = first, hi = LastSample();
         while (lo < hi)
         {
             int mid = lo + (hi - lo) / 2;
             if (Sample(mid, Metric.Tick) < tick) lo = mid + 1;
             else hi = mid;
         }
-        if (lo > 0 && tick - Sample(lo-1, Metric.Tick) <= Sample(lo, Metric.Tick) - tick) --lo;
+        if (lo > first && tick - Sample(lo-1, Metric.Tick) <= Sample(lo, Metric.Tick) - tick) --lo;
         return lo;
     }
 
@@ -96,14 +104,14 @@ internal sealed partial class Surface
         if (args.Key == Key.Left)
         {
             if (!inspectedTick.HasValue || Sample(current, Metric.Tick) >= inspectedTick.Value)
-                current = Math.Max(0, current - 1);
+                current = Math.Max(first, current - 1);
         }
         else if (args.Key == Key.Right)
         {
             if (!inspectedTick.HasValue || Sample(current, Metric.Tick) <= inspectedTick.Value)
                 current = Math.Min(last, current + 1);
         }
-        else if (args.Key == Key.Home) current = 0;
+        else if (args.Key == Key.Home) current = first;
         else if (args.Key == Key.End) current = last;
         else return;
         Inspect(current == last ? (long?)null : (long)Sample(current, Metric.Tick));
@@ -137,14 +145,16 @@ internal sealed partial class Surface
     void Chart()
     {
         samples = LastSample() + 1;
-        start = Sample(0, Metric.Tick);
+        start = FirstTick;
+        // Widen the filter with denser histories, capped at 25 samples.
+        smoothingRadius = allTime && samples >= 3 ? Math.Min(12, 1 + samples / 50) : 0;
         end = frame.Tick;
         bool paired = Mode == 0 || Mode == 3;
         int[] keys = Mode == 0 ? Population : Mode == 1 ? Averages : Mode == 2 ? Building : Movement;
         string[] names = Mode == 0 ? PopulationNames : Mode == 1 ? Traits : Mode == 2 ? BuildingNames : MovementNames;
         bool traits = Mode == 1;
         double low = traits ? 100 : 0, high = 0;
-        for (int i = 0; i < samples; ++i)
+        for (int i = first; i < samples; ++i)
         {
             if (traits && Sample(i, Metric.Living) == 0) continue;
             foreach (int key in keys)
@@ -167,12 +177,21 @@ internal sealed partial class Surface
         if (bottom <= top || right <= left) return;
 
         pick = inspectedTick.HasValue ? NearestSample(inspectedTick.Value) : samples - 1;
+        UpdateChartTip(IsMouseOver ? Mouse.GetPosition(this).Y : -1);
         bool hovering = mouse >= left && mouse <= right;
         if (hovering) pick = NearestSample(start + (end - start) * (mouse - left) / (right - left));
         string time = Frame.Time((long)Reading(Metric.Tick));
         bool readingSample = hovering || IsKeyboardFocused || inspectedTick.HasValue;
-        string prompt = readingSample ? (width >= 480 ? "Sample " : "") + time :
-            width >= 520 ? "Hover to inspect   ·   Click to hold" : "Click to inspect";
+        string prompt;
+        if (readingSample)
+        {
+            prompt = (width >= 480 ? "Sample " : "") + time;
+            if (smoothingRadius > 0 && width >= 560) prompt = "Smoothed   ·   Raw " + time;
+        }
+        else if (smoothingRadius > 0)
+            prompt = width >= 520 ? "Smoothed   ·   Click for samples" : "Smoothed";
+        else
+            prompt = width >= 520 ? "Hover to inspect   ·   Click to hold" : "Click to inspect";
         Text(prompt, width - (inspectedTick.HasValue ? 70 : 5), 6, 12,
              readingSample ? White : Muted, readingSample, 1);
         string[] values = new string[keys.Length];
@@ -184,6 +203,7 @@ internal sealed partial class Surface
             reading.Append(", ").Append(names[j]).Append(" ").Append(values[j]);
         }
         AutomationProperties.SetItemStatus(this, reading.ToString());
+        AutomationProperties.SetHelpText(this, ChartHelp.ForMode(Mode) + " " + ChartHelp.Range);
 
         if (paired) PairedChart(keys, names, high, values);
         else HistoryRows(keys, names, values, low, high);
@@ -266,7 +286,7 @@ internal sealed partial class Surface
             if (!traits)
             {
                 high = Reading(keys[j]);
-                for (int i = 0; i < samples; ++i) high = Math.Max(high, Sample(i, keys[j]));
+                for (int i = first; i < samples; ++i) high = Math.Max(high, Sample(i, keys[j]));
                 if (high > 0) Text("0–" + high.ToString("N0"), 4, y + row / 2, 12, Muted);
             }
             Text(names[j], 4, y + row / 2 - (!traits && high > 0 ? 18 : 9), 13, White);
@@ -277,23 +297,54 @@ internal sealed partial class Surface
         }
     }
 
-    void Trace(int key, Brush ink, double upper, double lower, double min, double max, bool dashed)
+    bool Gap(int index)
+    {
+        return Mode == 1 && Sample(index, Metric.Living) == 0;
+    }
+
+    // Centre a triangular average on each retained sample. Stop on either
+    // side of an era boundary or missing trait mean. Keep the endpoints
+    // exact so the trend still meets the latest reading.
+    double Trend(int index, int key)
+    {
+        double value = Sample(index, key);
+        if (index == first || index == samples - 1) return value;
+        double era = Sample(index, Metric.Era);
+        int weight = smoothingRadius + 1;
+        double sum = weight * value;
+        for (int direction = -1; direction <= 1; direction += 2)
+        {
+            int neighbour = index;
+            for (int w = smoothingRadius; w > 0; --w)
+            {
+                neighbour += direction;
+                if (neighbour < first || neighbour >= samples || Gap(neighbour) ||
+                    Sample(neighbour, Metric.Era) != era) break;
+                sum += w * Sample(neighbour, key);
+                weight += w;
+            }
+        }
+        return sum / weight;
+    }
+
+    StreamGeometry TracePath(int key, double upper, double lower, double min, double max, bool smooth)
     {
         var path = new StreamGeometry();
         bool open = false;
         Point previous = new Point();
         using (var line = path.Open())
         {
-            for (int i = 0; i < samples; ++i)
+            for (int i = first; i < samples; ++i)
             {
-                bool gap = Mode == 1 && Sample(i, Metric.Living) == 0;
+                bool gap = Gap(i);
                 if (open && (gap || Sample(i, Metric.Era) != Sample(i-1, Metric.Era)))
                 {
                     line.LineTo(new Point(previous.X, lower), false, false);
                     open = false;
                 }
                 if (gap) continue;
-                double fraction = (Sample(i, key) - min) / (max - min);
+                double value = smooth ? Trend(i, key) : Sample(i, key);
+                double fraction = (value - min) / (max - min);
                 Point point = new Point(SampleX(i), lower - fraction * (lower - upper));
                 // Fill closes implicitly. A closed stroke would draw a false
                 // second trace along the baseline of every series.
@@ -305,7 +356,19 @@ internal sealed partial class Surface
             if (open) line.LineTo(new Point(previous.X, lower), false, false);
         }
         path.Freeze();
+        return path;
+    }
+
+    void Trace(int key, Brush ink, double upper, double lower, double min, double max, bool dashed)
+    {
         Color colour = ((SolidColorBrush)ink).Color;
+        bool smooth = smoothingRadius > 0;
+        if (smooth)
+        {
+            var faint = new SolidColorBrush(Color.FromArgb(72, colour.R, colour.G, colour.B));
+            canvas.DrawGeometry(null, new Pen(faint, 1), TracePath(key, upper, lower, min, max, false));
+        }
+        var path = TracePath(key, upper, lower, min, max, smooth);
         var wash = new LinearGradientBrush(Color.FromArgb(72, colour.R, colour.G, colour.B),
             Color.FromArgb(5, colour.R, colour.G, colour.B), 90);
         wash.Freeze();
