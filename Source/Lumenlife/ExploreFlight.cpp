@@ -1,8 +1,28 @@
 #include "ExploreFlight.h"
 #include "Landfall.h"
 #include "Camera/CameraComponent.h"
+#include "GameFramework/PlayerInput.h"
+#include "KeyState.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+
+namespace
+{
+bool HeldAtPress(const FKeyState* Modifier, uint32 Press)
+{
+    if (!Modifier)
+        return false;
+
+    // Unreal numbers all transitions in a frame in arrival order. The
+    // first transition after S tells us the state just before it changed.
+    const auto Later = [Press](uint32 Event) { return Event > Press; };
+    const uint32* Down = Modifier->EventCounts[IE_Pressed].FindByPredicate(Later);
+    const uint32* Up = Modifier->EventCounts[IE_Released].FindByPredicate(Later);
+    if (Down || Up)
+        return Up && (!Down || *Up < *Down);
+    return Modifier->bDown;
+}
+}
 
 // Deactivation and reactivation can both happen between game ticks.
 void ALumeStage::ExploreActivationChanged(bool Active)
@@ -45,8 +65,14 @@ bool ALumeStage::FlightInput()
     const auto Pressed = [this](FKey Key) { return Observer->WasInputKeyJustPressed(Key); };
     const bool Ctrl = Observer->IsInputKeyDown(EKeys::LeftControl) || Observer->IsInputKeyDown(EKeys::RightControl);
     // Releasing Ctrl first must not turn a save into backward movement.
-    if (Pressed(EKeys::S))
-        bSaveChord = Ctrl;
+    const UPlayerInput* Keys = Observer->PlayerInput;
+    const FKeyState* Back = Keys ? Keys->GetKeyState(EKeys::S) : nullptr;
+    if (Back && !Back->EventCounts[IE_Pressed].IsEmpty())
+    {
+        const uint32 Press = Back->EventCounts[IE_Pressed].Last();
+        bSaveChord = HeldAtPress(Keys->GetKeyState(EKeys::LeftControl), Press)
+            || HeldAtPress(Keys->GetKeyState(EKeys::RightControl), Press);
+    }
     else if (!Observer->IsInputKeyDown(EKeys::S))
         bSaveChord = false;
 
@@ -96,7 +122,7 @@ bool ALumeStage::FlightInput()
         return true;
     }
     const bool Toggle = Pressed(EKeys::RightMouseButton);
-    const bool Travel = !Ctrl && (Pressed(EKeys::W) || Pressed(EKeys::A) || Pressed(EKeys::S) ||
+    const bool Travel = !Ctrl && (Pressed(EKeys::W) || Pressed(EKeys::A) || (Pressed(EKeys::S) && !bSaveChord) ||
         Pressed(EKeys::D) || Pressed(EKeys::Q) || Pressed(EKeys::E));
     if (Toggle || (!bMouseLook && (Travel || bStartFlight)))
     {

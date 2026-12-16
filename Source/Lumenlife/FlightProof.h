@@ -75,9 +75,12 @@ struct FLumeFlightProof
             if (!Stage.Flying()) return false;
             PreviousEye = Eye;
             Key(EKeys::LeftControl, true);
-            Key(EKeys::S, true);
             break;
-        case 17: Key(EKeys::LeftControl, false); break;
+        case 17:
+            // Both events reach the same input pass. S must still save.
+            Key(EKeys::S, true);
+            Key(EKeys::LeftControl, false);
+            break;
         case 18: Key(EKeys::S, false); break;
         case 19:
             if (Stage.Flash != TEXT("World saved") || !Eye.Equals(PreviousEye, 1.e-5)) return false;
@@ -140,6 +143,16 @@ struct FLumeFlightProof
             break;
         case 40:
             if (Stage.Flying() || !Controller.bShowMouseCursor) return false;
+            PreviousEye = Eye;
+            Stage.Flash.Reset();
+            Key(EKeys::RightControl, true);
+            Key(EKeys::S, true);
+            Key(EKeys::RightControl, false);
+            break;
+        case 41: Key(EKeys::S, false); break;
+        case 42:
+            if (Stage.Flying() || !Controller.bShowMouseCursor ||
+                Stage.Flash != TEXT("World saved") || !Eye.Equals(PreviousEye, 1.e-5)) return false;
             break;
         }
         return true;
