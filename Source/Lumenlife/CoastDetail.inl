@@ -54,81 +54,167 @@ static void Basalt(FPatch& M,const FLumeFrame& F,const FVector& P,const FVector&
     }
 }
 
+// Short, fluted cups grow in colonies along the fractures. The mouth
+// slopes into a dark centre. Each foot is buried in the actual bed triangle.
+static void ReefCup(FPatch& M,const FLumeFrame& F,const FVector& Root,float Radius,
+                    float Heading,FLinearColor Lip,FRandomStream& Rng)
+{
+    constexpr int32 Sides=7;
+    const FVector N=ShelfNormal(F,Root);
+    const FVector Side=FVector::CrossProduct(N,Azimuth(Heading)).GetSafeNormal();
+    const FVector Along=FVector::CrossProduct(Side,N);
+    const FVector Axis=(N+Along*Rng.FRandRange(-.33f,.33f)).GetSafeNormal();
+    const float Height=Radius*Rng.FRandRange(.83f,1.62f);
+    const FLinearColor Shade(.056f,.034f,.058f,.19f);
+    const auto Add=[&](FVector P,FVector Normal,FLinearColor Dye)
+    {
+        return M.V(P,Normal,Dye,FVector2D(P.X/320.,P.Y/320.));
+    };
+    const int32 CentreIndex=Add(Root+Axis*(Height*.51f),Axis,Shade);
+    for(int32 K=0;K<Sides;++K)
+    {
+        const float Angle=Tau*K/Sides;
+        const FVector D=Along*FMath::Cos(Angle)+Side*FMath::Sin(Angle);
+        const float Width=Radius*Rng.FRandRange(.86f,1.09f);
+        const FVector Top=Root+Axis*(Height+Radius*.16f*FMath::Sin(3.f*Angle));
+        FVector Foot=Root+D*(Width*.65f);
+        Foot.Z=ShelfPoint(F,Foot.X,Foot.Y)-1.5;
+        Add(Foot,D,Shade);
+        Add(Top+D*Width,(D+.62*N).GetSafeNormal(),Mix(Shade,Lip,K%2?.67f:.91f));
+        Add(Top+D*(Width*.68f),(.84*N-D*.37).GetSafeNormal(),Lip);
+    }
+    for(int32 K=0;K<Sides;++K)
+    {
+        const int32 A=CentreIndex+1+3*K;
+        const int32 B=CentreIndex+1+3*((K+1)%Sides);
+        M.ReverseStrip(A,B-A);
+        M.ReverseStrip(A+1,B-A);
+        M.Face(CentreIndex,B+2,A+2);
+    }
+}
+
 static void Scree(const FLumeFrame& F,FPatch& M,bool Showcase)
 {
-    FRandomStream Rng(int32(F.Seed^0x665d259fu));
-    // Scatter groups along a shared fault direction. Near-flat surfaces get
-    // thin flakes, while the edges of steeper shelves expose thicker blocks.
-    for(int32 K=0;K<(Showcase?5810:3720);++K)
+    FRandomStream Sites(int32(F.Seed^0x665d259fu));
+    // Keep site selection independent of the detail at each fracture.
+    for(int32 K=0;K<(Showcase?5490:3520);++K)
     {
-        const float X=Rng.FRandRange(155.f,FLumeFrame::Width-155.f);
-        const float Y=Rng.FRandRange(155.f,FLumeFrame::Depth-155.f);
+        const float X=Sites.FRandRange(155.f,FLumeFrame::Width-155.f);
+        const float Y=Sites.FRandRange(155.f,FLumeFrame::Depth-155.f);
         const float H=F.Elevation(X,Y);
         const float Fault=Grain(X*.0023,Y*.0031);
         if(H<103.f||Fault<-.30f)continue;
+        FRandomStream Rng(int32(F.Seed^(uint32(K)*0x85ebca6bu)));
         const float Dry=Fade(150.f,209.f,H);
         const FVector P(X,Y,0.);
         const FVector N=ShelfNormal(F,P);
         const float Cliff=Fade(.06f,.42f,1.f-float(N.Z));
         const float Angle=-.46f+.94f*Fault+Rng.FRandRange(-.31f,.31f);
         const FVector Line=Azimuth(Angle), Across(-Line.Y,Line.X,0);
-        const float Scale=Rng.FRandRange(17.f,58.f)*(.84f+.29f*Cliff);
-        FLinearColor Tone=Mix(FLinearColor(.052f,.046f,.069f),FLinearColor(.194f,.167f,.178f),Rng.FRand());
+        const float Scale=Rng.FRandRange(19.f,64.f)*(.84f+.29f*Cliff);
+        FLinearColor Tone=Mix(FLinearColor(.045f,.055f,.085f),FLinearColor(.203f,.18f,.187f),Rng.FRand());
         if(F.bWild)Tone=Mix(Tone,FLinearColor(.27f,.108f,.071f),Dry*.69f);
-        const int32 Chips=Rng.RandRange(2,5);
+
+        // One broken slab, a partly exposed sister slab and a tapering
+        // spray of loose chips beyond their shared edge.
+        const float Edge=Rng.FRand()<.5f?-1.f:1.f;
+        const int32 Chips=Rng.RandRange(3,7);
         for(int32 J=0;J<Chips;++J)
         {
-            const float Along=Rng.FRandRange(-1.48f,1.48f);
-            const float Cross=Rng.FRandRange(-.68f,.68f);
+            const float Along=J<2?Rng.FRandRange(-.34f,.34f):Rng.FRandRange(-1.24f,1.24f);
+            const float Cross=Edge*(J<2?.42f:Rng.FRandRange(.56f,1.31f));
             const FVector At=J?P+Scale*(Line*Along+Across*Cross):P;
-            const float Size=J?Scale*Rng.FRandRange(.18f,.54f):Scale;
-            const float Rise=FMath::Min(4.7f+Cliff*4.9f,Size*(.122f+.105f*Cliff));
-            const float Tint=Rng.FRandRange(.82f,1.43f);
-            Basalt(M,F,At,Azimuth(Angle+Rng.FRandRange(-.21f,.21f)),(K+J)%3,Size,Rise,Tone*Tint,Rng);
+            const float Size=Scale*(J==0?1.f:J==1?Rng.FRandRange(.44f,.79f):Rng.FRandRange(.085f,.34f));
+            const float Rise=FMath::Min(5.8f+Cliff*3.3f,Size*(.16f+.13f*Cliff+.06f*J));
+            const float Tint=Rng.FRandRange(.76f,1.35f);
+            const float Skew=Rng.FRandRange(-.16f,.16f)*(1.f+.75f*J);
+            Basalt(M,F,At,Azimuth(Angle+Skew),(K+J)%3,Size,Rise,Tone*Tint,Rng);
+        }
+        if(H<118.f||H>164.f||N.Z<.78||Rng.FRand()>.14f)continue;
+        const int32 Cups=Rng.RandRange(3,6);
+        const float Radius=Rng.FRandRange(5.f,10.f);
+        const FLinearColor Lip=Mix(FLinearColor(.47f,.17f,.119f,.25f),FLinearColor(.43f,.34f,.27f,.25f),Rng.FRand());
+        for(int32 J=0;J<Cups;++J)
+        {
+            const float A=Angle+2.4f*J;
+            FVector Root=P-Across*(Scale*.47f*Edge)+Azimuth(A)*(1.2f*Radius*FMath::Sqrt(float(J)));
+            Root.Z=ShelfPoint(F,Root.X,Root.Y);
+            if(ShelfNormal(F,Root).Z>.72)ReefCup(M,F,Root,Radius/(1.f+.19f*J),A,Lip,Rng);
         }
     }
 }
 
-// Leaves have a creased rib, a curved opposing face and a glancing edge.
-// Rosettes start buried. Short growth hugs the slope on exposed banks.
-static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
-                    const FVector& Root,const FVector& Ground,float Scale,float Heading,int32 Kind,bool Flower)
+enum EShoreLeaf { CupLeaf, FanLeaf, PaddleLeaf, ShootLeaf };
+
+// A neighbourhood shares its pigments. Raised ridges carry plum and
+// apricot, while most of the pools grade from peacock blue into sea glass.
+static FLinearColor LeafDye(const FVector& Root,EShoreLeaf Kind)
 {
-    const int32 Count=Kind==0?9:Kind==1?7:5;
+    const float Band=Fade(-.32f,.32f,Grain(Root.X*.0017+31.,Root.Y*.0022));
+    if(Kind==CupLeaf)return Mix(FLinearColor(.274f,.103f,.207f),FLinearColor(.57f,.275f,.143f),Band);
+    if(Kind==FanLeaf)return Mix(FLinearColor(.222f,.15f,.411f),FLinearColor(.069f,.387f,.328f),Band);
+    return Mix(FLinearColor(.044f,.245f,.267f),FLinearColor(.225f,.473f,.304f),Band);
+}
+
+// Mature leaves have a folded midrib and a twisting blade. Lower offsets
+// share the same tissue UVs but use a single strip across the blade.
+static void Rosette(FPatch& Leaves,FPatch& Lanterns,FRandomStream& Rng,
+                    const FVector& Root,const FVector& Ground,float Scale,float Heading,EShoreLeaf Kind,bool Flower)
+{
+    const bool Small=Kind==ShootLeaf;
+    const int32 Count=Small?Rng.RandRange(3,5):Rng.RandRange(5,8);
     const FVector Drift=Azimuth(Heading)*Rng.FRandRange(.07f,.29f);
-    const FVector Out=(Ground*.68+Up*.32).GetSafeNormal();
-    const FLinearColor Base(.029f,.048f,.061f);
-    const FLinearColor Rim=Kind==0?Mix(FLinearColor(.084f,.295f,.248f),FLinearColor(.54f,.41f,.174f),Rng.FRand())
-         : Kind==1?Mix(FLinearColor(.063f,.337f,.286f),FLinearColor(.328f,.181f,.369f),Rng.FRand())
-                  :Mix(FLinearColor(.029f,.197f,.211f),FLinearColor(.162f,.439f,.313f),Rng.FRand());
+    const FVector Out=(Ground*.75+Up*.25).GetSafeNormal();
+    const FLinearColor Base(.022f,.043f,.061f);
+    const FLinearColor Rim=LeafDye(Root,Kind);
+    const FLinearColor EdgeDye=Mix(Rim,FLinearColor(.69f,.427f,.25f),Kind==CupLeaf?.58f:.17f);
+    // Profiles from root to tip for cups, fans, paddles and short shoots.
+    static constexpr float Widths[][6]={
+        {.09f,.41f,.79f,1.f,.81f,.28f},
+        {.14f,.81f,.93f,.64f,.31f,.032f},
+        {.11f,.31f,.69f,.89f,1.f,.42f},
+        {.16f,.73f,.92f,.70f,.42f,.044f}
+    };
     for(int32 K=0;K<Count;++K)
     {
         const float Bud=K/float(Count-1);
-        const FVector Radial=Azimuth(Heading+K*2.39996f);
+        const float Spread=2.f*Bud-1.f;
+        const float Angle=Kind==FanLeaf?Spread*1.36f:K*2.39996f;
+        const FVector Radial=Azimuth(Heading+Angle+Rng.FRandRange(-.21f,.21f));
         const FVector Side=FVector::CrossProduct(Out,Radial).GetSafeNormal();
         const FVector Forward=FVector::CrossProduct(Side,Out);
-        const float Length=Scale*Rng.FRandRange(.74f,1.04f)*(1.f-.39f*Bud);
-        const float Rise=Rng.FRandRange(.28f,.50f)+.49f*Bud;
-        const float Creep=(Kind==1?.67f:.78f)*(1.f-.46f*Bud);
-        const float Curl=Kind==0?.14f:Kind==1?.63f:.23f;
-        const float Bend=Rng.FRandRange(-.23f,.23f);
-        const float Breadth=Kind==0?.206f:Kind==1?.153f:.251f;
-        static constexpr float Widths[3][5]={{.16f,.67f,.96f,.86f,.13f},{.12f,.64f,.92f,.62f,.035f},{.35f,.79f,.88f,.54f,.19f}};
-        const FLinearColor Tip=Mix(Base,Rim,Rng.FRandRange(.65f,1.f));
-        for(int32 J=0;J<=4;++J)
+        const float Length=Scale*Rng.FRandRange(.77f,1.13f)*(Kind==FanLeaf?1.f-.24f*Spread*Spread:1.f-.37f*Bud);
+        const float Rise=Kind==FanLeaf?.82f-.36f*Spread*Spread:Rng.FRandRange(.21f,.43f)+.64f*Bud;
+        const float Creep=Kind==FanLeaf?.31f+.49f*FMath::Abs(Spread):.92f-.63f*Bud;
+        const float Curl=Kind==CupLeaf?-.13f:Kind==FanLeaf?.61f:Small?.37f:.27f;
+        const float Bend=Rng.FRandRange(-.33f,.33f);
+        const float Breadth=Kind==CupLeaf?.237f:Kind==FanLeaf?.106f:Small?.112f:.197f;
+        const float Twist=Rng.FRandRange(-.88f,.88f);
+        const FLinearColor Tip=Mix(Base,Rim,Rng.FRandRange(.69f,1.f));
+        const FVector Sweep=Forward*Creep+Side*Bend;
+        for(int32 J=0;J<=5;++J)
         {
-            const float T=J*.25f;
+            // Three segments suffice for the short, uncreased shoots.
+            if(Small&&(J==1||J==3))continue;
+            const float T=J*.2f;
             const float Width=Length*Breadth*Widths[Kind][J];
-            const FVector P=Root+(Out*(T*(Rise+Curl*(1.f-T)))+Forward*(Creep*T*T)
-                                    +Drift*(T*.35f)+Side*(Bend*T*T))*Length;
-            const FVector V=Forward*(.11f+2.f*Creep*T)+Out*(Rise+Curl*(1.f-2.f*T));
-            const FVector N=FVector::CrossProduct(V,Side).GetSafeNormal();
-            const FVector Edge=Side*Width+N*(Bend*Width*T);
-            const FLinearColor C=Mix(Base,Tip,.16f+.84f*T);
-            const int32 I=Leaves.V(P-Edge,(N-.39*Side).GetSafeNormal(),C,FVector2D(0,T));
-            Leaves.V(P+N*(Width*.38f),N,Mix(C,Rim,.28f*T),FVector2D(.5,T));
-            Leaves.V(P+Edge,(N+.39*Side).GetSafeNormal(),C,FVector2D(1,T));
-            if(J){Leaves.ReverseStrip(I-3,3);Leaves.ReverseStrip(I-2,3);}
+            const FVector P=Root+(Out*(T*(Rise+Curl*(1.f-T)))+Sweep*T*T+Drift*(T*.46f))*Length;
+            const FVector V=Sweep*(2.f*T)+Out*(Rise+Curl*(1.f-2.f*T))+Drift*.46;
+            const FVector Across=(Side+FVector::CrossProduct(V,Side).GetSafeNormal()*(Twist*T)).GetSafeNormal();
+            const FVector N=FVector::CrossProduct(V,Across).GetSafeNormal();
+            const FVector Edge=Across*Width;
+            const FLinearColor C=Mix(Base,Tip,.11f+.89f*T);
+            const FLinearColor Margin=Mix(C,EdgeDye,T*T*.58f);
+            const int32 I=Leaves.V(P-Edge,(N-.36*Across).GetSafeNormal(),Margin,FVector2D(0,T));
+            if(!Small)Leaves.V(P+N*(Width*.35f),N,Mix(C,Rim,.23f*T),FVector2D(.5,T));
+            Leaves.V(P+Edge,(N+.36*Across).GetSafeNormal(),Margin,FVector2D(1,T));
+            if(!J)continue;
+            if(Small)Leaves.ReverseStrip(I-2,2);
+            else
+            {
+                Leaves.ReverseStrip(I-3,3);
+                Leaves.ReverseStrip(I-2,3);
+            }
         }
     }
     if(!Flower) return;
@@ -206,35 +292,43 @@ static void Outcrops(const FLumeFrame& F,FPatch& Stone,FPatch& Leaves,FPatch& La
         const FVector Normal=ShelfNormal(F,Tuft);
         if(Normal.Z<.61)continue;
         const float Size=Rng.FRandRange(67.f,94.f)+26.f*Exposure;
-        Rosette(Leaves,Lamps,Rng,Tuft,Normal,Size,Rng.FRand()*Tau,Exposure>.5f?0:2,false);
+        Rosette(Leaves,Lamps,Rng,Tuft,Normal,Size,Rng.FRand()*Tau,Exposure>.5f?CupLeaf:PaddleLeaf,false);
     }
 }
 
 static void Grow(const FLumeFrame& F,FPatch& Leaves,FPatch& Lamps,bool Showcase)
 {
-    FRandomStream Rng(static_cast<int32>(F.Seed^0x49de182eu));
-    for(int32 K=0;K<(Showcase?3970:2740);++K)
+    FRandomStream Sites(static_cast<int32>(F.Seed^0x49de182eu));
+    for(int32 K=0;K<(Showcase?3770:2600);++K)
     {
-        const float X=Rng.FRandRange(130.f,FLumeFrame::Width-130.f);
-        const float Y=Rng.FRandRange(130.f,FLumeFrame::Depth-130.f);
+        const float X=Sites.FRandRange(150.f,FLumeFrame::Width-150.f);
+        const float Y=Sites.FRandRange(150.f,FLumeFrame::Depth-150.f);
         const float H=F.Elevation(X,Y);
         const float Patch=Grain(X*.0027,Y*.0027);
         if(H<118.f||Patch<-.19f)continue;
+        FRandomStream Rng(int32(F.Seed^(uint32(K)*0xc2b2ae35u)));
         const float Dry=Fade(149.f,190.f,H);
-        const float Scale=Rng.FRandRange(34.f,88.f)*(1.f-.23f*Dry);
-        const bool Flower=Rng.FRand()<.13f*(1.f-Dry);
-        const int32 Count=Patch>.21f?4:2;
-        const int32 Form=Flower?1:Dry>.52f?0:Patch>.18f?2:1;
+        const float Scale=Rng.FRandRange(45.f,94.f)*(1.f-.21f*Dry);
+        const bool Flower=Rng.FRand()<.061f*(1.f-Dry);
+        const int32 Count=Patch>.19f?Rng.RandRange(4,6):Rng.RandRange(2,4);
+        const EShoreLeaf Form=Flower?FanLeaf:Dry>.49f?CupLeaf:Patch>.11f?PaddleLeaf:FanLeaf;
         const float Angle=Rng.FRand()*Tau;
+        const FVector Line=Azimuth(Angle);
+        const FVector Across(-Line.Y,Line.X,0.);
+        // Offsets run in a crooked seam with taller growth at one end.
+        // Anchor each root separately, even under the outermost leaves.
         for(int32 J=0;J<Count;++J)
         {
-            const FVector Off=Azimuth(Angle+J*2.12f)*(Scale*.71f*FMath::Sqrt(float(J)));
-            FVector Root=FVector(X,Y,0.)+Off;
+            const float Along=J==0?0.f:Rng.FRandRange(.32f,.69f)+.21f*(J-1);
+            const float Cross=J==0?0.f:Rng.FRandRange(.12f,.56f)*(J%2?1.f:-1.f);
+            FVector Root=FVector(X,Y,0.)+(Line*Along+Across*Cross)*Scale;
             const FVector Ground=ShelfNormal(F,Root);
             if(Ground.Z<.59)continue;
             Root.Z=ShelfPoint(F,Root.X,Root.Y)-2.6;
-            const float Size=Scale/(1.f+.39f*J);
-            Rosette(Leaves,Lamps,Rng,Root,Ground,Size,Angle+J,J>1?2:Form,Flower&&J==0);
+            const float Size=J==0?Scale:Scale*Rng.FRandRange(.65f,1.04f)/(1.f+.27f*J);
+            const EShoreLeaf Kind=J==0?Form:J==1&&Patch>.11f?FanLeaf:ShootLeaf;
+            const float Heading=Angle+Rng.FRandRange(-.76f,.76f);
+            Rosette(Leaves,Lamps,Rng,Root,Ground,Size,Heading,Kind,Flower&&J==0);
         }
     }
 }
