@@ -1,4 +1,4 @@
-# Lumenlife 14.3 · Deep Time
+# Lumenlife 14.3.1 · Deep Time
 
 Open **Lumenlife.exe** in the complete Windows folder. Keep the engine, the DLL and the Lumenlife subfolder together.
 
@@ -26,6 +26,8 @@ Select a Lume on **Your World** to open the **Lume** tab. Its age, energy, movem
 
 Select a Lume on **Your World**, then click **Mind** or press **M**. **Esc** returns to the dashboard. Choose a different Lume on the small live map or use its arrow keys. Switching Lumes starts a fresh decision stream.
 
+Hover over a circle, heading, menu item or table value to find out what it means. A circle shows the sign of a reading. A line shows the sign of its contribution after weighting. For example, a positive reading times a negative weight produces an amber line.
+
 Try this while the world runs at 1×.
 
 1. Watch the **Turn** number in the diagram and the command on the right. When they differ, select a row under **Decisions** or press **Hold**. The reading stays put while the map and world clock continue. Use the chevrons for adjacent observed decisions and **Latest** to resume sampling.
@@ -34,7 +36,7 @@ Try this while the world runs at 1×.
 
 The diagram shows all 696 adjustable weights. The ten memory cells receive 32 sensory inputs and ten previous memory values each. Four motor preferences and the critic each receive 32 inputs directly plus ten updated memories. The separate hand controller has three groups of 22 weights. It uses ten of the same updated memory values. It stays inactive until materials appear. Its turn and thrust numbers show weighted sums before exploration. Grip shows the preference. The final commands are listed separately.
 
-The critic estimates future reward. Its prediction error guides learning. The displayed baseline comes from the updated weights. A command is only part of the story. Exchange needs contact with another Lume and grip needs a reachable frond. The map can already have changed since the decision tick.
+Under **Forecast**, the **Critic** estimates future reward. A turn costs energy now but can lead to food later. At the next decision, the Lume compares its earlier forecast with the reward received and what it now expects. This prediction error guides learning. **Baseline** is the updated forecast for the next decision. A command is only part of the story. Exchange needs contact with another Lume and grip needs a reachable frond. The map can already have changed since the decision tick.
 
 A Lume normally decides every six ticks, or 375 ms at 1×. Mind retains up to 64 readings while you watch. **Skipped** counts decisions between readings that the viewer missed, including while hidden or held. At faster speeds the viewer samples the latest decision. It never changes the world speed or fills gaps. The stream is local to this selection and is not saved. After death, any retained readings remain available in the open viewer.
 
@@ -52,7 +54,7 @@ Closing the dashboard offers background play or save and exit. You can remember 
 
 The engine autosaves every five real minutes in either view. Save manually before leaving if you want a specific point protected. Each save replaces the present and keeps one recovery copy. A failed autosave leaves the simulation running and retries. Check the warning and save again before quitting. Unsaved progress can be lost if the engine stops unexpectedly.
 
-Worlds are private to your Windows account under `%LOCALAPPDATA%\Lumenlife\DeepTime143\Worlds`. This build uses its own save format. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
+This desktop patch uses the same engine and worlds as 14.3. Close the previous dashboard with **Save and exit** before starting 14.3.1. Worlds are private to your Windows account under `%LOCALAPPDATA%\Lumenlife\DeepTime143\Worlds`. This build uses its own save format. Keep the matching build. If a view closes unexpectedly, reopen Lumenlife to reconnect. A failed engine can recover only from a valid save.
 
 If the last Lume dies, the run ends. The empty world remains available. Choose **New World** to try again.
 

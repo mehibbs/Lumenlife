@@ -18,14 +18,14 @@ Eventually we’d love to see populations evolve in isolation on a finite planet
 
 ## How do I play?
 
-**Lumenlife 14.3 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
+**Lumenlife 14.3.1 · Deep Time** runs on Windows x64. Open **Lumenlife.exe** in the complete Windows package. Keep its folders together. If you have a source checkout, [build the game](#how-do-i-build-or-contribute) first.
 
 1. **Start a world.** Choose **New World** for the cinematic opening in 3D or **New World · Quick Start** to watch a new world at 1× in Simulate.
 2. **Spot a change.** Watch the population and the number of surviving founding lines. Select a Lume on the map to see its age, energy and family while time keeps moving. Compare walking and swimming on **Movement**, or choose **Open in 3D** to pause and visit.
 3. **Watch a decision.** Select **Mind** in the Lume tab or press **M**. Pick a row to hold a decision and choose **Turn** to see how senses and memory shaped the command. **Latest** returns to the stream. [Explore the whole network](Simulate/README.md#inside-a-decision).
 4. **Follow a swimmer.** Use **Space** to run or pause and **5** to follow your selection. Fly with **WASD**, look with the mouse and right-click for the cursor. Press **Ctrl+S** to save or **F11** to return to Simulate.
 
-**Load World** reopens a saved world paused. One standalone engine keeps the same world alive across both views. The [Deep Time guide](Simulate/README.md) covers controls, background play, saves and limits.
+**14.3.1 uses your existing 14.3 worlds.** If the previous desktop is open, choose **Save and exit** before launching the patch. **Load World** reopens a saved world paused. One standalone engine keeps the same world alive across both views. The [Deep Time guide](Simulate/README.md) covers controls, background play, saves and limits.
 
 ## How does it work?
 
@@ -126,7 +126,7 @@ At the next decision, all 10 cells use these updated values as inputs again. Tha
 
 A cell has no assigned meaning such as “the last meal was here”. Which patterns persist depends on its weights. The simulation gives the network a way to remember. An experiment can tell us whether it uses that memory.
 
-**Watch one cell change.** In **Simulate**, select a Lume on **Your World** and press **M** to open **Mind**. Pick a row under **Decisions** to hold the reading, then select cell **1** under **Memory now**.
+**Watch one cell change.** In **Simulate**, select a Lume on **Your World** and press **M** to open **Mind**. Pick a row under **Decisions** to hold the reading, then select cell **1** under **Memory now**. Hover over a circle, heading or table entry to see what it means.
 
 ![Mind highlights the paths into memory cell 1 and dims the rest of the network. The table lists each input, its weight and their product.](Notes/Images/Lumenlife-143-Memory.png)
 
@@ -137,11 +137,11 @@ A cell has no assigned meaning such as “the last meal was here”. Which patte
 The 32 inputs and 10 refreshed memory values now feed two parts of the network.
 
 - The **actor** calculates four preferences. How much to turn? How hard to move? How to exchange energy on contact? How to signal with light? The Lume tries small variations by adding noise to each raw sum before squeezing it into range. This is **exploration**.
-- The **critic** produces one forecast of future reward. A turn can cost energy now and still lead to a meal later. The forecast helps the Lume learn from that delay.
+- The **critic** estimates future reward. Look under **Forecast** in Mind or [hover over the critic](Notes/Images/Lumenlife-143-Forecast.png). A turn can cost energy now and still lead to a meal later. The difference between what the Lume expected and how things turned out helps it learn which earlier choices to repeat.
 
 When material is present, a separate [hand controller](LumenCore/Core/palm.h) can grip a frond and adjust steering and thrust. The [movement code](LumenCore/Core/engine.c) applies the commands. A Lume can turn towards food and still lose it to a quicker neighbour.
 
-**Can you spot a turn that goes the other way?** Choose **Network** in **Mind** to see all the connections. Compare **Turn** under **Preferences** with **Turn** under **Commands**.
+**Can you spot a turn that goes the other way?** Choose **Network** in **Mind** to see all the connections. A mint circle means a positive value. A negative weight can turn that value into an amber line, pulling the sum down. Compare **Turn** under **Preferences** with **Turn** under **Commands**.
 
 ![The full network shows an active hand controller. The Turn preference is positive in mint, while the Turn command is negative in amber.](Notes/Images/Lumenlife-143-Busy.png)
 
