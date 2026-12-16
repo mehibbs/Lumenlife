@@ -12,6 +12,8 @@ Open **Lumenlife.exe** in the complete Windows folder. Keep the engine, the DLL 
 
 Watch population and surviving founding lines together. A growing population can descend from a single founder. Deepest generation includes Lumes that have since died. Founders start at one.
 
+Hover over a chart to read a sample. Click to hold the reading while the sea advances. Use the arrow keys to move between samples, **Home** for the oldest and **End** or **Latest** to return to live readings. Select a field note to see the closest chart sample. The map stays at the present.
+
 Compare inherited traits with the marks for the original founders. A shift in the mean can reflect which families survived. On the shore, a connection or shared use records something that happened. Those records alone cannot tell you what a Lume intended.
 
 Select a Lume on the map to pause. With the map focused, use the arrow keys to move between Lumes. **Open in 3D** brings you to the same sea. Use **Space** to run or pause, **Tab** to select a Lume, **5** to follow and **S** to save. **F11** returns to Simulate paused. Higher speeds are available in Simulate. Max runs as fast as the machine can sustain.

@@ -19,6 +19,7 @@ internal sealed partial class Surface
     int samples, pick;
     double start, end, left, right, top, bottom;
     long? inspectedTick;
+    readonly double[] held = new double[24];
     internal event Action<bool> InspectionChanged;
 
     void BindChart()
@@ -42,11 +43,17 @@ internal sealed partial class Surface
         MouseLeave += delegate { mouse = -1; InvalidateVisual(); };
     }
 
-    // A historic reading only affects the graph. Indexes move when the
-    // archive thins or Recent rolls over, so retain the requested world tick.
+    // Keep the exact reading, including live endpoints between scheduled
+    // samples. Neither a chart refresh nor thinning may move the marker.
     internal void Inspect(long? tick)
     {
-        inspectedTick = tick;
+        inspectedTick = null;
+        if (tick.HasValue)
+        {
+            int index = NearestSample(tick.Value);
+            for (int key = 0; key < held.Length; ++key) held[key] = Sample(index, key);
+            inspectedTick = (long)held[Metric.Tick];
+        }
         mouse = -1;
         if (InspectionChanged != null) InspectionChanged(tick.HasValue);
         InvalidateVisual();
@@ -81,8 +88,16 @@ internal sealed partial class Surface
     {
         int last = LastSample();
         int current = inspectedTick.HasValue ? NearestSample(inspectedTick.Value) : last;
-        if (args.Key == Key.Left) current = Math.Max(0, current - 1);
-        else if (args.Key == Key.Right) current = Math.Min(last, current + 1);
+        if (args.Key == Key.Left)
+        {
+            if (!inspectedTick.HasValue || Sample(current, Metric.Tick) >= inspectedTick.Value)
+                current = Math.Max(0, current - 1);
+        }
+        else if (args.Key == Key.Right)
+        {
+            if (!inspectedTick.HasValue || Sample(current, Metric.Tick) <= inspectedTick.Value)
+                current = Math.Min(last, current + 1);
+        }
         else if (args.Key == Key.Home) current = 0;
         else if (args.Key == Key.End) current = last;
         else return;
@@ -99,6 +114,17 @@ internal sealed partial class Surface
     {
         if (end == start) return right;
         return left + (right - left) * (Sample(index, Metric.Tick) - start) / (end - start);
+    }
+
+    double Reading(int key)
+    {
+        return inspectedTick.HasValue ? held[key] : Sample(pick, key);
+    }
+
+    double CursorX()
+    {
+        if (end == start) return right;
+        return left + (right - left) * (Reading(Metric.Tick) - start) / (end - start);
     }
 
     void Chart()
@@ -120,6 +146,12 @@ internal sealed partial class Surface
                 low = Math.Min(low, value);
             }
         }
+        if (inspectedTick.HasValue && (!traits || held[Metric.Living] > 0))
+            foreach (int key in keys)
+            {
+                high = Math.Max(high, held[key]);
+                low = Math.Min(low, held[key]);
+            }
         left = Mode == 0 ? (high < 10000 ? 40 : 82) : (high < 10000 ? 139 : 178);
         right = width - 9;
         top = Mode == 0 ? 45 : 31;
@@ -129,7 +161,7 @@ internal sealed partial class Surface
         pick = inspectedTick.HasValue ? NearestSample(inspectedTick.Value) : samples - 1;
         bool hovering = mouse >= left && mouse <= right;
         if (hovering) pick = NearestSample(start + (end - start) * (mouse - left) / (right - left));
-        string time = Frame.Time((long)Sample(pick, Metric.Tick));
+        string time = Frame.Time((long)Reading(Metric.Tick));
         bool readingSample = hovering || IsKeyboardFocused || inspectedTick.HasValue;
         string prompt = readingSample ? (width >= 480 ? "Sample " : "") + time :
             width >= 510 ? "Hover to inspect   ·   Click to hold" : "Click to inspect";
@@ -139,8 +171,8 @@ internal sealed partial class Surface
         var reading = new StringBuilder(time);
         for (int j = 0; j < keys.Length; ++j)
         {
-            values[j] = traits && Sample(pick, Metric.Living) == 0 ? "—" :
-                Sample(pick, keys[j]).ToString(traits ? "0.#'%'" : "N0");
+            values[j] = traits && Reading(Metric.Living) == 0 ? "—" :
+                Reading(keys[j]).ToString(traits ? "0.#'%'" : "N0");
             reading.Append(", ").Append(names[j]).Append(" ").Append(values[j]);
         }
         AutomationProperties.SetItemStatus(this, reading.ToString());
@@ -194,7 +226,7 @@ internal sealed partial class Surface
             Line(left, y, right, y, GridLine);
             Text((step * i).ToString("N0"), left - 8, y - 9, 12, Muted, false, 1);
         }
-        if (pick != samples - 1) Line(SampleX(pick), top, SampleX(pick), bottom, Muted);
+        if (Reading(Metric.Tick) != end) Line(CursorX(), top, CursorX(), bottom, Muted);
         Trace(Metric.Living, Mint, top, bottom, 0, 4 * step, false);
         Trace(Metric.Lines, Gold, top, bottom, 0, 4 * step, true);
     }
@@ -224,14 +256,14 @@ internal sealed partial class Surface
             Brush colour = TraitColours[j];
             if (!traits)
             {
-                high = 0;
+                high = Reading(keys[j]);
                 for (int i = 0; i < samples; ++i) high = Math.Max(high, Sample(i, keys[j]));
                 if (high > 0) Text("0–" + high.ToString("N0"), 4, y + row / 2, 12, Muted);
             }
             Text(names[j], 4, y + row / 2 - (!traits && high > 0 ? 18 : 9), 13, White);
             Text(values[j], left - 12, y + row / 2 - 10, 14, colour, true, 1);
             canvas.DrawRoundedRectangle(Track, null, new Rect(left, y+1, right-left, row-2), 4, 4);
-            if (pick != samples - 1) Line(SampleX(pick), y+1, SampleX(pick), y+row-1, Muted);
+            if (Reading(Metric.Tick) != end) Line(CursorX(), y+1, CursorX(), y+row-1, Muted);
             Trace(keys[j], colour, y+5, y+row-5, low, Math.Max(1, high), false);
         }
     }
@@ -241,7 +273,6 @@ internal sealed partial class Surface
         var path = new StreamGeometry();
         bool open = false;
         Point previous = new Point();
-        Point? marker = null;
         using (var line = path.Open())
         {
             for (int i = 0; i < samples; ++i)
@@ -260,7 +291,6 @@ internal sealed partial class Surface
                 if (!open) line.BeginFigure(new Point(point.X, lower), true, false);
                 line.LineTo(point, open, false);
                 open = true;
-                if (i == pick) marker = point;
                 previous = point;
             }
             if (open) line.LineTo(new Point(previous.X, lower), false, false);
@@ -271,9 +301,10 @@ internal sealed partial class Surface
             Color.FromArgb(5, colour.R, colour.G, colour.B), 90);
         wash.Freeze();
         canvas.DrawGeometry(dashed ? null : wash, TracePen(ink, dashed), path);
-        if (marker.HasValue)
+        if (Mode != 1 || Reading(Metric.Living) != 0)
         {
-            canvas.DrawEllipse(ink, new Pen(Panel, 1.5), marker.Value, 4, 4);
+            double y = lower - (Reading(key) - min) / (max - min) * (lower - upper);
+            canvas.DrawEllipse(ink, new Pen(Panel, 1.5), new Point(CursorX(), y), 4, 4);
         }
     }
 }

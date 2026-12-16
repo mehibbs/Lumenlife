@@ -98,8 +98,10 @@ internal sealed partial class Dashboard
         bool scrollPage = page == "Live" && height < (narrow ? 488 : 400);
         if (scrollPage || height < content.MinHeight)
             width -= Math.Ceiling(SystemParameters.VerticalScrollBarWidth / scale);
-        content.Width = Math.Max(width, content.MinWidth);
-        content.Height = scrollPage ? Double.NaN : Math.Max(height, content.MinHeight);
+        // Stretch into the space WPF leaves after scrollbar and DPI rounding.
+        // Reserving the full unrounded size can force a second scrollbar.
+        content.Width = Double.NaN;
+        content.Height = scrollPage ? Double.NaN : Math.Max(height - 1, content.MinHeight);
         if (page == "Live") LayoutLive(width, scrollPage);
         if (page == "Browser") LayoutLibrary(width < 860);
         if (page == "Home")

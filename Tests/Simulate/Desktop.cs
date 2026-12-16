@@ -2,10 +2,12 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Collections;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -57,25 +59,97 @@ internal static class DesktopProof
         Complete();
     }
 
+    sealed class OffscreenSource : PresentationSource
+    {
+        public override Visual RootVisual { get; set; }
+        public override bool IsDisposed { get { return false; } }
+        protected override CompositionTarget GetCompositionTargetCore() { return null; }
+    }
+
+    static void KeyPress(UIElement target, Key key)
+    {
+        var args = new KeyEventArgs(Keyboard.PrimaryDevice, new OffscreenSource(), 0, key);
+        args.RoutedEvent = Keyboard.KeyDownEvent;
+        target.RaiseEvent(args);
+        Require(args.Handled, "Unhandled shortcut " + key);
+        Complete();
+    }
+
     static void Capture(string page, string name, int width = 1120, int height = 700)
     {
         Require((string)Get(dashboard, "page") == page, "Expected " + page);
         var content = (FrameworkElement)window.Content;
         var size = new Size(width, height);
-        content.Measure(size);
-        content.Arrange(new Rect(size));
-        content.UpdateLayout();
-        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        var drawing = new DrawingVisual();
-        using (var dc = drawing.RenderOpen())
+        // Viewport size changes queue layout work, especially at 125%.
+        for (int pass = 0; pass < 4; ++pass)
         {
-            dc.DrawRectangle(window.Background, null, new Rect(size));
-            dc.DrawRectangle(new VisualBrush(content), null, new Rect(size));
+            Dispatch();
+            content.Measure(size);
+            content.Arrange(new Rect(size));
+            content.UpdateLayout();
         }
-        bitmap.Render(drawing);
+        var viewport = (ScrollViewer)window.FindName("Viewport");
+        Require(viewport.ScrollableWidth < 1, "Horizontal overflow in " + name);
+        var contentArea = (FrameworkElement)window.FindName("ContentArea");
+        var edge = contentArea.TranslatePoint(new Point(contentArea.ActualWidth, 0), viewport);
+        Require(edge.X <= viewport.ActualWidth + 1, "Content clipped in " + name);
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(content);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using (var stream = File.Create(Path.Combine(output, name + ".png"))) encoder.Save(stream);
+    }
+
+    static void InspectHistory(long firstTick)
+    {
+        object chart = ((IDictionary)Get(dashboard, "draws"))["Chart"];
+        var surface = chart.GetType();
+        surface.GetMethod("Inspect", Instance).Invoke(chart, new object[] { firstTick });
+        long pinned = (long)Get(chart, "inspectedTick");
+        Require(pinned == firstTick, "Live reading did not match its tick");
+        Click("Pause");
+        Thread.Sleep(420);
+        Click("Pause");
+        Capture("Live", "Held");
+        Require((long)Get(chart, "inspectedTick") == pinned &&
+            (double)surface.GetMethod("Reading", Instance).Invoke(chart, new object[] { 0 }) == firstTick,
+            "Held sample changed as the world advanced");
+        Click("Latest");
+        KeyPress((UIElement)chart, Key.Home);
+        Require((long)Get(chart, "inspectedTick") == 0, "Home did not find the first sample");
+        KeyPress((UIElement)chart, Key.Right);
+        Require((long)Get(chart, "inspectedTick") > 0, "Right did not move the cursor");
+        KeyPress((UIElement)chart, Key.End);
+        Require(Get(chart, "inspectedTick") == null, "End did not return to live readings");
+        Click("Recent");
+        Click("All");
+        var notes = (StackPanel)window.FindName("Notes");
+        var note = (Button)notes.Children[0];
+        note.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Complete();
+        Capture("Live", "Note");
+        Require(((TextBlock)window.FindName("NoteContext")).Visibility == Visibility.Visible,
+            "Missing note context");
+        Click("Latest");
+        Require(((TextBlock)window.FindName("NoteContext")).Visibility == Visibility.Collapsed,
+            "Old note visible after Latest");
+        var frame = Get(dashboard, "frame");
+        int subject = (int)((double[])Get(frame, "Points"))[2];
+        KeyPress((UIElement)window.FindName("Map"), Key.Right);
+        Require(subject > 0 && (int)Get(Get(dashboard, "status"), "Focus") == subject,
+            "The engine lost the map selection");
+        Capture("Live", "Selected", 1280, 720);
+        Click("Clear");
+        Require((int)Get(frame, "Selected") == 0, "Selection did not clear");
+        Click("GameSettings");
+        ((CheckBox)window.FindName("Zoom")).IsChecked = true;
+        Click("Apply");
+        Capture("Live", "Zoom", 980, 670);
+        Capture("Live", "Narrow", 640, 460);
+        Click("GameSettings");
+        Require(((CheckBox)window.FindName("Zoom")).IsChecked == true, "Larger text setting lost");
+        ((CheckBox)window.FindName("Zoom")).IsChecked = false;
+        Click("Apply");
     }
 
     static void Run(string profile)
@@ -88,6 +162,7 @@ internal static class DesktopProof
         type.GetMethod("Connect", Instance).Invoke(dashboard, null);
         Complete();
         Capture("Home", "Menu");
+        Capture("Home", "SmallMenu", 640, 460);
         Click("HomeSettings");
         Capture("Settings", "Settings");
         ((CheckBox)window.FindName("Awake")).IsChecked = false;
@@ -108,6 +183,8 @@ internal static class DesktopProof
             Click(chart);
             Capture("Live", chart);
         }
+        InspectHistory(tick);
+        tick = (long)Get(Get(dashboard, "status"), "Tick");
         Click("Save");
         Click("Menu");
         Click("Load");
@@ -127,7 +204,7 @@ internal static class DesktopProof
         Click("Menu");
         Click("Exit");
         Require((bool)Get(dashboard, "finished"), "Exit");
-        Console.WriteLine("PASS menu, settings, empty list, Quick Start, charts, save/load, close and exit");
+        Console.WriteLine("PASS menu, settings, empty list, Quick Start, charts, held sample, field notes, focus, larger text, save/load, close and exit");
     }
 
     [STAThread]

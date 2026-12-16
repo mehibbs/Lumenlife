@@ -91,7 +91,13 @@ internal sealed partial class Dashboard
                 Display();
             });
         Click("Pause", TogglePause);
-        draws["Chart"].InspectionChanged += held => Show("Latest", held);
+        draws["Chart"].InspectionChanged += held => {
+            Show("Latest", held);
+            Show("NoteContext", false);
+            if (held) T("SeaTitle").ToolTip = "The map always shows the present.";
+            else T("SeaTitle").ToolTip = null;
+            UpdateMapLabel();
+        };
         Click("Latest", () => {
             draws["Chart"].Inspect(null);
             draws["Chart"].Focus();
@@ -143,6 +149,7 @@ internal sealed partial class Dashboard
     {
         Run(null, async () => {
             if (id != 0 && status.Speed != 0) Accept(await Call("Pace", "", 0));
+            Accept(await Call("Focus", "", id));
             missingLume = 0;
             frame.Selected = id;
             await ReadFrame();
@@ -207,10 +214,12 @@ internal sealed partial class Dashboard
     {
         Reply view = await Call("Frame", "", recent ? 1 : 0);
         Accept(view);
-        int following = frame.Selected;
+        int following = view.Focus;
+        frame.Selected = following;
         frame.Read(view);
         draws["Chart"].CheckRange();
         if (following != 0 && frame.Selected == 0) missingLume = following;
+        if (frame.Selected != 0) missingLume = 0;
         Display();
     }
 
@@ -267,8 +276,7 @@ internal sealed partial class Dashboard
         Show("Clear", selected >= 0 || missingLume != 0);
         B("Explore").ToolTip = selected < 0 ? "Pause and explore the current sea (F11)" :
             "Pause and visit Lume #" + frame.Selected + " in 3D (F11)";
-        T("MapLabel").Text = (frame.Visible < frame.Value(Metric.Living) ? frame.Visible + " shown   ·   " : "") +
-                             frame.Value(Metric.Ashore) + " on land";
+        UpdateMapLabel();
         string description = frame.Visible == 0 ? "No living Lumes" :
             "Click a Lume to pause and follow   ·   Largest line #" + frame.Value(Metric.Root) +
             " (" + frame.Value(Metric.Family) + ")";
@@ -283,7 +291,7 @@ internal sealed partial class Dashboard
             frame.Values[1], frame.Values[3], frame.Values[2], frame.Values[5], frame.Values[6], frame.Values[7]);
         AutomationProperties.SetName(Element("Stats"), summaryStats);
         AutomationProperties.SetName(draws["Stats"], summaryStats);
-        string summary = "Wild   ·   Autosaves every 5 minutes   ·   Sample interval " +
+        string summary = "Wild   ·   Autosaves every 5 real minutes   ·   Sample interval " +
             (recent ? 4 : frame.Values[Metric.Spacing] / 16) + " world seconds";
         if ((DateTime.UtcNow - manualSave).TotalSeconds < 6) summary = "World saved.";
         if (status.Extinct) summary = "The last Lume has died. This run has ended.";
@@ -296,7 +304,14 @@ internal sealed partial class Dashboard
 
     static readonly Brush RunningLamp = Surface.Paint("#20463E"), PausedLamp = Surface.Paint("#423424");
 
-    void InspectNote(int tick)
+    void UpdateMapLabel()
+    {
+        T("MapLabel").Text = (Element("Latest").Visibility == Visibility.Visible ? "Present   ·   " : "") +
+            (frame.Visible < frame.Value(Metric.Living) ? frame.Visible + " shown   ·   " : "") +
+            frame.Value(Metric.Ashore) + " on land";
+    }
+
+    void InspectNote(int tick, int kind, string title)
     {
         Run(null, async () => {
             if (recent && frame.Count > 0 && tick < frame.Series[0])
@@ -305,7 +320,12 @@ internal sealed partial class Dashboard
                 await ReadFrame();
             }
             var chart = draws["Chart"];
+            chart.Mode = kind >= 4 ? 2 : 0;
+            Display();
             chart.Inspect(tick);
+            T("NoteContext").ToolTip = T("NoteContext").Text =
+                Frame.Time(tick) + "   ·   " + title + "   ·   Nearest sample below";
+            Show("NoteContext", true);
             chart.Focus();
             Element("Trends").BringIntoView();
         });
@@ -336,7 +356,7 @@ internal sealed partial class Dashboard
             var link = new Button { Content = row, Style = (Style)window.FindResource("Milestone"),
                 ToolTip = "Inspect the nearest chart sample. The map stays at the present." };
             AutomationProperties.SetName(link, Frame.Time(tick) + " " + title + ". Inspect nearest chart sample");
-            link.Click += delegate { InspectNote(tick); };
+            link.Click += delegate { InspectNote(tick, kind, title); };
             notes.Children.Add(link);
         }
     }
