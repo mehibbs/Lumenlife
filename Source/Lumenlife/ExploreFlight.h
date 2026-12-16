@@ -4,6 +4,17 @@
 
 namespace LumeWatch
 {
+// Centimetres per second, before the temporary Shift boost.
+inline constexpr double MinFlightSpeed = 100.;
+inline constexpr double MaxFlightSpeed = 3200.;
+inline constexpr double StartFlightSpeed = (MinFlightSpeed + MaxFlightSpeed) / 2.;
+
+inline double AdjustFlightSpeed(double Speed, int Wheel)
+{
+    if (!Wheel) return Speed;
+    return std::clamp(Speed * (Wheel > 0 ? 1.5 : 1. / 1.5), MinFlightSpeed, MaxFlightSpeed);
+}
+
 struct FFlightInput
 {
     double Forward = 0.;
@@ -24,7 +35,7 @@ struct FFlightPose
     template<class SurfaceHeight>
     void Fly(const FFlightInput& Input, double Seconds, double Speed, SurfaceHeight Surface)
     {
-        constexpr double Sensitivity = .22;
+        constexpr double Sensitivity = .33;
         constexpr double Radians = 3.14159265358979323846 / 180.;
         Yaw = std::remainder(Yaw + Sensitivity * Input.MouseX, 360.);
         Pitch = std::clamp(Pitch + Sensitivity * Input.MouseY, -89., 89.);

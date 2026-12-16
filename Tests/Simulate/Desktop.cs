@@ -300,7 +300,21 @@ internal static partial class DesktopProof
         Capture("Home", "SmallMenu", 640, 460);
         Click("HomeSettings");
         Capture("Settings", "Settings");
+        Require(((RadioButton)window.FindName("Fullscreen")).IsChecked == true, "Default display");
+        foreach (bool intro in new[] { false, true })
+        {
+            string args = ((ProcessStartInfo)Invoke("LaunchInfo", intro)).Arguments;
+            Require(args.Contains("-fullscreen") && !args.Contains("-windowed") && !args.Contains("-ResX") &&
+                args.Contains("-LumeIntro") == intro, "Expected full-screen Explore launch");
+        }
+        ((RadioButton)window.FindName("Medium")).IsChecked = true;
         ((CheckBox)window.FindName("Awake")).IsChecked = false;
+        Click("Apply");
+        Invoke("ReadSettings");
+        Require(((ProcessStartInfo)Invoke("LaunchInfo", false)).Arguments.Contains("-windowed -ResX=1280 -ResY=720"),
+            "Windowed preference lost");
+        Click("HomeSettings");
+        ((RadioButton)window.FindName("Fullscreen")).IsChecked = true;
         Click("Apply");
         Click("Load");
         Capture("Browser", "Empty");

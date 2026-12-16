@@ -14,6 +14,7 @@
 #include "Wildlife.h"
 #include "LumeScore.h"
 #include "WatchControls.h"
+#include "ExploreFlight.h"
 #include "Landfall.generated.h"
 
 // Built from the same rectangles that actually drew this viewport.
@@ -507,7 +508,8 @@ private:
     bool bMouseLook = false;
     bool bStartFlight = false;
     bool bSaveChord = false;
-    double FlightSpeed = 800.;
+    double FlightSpeed = LumeWatch::StartFlightSpeed;
+    bool bFlightSpeedHint = true;
     void MouseLook(bool Enable);
     bool FlightInput();
     void FlyCamera(double Seconds);

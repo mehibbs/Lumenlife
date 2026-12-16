@@ -506,11 +506,6 @@ void ALandfallHUD::DrawHUD()
         const bool SidePanel=A->bPanel||A->bJournal||A->bWorks;
         const bool ReadingCard=A->Investigation && A->Investigation->Side;
         const bool Quiet=A->Idle>10.f&&!A->bFreeze&&!Past&&!SidePanel&&!A->bHelp;
-        if (A->Flying() && !Quiet)
-        {
-            Box(W*.5f-2*K, H*.5f-2*K, 4, 4, Navy);
-            Box(W*.5f-K, H*.5f-K, 2, 2, White);
-        }
         if(ReadingCard){
             Button(TEXT("Back to observation"),W*.5f-205*K,Top,196,EKeys::Escape);
             Button(TEXT("Return to my view"),W*.5f,Top,205,EKeys::BackSpace);

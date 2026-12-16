@@ -9,7 +9,12 @@ int main()
     const auto Sea = [](double, double) { return 0.; };
     const FFlightPose Start{{9000., 5000., 1000.}, 0., 0.};
     auto Pose = Start;
-    Pose.Fly({0., 0., 0., 90. / .22, 30. / .22}, .02, 800., Sea);
+    assert(StartFlightSpeed == 1650.);
+    assert(AdjustFlightSpeed(StartFlightSpeed, 0) == StartFlightSpeed);
+    assert(AdjustFlightSpeed(StartFlightSpeed, 1) == 2475.);
+    assert(AdjustFlightSpeed(StartFlightSpeed, -1) == 1100.);
+    assert(AdjustFlightSpeed(3000., 1) == 3200. && AdjustFlightSpeed(125., -1) == 100.);
+    Pose.Fly({0., 0., 0., 90. / .33, 30. / .33}, .02, 800., Sea);
     assert(Pose.Eye.X == Start.Eye.X && Pose.Eye.Y == Start.Eye.Y && Pose.Eye.Z == Start.Eye.Z);
     auto Split = Pose;
     Pose.Fly({1.}, 1., 800., Sea);

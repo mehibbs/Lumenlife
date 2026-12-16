@@ -352,8 +352,9 @@
             </Border>
             <Border Style="{StaticResource Section}">
               <StackPanel>
-                <TextBlock Style="{StaticResource Title}">Explore window size</TextBlock>
+                <TextBlock Style="{StaticResource Title}">Explore display</TextBlock>
                 <WrapPanel>
+                  <RadioButton Name="Fullscreen" Style="{StaticResource Option}" Content="Full screen"/>
                   <RadioButton Name="Small" Style="{StaticResource Option}" Content="1024 × 640"/>
                   <RadioButton Name="Medium" Style="{StaticResource Option}" Content="1280 × 720"/>
                   <RadioButton Name="Large" Style="{StaticResource Option}" Content="1440 × 900"/>

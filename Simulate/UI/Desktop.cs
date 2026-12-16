@@ -173,11 +173,13 @@ internal sealed partial class Dashboard
 
     ProcessStartInfo LaunchInfo(bool intro)
     {
+        string display = preferences.Size == "Fullscreen" ? "-fullscreen" :
+            "-windowed " + DisplayArguments[Array.IndexOf(Sizes, preferences.Size)];
         string arguments = "-LumeEngine=" + client.PipeName + " -LumeSession=" + status.Visit +
             " -LumeWorld=\"" + status.Name + "\"" +
             " -LumeFocus=" + frame.Selected.ToString(CultureInfo.InvariantCulture) +
             (intro ? " -LumeIntro" : "") + " -UserDir=\"" + Path.Combine(folder, "Explore") +
-            "\" -NoSplash -windowed " + DisplayArguments[Array.IndexOf(Sizes, preferences.Size)];
+            "\" -NoSplash " + display;
         return new ProcessStartInfo(GamePath(), arguments) {
             WorkingDirectory = Path.GetDirectoryName(GamePath()), UseShellExecute = false
         };

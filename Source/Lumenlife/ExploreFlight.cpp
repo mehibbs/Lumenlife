@@ -154,7 +154,8 @@ void ALumeStage::FlyCamera(double Seconds)
         - int32(Observer->WasInputKeyJustPressed(EKeys::MouseScrollDown));
     if (Wheel)
     {
-        FlightSpeed = FMath::Clamp(FlightSpeed * (Wheel > 0 ? 1.5 : 1. / 1.5), 100., 3200.);
+        bFlightSpeedHint = false;
+        FlightSpeed = LumeWatch::AdjustFlightSpeed(FlightSpeed, Wheel);
         Note(FString::Printf(TEXT("Flight speed    %.1f m/s"), FlightSpeed / 100.));
     }
     LumeWatch::FFlightInput Input;
@@ -162,6 +163,11 @@ void ALumeStage::FlyCamera(double Seconds)
         - int32(!bSaveChord && Observer->IsInputKeyDown(EKeys::S));
     Input.Right = Axis(EKeys::D, EKeys::A);
     Input.Up = Axis(EKeys::E, EKeys::Q);
+    if (bFlightSpeedHint && (Input.Forward || Input.Right || Input.Up))
+    {
+        Note(TEXT("Scroll the mouse wheel to change flight speed"));
+        bFlightSpeedHint = false;
+    }
     Input.Fast = Observer->IsInputKeyDown(EKeys::LeftShift) || Observer->IsInputKeyDown(EKeys::RightShift);
     Observer->GetInputMouseDelta(Input.MouseX, Input.MouseY);
     if (!Input.Forward && !Input.Right && !Input.Up && !Input.MouseX && !Input.MouseY)

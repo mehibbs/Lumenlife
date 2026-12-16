@@ -148,11 +148,11 @@ internal sealed partial class Dashboard
     sealed class Preferences
     {
         internal bool Awake = true, Zoom, SeenMind;
-        internal string Close = "Ask", Size = "Large";
+        internal string Close = "Ask", Size = "Fullscreen";
     }
 
     static readonly string[] CloseOptions = { "Ask", "Tray", "Quit" };
-    static readonly string[] Sizes = { "Small", "Medium", "Large", "Wide" };
+    static readonly string[] Sizes = { "Small", "Medium", "Large", "Wide", "Fullscreen" };
     static readonly string[] DisplayArguments = { "-ResX=1024 -ResY=640", "-ResX=1280 -ResY=720",
         "-ResX=1440 -ResY=900", "-ResX=1920 -ResY=1080" };
     Preferences preferences;
