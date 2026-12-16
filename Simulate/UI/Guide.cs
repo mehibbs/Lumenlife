@@ -54,7 +54,7 @@ internal sealed partial class Dashboard
         Show("GuideTopics", !world);
         foreach (string item in Topics) Mark(item, topic == item);
         ((StackPanel)Element("GuideText")).Children.Clear();
-        T("GuideClock").Text = "Help leaves the clock alone. To stop time, close Help and press Ctrl+Space while the world is running.";
+        T("GuideClock").Text = "Time keeps its current pace while you read. Close Help and press Ctrl+Space to pause or resume.";
         switch (topic)
         {
             case "GuideWorld":
@@ -70,10 +70,10 @@ internal sealed partial class Dashboard
             case "GuideDecision":
                 GuideTitle("Why did this Lume turn?");
                 GuideEntry("1    Hold a decision", "Try 1×. Select a row under Decisions, then choose Turn. Holding keeps the diagram still while the world continues at its current pace. Use ‹ and › to compare readings, or Latest to watch again.");
-                GuideEntry("2    Follow a signal", "A neural network connects little calculations. Each circle shows a value. Each line carries that value multiplied by a weight. Mint adds to the sum, amber subtracts. Thicker lines have a larger effect. Double-click a term or press Enter to follow it.");
+                GuideEntry("2    Follow a signal", "A neural network connects simple calculations. Each circle shows a value. Each line multiplies it by a weight, a number that sets the strength and direction of that connection. Mint adds to the sum, amber subtracts. Thicker lines have a larger effect. Double-click a term or press Enter to follow it.");
                 GuideEntry("3    Try the numbers", "Suppose food is on the right. Food to side reads +0.5. A weight of −0.6 contributes −0.3, pulling the turn left. Other signals can outweigh it. The network combines 32 senses and 10 memories, then compresses the total into a preference.");
                 GuideEntry("4    Compare preference and action", "Birth policy uses inherited weights on these same inputs. Preference uses the current weights. Exploration tries small variations, and the hand can adjust movement. Command shows the final request. The world determines what actually happens.");
-                GuideEntry("How much did you see?", MindHelp.Timing + " Mind keeps up to " + MindCapacity + " readings of this Lume, newest first. Only five rows fit at once. Hold and scroll to see more. " + MindHelp.Gap + " Switching Lumes clears the list.");
+                GuideEntry("How much did you see?", MindHelp.Timing + " Mind keeps up to " + MindCapacity + " readings of this Lume, newest first. The range above the table tells you which rows are visible. Choose Hold and scroll for older readings. " + MindHelp.Gap + " Switching Lumes clears the list.");
                 break;
             case "GuideSenses":
                 GuideTitle("The 32 inputs");

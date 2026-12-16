@@ -105,6 +105,8 @@ internal sealed partial class Dashboard
             {
                 Store(new Preferences { Awake = preferences.Awake, Size = preferences.Size, SeenMind = preferences.SeenMind,
                                         Zoom = preferences.Zoom, Close = choice });
+                // Restoring from the tray can bring back the still-open Settings page.
+                if (page == "Settings") Option(choice).IsChecked = true;
             }
             catch (Exception error)
             {

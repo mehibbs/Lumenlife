@@ -31,6 +31,7 @@ internal sealed partial class Dashboard
         Click("LiveDecision", ResumeDecisions);
         var table = (ListBox)Element("Records");
         table.ItemsSource = records;
+        table.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(RecordScroll));
         table.SelectionChanged += delegate {
             if (!changingRow && table.SelectedItem != null) Hold((MindRecord)table.SelectedItem);
         };
@@ -72,6 +73,18 @@ internal sealed partial class Dashboard
         SyncMind();
     }
 
+    // The virtualized list reports offsets in rows. Its viewport can change
+    // with DPI or text size even when the number of stored readings is fixed.
+    void RecordScroll(object sender, ScrollChangedEventArgs args)
+    {
+        var viewer = args.OriginalSource as ScrollViewer;
+        if (viewer == null || !viewer.CanContentScroll || args.ViewportHeight < 1) return;
+        int first = (int)args.VerticalOffset + 1;
+        int last = System.Math.Min(records.Count, first + (int)args.ViewportHeight - 1);
+        T("RecordRange").Text = first <= last && last - first + 1 < records.Count ?
+            "Showing " + first + "–" + last : "";
+    }
+
     // Put the card above the scrolling dashboard. Even when only a few
     // rows of the network are visible, the entire explanation can fit.
     void ShowMindHint(Point anchor, string title, string body)
@@ -107,9 +120,10 @@ internal sealed partial class Dashboard
         ((ScrollViewer)Element("MindScroll")).VerticalScrollBarVisibility =
             heightAuto ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
         grid.ColumnDefinitions[1].Width = new GridLength(stack ? 0 : 352);
-        double available = heightAuto ? 400 : Element("ContentArea").Height - 398;
+        // Reserve the five-row table and both toolbars before sizing the graph.
+        double available = heightAuto ? 400 : Element("ContentArea").Height - 422;
         double desired = (width - (stack ? 32 : 384)) * .52;
-        grid.RowDefinitions[0].Height = new GridLength(Math.Max(394, Math.Min(580, Math.Min(available, desired))));
+        grid.RowDefinitions[0].Height = new GridLength(Math.Max(stack ? 394 : 378, Math.Min(580, Math.Min(available, desired))));
         grid.RowDefinitions[1].Height = new GridLength(stack ? 405 : 0);
         Grid.SetRow(side, stack ? 1 : 0);
         Grid.SetColumn(side, stack ? 0 : 1);

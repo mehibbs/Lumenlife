@@ -93,7 +93,10 @@ internal static partial class DesktopProof
         Require(!((Button)window.FindName("OlderDecision")).IsEnabled, "Older moved beyond the buffer");
         Click("MindTurn");
         CaptureMind("HistoryLimit");
+        Require(((TextBlock)window.FindName("RecordRange")).Text.EndsWith("–64"), "Missing visible range at oldest reading");
         Click("LiveDecision");
+        Pump(80);
+        Require(((TextBlock)window.FindName("RecordRange")).Text.StartsWith("Showing 1–"), "Latest did not scroll back");
         Require(Get(dashboard,"heldDecision") == null && (int)Get(Sample(0),"Ordinal") == first + 66,
             "Latest did not restore the newest decision");
         Click("MindAll");
@@ -347,6 +350,14 @@ internal static partial class DesktopProof
         Require((bool)Get(dashboard,"mindGone") && Decisions.Count == 1 &&
             (int)Get(Sample(0),"Id") == 38, "Last Lume lost or replaced");
         Click("MindBack");
+        ReadNewFrame();
+        Require(((Button)window.FindName("Family")).IsVisible, "Last family disappeared on refresh");
+        Click("Family");
+        Require((int)Get(dashboard, "familyId") == 38, "Last family lost after extinction");
+        Click("FamilyBack");
+        Click("Clear");
+        ReadNewFrame();
+        Require((int)Get(dashboard, "missingLume") == 0, "Clear restored the last family");
         Click("Menu");
         Console.WriteLine("PASS full Mind, 709 turn, memory, critic, grip, focus, hold, gaps, hiding, settings, zoom, extinction");
     }

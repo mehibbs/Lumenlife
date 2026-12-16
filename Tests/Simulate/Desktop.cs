@@ -540,6 +540,13 @@ internal static partial class DesktopProof
         Click("CloseGuide");
         Click("GameSettings");
         Click("ExitOptions");
+        ((CheckBox)window.FindName("Remember")).IsChecked = true;
+        Click("Background");
+        Require(((RadioButton)window.FindName("Tray")).IsChecked == true, "Stale close preference on restore");
+        ((RadioButton)window.FindName("Quit")).IsChecked = true;
+        Click("Apply");
+        Click("GameSettings");
+        Click("ExitOptions");
         Capture("Settings", "CloseLarge", 650, 480);
         discard = ButtonBounds("DiscardExit");
         ((CheckBox)window.FindName("Remember")).IsChecked = true;

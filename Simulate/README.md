@@ -46,7 +46,7 @@ The diagram shows all 696 adjustable weights. The ten memory cells receive 32 se
 
 Under **Forecast**, the **Critic** estimates future reward. A turn costs energy now but can lead to food later. At the next decision, the Lume compares its earlier forecast with the reward received and what it now expects. This prediction error guides learning. **Baseline** is the updated forecast for the next decision. A command is only part of the story. Exchange needs contact with another Lume and grip needs a reachable frond. The map can already have changed since the decision tick.
 
-A Lume normally decides every six ticks, or 375 ms at 1×. The table shows five rows at once. Mind retains up to 64 readings while you watch. Choose **Hold** and scroll for older rows. **Skipped** counts decisions between readings that the viewer missed, including while hidden or held. At faster speeds the viewer samples the latest decision. It never changes the world speed or fills gaps. The stream is local to this selection and is not saved. After death, any retained readings remain available in the open viewer.
+A Lume normally decides every six ticks, or 375 ms at 1×. The table shows the number of readings and the visible row range when more are available. Mind retains up to 64 readings while you watch. Choose **Hold** and scroll for older rows. **Skipped** counts decisions between readings that the viewer missed, including while hidden or held. At faster speeds the viewer samples the latest decision. It never changes the world speed or fills gaps. The stream is local to this selection and is not saved. After death, any retained readings remain available in the open viewer.
 
 ### Fly around the world
 

@@ -185,6 +185,7 @@ internal sealed partial class Dashboard
         Run(null, async () => {
             Accept(await Call("Focus", "", id));
             inspectingLume = id != 0;
+            if (id == 0) frame.Selected = missingLume = 0;
             await ReadFrame();
             if (!mindOpen && inspectingLume && Grid.GetRow(Element("Trends")) > 2)
                 Element("Trends").BringIntoView();
@@ -251,6 +252,7 @@ internal sealed partial class Dashboard
         Reply view = await Call("Frame", "", Recent ? 1 : 0);
         Accept(view);
         int following = view.Focus;
+        int previous = FamilySelection;
         frame.Selected = following;
         frame.Read(view);
         draws["Chart"].CheckRange(RangeMinutes[rangeIndex]);
@@ -259,8 +261,8 @@ internal sealed partial class Dashboard
         {
             // Explore can clear focus on death or when following a frond.
             // Retain a dead subject's readings, but never invent a Lume #0.
-            if (mindOpen && mindId > 0 && frame.IndexOf(mindId) < 0)
-                missingLume = mindId;
+            if (previous > 0 && previous <= frame.Value(Metric.Lives) && frame.IndexOf(previous) < 0)
+                missingLume = previous;
             else
             {
                 if (mindOpen) ResetMind();
