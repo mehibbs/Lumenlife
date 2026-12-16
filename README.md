@@ -67,7 +67,7 @@ Imagine a simplified turn calculation with just two connections. These numbers a
 | Previous turn | −0.50 | +0.40 | −0.20 |
 | **Sum** | | | **+0.28** |
 
-Now change **only the food weight** from +0.80 to +0.20. The food contributes +0.12. Add the same −0.20 and the result is **−0.08**. The food is in exactly the same place, yet the preferred turn has changed direction. That is how changing a single connection can change behaviour.
+Now change **only the food weight** from +0.80 to +0.20. The food contributes +0.60 × 0.20 = +0.12. The previous turn still contributes −0.20, so the sum is +0.12 − 0.20 = **−0.08**. The food is in exactly the same place, yet the preferred turn has changed direction.
 
 The real calculation uses more inputs. Here’s the operation, simplified from [`dot` and `sat` in the C code](LumenCore/Core/brain.h).
 
@@ -79,13 +79,30 @@ for (int i = 0; i < count; ++i) {
 float preference = drive / sqrtf(1 + drive * drive);
 ```
 
-The loop multiplies each reading by its weight and adds the results. The last line, called an [**activation function**](https://en.wikipedia.org/wiki/Activation_function), squeezes the sum into the range between −1 and +1.
+The loop puts our weighted sum in `drive`. The last line uses an [**activation function**](https://en.wikipedia.org/wiki/Activation_function) to squeeze that sum into the range between −1 and +1. In C, `sqrtf` means “take the square root”. Here’s the same calculation with our numbers.
+
+```text
+preference = sum ÷ √(1 + sum²)
+           = −0.08 ÷ √(1 + (−0.08 × −0.08))
+           = −0.08 ÷ √(1 + 0.0064)
+           ≈ −0.08 ÷ 1.0032
+           ≈ −0.0797
+```
 
 Think of the turn preference as the position of a steering wheel. Zero means straight ahead. Positive and negative values steer in opposite directions. A **hard turn** means the preference is close to −1 or +1, asking the Lume to change direction almost as fast as it can.
 
-**Why do small changes matter most near zero?** When the sum is small, the number we divide by is almost 1, so nearly the whole change gets through. Add 0.10 to our sum of −0.08 and the preference goes from about −0.08 to +0.02. That’s enough to switch sides.
+**What if the Lume’s previous turn had been gentler?** Keep the food reading and both weights the same. Change only the previous turn reading from −0.50 to −0.25.
 
-Now add the same 0.10 to a sum of +2.00. The preference barely moves, from about +0.894 to +0.903. By then the number we divide by is growing almost as fast as the sum itself. There’s very little room left to turn harder.
+| Previous turn | Its contribution | Sum including food | Turn preference |
+| --- | --- | --- | ---: |
+| Original | −0.50 × 0.40 = −0.20 | +0.12 − 0.20 = −0.08 | −0.0797 |
+| Gentler | −0.25 × 0.40 = −0.10 | +0.12 − 0.10 = +0.02 | +0.0200 |
+
+The previous turn now pulls half as hard against the food. Its contribution went from −0.20 to −0.10, so the sum rose by **0.10**. That was enough to switch sides.
+
+**Why does the same change matter less in a hard turn?** Near zero we divide by almost 1, so nearly the whole change reaches the steering wheel. Now imagine the food and all the other inputs except the previous turn contribute +2.20 between them.
+
+Subtract 0.20 or 0.10 as before and the sums are +2.00 and +2.10. Put those through the formula and the preference rises from +0.8944 to +0.9029, a change of **less than 0.01**. The square root is now growing almost as fast as the sum, leaving little room to turn harder.
 
 You’ve just seen the basic operation of an artificial **neuron**. Give another neuron the same readings but a different set of weights and it can produce a different answer. A group of neurons working side by side forms a **layer**.
 
@@ -95,12 +112,14 @@ The previous turn is already one of the 32 inputs. But what if the Lume swam pas
 
 A Lume carries **10 memory values** between decisions. Each memory cell sees the same 32 current inputs and the same 10 values saved from the previous decision. It uses its own weights to add them up and squeezes the sum just as we did for steering. That gives the cell a target.
 
-Each cell moves partway towards its target. The fastest covers **67.5%** of the gap at each decision, the slowest just **18%**. Let’s follow the slowest cell as the Lume swims past the food.
+Each cell moves partway towards its target. The [controller sets the pace](LumenCore/Core/brain.h) for each cell. The fastest covers **67.5%** of the gap at each decision, the slowest just **18%**.
 
-1. **Food in sight.** Suppose the cell starts at zero and its target is +0.60. It moves 18% of the way there, so it now holds **+0.108**.
-2. **Food out of sight.** Suppose the new target is zero. The cell moves only 18% of the way back. It still holds about **+0.089**.
+Let’s follow the slowest cell. To keep the arithmetic simple, suppose the only input with any influence on this cell is the sideways food reading. Give that connection a weight of +1.25.
 
-Remember how little it took to switch sides? With a weight of +1, that cell would add +0.089 to the turn calculation. That’s enough to tip a sum of −0.08 just above zero, even though the food is gone.
+1. **Food in sight.** The weighted sum is +0.60 × 1.25 = +0.75. Using the same formula as before, the target is 0.75 ÷ √(1 + 0.75²) = 0.60. Starting at zero, the cell moves 18% of the way there and holds 0.18 × 0.60 = **+0.108**.
+2. **Food out of sight.** The reading drops to zero, so the target does too. The cell moves 18% of the way back, keeping 82% of its old value. It still holds 0.82 × 0.108 ≈ **+0.089**.
+
+How could that change a turn? Give the connection **from the cell to steering** a weight of +1. While the food is in sight, the first row of our steering table now gives −0.08 + 0.108 = **+0.028**. Once the food disappears, its direct contribution drops to zero, but the cell still adds **+0.089** to the turn sum.
 
 At the next decision, all 10 cells use these updated values as inputs again. That feedback lets one sighting influence several decisions and makes this a [**recurrent neural network**](https://en.wikipedia.org/wiki/Recurrent_neural_network).
 
@@ -144,11 +163,17 @@ new_estimate = reward_since_last_decision / 11 + 0.96 × current_forecast
 prediction_error = clamp(new_estimate − previous_forecast, −1.5, +1.5)
 ```
 
-Dividing by 11 scales the energy signal. The factor 0.96 gives less weight to more distant rewards. The clamp limits the size of one surprise. If the previous forecast was 0.50 and the new estimate is 0.80, the error is **+0.30**. If the Lume had expected 1.00, the very same outcome would give **−0.20**. Even a meal can be a disappointment.
+Suppose the Lume gained 6.16 units of energy from a meal after paying its movement costs. Its critic now forecasts another 0.25 in reward. How do we put those two numbers together?
+
+1. **What just happened?** Divide the energy gain by 11 to put it on the critic’s scale. That gives 6.16 ÷ 11 = 0.56.
+2. **What might come next?** The controller gives future rewards a little less weight. It counts 96% of the current forecast, so 0.96 × 0.25 = 0.24.
+3. **Was that better than expected?** The new estimate is 0.56 + 0.24 = **0.80**. If the previous forecast was 0.50, the error is 0.80 − 0.50 = **+0.30**.
+
+If the Lume had expected 1.00, the very same outcome would give 0.80 − 1.00 = **−0.20**. Even a meal can be a disappointment. The `clamp` keeps errors between −1.5 and +1.5, so neither example hits the limit.
 
 Each weight has an **eligibility trace**, a fading record of how it contributed to recent decisions. The error acts on those traces. A better-than-expected outcome tends to make the sampled action more likely in similar circumstances. A worse outcome nudges the other way. The critic also adjusts its predictions.
 
-A motor trace retains **84%** of its previous contribution at each decision. After four decisions, roughly half remains. This gives an earlier turn some credit for a later meal, with a risk of crediting unrelated movements too.
+A motor trace keeps **84%** of its old value at each decision before adding the latest contribution. Follow just the part left by one turn. After two decisions, 0.84 × 0.84 ≈ 0.71 remains. After four, 0.84⁴ ≈ 0.50. That’s how a turn can still get credit for a later meal, though unrelated movements can get credit too.
 
 ![An action leads to gains and costs. At the next decision the prediction error changes weights through the traces left by earlier decisions.](Notes/Images/learning.svg)
 
@@ -158,7 +183,7 @@ A motor trace retains **84%** of its previous contribution at each decision. Aft
 
 A Lume can also learn by **imitation**. In [an earlier experiment in Opal Deep](Notes/Research.md#one-turn-from-input-to-motion), a young Lume called Zora copies an adult called Hal shortly after he takes energy from her. Hal’s turn is negative. **Will Zora actually turn the same way?**
 
-At tick 6,070 we replayed the encounter twice. Zora chose Hal in both copies. In one copy we prevented the lesson from changing her movement and grip weights. Her sensory readings, incoming memory and random variation were identical.
+At tick 6,070 we replayed the encounter twice. Zora chose Hal in both copies. In one copy we prevented the lesson from changing her movement and grip weights. Her sensory readings, incoming memory and random variation were identical. Here are the [recorded turns](Notes/Data/6.0/Decision.csv) and [meal counts](Notes/Data/6.0/Outcomes.csv).
 
 | What happened | Lesson applied | Lesson withheld |
 | --- | ---: | ---: |
@@ -168,17 +193,27 @@ At tick 6,070 we replayed the encounter twice. Zora chose Hal in both copies. In
 | Meals in the next 12 seconds | 3 | 2 |
 | Meals in the next minute | 6 | 6 |
 
-The lesson pulled Zora’s preference towards Hal’s. Exploration was strong enough to send her **the other way in both copies**. A small difference in the final turn changed her route, and she reached an extra meal early. By one minute the meal counts were equal.
+**How did a negative preference become a positive turn?** The actor adds exploration to the **raw sum**, before squeezing it into range. We can retrace the first two rows in the “Lesson applied” column.
+
+1. Work backwards from the recorded preference. Reversing the steering formula gives us the raw sum, −0.3259 ÷ √(1 − 0.3259²) ≈ **−0.3447**.
+2. Add the random variation recorded in the `noise` column for steering (axis 0). That gives −0.3447 + 0.6636 = **+0.3189**.
+3. Apply the steering formula as usual. The result is 0.3189 ÷ √(1 + 0.3189²) ≈ **+0.3038**.
+
+The lesson pulled Zora’s preference towards Hal’s. The same +0.6636 sent her **the other way in both copies**. A small difference in the final turn changed her route, and she reached an extra meal early. By one minute the meal counts were equal.
 
 ![Zora’s routes diverge. At 12 seconds she has absorbed 45 units of food energy with the lesson and 30 without it. At 60 seconds both copies reach 90.](Notes/Images/zora.svg)
 
-**Try this in a classroom.** Cover the last two rows and ask what evidence would convince you that imitation helps. Reveal the 12-second result first, then the minute. Would you change your answer? [Inspect the recorded turns](Notes/Data/6.0/Decision.csv), [compare the outcomes](Notes/Data/6.0/Outcomes.csv) or reproduce the experiment with `./Scripts/Intelligence.ps1 -Test Replay`.
+**Try this in a classroom.** Cover the last two rows and ask what evidence would convince you that imitation helps. Reveal the 12-second result first, then the minute. Would you change your answer? Reproduce the experiment with `./Scripts/Intelligence.ps1 -Test Replay`.
 
 ### What survives a generation?
 
 **Learning** changes a Lume’s weights while it lives. **Evolution** changes the population as some Lumes leave more descendants than others. In Lumenlife, the two interact through an explicit inheritance rule.
 
-A child starts from its parent’s birth weights, retains part of the changes the parent acquired during life, and receives small random mutations. The [inheritance code](LumenCore/Core/brain.h) uses 52% of the change in memory weights and 68% of the change in motor weights before further scaling and mutation. The [hand](LumenCore/Core/palm.h) uses 60%. The child starts with fresh memory, a fresh critic and empty learning traces. It can inherit a tendency to turn without inheriting the experience that shaped it.
+A child starts from its parent’s birth weights and retains part of the changes the parent acquired during life. The [inheritance code](LumenCore/Core/brain.h) uses 52% of the change in memory weights and 68% of the change in motor weights. The [hand](LumenCore/Core/palm.h) uses 60%.
+
+Take the connection from food to steering. Suppose the parent was born with a weight of +0.80 and learned to reduce it to +0.20. The **change** was −0.60. The child keeps 68% of that change, or −0.408. That gives +0.80 − 0.408 = **+0.392** before the simulation scales the weight and adds a small random mutation.
+
+The child starts with fresh memory, a fresh critic and empty learning traces. It can inherit a tendency to turn without inheriting the experience that shaped it.
 
 Lumes also inherit a changed shoreline. Shade lowers the energy cost of walking. A Lume gets no bonus for building, yet another can benefit from its work. In the [shelter experiments](Notes/Study5.md), Lumes made useful placements in all 48 worlds, even when we froze the hand controller’s weights. Whether they learn to become better builders remains open.
 
