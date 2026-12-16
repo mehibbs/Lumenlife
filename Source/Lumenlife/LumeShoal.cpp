@@ -1719,8 +1719,8 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
     // angular cutoff and the number of detailed background subjects.
     const int32 NearBudget=Tier==0?2:1;
     const bool FastView = Tier == 2;
-    const int32 Budget = Crowd ? 6 : Tier == 0 ? 10 : Tier == 1 ? 6 : 2;
-    const int32 KinBudget = Crowd ? 7 : FastView ? 3 : 8;
+    const int32 Budget = Crowd ? 4 : Tier == 0 ? 10 : Tier == 1 ? 6 : 2;
+    const int32 KinBudget = Crowd ? 5 : FastView ? 3 : 8;
     const double MaxSize = (Frame.Time < 155.f ? 55. : 44.) * (Tier == 0 ? 1. : Tier == 1 ? .82 : .5);
     const double KinRange = Crowd ? 44. : FastView ? 32. : 76.;
     int32 Close=0, Mid=0;
@@ -1758,7 +1758,7 @@ void FLumeShoal::Draw(const FLumeFrame& Frame, const FVector& Camera, const FVec
         // and a participant in its transfer always keep their full mesh.
         double CloseRange = Tier == 0 ? 16. : 12.;
         if (!Item.Body->Holding && (Crowd || FastView))
-            CloseRange = Crowd ? 10. : 5.;
+            CloseRange = Crowd ? 7. : 5.;
         if (Item.Body->Id == Frame.Focus)
             Item.Detail = 2;
         else if (Item.Distance < CloseRange && Close < NearBudget)
