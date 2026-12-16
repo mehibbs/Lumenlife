@@ -126,6 +126,12 @@ At the next decision, all 10 cells use these updated values as inputs again. Tha
 
 A cell has no assigned meaning such as “the last meal was here”. Which patterns persist depends on its weights. The simulation gives the network a way to remember. An experiment can tell us whether it uses that memory.
 
+**Watch one cell change.** In **Simulate**, select a Lume on **Your World** and press **M** to open **Mind**. Pick a row under **Decisions** to hold the reading, then select cell **1** under **Memory now**.
+
+![Mind highlights the paths into memory cell 1 and dims the rest of the network. The table lists each input, its weight and their product.](Notes/Images/Lumenlife-143-Memory.png)
+
+*Lume #1, decision 34.* The sum is −0.4308, so the target is about −0.3956. Moving 18% of the way there takes the cell from **−0.0904 to −0.1453**. Notice how **Food to side** adds +0.1109 here. In [the turn calculation for this same decision](Notes/Images/Lumenlife-143-Turn.png), the same reading contributes −0.0961.
+
 #### 4. Choose a movement and predict what it will be worth
 
 The 32 inputs and 10 refreshed memory values now feed two parts of the network.
@@ -134,6 +140,12 @@ The 32 inputs and 10 refreshed memory values now feed two parts of the network.
 - The **critic** produces one forecast of future reward. A turn can cost energy now and still lead to a meal later. The forecast helps the Lume learn from that delay.
 
 When material is present, a separate [hand controller](LumenCore/Core/palm.h) can grip a frond and adjust steering and thrust. The [movement code](LumenCore/Core/engine.c) applies the commands. A Lume can turn towards food and still lose it to a quicker neighbour.
+
+**Can you spot a turn that goes the other way?** Choose **Network** in **Mind** to see all the connections. Compare **Turn** under **Preferences** with **Turn** under **Commands**.
+
+![The full network shows an active hand controller. The Turn preference is positive in mint, while the Turn command is negative in amber.](Notes/Images/Lumenlife-143-Busy.png)
+
+*Lume #86, decision 446 in another world.* The actor favours **+0.35**, yet the command is **−0.1512**. Both exploration and the hand can influence steering. The number of bright paths alone can’t tell us how much this Lume has learned.
 
 #### Where do the 696 weights come from?
 
