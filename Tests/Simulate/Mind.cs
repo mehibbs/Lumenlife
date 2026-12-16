@@ -89,14 +89,27 @@ internal static partial class DesktopProof
             "History did not discard only the oldest observations");
         Require(((TextBlock)window.FindName("DecisionCount")).Text.Contains("64 recorded") &&
             ((TextBlock)window.FindName("RecordHint")).Text.Contains("scroll"), "History count or scrolling hint");
-        ((ListBox)window.FindName("Records")).SelectedIndex = 63;
+        var table = (ListBox)window.FindName("Records");
+        // Make the adjacent offscreen row available in the cache. A generated
+        // container alone doesn't imply that the player can see the reading.
+        VirtualizingPanel.SetCacheLengthUnit(table, VirtualizationCacheLengthUnit.Item);
+        VirtualizingPanel.SetCacheLength(table, new VirtualizationCacheLength(12));
+        var range = (TextBlock)window.FindName("RecordRange");
+        WaitFor(() => range.Text.StartsWith("Showing 1–") &&
+            table.ItemContainerGenerator.ContainerFromIndex(6) != null, "Decision row cache did not fill");
+        table.SelectedIndex = 5;
+        Click("OlderDecision");
+        WaitFor(() => range.Text.EndsWith("–7"), "Cached reading stayed below the viewport");
+        table.SelectedIndex = 63;
+        table.SelectedIndex = 0;
+        table.SelectedIndex = 63;
         Require(!((Button)window.FindName("OlderDecision")).IsEnabled, "Older moved beyond the buffer");
         Click("MindTurn");
+        WaitFor(() => range.Text.EndsWith("–64"), "Oldest reading did not scroll into view");
         CaptureMind("HistoryLimit");
         Require(((TextBlock)window.FindName("RecordRange")).Text.EndsWith("–64"), "Missing visible range at oldest reading");
         Click("LiveDecision");
-        Pump(80);
-        Require(((TextBlock)window.FindName("RecordRange")).Text.StartsWith("Showing 1–"), "Latest did not scroll back");
+        WaitFor(() => range.Text.StartsWith("Showing 1–"), "Latest did not scroll back");
         Require(Get(dashboard,"heldDecision") == null && (int)Get(Sample(0),"Ordinal") == first + 66,
             "Latest did not restore the newest decision");
         Click("MindAll");

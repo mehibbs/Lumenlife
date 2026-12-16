@@ -323,7 +323,7 @@ internal sealed partial class Dashboard
             if (records.Count > MindCapacity) records.RemoveAt(MindCapacity);
             // Reset only the table's own offset. ScrollIntoView would also
             // scroll the surrounding dashboard on every new decision.
-            ScrollToLatest();
+            ScrollToReading(0);
             PaintDecision(status.Speed == 1 && gap == 0);
         }
         finally
@@ -333,13 +333,19 @@ internal sealed partial class Dashboard
         }
     }
 
-    void ScrollToLatest()
+    void ScrollToReading(int index)
     {
         var table = (ListBox)Element("Records");
         if (VisualTreeHelper.GetChildrenCount(table) == 0) return;
         var border = VisualTreeHelper.GetChild(table, 0) as Border;
         var scroll = border == null ? null : border.Child as ScrollViewer;
-        if (scroll != null) scroll.ScrollToTop();
+        if (scroll == null) return;
+        // WPF caches rows outside the visible page. Use logical row offsets
+        // even for an existing container, and queue the final position after
+        // any outstanding scroll from a sample or earlier selection.
+        double rows = Math.Max(1, Math.Floor(scroll.ViewportHeight));
+        double top = Math.Min(index, Math.Max(scroll.VerticalOffset, index + 1 - rows));
+        scroll.ScrollToVerticalOffset(top);
     }
 
     void MoveDecision(int delta)
@@ -357,8 +363,7 @@ internal sealed partial class Dashboard
         changingRow = true;
         var table = (ListBox)Element("Records");
         table.SelectedItem = reading;
-        if (!table.IsKeyboardFocusWithin && table.ItemContainerGenerator.ContainerFromItem(reading) == null)
-            table.ScrollIntoView(reading);
+        ScrollToReading(table.SelectedIndex);
         changingRow = false;
         PaintDecision(false);
     }
@@ -367,7 +372,7 @@ internal sealed partial class Dashboard
     {
         heldDecision = null;
         ((ListBox)Element("Records")).SelectedIndex = -1;
-        ScrollToLatest();
+        ScrollToReading(0);
         PaintDecision(false);
         SyncMind();
     }
