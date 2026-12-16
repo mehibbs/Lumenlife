@@ -55,6 +55,7 @@ internal sealed partial class Dashboard
         BindLive();
         BindDesktop();
         BindMind();
+        BindGuide();
         Element("Viewport").SizeChanged += delegate { FitPage(); };
         Click("New", () => StartWorld(true));
         Click("Quick", () => StartWorld(false));
@@ -80,6 +81,7 @@ internal sealed partial class Dashboard
     void Page(string name, string focus)
     {
         page = name;
+        Show("ExitOptions", Active);
         window.Title = Title + (Active ? "  ·  Simulate  ·  " + status.Name : "  ·  Deep Time");
         foreach (var item in new[] { "Home", "Live", "Browser", "Settings" })
             Show(item, name == item);
@@ -143,9 +145,11 @@ internal sealed partial class Dashboard
         foreach (var item in new[] { "ClosingChoice", "Confirmation", "Waiting", "Offline" })
             Show(item, name == item);
         if (name != "Confirmation") pendingAction = null;
-        Show("Shade", name != null);
+        Show("Guide", name == "Guide");
+        Show("Shade", name != null && name != "Guide");
         SyncMind();
         Element("Pages").IsEnabled = name == null;
+        if (name == "Guide") B("CloseGuide").Focus();
         if (name == "Offline") B("Reconnect").Focus();
         if (name == "ClosingChoice") B("CancelClose").Focus();
         if (name == "Confirmation") B("CancelAction").Focus();
@@ -337,7 +341,7 @@ internal sealed partial class Dashboard
         if (visiting) { cancelVisit = true; return; }
         if (busy) return;
         if (overlay == "Offline") Finish();
-        else if (overlay == "ClosingChoice" || overlay == "Confirmation") Overlay(null);
+        else if (overlay == "ClosingChoice" || overlay == "Confirmation" || overlay == "Guide") Overlay(null);
         else if (Active) ChooseClose();
         else Quit();
     }
@@ -351,13 +355,14 @@ internal sealed partial class Dashboard
             return;
         }
         if (busy || args.IsRepeat) return;
-        if ((overlay == "ClosingChoice" || overlay == "Confirmation") && args.Key == Key.Escape) Overlay(null);
+        if ((overlay == "ClosingChoice" || overlay == "Confirmation" || overlay == "Guide") && args.Key == Key.Escape) Overlay(null);
         else if (overlay != null) return;
         else if (page == "Settings" && args.Key == Key.Escape) EndSettings();
         else if (page == "Browser" && args.Key == Key.Escape) Page("Home", "Load");
         else if (page == "Live")
         {
-            if (args.Key == Key.Escape && mindOpen) CloseMind();
+            if (args.Key == Key.F1) OpenGuide(mindOpen);
+            else if (args.Key == Key.Escape && mindOpen) CloseMind();
             else if (args.Key == Key.Escape) MainMenu();
             else if (args.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && frame.Selected > 0)
             {

@@ -170,10 +170,12 @@ internal sealed partial class Dashboard
         string wait = mindGone ? "This Lume is no longer alive. Select another one on the map." :
             status.Speed == 0 ? "No decision yet. Run the world to see this Lume act." : "Waiting for the first decision…";
         T("MindEmpty").Text = mindProblem == "" ? wait : mindProblem;
+        T("DecisionCount").Text = "Decisions   ·   " + records.Count + " recorded";
         T("RecordHint").Text = mindProblem != "" ? mindProblem :
             mindGone ? "Lume #" + mindId + " is no longer alive. These readings are from its lifetime." :
-            held ? "Held at world tick " + record.Picture + ". Latest resumes sampling. The world clock is independent." :
-            "Last " + MindCapacity + " observations   ·   Select a row to hold   ·   Skipped counts unobserved decisions";
+            held ? "Reading " + (index + 1) + " of " + records.Count + "   ·   Scroll for more   ·   Latest resumes sampling" :
+            records.Count > 5 ? "Hold to scroll through older readings   ·   Newest first   ·   Limit " + MindCapacity :
+            "Select a row to hold   ·   Skipped counts decisions between readings";
         T("MindLegend").Text = detail ? "Double-click a term to hold and follow it" : "Select a unit to trace its inputs";
         if (plotVisible) network.Present(sample, target, animate && Option("MindStill").IsChecked != true);
         if (!detail)

@@ -103,7 +103,7 @@ internal sealed partial class Dashboard
         {
             try
             {
-                Store(new Preferences { Awake = preferences.Awake, Size = preferences.Size,
+                Store(new Preferences { Awake = preferences.Awake, Size = preferences.Size, SeenMind = preferences.SeenMind,
                                         Zoom = preferences.Zoom, Close = choice });
             }
             catch (Exception error)

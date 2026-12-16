@@ -147,7 +147,7 @@ internal sealed partial class Dashboard
     // Only desktop preferences live here. The engine owns every world file.
     sealed class Preferences
     {
-        internal bool Awake = true, Zoom;
+        internal bool Awake = true, Zoom, SeenMind;
         internal string Close = "Ask", Size = "Large";
     }
 
@@ -167,6 +167,7 @@ internal sealed partial class Dashboard
             {
                 if (line == "AllowSleep") saved.Awake = false;
                 if (line == "LargerText") saved.Zoom = true;
+                if (line == "SeenMind") saved.SeenMind = true;
                 if (Array.IndexOf(CloseOptions, line) >= 0) saved.Close = line;
                 if (Array.IndexOf(Sizes, line) >= 0) saved.Size = line;
             }
@@ -181,6 +182,7 @@ internal sealed partial class Dashboard
         Element("ContentArea").LayoutTransform = new ScaleTransform(zoom, zoom);
         Element("ClosingChoice").LayoutTransform = new ScaleTransform(zoom, zoom);
         Element("Confirmation").LayoutTransform = new ScaleTransform(zoom, zoom);
+        Element("GuideCard").LayoutTransform = new ScaleTransform(zoom, zoom);
         FitPage();
     }
 
@@ -189,7 +191,8 @@ internal sealed partial class Dashboard
         Directory.CreateDirectory(folder);
         string temp = SettingsPath + ".tmp";
         File.WriteAllLines(temp, new[] { value.Awake ? "KeepAwake" : "AllowSleep",
-            value.Zoom ? "LargerText" : "StandardText", value.Close, value.Size });
+            value.Zoom ? "LargerText" : "StandardText", value.Close, value.Size,
+            value.SeenMind ? "SeenMind" : "NewToMind" });
         if (File.Exists(SettingsPath)) File.Replace(temp, SettingsPath, null);
         else File.Move(temp, SettingsPath);
         SetPreferences(value);
@@ -215,6 +218,7 @@ internal sealed partial class Dashboard
     void Apply()
     {
         var updated = new Preferences {
+            SeenMind = preferences.SeenMind,
             Awake = Option("Awake").IsChecked == true,
             Zoom = Option("Zoom").IsChecked == true,
             Close = Array.Find(CloseOptions, name => Option(name).IsChecked == true),

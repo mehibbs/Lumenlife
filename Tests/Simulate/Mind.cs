@@ -87,6 +87,8 @@ internal static partial class DesktopProof
         }
         Require(Decisions.Count == 64 && (int)Get(Sample(63), "Ordinal") == first + 3,
             "History did not discard only the oldest observations");
+        Require(((TextBlock)window.FindName("DecisionCount")).Text.Contains("64 recorded") &&
+            ((TextBlock)window.FindName("RecordHint")).Text.Contains("scroll"), "History count or scrolling hint");
         ((ListBox)window.FindName("Records")).SelectedIndex = 63;
         Require(!((Button)window.FindName("OlderDecision")).IsEnabled, "Older moved beyond the buffer");
         Click("MindTurn");
@@ -165,6 +167,20 @@ internal static partial class DesktopProof
     {
         ConnectWorld("709", 0);
         Click("Mind");
+        Require((string)Get(dashboard, "overlay") == "Guide" &&
+            ((FrameworkElement)window.FindName("GuideTopics")).IsVisible, "Missing first Mind introduction");
+        CaptureMind("FirstMind");
+        Click("GuideLight");
+        CaptureMind("LightGuide");
+        Click("GuideSenses");
+        Require(((StackPanel)window.FindName("GuideText")).Children.Count == 67, "Incomplete 32 senses");
+        Click("GuideMemory");
+        Click("GuideActions");
+        Click("GuideHand");
+        Require(((StackPanel)window.FindName("GuideText")).Children.Count == 53, "Incomplete hand terms");
+        Click("CloseGuide");
+        Invoke("ReadSettings");
+        Require((bool)Get(Get(dashboard, "preferences"), "SeenMind"), "Guide preference not saved");
         WaitFor(() => (long)Get(dashboard,"lastPicture") == 0, "Waiting for first decision");
         Require(Decisions.Count == 0, "Invented decision");
         Click("MindBack");
@@ -173,6 +189,7 @@ internal static partial class DesktopProof
         CaptureMind("Entry");
         Click("Mind");
         WaitFor(() => Decisions.Count == 1, "No paused decision");
+        Require(((TextBlock)window.FindName("DecisionCount")).Text.Contains("1 recorded"), "Wrong initial count");
         CaptureMind("Network");
         CheckMindHelp("Normal", 1280, 840);
         Require(((TextBlock)window.FindName("Status")).Text.Contains("6 ticks"), "Incorrect Mind cadence");
@@ -292,6 +309,11 @@ internal static partial class DesktopProof
         CaptureMind("Enlarged", 1024, 720);
         CheckMindHelp("Enlarged", 1024, 720);
         CaptureMind("Small", 650, 480);
+        Click("Help");
+        CaptureMind("GuideSmall", 650, 480);
+        Click("GuideWorld");
+        Require(!((FrameworkElement)window.FindName("GuideTopics")).IsVisible, "Simulation topic switch");
+        Click("CloseGuide");
         ((FrameworkElement)window.FindName("MindSide")).BringIntoView();
         Pump(120);
         Require(Get(Get(dashboard, "network"), "reading") == null, "Offscreen graph still drawing");
@@ -375,6 +397,7 @@ internal static partial class DesktopProof
         if (mode != "off")
         {
             Click("Mind");
+            if ((string)Get(dashboard, "overlay") == "Guide") Click("CloseGuide");
             WaitFor(() => Decisions.Count == 1, "No starting decision");
             if (mode == "hidden") Click("MindBack");
         }

@@ -127,6 +127,13 @@ internal sealed partial class Dashboard
         ((ScrollViewer)Element("Viewport")).ScrollToTop();
         Display();
         Focus("MindAll");
+        if (!preferences.SeenMind)
+        {
+            OpenGuide(true);
+            preferences.SeenMind = true;
+            try { Store(preferences); }
+            catch (Exception error) { Inform("Couldn’t remember the Mind introduction. " + error.Message); }
+        }
     }
 
     void CloseMind()

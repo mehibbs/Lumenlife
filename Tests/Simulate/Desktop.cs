@@ -380,12 +380,19 @@ internal static partial class DesktopProof
         Click("Pause");
         string fresh = (string)Get(Get(dashboard, "status"), "Id");
         string save = Path.Combine(profile, "Worlds", fresh, "Present.sea");
+        Click("Help");
+        Require((string)Get(dashboard, "overlay") == "Guide" &&
+            ((FrameworkElement)window.FindName("GuideTopics")).Visibility == Visibility.Collapsed, "Simulation guide");
+        Capture("Live", "Help", 1120, 700);
+        Click("GuideMind");
+        Click("CloseGuide");
+        Click("GameSettings");
         Click("ExitOptions");
-        Capture("Live", "CloseLarge", 650, 480);
+        Capture("Settings", "CloseLarge", 650, 480);
         discard = ButtonBounds("DiscardExit");
         ((CheckBox)window.FindName("Remember")).IsChecked = true;
         Click("DiscardExit");
-        Capture("Live", "DiscardLarge", 650, 480);
+        Capture("Settings", "DiscardLarge", 650, 480);
         Require(!discard.IntersectsWith(ButtonBounds("ConfirmAction")), "Large discard double-click risk");
         Click("ConfirmAction");
         Require((bool)Get(dashboard, "finished") && File.Exists(save) && !File.Exists(save + ".previous") &&

@@ -364,6 +364,7 @@
             </Border>
             <CheckBox Name="Zoom" Content="Larger desktop text and controls (125%)" Margin="18,16,0,0"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+              <Button Name="ExitOptions" Content="Exit options…" ToolTip="Choose how to leave Simulate this time, even with a default set"/>
               <Button Name="CancelSettings" Content="Cancel"/>
               <Button Name="Apply" Style="{StaticResource Primary}" Content="Apply settings"/>
             </StackPanel>
@@ -372,7 +373,7 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                 <WrapPanel Name="Actions" DockPanel.Dock="Right" Orientation="Horizontal">
                   <Button Name="Menu" Content="Main menu" ToolTip="Save this world and return to the main menu (Esc)"/>
-                  <Button Name="ExitOptions" Content="Exit…" ToolTip="Choose whether to save before exiting"/>
+                  <Button Name="Help" Content="Help" ToolTip="Open the simulation and Mind guide (F1)"/>
                   <Button Name="GameSettings" Content="Settings"/>
                   <Button Name="Save" Content="Save" ToolTip="Save the current world (Ctrl+S)"/>
                   <Button Name="Explore" Style="{StaticResource Primary}" Content="Open in 3D   ↗" ToolTip="Pause and explore the current world (F11)"/>
@@ -614,7 +615,7 @@
                     <Border Style="{StaticResource Section}" Margin="0,10,0,2" Padding="13,8">
                       <DockPanel>
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,5">
-                          <TextBlock Style="{StaticResource Title}" Margin="0,0,16,0" ToolTip="The latest 64 observed decisions for this Lume. Select a row to inspect its network without changing the world clock.">Decisions</TextBlock>
+                          <TextBlock Style="{StaticResource Title}" Name="DecisionCount" Margin="0,0,16,0" ToolTip="Mind keeps up to 64 readings for the selected Lume, newest first. Holding a reading stops sampling while the world keeps its current pace.">Decisions</TextBlock>
                           <TextBlock Style="{StaticResource Muted}" VerticalAlignment="Center" Name="RecordHint" TextWrapping="Wrap"/>
                         </WrapPanel>
                         <ScrollViewer Name="MindTable" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
@@ -655,6 +656,35 @@
         </StackPanel>
       </Border>
     </Canvas>
+    <Grid Name="Guide" Background="#DE09141B" Visibility="Collapsed">
+      <Border Name="GuideCard" Style="{StaticResource Section}" Margin="18" Padding="22,18" MaxWidth="780" MaxHeight="680" BorderBrush="#355962" BorderThickness="1">
+        <DockPanel KeyboardNavigation.TabNavigation="Cycle">
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <Button Name="CloseGuide" DockPanel.Dock="Right" Content="Done" Style="{StaticResource Primary}" ToolTip="Return to Simulate (Esc)"/>
+            <StackPanel Orientation="Horizontal">
+              <ContentControl Template="{StaticResource Tide}" Focusable="False" Margin="0,0,12,0"/>
+              <TextBlock FontFamily="Georgia" FontSize="25" VerticalAlignment="Center">Lumenlife guide</TextBlock>
+            </StackPanel>
+          </DockPanel>
+          <WrapPanel DockPanel.Dock="Top">
+            <Button Name="GuideWorld" Style="{StaticResource Tab}" Content="Simulation"/>
+            <Button Name="GuideMind" Style="{StaticResource Tab}" Content="Mind"/>
+          </WrapPanel>
+          <WrapPanel Name="GuideTopics" DockPanel.Dock="Top" Margin="0,6,0,0">
+            <Button Name="GuideDecision" Style="{StaticResource Tab}" Content="A decision"/>
+            <Button Name="GuideSenses" Style="{StaticResource Tab}" Content="Senses"/>
+            <Button Name="GuideLight" Style="{StaticResource Tab}" Content="Light"/>
+            <Button Name="GuideMemory" Style="{StaticResource Tab}" Content="Memory"/>
+            <Button Name="GuideActions" Style="{StaticResource Tab}" Content="Actions"/>
+            <Button Name="GuideHand" Style="{StaticResource Tab}" Content="Hand"/>
+          </WrapPanel>
+          <TextBlock DockPanel.Dock="Bottom" Name="GuideClock" Margin="0,10,0,0" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+          <ScrollViewer Name="GuideScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,12,0,0">
+            <StackPanel Name="GuideText" Margin="0,0,14,0"/>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
     <ScrollViewer Name="Shade" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="#D009141B" Visibility="Collapsed">
       <Border Style="{StaticResource Section}" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="26">
         <StackPanel MaxWidth="620">
