@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -54,6 +56,40 @@ internal sealed class Frame
     }
 }
 
+internal static class ChartHelp
+{
+    internal const string Inherited =
+        "Each Lume inherits a version of its parent’s traits with small variations. Bars show the average strength among living Lumes, from 0 to 100%. The white marks show the founders’ averages.";
+    internal const string Building =
+        "Lumes can carry fallen leaves called fronds. Connections count joins still intact. Held counts fronds being carried.\n\n" +
+        "Joins, shared uses and repairs are totals since the start. A shared use saved energy for another Lume. A repair reconnected a previously broken piece.";
+    internal const string Range =
+        "All time smooths nearby samples to show trends. Faint lines show the recorded values. Hover or click to read an individual sample.\n\n" +
+        "Recent windows show every four-second sample from the last few minutes of world time, plus the present.";
+    internal static readonly string[] TraitEffects = {
+        "Fang helps a Lume take and keep more energy on contact. It costs energy to maintain and reduces the energy gained from lights and pearls.",
+        "Armour reduces how much energy another Lume can drain on contact. Heavier armour slows the wearer down.",
+        "Veil makes a slow Lume harder to spot, especially in shallow water. It costs energy to maintain and a bright signal can give the Lume away.",
+        "Burst gives a Lume extra speed for a short time at high effort. It uses energy and leaves the Lume tired until it slows down.",
+        "Scavenging helps a Lume detect and feed on remains. It costs energy to maintain and reduces the energy gained from lights and pearls."
+    };
+    static readonly string[] Modes = {
+        "The solid line counts living Lumes. The dashed line counts founding families with at least one living member. The population can recover even as families disappear.",
+        "Each row shows the average strength of one inherited trait among living Lumes at each sample. All rows share the same percentage scale. Gaps mean there were no living Lumes.",
+        Building,
+        "The solid line counts Lumes walking on land. The dashed line counts swimmers. Together they give the living population at that sample."
+    };
+    internal static string ForMode(int mode) { return Modes[mode]; }
+
+    internal static void Attach(FrameworkElement element, string text)
+    {
+        if (element.ToolTip as string == text) return;
+        element.ToolTip = text;
+        ToolTipService.SetShowDuration(element, 30000);
+        AutomationProperties.SetHelpText(element, text);
+    }
+}
+
 internal sealed partial class Surface : FrameworkElement
 {
     internal static readonly Brush Mint=Paint("#79E3CB"), Gold=Paint("#FFC475"),
@@ -80,6 +116,7 @@ internal sealed partial class Surface : FrameworkElement
     }
 
     internal int Mode;
+    readonly ToolTip chartTip;
     internal bool Stacked;
     BitmapSource sea;
     double lastSeed = -1, lastLevel = -1;
@@ -97,6 +134,34 @@ internal sealed partial class Surface : FrameworkElement
             MouseLeave += delegate { pointer = null; InvalidateVisual(); };
         }
         if (name == "Chart") BindChart();
+        if (name == "Chart" || name == "Genes")
+        {
+            // A single drawn surface contains all five rows. Keep the tip in
+            // sync even when moving directly from one trait to the next.
+            chartTip = new ToolTip { Placement = PlacementMode.Bottom };
+            ToolTip = chartTip;
+            ToolTipService.SetShowDuration(this, 30000);
+            MouseMove += delegate(object sender, MouseEventArgs args) {
+                UpdateChartTip(args.GetPosition(this).Y);
+            };
+            MouseLeave += delegate { UpdateChartTip(-1); };
+            UpdateChartTip(-1);
+            if (name == "Genes") AutomationProperties.SetHelpText(this, String.Join(" ", ChartHelp.TraitEffects));
+        }
+    }
+
+    void UpdateChartTip(double y)
+    {
+        bool bars = name == "Genes";
+        double firstY = bars ? 0 : top;
+        double lastY = bars ? height : bottom;
+        string help = bars ? ChartHelp.Inherited : ChartHelp.ForMode(Mode);
+        if ((bars || Mode == 1) && y >= firstY && y < lastY)
+        {
+            int index = (int)((y - firstY) * Traits.Length / (lastY - firstY));
+            help = ChartHelp.TraitEffects[index];
+        }
+        if (chartTip.Content as string != help) chartTip.Content = help;
     }
 
     protected override void OnRender(DrawingContext dc)

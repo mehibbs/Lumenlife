@@ -19,14 +19,15 @@ internal sealed partial class Dashboard
     static readonly string[] Charts = { "People", "Traits", "Work", "Movement" };
     static readonly Brush Highlight = Surface.Paint("#29504F"), Normal = Surface.Paint("#1A303A");
     const int StartSpeed = 1;
-    const string BuildingHelp =
-        "Lumes can carry fallen leaves called fronds. Connections are joins still intact. Held counts fronds being carried.\n\n" +
-        "Totals count all joins made, uses of cover that saved energy for a different Lume, and repairs when a previously broken piece is joined again.";
+    // The engine keeps 256 samples at four-second intervals in the recent history.
+    static readonly int[] RangeMinutes = { 0, 1, 5, 10, 15 };
+    ComboBox chartRange;
     int requested = StartSpeed, measuredSpeed;
     bool inspectingLume;
     long lastTick;
     int[] lastEvents;
-    bool recent;
+    int rangeIndex;
+    bool Recent { get { return rangeIndex != 0; } }
     DateTime manualSave;
     int missingLume;
 
@@ -88,6 +89,8 @@ internal sealed partial class Dashboard
         {
             draws[item] = new Surface(frame, item);
             ((Border)Element(item)).Child = draws[item];
+            var tip = draws[item].ToolTip as ToolTip;
+            if (tip != null) tip.Style = (Style)window.FindResource(typeof(ToolTip));
         }
         foreach (string name in Speeds)
             Click(name, () => ChooseSpeed(Rates[Array.IndexOf(Speeds, name)]));
@@ -98,9 +101,10 @@ internal sealed partial class Dashboard
                 Display();
             });
         Click("Lume", () => { inspectingLume = true; Display(); });
-        Element("Builds").ToolTip = B("Work").ToolTip = BuildingHelp;
-        AutomationProperties.SetHelpText(B("Work"), BuildingHelp);
-        AutomationProperties.SetHelpText(Element("Builds"), BuildingHelp);
+        for (int i = 0; i < Charts.Length; ++i)
+            ChartHelp.Attach(B(Charts[i]), ChartHelp.ForMode(i));
+        ChartHelp.Attach(Element("Builds"), ChartHelp.Building);
+        ChartHelp.Attach(Element("TraitSummary"), ChartHelp.Inherited);
         Click("Pause", TogglePause);
         draws["Chart"].InspectionChanged += held => {
             Show("Latest", held);
@@ -115,8 +119,21 @@ internal sealed partial class Dashboard
         });
         Click("Clear", () => { Select(0); Element("Map").Focus(); });
         Click("Save", Save);
-        Click("Recent", () => Range(true));
-        Click("All", () => Range(false));
+        chartRange = (ComboBox)Element("Ranges");
+        foreach (int minutes in RangeMinutes)
+            chartRange.Items.Add(minutes == 0 ? "All time" : "Last " + minutes + " min");
+        chartRange.SelectedIndex = 0;
+        ChartHelp.Attach(chartRange, ChartHelp.Range);
+        chartRange.SelectionChanged += delegate {
+            int index = chartRange.SelectedIndex;
+            if (index == rangeIndex) return;
+            if (busy || finished || index < 0) chartRange.SelectedIndex = rangeIndex;
+            else Run(null, async () => {
+                draws["Chart"].Inspect(null);
+                rangeIndex = index;
+                await ReadFrame();
+            });
+        };
         var map = (Border)Element("Map");
         map.GotKeyboardFocus += delegate { map.BorderBrush = Surface.Gold; };
         map.LostKeyboardFocus += delegate { map.BorderBrush = Brushes.Transparent; };
@@ -171,13 +188,10 @@ internal sealed partial class Dashboard
         });
     }
 
-    void Range(bool tail)
+    void AllTime()
     {
-        Run(null, async () => {
-            draws["Chart"].Inspect(null);
-            recent = tail;
-            await ReadFrame();
-        });
+        rangeIndex = 0;
+        chartRange.SelectedIndex = 0;
     }
 
     void Save()
@@ -220,7 +234,8 @@ internal sealed partial class Dashboard
         ((ScrollViewer)Element("Observations")).ScrollToHome();
         requested = StartSpeed;
         lastEvents = null;
-        recent = retryIntro = false;
+        AllTime();
+        retryIntro = false;
         manualSave = DateTime.MinValue;
         draws["Chart"].Mode = 0;
         draws["Chart"].Inspect(null);
@@ -229,12 +244,12 @@ internal sealed partial class Dashboard
 
     async Task ReadFrame()
     {
-        Reply view = await Call("Frame", "", recent ? 1 : 0);
+        Reply view = await Call("Frame", "", Recent ? 1 : 0);
         Accept(view);
         int following = view.Focus;
         frame.Selected = following;
         frame.Read(view);
-        draws["Chart"].CheckRange();
+        draws["Chart"].CheckRange(RangeMinutes[rangeIndex]);
         missingLume = frame.Selected == 0 ? following : 0;
         if (following == 0)
         {
@@ -284,9 +299,7 @@ internal sealed partial class Dashboard
         if (Array.IndexOf(Rates, status.Speed) >= 0) requested = status.Speed;
         foreach (var name in Speeds) Mark(name, Rates[Array.IndexOf(Speeds, name)] == requested);
         foreach (var name in Charts) Mark(name, !inspectingLume && Array.IndexOf(Charts, name) == draws["Chart"].Mode);
-        Mark("All", !recent);
-        Mark("Recent", recent);
-        Element("Chart").ToolTip = draws["Chart"].Mode == 2 ? BuildingHelp : null;
+        AutomationProperties.SetHelpText(Element("Chart"), ChartHelp.ForMode(draws["Chart"].Mode));
 
         bool running = status.Speed != 0;
         T("WorldName").ToolTip = T("WorldName").Text = status.Name;
@@ -325,7 +338,7 @@ internal sealed partial class Dashboard
         AutomationProperties.SetName(Element("Stats"), summaryStats);
         AutomationProperties.SetName(draws["Stats"], summaryStats);
         string cadence = mindOpen ? "Decisions every 6 ticks   ·   16 ticks per world second" :
-            "Chart interval " + (recent ? 4 : frame.Values[Metric.Spacing] / 16) + " world seconds";
+            "Chart interval " + (Recent ? 4 : frame.Values[Metric.Spacing] / 16) + " world seconds";
         string summary = "Autosaves every 5 real minutes   ·   " + cadence;
         if ((DateTime.UtcNow - manualSave).TotalSeconds < 6) summary = "World saved.";
         if (status.Extinct) summary = "The last Lume has died. This run has ended.";
@@ -384,9 +397,9 @@ internal sealed partial class Dashboard
     void InspectNote(int tick, int kind, string title)
     {
         Run(null, async () => {
-            if (recent && frame.Count > 0 && tick < frame.Series[0])
+            if (Recent && tick < draws["Chart"].FirstTick)
             {
-                recent = false;
+                AllTime();
                 await ReadFrame();
             }
             var chart = draws["Chart"];

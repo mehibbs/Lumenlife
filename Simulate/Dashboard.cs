@@ -357,6 +357,8 @@ internal sealed partial class Dashboard
         else if (page == "Browser" && args.Key == Key.Escape) Page("Home", "Load");
         else if (page == "Live")
         {
+            // Let the range picker handle Escape and Enter before page shortcuts.
+            if (chartRange.IsDropDownOpen) return;
             if (args.Key == Key.Escape && mindOpen) CloseMind();
             else if (args.Key == Key.Escape) MainMenu();
             else if (args.Key == Key.M && Keyboard.Modifiers == ModifierKeys.None && frame.Selected > 0)
